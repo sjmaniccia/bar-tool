@@ -202,6 +202,9 @@ export function sampleData(): Database {
         ],
         placeSettings: [],
         groceryLists: [],
-        groceryItems: []
+        groceryItems: [],
+        preshiftNotes: [],
+        eightySix: [],
+        heard: []
     };
 }

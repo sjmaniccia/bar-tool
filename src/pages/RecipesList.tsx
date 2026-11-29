@@ -13,11 +13,11 @@ import { createRecipe, deleteRecipe, linesUsingRecipe, updateRecipe } from "../d
 import { searchMatch, visibleRecipes } from "../data/visibility";
 import { PRINT_ICON } from "../components/SpecCard";
 import { addToMenu, createMenu } from "../data/menus";
-import { useSession } from "../cloud/session";
+import { myRecipesBook, openMyRecipes, useSession } from "../cloud/session";
 import { toast } from "../feedback";
 import Sheet from "../components/Sheet";
 import { findById, formatFraction, formatMoney, formatPercent } from "../data/utils";
-import { useRecipesOnly } from "../data/place";
+import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { useMemberNames } from "../cloud/names";
 import { CART_ICON, Icon } from "./Groceries";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
@@ -74,11 +74,12 @@ export default function RecipesList() {
         if (next.has(id)) next.delete(id); else next.add(id);
         setPicked(next);
     };
-    const staff = useSession().bar?.role === "staff";
+    const session = useSession();
+    const staff = session.bar?.role === "staff";
+    const personal = usePersonalBook();
     const [showArchived, setShowArchived] = useState(false);
     const sortKey: SortKey = recipesOnly || staff ? "name" : sort;
     const [menuSheet, setMenuSheet] = useState(false);
-    const session = useSession();
 
     // Archive the picked recipes (or bring them all back, if every one picked is archived)
     const allArchived = picked !== null && picked.size > 0 && [...picked].every((id) => findById(db.recipes, id)?.archived);
@@ -149,7 +150,7 @@ export default function RecipesList() {
                             onBlur={() => search === "" && setSearching(false)} />
                     </label>
                 ) : (
-                    <h1>Recipes</h1>
+                    <h1>{personal ? "My recipes" : "Recipes"}</h1>
                 )}
                 <div className="icon-bar">
                     {searching || search !== ""
@@ -157,7 +158,7 @@ export default function RecipesList() {
                         : <button className="icon-circle" aria-label="Search" title="Search" onClick={() => setSearching(true)}><Icon d={SEARCH_ICON} size={18} /></button>}
                     {!recipesOnly && !staff && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
                         archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
-                    {db.recipes.length > 0 && (
+                    {db.recipes.length > 0 && !staff && (
                         <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? "Done picking" : "Pick recipes"} title={picked ? "Done" : "Pick"}
                             onClick={() => setPicked(picked ? null : new Set())}><Icon d={SELECT_ICON} size={18} /></button>
                     )}
@@ -165,6 +166,8 @@ export default function RecipesList() {
                     {!staff && <button className="icon-circle new-circle solid" aria-label="New recipe" title="New recipe" onClick={newRecipe}>+</button>}
                 </div>
             </div>
+            {personal && !picked && <p className="muted small notebook-note">Only you see these. They're yours, wherever you work.</p>}
+            {staff && session.mode === "ready" && <MineCard />}
             {picked && <p className="muted small pick-hint">Tap recipes to pick them.</p>}
             {showArchived && <p className="muted small pick-hint">Showing archived recipes too. <button className="link-button" onClick={() => setShowArchived(false)}>Hide them</button></p>}
 
@@ -178,6 +181,17 @@ export default function RecipesList() {
                         ? "No recipes shared with staff yet."
                         : "No recipes match that search."}
                 </section>
+            ) : personal && !picked ? (
+                <ul className="notebook-list">
+                    {rows.map(({ recipe }) => (
+                        <li key={recipe.id}>
+                            <Link to={"/recipes/" + recipe.id}>
+                                <span className="notebook-name">{recipe.name}</span>
+                                <span className="notebook-meta muted small">{search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id) : [recipe.type === "Dish" ? "" : recipe.type, recipe.glass].filter(Boolean).join(" · ")}</span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
             ) : recipesOnly ? (
                 <MiniGrid>
                     {rows.map(({ recipe }) => (
@@ -243,7 +257,7 @@ export default function RecipesList() {
                     </table>
                 </div>
             )}
-            {/* Picked: print, grocery list (recipe books), add to a menu, archive, delete. Staff: print. */}
+            {/* Picked: print, grocery list (recipe books), add to a menu, archive, delete. Staff don't pick (house recipes don't leave the app). */}
             {picked && (
                 <div className="pick-bar">
                     <span>{picked.size} picked</span>
@@ -359,5 +373,25 @@ function AddToMenuSheet({ recipeIds, onClose, onDone }: { recipeIds: string[]; o
                 </ul>
             )}
         </Sheet>
+    );
+}
+
+
+// On a staff member's recipe list: the way into their own recipes (made the first time)
+export function MineCard() {
+    const navigate = useNavigate();
+    const has = myRecipesBook() !== null;
+    async function open() {
+        navigate("/");
+        await openMyRecipes();
+    }
+    return (
+        <button type="button" className="mine-card" onClick={() => void open()}>
+            <span>
+                <span className="handwritten">My recipes</span>
+                <span className="mine-sub muted small">{has ? "Ones you created. They go with you." : "Keep your own creations. They stay yours wherever you work."}</span>
+            </span>
+            <span className="mine-go" aria-hidden="true">›</span>
+        </button>
     );
 }

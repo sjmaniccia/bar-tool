@@ -11,13 +11,17 @@
 //
 // When a step gets done, the next time Home opens it celebrates (a chime and a pop-up).
 //
+// STAFF get their own Home: tonight's pre-shift notes and 86 list on top (data/tonight.ts),
+// then shortcuts to what they use on shift, and their own recipes. No costs, no counts.
+// Managers see the same notes and 86 list at the top of theirs, where they post them.
+//
 // A "Just recipes" place (data/place.ts) gets a simpler Home:
 //     no recipes yet   "Let's get your family's recipes in": scan or type one
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { cloudEnabled } from "../cloud/client";
@@ -37,6 +41,8 @@ import type { Database, Recipe } from "../data/types";
 import { placeAddress, useRecipesOnly } from "../data/place";
 import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
+import { EightySixCard, PreshiftCard } from "../components/Tonight";
+import { MineCard } from "./RecipesList";
 
 const STEP_NAMES: Record<StepId, string> = {
     recipes: "Recipes in",
@@ -55,7 +61,42 @@ const LATER_NAMES: Record<StepId, string> = {
 };
 
 export default function Home() {
-    return useRecipesOnly() ? <FamilyHome /> : <BusinessHome />;
+    const recipesOnly = useRecipesOnly();
+    const staff = useSession().bar?.role === "staff";
+    if (recipesOnly) return <FamilyHome />;
+    return staff ? <StaffHome /> : <BusinessHome />;
+}
+
+// ===== Staff =====
+
+const SHORTCUTS = [
+    { to: "/recipes", label: "Recipes", icon: "M5 4h14l-7 8z M12 12v7 M8 20h8" },
+    { to: "/menus", label: "Menus", icon: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4" },
+    { to: "/training", label: "Training", icon: "M4 6h16v10H4z M8 20h8 M12 16v4" },
+    { to: "/waste", label: "Spilled", icon: "M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z" }
+];
+
+function StaffHome() {
+    const session = useSession();
+    const [params] = useSearchParams();
+    return (
+        <div className="page home staff-home">
+            <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
+            <p className="muted staff-place">{session.bar?.name} · Staff</p>
+            <PreshiftCard />
+            {/* The + menu's "86 something" lands here with ?eightySix=1 */}
+            <EightySixCard startOpen={params.get("eightySix") === "1"} />
+            <nav className="staff-shortcuts" aria-label="Shortcuts">
+                {SHORTCUTS.map((s) => (
+                    <Link key={s.to} to={s.to} className="staff-shortcut">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={s.icon} /></svg>
+                        <span>{s.label}</span>
+                    </Link>
+                ))}
+            </nav>
+            {session.mode === "ready" && <MineCard />}
+        </div>
+    );
 }
 
 // ===== Just recipes =====
@@ -174,6 +215,9 @@ function BusinessHome() {
         <div className="page home">
             {/* The dashboard: hello, a tip, the place, and how much is in it */}
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
+            {/* Tonight first: notes to post, and what's 86'd */}
+            <PreshiftCard />
+            <EightySixCard startOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("eightySix") === "1"} />
             <TipCard placeId={placeId} tips={BAR_TIPS} />
             <PlaceCard name={session.bar?.name ?? "Your place"} role={session.bar?.role ?? "owner"} kind="Bar"
                 note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />

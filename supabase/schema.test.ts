@@ -62,6 +62,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));   // safe to run twice
     await db.exec(readFileSync(new URL("./social-login.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./social-login.sql", import.meta.url), "utf8"));       // safe to run twice
+    await db.exec(readFileSync(new URL("./my-recipes.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./my-recipes.sql", import.meta.url), "utf8"));         // safe to run twice
+    await db.exec(readFileSync(new URL("./tonight.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./tonight.sql", import.meta.url), "utf8"));            // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -512,6 +516,36 @@ describe("what staff can see", () => {
     });
 });
 
+describe("pre-shift notes, the 86 list, Heard!", () => {
+    const save = (who: string, kind: string, id: string, data: object) => as(who,
+        "insert into public.records (bar_id, kind, id, data) values ($1, $2, $3, $4) on conflict (bar_id, kind, id) do update set data = excluded.data returning id",
+        [barId, kind, id, JSON.stringify(data)]);
+    const item = (by: string, extra: object = {}) => ({ id: "t-86", name: "Aperol", day: "2026-11-29", createdBy: by, createdAt: "", pinned: false, backAt: "", backBy: "", ...extra });
+
+    test("managers post notes; staff can't", async () => {
+        expect((await save(OWNER, "preshiftNotes", "t-n1", { id: "t-n1", text: "Party at 8" })).rows).toHaveLength(1);
+        const tried = await save(STAFF, "preshiftNotes", "t-n2", { id: "t-n2", text: "No party" }).catch(() => ({ rows: [] }));
+        expect(tried.rows).toEqual([]);
+    });
+
+    test("everyone says Heard! only for themselves", async () => {
+        expect((await save(STAFF, "heard", "note:t-n1|" + STAFF, { id: "x", about: "note:t-n1", userId: STAFF })).rows).toHaveLength(1);
+        await expect(save(STAFF, "heard", "note:t-n1|" + OWNER, { id: "y", about: "note:t-n1", userId: OWNER })).rejects.toThrow(/yourself/);
+    });
+
+    test("staff 86 things as themselves, can't pin, and bring back only their own", async () => {
+        await expect(save(STAFF, "eightySix", "t-86", item(OWNER))).rejects.toThrow(/themselves/);
+        await expect(save(STAFF, "eightySix", "t-86", item(STAFF, { pinned: true }))).rejects.toThrow(/pin/);
+        expect((await save(STAFF, "eightySix", "t-86", item(STAFF))).rows).toHaveLength(1);
+        expect((await save(STAFF, "eightySix", "t-86", item(STAFF, { backAt: "now", backBy: STAFF }))).rows).toHaveLength(1);
+        // the owner 86'd something: staff can't bring it back
+        await save(OWNER, "eightySix", "t-86b", { ...item(OWNER), id: "t-86b" });
+        await expect(save(STAFF, "eightySix", "t-86b", { ...item(OWNER, { backAt: "now" }), id: "t-86b" })).rejects.toThrow(/bring it back/);
+        // the owner can bring back and pin anything
+        expect((await save(OWNER, "eightySix", "t-86", item(STAFF, { pinned: true }))).rows).toHaveLength(1);
+    });
+});
+
 describe("feedback", () => {
     test("anyone signed in can send it; nobody can read it from the app", async () => {
         const sent = await as(STAFF, "select public.send_feedback('idea', '  Add a par level per bottle  ', '/recipes', 'iPhone app', $1) as id", [barId]);
@@ -538,5 +572,54 @@ describe("feedback", () => {
         for (let i = 0; i < 19; i++) await as(STRANGER, "select public.send_feedback('other', $1)", ["note " + i]);
         await expect(as(STRANGER, "select public.send_feedback('other', 'one more')")).rejects.toThrow(/20 messages today/);
         await as(OWNER, "select public.send_feedback('other', 'still fine for someone else')");
+    });
+});
+
+// Last: it removes STAFF from the bar
+describe("My recipes", () => {
+    let book = "";
+    const settings = (target: string, data: object) => as(STAFF,
+        "insert into public.records (bar_id, kind, id, data) values ($1, 'placeSettings', 'place', $2) on conflict (bar_id, kind, id) do update set data = excluded.data",
+        [target, JSON.stringify(data)]);
+
+    test("anyone can make their own book, and it's listed as theirs", async () => {
+        book = (await as(STAFF, "select public.create_bar('My recipes') as id")).rows[0].id as string;
+        await settings(book, { id: "place", recipesOnly: true, personal: true });
+        const mine = await as(STAFF, "select public.my_personal_books() as id");
+        expect(mine.rows).toEqual([{ id: book }]);
+        const theirs = await as(OWNER, "select public.my_personal_books() as id");
+        expect(theirs.rows).toEqual([]);
+    });
+
+    test("nobody else can be invited or join", async () => {
+        await expect(as(STAFF, "insert into public.invites (bar_id, email, role) values ($1, 'someone@else.com', 'manager')", [book]))
+            .rejects.toThrow(/just for you/);
+        await expect(as(STAFF, "select public.make_invite_link($1, 'manager')", [book])).rejects.toThrow(/just for you/);
+        // Even a row slipped in directly is skipped
+        await db.exec(`insert into public.members (bar_id, user_id, email, role) values ('${book}', '${STRANGER}', 'someone@else.com', 'manager')`);
+        const members = await as(STAFF, "select user_id from public.members where bar_id = $1", [book]);
+        expect(members.rows).toEqual([{ user_id: STAFF }]);
+        const peek = await as(STRANGER, "select count(*)::int as n from public.records where bar_id = $1", [book]);
+        expect(peek.rows[0].n).toBe(0);
+    });
+
+    test("a place with a team can't be turned into someone's own book", async () => {
+        await expect(as(OWNER,
+            "insert into public.records (bar_id, kind, id, data) values ($1, 'placeSettings', 'place', '{\"id\":\"place\",\"recipesOnly\":false,\"personal\":true}') on conflict (bar_id, kind, id) do update set data = excluded.data",
+            [barId])).rejects.toThrow(/just you/);
+    });
+
+    test("someone removed from a bar loses all of it at once, and keeps their own book", async () => {
+        const before = await as(STAFF, "select count(*)::int as n from public.records where bar_id = $1", [barId]);
+        expect(before.rows[0].n).toBeGreaterThan(0);
+        await as(OWNER, "select public.remove_member($1, $2)", [barId, STAFF]);
+        const after = await as(STAFF, "select count(*)::int as n from public.records where bar_id = $1", [barId]);
+        expect(after.rows[0].n).toBe(0);
+        const bars = await as(STAFF, "select bar_id from public.members where user_id = $1", [STAFF]);
+        expect(bars.rows).toEqual([{ bar_id: book }]);
+        const write = await as(STAFF, "insert into public.records (bar_id, kind, id, data) values ($1, 'countLines', 'x', '{}') returning id", [barId]).catch(() => null);
+        expect(write?.rows ?? []).toEqual([]);
+        const mine = await as(STAFF, "select public.my_personal_books() as id");
+        expect(mine.rows).toEqual([{ id: book }]);
     });
 });

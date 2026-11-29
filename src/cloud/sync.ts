@@ -40,8 +40,8 @@ export interface DataPort {
     saveCache(barId: string, data: Database, base: Snapshot): void;
 }
 
-// Staff can only change counting and waste (the database enforces this too)
-const STAFF_KINDS = new Set(["stockCounts", "countLines", "wasteEntries"]);
+// Staff can only change counting, waste, the 86 list and their own "Heard!" (the database enforces this too)
+const STAFF_KINDS = new Set(["stockCounts", "countLines", "wasteEntries", "eightySix", "heard"]);
 const PUSH_DELAY = 700;      // ms to wait after the last edit before sending
 const RETRY_DELAY = 15000;   // ms between tries while offline
 
@@ -129,7 +129,7 @@ export class SyncEngine {
                     revert(data, this.base, blocked);
                     this.port.show(data);
                     changes = changes.filter((c) => STAFF_KINDS.has(c.kind));
-                    notice = "Staff accounts can only change counts and the waste log, so other changes were undone.";
+                    notice = "Staff accounts can only change the waste log and the 86 list, so other changes were undone.";
                 }
             }
             // Just recipes: family change only their own recipes (familyRules.ts)

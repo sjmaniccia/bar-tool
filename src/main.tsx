@@ -63,6 +63,8 @@ import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 import "@fontsource/dm-sans/600.css";
 import "@fontsource/dm-sans/700.css";
+import "@fontsource/caveat/600.css";      // handwriting, for "My recipes"
+import "@fontsource/caveat/700.css";
 import "./styles.css";
 import { applySavedTheme, currentTheme } from "./theme";
 

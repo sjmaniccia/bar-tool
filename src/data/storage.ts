@@ -37,7 +37,10 @@ export function emptyData(): Database {
         wasteEntries: [],
         placeSettings: [],
         groceryLists: [],
-        groceryItems: []
+        groceryItems: [],
+        preshiftNotes: [],
+        eightySix: [],
+        heard: []
     };
 }
 

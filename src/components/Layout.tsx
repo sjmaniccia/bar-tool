@@ -10,18 +10,21 @@
 // Recipes. "Show everything" in the profile menu turns them all on.
 // The + button opens what people actually do on a shift: scan an invoice, count,
 // log something broken, scan recipes, add a recipe, invite the team, order.
-// Staff get their own tabs: Specs · Training · (+) · Counts · Waste.
+// Staff get their own tabs: Home · Recipes · (+) · Training · Waste. No counts: managers do those.
 // A "Just recipes" place (data/place.ts) gets Home and Recipes only, and a + with
 // recipe things: scan, new, invite family. No costs, stock, sales or invoices.
+// "My recipes" (someone's own book) gets a notebook look, and nobody to invite.
+// Staff can't copy or print house recipes: selecting text, copying and printing are
+// blocked for them (a screenshot can't be stopped, but leaving the bar ends access).
 
 import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { leaveDemo, signOut, useSession, clearNotice, type Session } from "../cloud/session";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { leaveDemo, openMyRecipes, signOut, switchBar, useSession, clearNotice, type Session } from "../cloud/session";
 import { cloudEnabled } from "../cloud/client";
 import { canOpen } from "../cloud/access";
 import { useDb } from "../data/storage";
 import { createRecipe } from "../data/actions";
-import { useRecipesOnly } from "../data/place";
+import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { unlockedTabs, useSetupPrefs } from "../data/setup";
 import { toast, unlockSound } from "../feedback";
 import { BrandMark } from "./BrandMark";
@@ -98,10 +101,10 @@ const FAMILY_SECTIONS: Section[] = [
 ];
 
 const STAFF_SECTIONS: Section[] = [
+    { id: "home", label: "Home", to: "/", icon: ICONS.home, pages: [], match: [] },
     { id: "staff-recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
         pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/classics", label: "Classics" }], match: ["/recipes", "/menus", "/classics"] },
     { id: "staff-training", label: "Training", to: "/training", icon: ICONS.training, pages: [], match: ["/training"] },
-    { id: "staff-counts", label: "Counts", to: "/counts", icon: ICONS.stock, pages: [], match: ["/counts"] },
     { id: "staff-waste", label: "Waste", to: "/waste", icon: ICONS.waste, pages: [], match: ["/waste"] }
 ];
 
@@ -128,6 +131,16 @@ const PAGE_ICONS: Record<string, string> = {
 //     Home on top · one group per section (tap the heading to fold it) · Settings at the bottom
 function NavMenu({ sections, home, onClose }: { sections: Section[]; home: string | null; onClose: () => void }) {
     const location = useLocation();
+    const session = useSession();
+    const navigate = useNavigate();
+    // Other places I'm in, and My recipes (made the first time it's opened)
+    const others = session.mode === "ready" ? session.bars.filter((b) => b.id !== session.bar?.id && !b.personal) : [];
+    const inMine = session.bar?.personal === true;
+    async function go(open: () => Promise<unknown>) {
+        onClose();
+        navigate("/");
+        await open();
+    }
     const [folded, setFolded] = useState<Set<string>>(new Set());
     const here = (to: string) => to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(to + "/");
     const fold = (id: string) => {
@@ -154,6 +167,22 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
             <div className="nav-backdrop" onClick={onClose} />
             <nav className="nav-menu" aria-label="All pages">
                 <div className="nav-scroll">
+                    {session.mode === "ready" && (
+                        <div className="nav-places">
+                            {!inMine && (
+                                <button className="nav-item nav-mine" onClick={() => void go(openMyRecipes)}>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" /></svg>
+                                    <span className="handwritten">My recipes</span>
+                                </button>
+                            )}
+                            {others.map((b) => (
+                                <button key={b.id} className="nav-item" onClick={() => void go(() => switchBar(b.id))}>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z M10 20v-5h4v5" /></svg>
+                                    <span>{b.name}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     {home && <div className="nav-home">{item(home, "Home", ICONS.home)}</div>}
                     {sections.filter((s) => s.id !== "home").map((section) => section.pages.length === 0 ? (
                         <div key={section.id} className="nav-group">{item(section.to, section.label, section.icon)}</div>
@@ -196,6 +225,7 @@ export default function Layout() {
     const placeId = session.bar?.id ?? "local";
     const prefs = useSetupPrefs(placeId);
     const recipesOnly = useRecipesOnly();
+    const personal = usePersonalBook();
     const [sheet, setSheet] = useState<"actions" | "invite" | null>(null);
     const [navOpen, setNavOpen] = useState(false);      // the logo's menu of every page
 
@@ -218,8 +248,23 @@ export default function Layout() {
     }, [session.notice]);
 
     const staff = role === "staff";
-    // Staff start on the recipes shared with them (Home shows costs)
-    if (staff && location.pathname === "/") return <Navigate to="/recipes" replace />;
+    // Staff: no copying house recipes (typing in boxes still works)
+    useEffect(() => {
+        if (!staff) return;
+        const block = (e: Event) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("input, textarea, [contenteditable=true]")) return;
+            e.preventDefault();
+        };
+        document.addEventListener("copy", block);
+        document.addEventListener("cut", block);
+        document.addEventListener("dragstart", block);
+        return () => {
+            document.removeEventListener("copy", block);
+            document.removeEventListener("cut", block);
+            document.removeEventListener("dragstart", block);
+        };
+    }, [staff]);
 
     const unlocked = unlockedTabs(data, prefs.showAll);
     const all = staff ? STAFF_SECTIONS : recipesOnly ? FAMILY_SECTIONS : MANAGER_SECTIONS;
@@ -229,20 +274,21 @@ export default function Layout() {
         (s.id !== "stock" || unlocked.stock || current?.id === "stock") &&
         (s.id !== "numbers" || unlocked.numbers || current?.id === "numbers"));
     // Family places: the owner invites (everyone joins able to add recipes)
-    const canInvite = session.mode === "ready" && !staff && (!recipesOnly || role === "owner");
+    const canInvite = session.mode === "ready" && !staff && !personal && (!recipesOnly || role === "owner");
 
     // Phone tab bar: the sections with the + in the middle
     const half = Math.ceil(sections.length / 2);
     const tabs: (Section | "plus")[] = [...sections.slice(0, half), "plus", ...sections.slice(half)];
 
     return (
-        <div className="app">
+        <div className={"app" + (staff ? " house-locked" : "") + (personal ? " personal-book" : "")}>
+            {staff && <p className="print-blocked">House recipes stay with the bar, so they can't be printed from a staff account.</p>}
             <header className="topbar no-print">
                 {/* The logo opens a menu of every page */}
                 <button className="brand brand-button" aria-expanded={navOpen} aria-label="All pages" onClick={() => setNavOpen(!navOpen)}>
                     <BrandMark />Agave<span className="brand-caret" aria-hidden="true">⌄</span>
                 </button>
-                {navOpen && <NavMenu sections={sections} home={staff ? null : "/"} onClose={() => setNavOpen(false)} />}
+                {navOpen && <NavMenu sections={sections} home="/" onClose={() => setNavOpen(false)} />}
                 {session.mode === "ready" && <BarName session={session} />}
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
@@ -336,7 +382,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
         ]
         : staff
         ? [
-            { title: "Count", sub: "Pick up where you left off", icon: ICONS.stock, run: () => go("/counts") },
+            { title: "86 something", sub: "It ran out", icon: "M5 5l14 14 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", run: () => go("/?eightySix=1") },
             spillTile,
             wasteScanTile,
             feedbackTile
@@ -377,6 +423,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
 
 // The open place's name (computers). Switching places is on the Account page.
 function BarName({ session }: { session: Session }) {
+    if (session.bar?.personal) return <span className="bar-name handwritten">My recipes</span>;
     return <span className="bar-name">{session.bar?.name}</span>;
 }
 

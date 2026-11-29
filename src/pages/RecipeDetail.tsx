@@ -23,7 +23,7 @@ import RecipePhoto from "../components/recipe/RecipePhoto";
 import RecipeLines from "../components/recipe/RecipeLines";
 import RecipeTitle from "../components/recipe/RecipeTitle";
 import PencilIcon from "../components/PencilIcon";
-import { useRecipesOnly } from "../data/place";
+import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { useMyName, useRecipeRights } from "../cloud/names";
 import { nameOf } from "../cloud/team";
 import { useSession } from "../cloud/session";
@@ -50,15 +50,15 @@ export default function RecipeDetail() {
         );
     }
 
-    // Staff: the spec card and a printer, nothing else (no costs, no editing)
+    // Staff: the spec card, nothing else (no costs, no editing, no printing: it's the bar's recipe)
     if (staff) {
         return (
             <div className="page spec-book">
                 <div className="family-top no-print">
                     <Link to="/recipes" className="back">← Recipes</Link>
-                    <PrintButton />
                 </div>
                 <SpecCard recipe={recipe} />
+                <HouseNote />
             </div>
         );
     }
@@ -227,6 +227,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
     const navigate = useNavigate();
     const session = useSession();
     const { canEdit, addedBy } = useRecipeRights(recipe);
+    const personal = usePersonalBook();     // My recipes: every recipe is yours, no "Added by"
     const myName = useMyName() || nameOf({ name: "", email: session.email });
 
     function myVersion() {
@@ -250,7 +251,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                     <RecipeTitle recipe={recipe} readOnly={!canEdit} />
                     <p className="muted family-sub">
                         <Serves recipe={recipe} canEdit={canEdit} />
-                        {addedBy && <span>Added by {addedBy}</span>}
+                        {addedBy && !personal && <span>Added by {addedBy}</span>}
                     </p>
                 </div>
             </div>
@@ -365,5 +366,17 @@ function WhoSees({ recipe }: { recipe: Recipe }) {
                 Archive
             </button>
         </div>
+    );
+}
+
+
+// Under a house recipe, for staff: whose it is, and why there's no print or copy
+function HouseNote() {
+    const name = useSession().bar?.name ?? "the bar";
+    return (
+        <p className="house-note muted small">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg>
+            {" "}House recipe of {name}. It stays with the bar, so it can't be copied or printed.
+        </p>
     );
 }

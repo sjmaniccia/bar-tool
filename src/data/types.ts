@@ -145,9 +145,42 @@ export interface GroceryItem {
     shared: boolean;            // a copy of its list's, so the server can keep private lists private
 }
 
+// ===== Tonight: pre-shift notes, the 86 list, "Heard!" (data/tonight.ts) =====
+// Each belongs to one business day (it turns over at 5am, like counts) and is
+// gone from the screen the next day; nothing is deleted, so there's a history.
+
+export interface PreshiftNote {
+    id: string;
+    day: string;                // business day it's for: "2026-11-29"
+    text: string;               // "Private party of 30 at 8. Batch two jugs of Palomas."
+    createdBy: string;          // the manager who posted it (an account id)
+    createdAt: string;          // ISO time
+}
+
+export interface EightySix {
+    id: string;
+    name: string;               // "Aperol", "Fish tacos"
+    day: string;                // business day it ran out
+    createdBy: string;          // who 86'd it (staff can)
+    createdAt: string;
+    pinned: boolean;            // a manager keeps it on past today (staff can't pin)
+    backAt: string;             // when it came back in ("" = still out)
+    backBy: string;             // who brought it back (a manager, or whoever 86'd it)
+}
+
+// Someone tapped "Heard!" on a note (later: on a spec change too)
+//     id = about + "|" + userId, so each person hears each thing once
+export interface Heard {
+    id: string;
+    about: string;              // "note:<id>" (later "recipe:<id>@<version>")
+    userId: string;
+    at: string;
+}
+
 export interface PlaceSettings {
     id: string;
     recipesOnly: boolean;
+    personal?: boolean;         // someone's own "My recipes" book: only them, and it stays theirs
     ownerName?: string;         // who owns the business (may not be whoever set up the app)
     ownerEmail?: string;
     address?: string;           // where it is: "123 Main St, Chattanooga, TN 37402, USA"
@@ -346,4 +379,7 @@ export interface Database {
     placeSettings: PlaceSettings[];
     groceryLists: GroceryList[];
     groceryItems: GroceryItem[];
+    preshiftNotes: PreshiftNote[];
+    eightySix: EightySix[];
+    heard: Heard[];
 }

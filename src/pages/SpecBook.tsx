@@ -40,7 +40,7 @@ export default function SpecBook() {
                     <h1>{menu.name}</h1>
                     <p className="muted">Specs · {rows.length} {rows.length === 1 ? "recipe" : "recipes"}</p>
                 </div>
-                <PrintButton />
+                {!staff && <PrintButton />}
             </div>
 
             {rows.filter(({ recipe }) => !staff || staffCanSee(recipe)).map(({ recipe }) => <SpecCard key={recipe.id} recipe={recipe} />)}

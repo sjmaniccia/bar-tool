@@ -20,6 +20,15 @@ export function setRecipesOnly(on: boolean) {
     commit();
 }
 
+// Someone's own "My recipes" book (notebook look, nobody else can join it)
+export function isPersonalBook(data: Database = db): boolean {
+    return data.placeSettings.find((s) => s.id === ROW_ID)?.personal === true;
+}
+
+export function usePersonalBook(): boolean {
+    return isPersonalBook(useDb());
+}
+
 // The business: who owns it and where it is (the owner sets these on the account page)
 export interface PlaceDetails { ownerName: string; ownerEmail: string; address: string; lat: number | null; lng: number | null }
 

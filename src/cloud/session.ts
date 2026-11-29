@@ -27,6 +27,7 @@ export interface BarInfo {
     name: string;
     role: Role;
     recipeBook: boolean;    // a "Just recipes" place: called a recipe book (recipes-only.sql)
+    personal: boolean;      // my own "My recipes" book: only me, and it stays mine (my-recipes.sql)
 }
 
 export interface Session {
@@ -144,6 +145,9 @@ async function signedIn(user: User) {
     }
     const bars = await loadBars();
     if (recovering) return;
+    // Places I was removed from while the app was closed: wipe their copies from this device
+    const lost = forgetPlacesNotIn(bars);
+    if (lost && !joinedBar) set({ notice: "You no longer have access to a place you were in, so its recipes and info were removed from this device." });
     if (joinedBar) {
         write(BAR_KEY, joinedBar);
         const bar = bars.find((b) => b.id === joinedBar);
@@ -165,9 +169,12 @@ async function loadBars(): Promise<BarInfo[]> {
     // Which are recipe books (an empty list if recipes-only.sql isn't in yet)
     const books = await supabase!.rpc("my_recipe_books");
     const bookIds = new Set<string>(books.error ? [] : (books.data as string[]));
+    // Which one is my own "My recipes" (an empty list if my-recipes.sql isn't in yet)
+    const mine = await supabase!.rpc("my_personal_books");
+    const mineIds = new Set<string>(mine.error ? [] : (mine.data as string[]));
     return (data as unknown as { role: Role; bars: { id: string; name: string } }[])
-        .map((m) => ({ id: m.bars.id, name: m.bars.name, role: m.role, recipeBook: bookIds.has(m.bars.id) }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .map((m) => ({ id: m.bars.id, name: m.bars.name, role: m.role, recipeBook: bookIds.has(m.bars.id), personal: mineIds.has(m.bars.id) }))
+        .sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name));
 }
 
 export async function refreshBars() {
@@ -209,6 +216,7 @@ async function openBar(bar: BarInfo, startWith: Database | null = null) {
     engine = next;
     setSaveHook(() => next.changed());
     set({ mode: "ready", bar, sync: next.status });
+    watchAccess();
     await next.start();
     // A new bar starting from sample data or this device's data: send it all up
     if (startWith !== null) {
@@ -231,7 +239,7 @@ export function rememberMyName(name: string) {
 
 // Make a new place, with me as owner, and open it
 //     recipesOnly -> a family's recipes: starts empty with costing hidden (data/place.ts)
-export async function createBar(name: string, startWith: StartWith, recipesOnly = false): Promise<string | null> {
+export async function createBar(name: string, startWith: StartWith, recipesOnly = false, personal = false): Promise<string | null> {
     const { data, error } = await supabase!.rpc("create_bar", { bar_name: name });
     if (error) return error.message;
     const bars = await loadBars();
@@ -240,8 +248,9 @@ export async function createBar(name: string, startWith: StartWith, recipesOnly 
     let start = startWith === "sample" ? sampleData() : startWith === "device" ? deviceData() : null;
     if (recipesOnly) {
         start = emptyData();
-        start.placeSettings.push({ id: "place", recipesOnly: true });
+        start.placeSettings.push(personal ? { id: "place", recipesOnly: true, personal: true } : { id: "place", recipesOnly: true });
         bar.recipeBook = true;
+        bar.personal = personal;
     }
     await openBar(bar, start);
     return null;
@@ -260,6 +269,108 @@ export function pendingJoinCode(): string | null {
 export function hasDeviceData(): boolean {
     const data = deviceData();
     return data.recipes.length + data.products.length > 0;
+}
+
+
+// ===== My recipes =====
+// Each person can have one book of their own: recipes THEY create, which stay theirs
+// wherever they work. A bar's recipes are the bar's (staff can't copy them out),
+// and nobody else can join this book (my-recipes.sql).
+
+export function myRecipesBook(): BarInfo | null {
+    return session.bars.find((b) => b.personal && b.role === "owner") ?? null;
+}
+
+// Open my book, making it the first time
+export async function openMyRecipes(): Promise<string | null> {
+    const mine = myRecipesBook();
+    if (mine) {
+        await switchBar(mine.id);
+        return null;
+    }
+    return createBar("My recipes", "empty", true, true);
+}
+
+
+// ===== Losing access =====
+// WHEN someone is removed from a place, or it's deleted, the server stops sending its
+// data at once (Row Level Security). This also wipes the copy kept on this device:
+//     ON SIGN-IN       forget saved copies of places I'm no longer in
+//     WHILE OPEN       check again when the app comes back to the screen, and every few minutes
+//     IF the open place is gone -> stop syncing, wipe its copy, say so, open another place (or none)
+// Offline, nothing can be checked: the copy goes the next time this device is online.
+
+const ACCESS_CHECK_EVERY = 5 * 60 * 1000;
+let accessTimer: ReturnType<typeof setInterval> | null = null;
+
+function watchAccess() {
+    if (accessTimer !== null || typeof document === "undefined") return;
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") void checkAccess();
+    });
+    accessTimer = setInterval(() => void checkAccess(), ACCESS_CHECK_EVERY);
+}
+
+export async function checkAccess(): Promise<void> {
+    if (session.mode !== "ready" || !supabase) return;
+    let bars: BarInfo[];
+    try {
+        bars = await loadBars();
+    } catch {
+        return;     // offline: try again later
+    }
+    forgetPlacesNotIn(bars);
+    const open = session.bar;
+    const still = open === null ? null : bars.find((b) => b.id === open.id) ?? null;
+    if (open !== null && still === null) {
+        engine?.stop();
+        engine = null;
+        setSaveHook(null);
+        remove(CACHE_PREFIX + open.id);
+        showData(emptyData());
+        set({ notice: "You no longer have access to " + open.name + ", so its recipes and info were removed from this device." });
+        const next = bars[0] ?? null;
+        if (next === null) {
+            remove(BAR_KEY);
+            set({ mode: "no-bar", bars, bar: null });
+        } else {
+            set({ bars });
+            await openBar(next);
+        }
+        return;
+    }
+    // Still in: pick up a changed role (a manager made staff sees less right away)
+    if (open !== null && still !== null && still.role !== open.role) {
+        set({ bars });
+        await openBar(still);
+        return;
+    }
+    set({ bars, bar: still ?? open });
+}
+
+// Delete every saved place copy on this device except the places in `bars`.
+//     Returns TRUE if any were deleted.
+export function forgetPlacesNotIn(bars: { id: string }[]): boolean {
+    const keep = new Set(bars.map((b) => CACHE_PREFIX + b.id));
+    let lost = false;
+    for (const key of cacheKeys()) {
+        if (!keep.has(key)) {
+            remove(key);
+            lost = true;
+        }
+    }
+    return lost;
+}
+
+function cacheKeys(): string[] {
+    const keys: string[] = [];
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key !== null && key.startsWith(CACHE_PREFIX)) keys.push(key);
+        }
+    } catch { /* storage blocked: nothing saved */ }
+    return keys;
 }
 
 
@@ -386,7 +497,7 @@ function signedOutLocally() {
     engine?.stop();
     engine = null;
     setSaveHook(null);
-    for (const bar of session.bars) remove(CACHE_PREFIX + bar.id);
+    for (const key of cacheKeys()) remove(key);       // every place's copy, even ones not listed
     remove(BAR_KEY);
     showData(deviceData());
     set({ mode: "signed-out", email: "", userId: "", name: "", bars: [], bar: null });
