@@ -13,6 +13,7 @@ import { db } from "./storage";
 import { linesFor } from "./costing";
 import { itemsOf } from "./menus";
 import { findById, formatFraction } from "./utils";
+import type { Recipe } from "./types";
 
 export interface SpecLine {
     amount: string;     // "1 ½ fl oz"
@@ -33,8 +34,8 @@ export interface Card {
 // Which recipes to study: one menu's, or every cocktail (preps and dishes left out)
 export function cardsFor(menuId: string | null): Card[] {
     const recipes = menuId === null
-        ? db.recipes.filter((r) => r.type === "Cocktail").sort((a, b) => a.name.localeCompare(b.name))
-        : itemsOf(menuId).map((item) => findById(db.recipes, item.recipeId)).filter((r) => r !== null);
+        ? db.recipes.filter((r) => r.type === "Cocktail" && !r.archived).sort((a, b) => a.name.localeCompare(b.name))
+        : itemsOf(menuId).map((item) => findById(db.recipes, item.recipeId)).filter((r): r is Recipe => r !== null && !r.archived);
     return recipes.map((recipe) => {
         const raw = linesFor(recipe.id).map((line) => ({
             amount: line.amount,

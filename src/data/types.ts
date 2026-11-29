@@ -97,6 +97,8 @@ export interface Recipe {
     directions: string;                   // how to make it
     photo: string;                        // a picture of it: a web address, or "" for none
     createdBy: string;                    // who put it in (an account id), "" = before accounts or unknown
+    staffCanSee?: boolean;                // false = managers only (missing = staff can see it)
+    archived?: boolean;                   // retired: off the list, and staff can't see it
 }
 
 // One ingredient line: uses an ingredient OR a sub-recipe
@@ -146,6 +148,11 @@ export interface GroceryItem {
 export interface PlaceSettings {
     id: string;
     recipesOnly: boolean;
+    ownerName?: string;         // who owns the business (may not be whoever set up the app)
+    ownerEmail?: string;
+    address?: string;           // where it is: "123 Main St, Chattanooga, TN 37402, USA"
+    lat?: number | null;        // found from the address, for the little map on Home
+    lng?: number | null;
 }
 
 // Where things are kept: "Back bar", "Walk-in"
@@ -298,6 +305,7 @@ export interface Menu {
     name: string;
     description: string;
     createdBy: string;      // who made it (an account id), "" = unknown; in a recipe book they run it
+    archived?: boolean;     // retired: off the list, and staff can't see it
 }
 
 export interface MenuItem {

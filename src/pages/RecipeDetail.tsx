@@ -28,6 +28,8 @@ import { useMyName, useRecipeRights } from "../cloud/names";
 import { nameOf } from "../cloud/team";
 import { useSession } from "../cloud/session";
 import { toast } from "../feedback";
+import SpecCard, { PrintButton } from "../components/SpecCard";
+import { staffCanSee } from "../data/visibility";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -36,13 +38,27 @@ export default function RecipeDetail() {
     const [searchParams, setSearchParams] = useSearchParams();
     const editing = searchParams.get("edit") === "1";       // #/recipes/<id>?edit=1 opens the form
     const recipesOnly = useRecipesOnly();
+    const staff = useSession().bar?.role === "staff";
 
     const recipe = findById(db.recipes, recipeId ?? null);
-    if (recipe === null) {
+    if (recipe === null || (staff && !staffCanSee(recipe))) {
         return (
             <div className="page">
                 <h1>Recipe not found</h1>
                 <Link to="/recipes">← All Recipes</Link>
+            </div>
+        );
+    }
+
+    // Staff: the spec card and a printer, nothing else (no costs, no editing)
+    if (staff) {
+        return (
+            <div className="page spec-book">
+                <div className="family-top no-print">
+                    <Link to="/recipes" className="back">← Recipes</Link>
+                    <PrintButton />
+                </div>
+                <SpecCard recipe={recipe} />
             </div>
         );
     }
@@ -90,7 +106,7 @@ export default function RecipeDetail() {
 
     return (
         <div className="page recipe-page">
-            <Link to="/recipes" className="back no-print">← All Recipes</Link>
+            <Link to="/recipes" className="back no-print">← Recipes</Link>
 
             <div className="page-header">
                 <div className="recipe-title">
@@ -104,13 +120,20 @@ export default function RecipeDetail() {
                     </div>
                     </div>
                 </div>
-                <div className="button-row no-print">
+                {/* Edit details in words (it's the main one); the rest as icons */}
+                <div className="button-row recipe-actions no-print">
                     <button className="secondary" onClick={() => setEditing(true)}>Edit details</button>
-                    <button className="secondary" onClick={duplicate}>Duplicate</button>
-                    <button className="secondary" onClick={() => window.print()}>Print</button>
-                    <button className="danger" onClick={remove}>Delete</button>
+                    <button className="icon-circle" aria-label="Duplicate" title="Duplicate" onClick={duplicate}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 8h12v12H8z M4 16V4h12" /></svg>
+                    </button>
+                    <PrintButton />
+                    <button className="icon-circle danger-icon" aria-label="Delete" title="Delete" onClick={remove}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6" /></svg>
+                    </button>
                 </div>
             </div>
+
+            <WhoSees recipe={recipe} />
 
             {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
 
@@ -314,5 +337,33 @@ function EditableCard({ title, value, canEdit, empty, placeholder, rows, onSave,
                 <button className="link-button small no-print" onClick={() => setText("")}>{empty}</button>
             ) : null}
         </section>
+    );
+}
+
+
+// Who sees this recipe: the staff switch, and archiving
+//     ARCHIVED  a banner with "Bring it back"; off the list, staff can't see it
+//     ELSE      "Staff can see it" switch, and an Archive link
+function WhoSees({ recipe }: { recipe: Recipe }) {
+    if (recipe.archived) {
+        return (
+            <section className="card archived-banner no-print">
+                <span><strong>Archived.</strong> It's off your recipe list, and staff can't see it.</span>
+                <button className="secondary" onClick={() => { updateRecipe(recipe.id, { archived: false }); toast("Back on the list", { sub: recipe.name }); }}>Bring it back</button>
+            </section>
+        );
+    }
+    const shared = recipe.staffCanSee !== false;
+    return (
+        <div className="who-sees no-print">
+            <label className="switch-line">
+                <input type="checkbox" role="switch" checked={shared} onChange={(e) => updateRecipe(recipe.id, { staffCanSee: e.target.checked })} />
+                <span className="switch" aria-hidden="true" />
+                <span>{shared ? "Staff can see it" : "Managers only"}</span>
+            </label>
+            <button className="link-button" onClick={() => { updateRecipe(recipe.id, { archived: true }); toast("Archived " + recipe.name, { sub: "Staff can't see it. Bring it back from Archived on the recipe list." }); }}>
+                Archive
+            </button>
+        </div>
     );
 }

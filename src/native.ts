@@ -6,6 +6,7 @@
 //     onAppLink       runs when one of those links opens the app
 //     startNative     hide the splash screen, match the status bar to light/dark mode
 //     tap             a real haptic tap (iPhones ignore the browser's vibrate)
+//     openInSafari    sign-in pages (Apple, Google, Facebook) over the app; closeSafari when done
 // In a browser every function here does nothing.
 // Invite links are website links (https://…?join=…): any phone can open them. On an iPhone
 // the page offers "Open in the Agave app", an agave://join link.
@@ -16,6 +17,7 @@ import { App } from "@capacitor/app";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SplashScreen } from "@capacitor/splash-screen";
+import { Browser } from "@capacitor/browser";
 
 export const isNative = Capacitor.isNativePlatform();
 
@@ -33,6 +35,15 @@ export function onAppLink(handle: (url: URL) => void) {
             if (link.protocol === "agave:") handle(link);
         } catch { /* not a link we understand */ }
     });
+}
+
+// Apple, Google and Facebook sign-in pages open in Safari, over the app, and close when they send us back
+export async function openInSafari(url: string) {
+    await Browser.open({ url, presentationStyle: "popover" });
+}
+
+export function closeSafari() {
+    if (isNative) void Browser.close().catch(() => {});
 }
 
 // The privacy policy (public/privacy.html). In the app it opens in Safari.

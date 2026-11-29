@@ -18,7 +18,7 @@ export function createMenu(name: string): string {
     return id;
 }
 
-export function updateMenu(menuId: string, changes: { name?: string; description?: string }) {
+export function updateMenu(menuId: string, changes: { name?: string; description?: string; archived?: boolean }) {
     const menu = findById(db.menus, menuId);
     if (menu === null) return;
     Object.assign(menu, changes);

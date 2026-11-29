@@ -7,6 +7,8 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { cloudEnabled } from "../cloud/client";
 import { useDb } from "../data/storage";
+import { visibleRecipes } from "../data/visibility";
+import { useSession } from "../cloud/session";
 import { addWaste, deleteWaste, wasteValue } from "../data/variance";
 import { formatLabel } from "../data/inventory";
 import { findById, formatAmount, formatDate, formatMoney, parseAmount, today } from "../data/utils";
@@ -27,7 +29,8 @@ export default function WasteLog() {
     const [form, setForm] = useState({ date: today(), itemId: "", quantity: "1", reason: "comp" as WasteReason, note: "" });
     const [error, setError] = useState("");
 
-    const recipes = db.recipes.filter((r) => r.type !== "Prep").sort((a, b) => a.name.localeCompare(b.name));
+    const staff = useSession().bar?.role === "staff";
+    const recipes = visibleRecipes(db, staff).filter((r) => r.type !== "Prep").sort((a, b) => a.name.localeCompare(b.name));
     const formats = db.formats
         .map((f) => ({ f, label: formatLabel(f) }))
         .sort((a, b) => a.label.localeCompare(b.label));

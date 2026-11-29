@@ -58,6 +58,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./recipes-only.sql", import.meta.url), "utf8"));   // safe to run twice
     await db.exec(readFileSync(new URL("./owner-handoff.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./owner-handoff.sql", import.meta.url), "utf8"));  // safe to run twice
+    await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));   // safe to run twice
+    await db.exec(readFileSync(new URL("./social-login.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./social-login.sql", import.meta.url), "utf8"));       // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -398,6 +402,14 @@ describe("Just recipes places have no staff", () => {
         expect(me.rows).toEqual([{ display_name: "Grandpa" }]);
     });
 
+    test("a name from Google or Apple (full_name) is used when joining", async () => {
+        const GOOGLER = "00000000-0000-0000-0000-0000000000f5";
+        await db.exec(`insert into auth.users values ('${GOOGLER}', 'sam@gmail.com', now(), '{"full_name":"Sam Rivera"}')`);
+        const place = (await as(GOOGLER, "select public.create_bar('Sam''s') as id")).rows[0].id as string;
+        const me = await as(GOOGLER, "select display_name from public.members where bar_id = $1", [place]);
+        expect(me.rows).toEqual([{ display_name: "Sam Rivera" }]);
+    });
+
     test("names carry across places", async () => {
         await as(AUNT, "select public.set_my_name('Aunt Jo')");
         const names = await as(COOK, "select display_name from public.members where bar_id = $1 and user_id = $2", [fam, AUNT]);
@@ -452,6 +464,51 @@ describe("handing a place to its real owner", () => {
         await as(OTHER, "select public.join_with_link($1)", [code]);
         const other = await as(SHIFT, "select role from public.members where bar_id = $1 and user_id = $2", [place, OTHER]);
         expect(other.rows).toEqual([{ role: "staff" }]);
+    });
+});
+
+describe("what staff can see", () => {
+    const put = (kind: string, id: string, data: object | null) => as(OWNER,
+        "insert into public.records (bar_id, kind, id, data, deleted) values ($1, $2, $3, $4, $5) on conflict (bar_id, kind, id) do update set data = excluded.data, deleted = excluded.deleted",
+        [barId, kind, id, data === null ? null : JSON.stringify(data), data === null]);
+    const seen = async (who: string, kind: string) =>
+        (await as(who, "select id from public.records where bar_id = $1 and kind = $2 and id like 'v-%' order by id", [barId, kind])).rows.map((r) => r.id);
+
+    test("archived and managers-only recipes, their lines and menu spots are hidden from staff", async () => {
+        await put("recipes", "v-open", { id: "v-open", name: "Daiquiri" });
+        await put("recipes", "v-secret", { id: "v-secret", name: "Owner's Old Fashioned", staffCanSee: false });
+        await put("recipes", "v-old", { id: "v-old", name: "Summer Spritz", archived: true });
+        await put("recipeLines", "v-l1", { id: "v-l1", recipeId: "v-open" });
+        await put("recipeLines", "v-l2", { id: "v-l2", recipeId: "v-secret" });
+        await put("recipeLines", "v-l3", { id: "v-l3", recipeId: "v-old" });
+        await put("menus", "v-fall", { id: "v-fall", name: "Fall" });
+        await put("menus", "v-summer", { id: "v-summer", name: "Summer", archived: true });
+        await put("menuItems", "v-i1", { id: "v-i1", menuId: "v-fall", recipeId: "v-open" });
+        await put("menuItems", "v-i2", { id: "v-i2", menuId: "v-fall", recipeId: "v-secret" });
+        await put("menuItems", "v-i3", { id: "v-i3", menuId: "v-summer", recipeId: "v-open" });
+
+        expect(await seen(STAFF, "recipes")).toEqual(["v-open"]);
+        expect(await seen(STAFF, "recipeLines")).toEqual(["v-l1"]);
+        expect(await seen(STAFF, "menus")).toEqual(["v-fall"]);
+        expect(await seen(STAFF, "menuItems")).toEqual(["v-i1"]);
+        // the owner still sees all of it
+        expect(await seen(OWNER, "recipes")).toEqual(["v-old", "v-open", "v-secret"]);
+        expect(await seen(OWNER, "menuItems")).toEqual(["v-i1", "v-i2", "v-i3"]);
+    });
+
+    test("switching staff back on, or un-archiving, shows it again; deletes always reach staff", async () => {
+        await put("recipes", "v-secret", { id: "v-secret", name: "Owner's Old Fashioned", staffCanSee: true });
+        await put("menus", "v-summer", { id: "v-summer", name: "Summer" });
+        expect(await seen(STAFF, "recipes")).toEqual(["v-open", "v-secret"]);
+        expect(await seen(STAFF, "menuItems")).toEqual(["v-i1", "v-i2", "v-i3"]);
+        await put("recipes", "v-old", null);
+        expect(await seen(STAFF, "recipes")).toEqual(["v-old", "v-open", "v-secret"]);
+    });
+
+    test("staff still can't change a recipe to show it to themselves", async () => {
+        await put("recipes", "v-secret", { id: "v-secret", name: "Owner's Old Fashioned", staffCanSee: false });
+        const changed = await as(STAFF, "update public.records set data = '{\"staffCanSee\":true}' where bar_id = $1 and id = 'v-secret' returning id", [barId]);
+        expect(changed.rows).toEqual([]);
     });
 });
 

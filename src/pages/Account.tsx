@@ -12,7 +12,10 @@ import { switchBar, useSession } from "../cloud/session";
 import { PRIVACY_URL } from "../native";
 import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/account";
 import { makeHandoffLink, setMyName } from "../cloud/team";
-import { useRecipesOnly } from "../data/place";
+import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
+import { findOnMap, mapsEnabled, suggestAddresses, type Suggestion } from "../cloud/maps";
+import { useDb } from "../data/storage";
+import Sheet from "../components/Sheet";
 import { setShowEverything, useSetupPrefs } from "../data/setup";
 import { currentTheme, toggleTheme } from "../theme";
 import { reloadNames } from "../cloud/names";
@@ -61,6 +64,7 @@ export default function Account() {
             </div>
 
             <YourPlaces />
+            {session.mode !== "ready" || session.bar ? <PlaceDetailsCard /> : null}
             <HandOver />
             <YourName />
             <AppSettings />
@@ -137,7 +141,7 @@ function YourPlaces() {
     }
     return (
         <section className="card">
-            <h2>Your bars &amp; recipe books</h2>
+            <h2>Your establishments</h2>
             <ul className="place-list">
                 {session.bars.map((b) => (
                     <li key={b.id}>
@@ -150,7 +154,99 @@ function YourPlaces() {
                     </li>
                 ))}
             </ul>
-            <Link to="/places/new" className="place-new">+ New bar or recipe book</Link>
+            <Link to="/places/new" className="place-new">+ New establishment</Link>
+        </section>
+    );
+}
+
+// The business: owner's name and email, and the address (Google suggests as you type).
+//     Owners edit it; everyone else reads it. Blank owner fields start as the signed-in owner's.
+//     The address shows on Home, with a little map once it's found.
+function PlaceDetailsCard() {
+    const session = useSession();
+    const db = useDb();
+    const saved = placeDetails(db);
+    const owner = session.mode !== "ready" || session.bar?.role === "owner";
+    const [form, setForm] = useState<PlaceDetails | null>(null);       // null = not edited yet
+    const shown: PlaceDetails = form ?? {
+        ...saved,
+        ownerName: saved.ownerName || (owner ? session.name : ""),
+        ownerEmail: saved.ownerEmail || (owner ? session.email : "")
+    };
+    const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    const change = (part: Partial<PlaceDetails>) => { setForm({ ...shown, ...part }); setNote(""); };
+
+    // WHILE typing the address: ask Google, a moment after the last key
+    useEffect(() => {
+        if (form === null || form.lat !== null) return;
+        const typed = form.address;
+        const timer = setTimeout(() => void suggestAddresses(typed).then(setSuggestions), 250);
+        return () => clearTimeout(timer);
+    }, [form?.address, form?.lat]);     // eslint-disable-line react-hooks/exhaustive-deps
+
+    async function pick(s: Suggestion) {
+        setSuggestions([]);
+        const found = await s.pick();
+        if (found) change({ address: found.address, lat: found.spot.lat, lng: found.spot.lng });
+        else change({ address: s.text });
+    }
+
+    async function save(event: React.FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        setSuggestions([]);
+        // Typed without picking a suggestion: find it now (it saves either way)
+        let details = shown;
+        if (details.address.trim() !== "" && details.lat === null) {
+            const spot = await findOnMap(details.address);
+            details = { ...details, lat: spot?.lat ?? null, lng: spot?.lng ?? null };
+        }
+        if (details.address.trim() === "") details = { ...details, lat: null, lng: null };
+        setPlaceDetails(details);
+        setForm(null);
+        setBusy(false);
+        setNote(details.address && details.lat === null && mapsEnabled ? "Saved, but Google couldn't find that address. Pick one of its suggestions." : "Saved.");
+    }
+
+    if (!owner) {
+        if (!saved.address && !saved.ownerName) return null;
+        return (
+            <section className="card">
+                <h2>{session.bar?.name}</h2>
+                {saved.ownerName && <p>Owner: {saved.ownerName}{saved.ownerEmail ? " · " + saved.ownerEmail : ""}</p>}
+                {saved.address && <p>{saved.address}</p>}
+            </section>
+        );
+    }
+    return (
+        <section className="card">
+            <h2>{session.bar?.name ?? "Your place"}</h2>
+            <form className="details-form" onSubmit={(e) => void save(e)}>
+                <label className="form-field"><span>Owner's name</span>
+                    <input value={shown.ownerName} maxLength={80} autoComplete="name" onChange={(e) => change({ ownerName: e.target.value })} /></label>
+                <label className="form-field"><span>Owner's email</span>
+                    <input type="email" value={shown.ownerEmail} maxLength={120} autoComplete="email" onChange={(e) => change({ ownerEmail: e.target.value })} /></label>
+                <label className="form-field address-field"><span>Address</span>
+                    <input value={shown.address} maxLength={200} autoComplete="off" placeholder={mapsEnabled ? "Start typing, then pick it" : "123 Main St, Chattanooga, TN 37402"}
+                        onChange={(e) => change({ address: e.target.value, lat: null, lng: null })} />
+                    {suggestions.length > 0 && (
+                        <ul className="address-suggestions" role="listbox">
+                            {suggestions.map((s) => (
+                                <li key={s.text}><button type="button" role="option" aria-selected={false} onClick={() => void pick(s)}>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4" /></svg>
+                                    <span>{s.text}</span>
+                                </button></li>
+                            ))}
+                            <li className="powered muted small">Suggestions from Google</li>
+                        </ul>
+                    )}
+                    {shown.lat !== null && shown.address && <span className="muted small found-note">✓ On the map</span>}
+                </label>
+                <button type="submit" disabled={busy || form === null}>{busy ? "Saving…" : "Save"}</button>
+            </form>
+            {note && <p className="muted small" role="status">{note}</p>}
         </section>
     );
 }
@@ -164,6 +260,7 @@ function HandOver() {
     const [link, setLink] = useState<string | null>(null);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
+    const [open, setOpen] = useState(false);
     if (session.mode !== "ready" || session.bar?.role !== "owner") return null;
     const name = session.bar.name;
     const what = recipesOnly ? "recipe book" : "place";
@@ -186,27 +283,37 @@ function HandOver() {
         }
     }
 
+    // On the page: one short row. Tap it for the explanation and the link.
     return (
-        <section className="card">
-            <h2>Hand {name} over</h2>
-            <p className="muted small">
-                Set this {what} up for someone else, like the owner of the bar? Send them a hand-over link. When they open it
-                and sign up, they become the owner of {name}, and you stay on as a manager. Invoice copies go to them from then on.
-            </p>
-            {link ? (
-                <>
-                    <p className="handover-link small">{link}</p>
-                    <div className="button-row">
-                        <button onClick={() => void send()}>Text or email it</button>
-                        <button className="link-button" onClick={() => void make()} disabled={busy}>New link</button>
-                    </div>
-                    <p className="muted small">Works once, for 7 days. A new link turns this one off.</p>
-                </>
-            ) : (
-                <button className="secondary" onClick={() => void make()} disabled={busy}>{busy ? "Making a link…" : "Make a hand-over link"}</button>
+        <>
+            <section className="card handover-row-card">
+                <button className="handover-row" onClick={() => setOpen(true)}>
+                    <strong>Hand over {name}</strong>
+                    <span className="chevron" aria-hidden="true">›</span>
+                </button>
+            </section>
+            {open && (
+                <Sheet title={"Hand over " + name} onClose={() => setOpen(false)}>
+                    <p className="muted small">
+                        Set this {what} up for someone else, like the owner of the bar? Send them a hand-over link. When they open it
+                        and sign up, they become the owner of {name}, and you stay on as a manager. Invoice copies go to them from then on.
+                    </p>
+                    {link ? (
+                        <>
+                            <p className="handover-link small">{link}</p>
+                            <div className="button-row">
+                                <button onClick={() => void send()}>Text or email it</button>
+                                <button className="link-button" onClick={() => void make()} disabled={busy}>New link</button>
+                            </div>
+                            <p className="muted small">Works once, for 7 days. A new link turns this one off.</p>
+                        </>
+                    ) : (
+                        <button onClick={() => void make()} disabled={busy}>{busy ? "Making a link…" : "Make a hand-over link"}</button>
+                    )}
+                    {error && <p className="muted small" role="status">{error}</p>}
+                </Sheet>
             )}
-            {error && <p className="muted small" role="status">{error}</p>}
-        </section>
+        </>
     );
 }
 

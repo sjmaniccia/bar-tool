@@ -86,7 +86,7 @@ export async function renameBar(barId: string, name: string): Promise<string | n
 export const ROLE_NOTES: Record<Role, string> = {
     owner: "Everything, including who's on the team",
     manager: "Everything except changing owners and managers",
-    staff: "Counts, waste log, training and spec sheets"
+    staff: "Shared recipes and menus, training, counts and the waste log"
 };
 
 

@@ -11,14 +11,14 @@
 //     #/data             Backup, exports, products import
 //     #/training         Flashcards and quizzes from your recipes
 //     #/classics         Classic cocktail library
-//     #/specs            Spec sheets for every menu
+//     #/recipes/print    Picked recipes as spec cards, to print
 //     #/team             Team members, roles and invites (signed in)
 // The # keeps everything on one real page, which GitHub Pages needs.
 
 import { isNative, startNative } from "./native";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createHashRouter } from "react-router";
+import { createHashRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import Gate from "./components/Gate";
 import Dashboard from "./pages/Dashboard";
@@ -49,7 +49,7 @@ import WasteLog from "./pages/WasteLog";
 import DataPage from "./pages/DataPage";
 import Training from "./pages/Training";
 import Classics from "./pages/Classics";
-import SpecBooks from "./pages/SpecBooks";
+import PrintRecipes from "./pages/PrintRecipes";
 import Team from "./pages/Team";
 import Account from "./pages/Account";
 import Feedback from "./pages/Feedback";
@@ -91,6 +91,7 @@ const router = createHashRouter([
             { path: "dashboard", element: <Dashboard /> },
             { path: "recipes", element: <RecipesList /> },
             { path: "recipes/scan", element: <ScanRecipes /> },
+            { path: "recipes/print", element: <PrintRecipes /> },
             { path: "recipes/:recipeId", element: <RecipeDetail /> },   // :recipeId is filled from the address
             { path: "products", element: <ProductsList /> },
             { path: "products/:productId", element: <ProductDetail /> },
@@ -116,7 +117,7 @@ const router = createHashRouter([
             { path: "data", element: <DataPage /> },
             { path: "training", element: <Training /> },
             { path: "classics", element: <Classics /> },
-            { path: "specs", element: <SpecBooks /> },
+            { path: "specs", element: <Navigate to="/menus" replace /> },     // old address: spec sheets are now on each menu and recipe
             { path: "team", element: <Team /> },
             { path: "account", element: <Account /> },
             { path: "feedback", element: <Feedback /> },

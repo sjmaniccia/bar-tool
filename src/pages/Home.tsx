@@ -21,7 +21,7 @@ import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { cloudEnabled } from "../cloud/client";
-import { listMembers, setMyName } from "../cloud/team";
+import { listMembers, nameOf, setMyName } from "../cloud/team";
 import { createRecipe } from "../data/actions";
 import { summarize } from "../data/costing";
 import { recipesOverTarget } from "../data/alerts";
@@ -34,7 +34,8 @@ import {
 import { celebrate, toast } from "../feedback";
 import InviteCard from "../components/InviteCard";
 import type { Database, Recipe } from "../data/types";
-import { useRecipesOnly } from "../data/place";
+import { placeAddress, useRecipesOnly } from "../data/place";
+import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
 
 const STEP_NAMES: Record<StepId, string> = {
@@ -76,8 +77,15 @@ function FamilyHome() {
     return (
         <div className="page home">
             {session.mode === "ready" && session.name === "" && <AskMyName />}
-            {/* The recipe book's name, then its recipes; adding more is the + button */}
-            <h1>{session.bar?.name ?? "Your recipes"}</h1>
+            {/* Hello, a tip, the recipe book, then its recipes; adding more is the + button */}
+            <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
+            <TipCard placeId={session.bar?.id ?? "local"} tips={FAMILY_TIPS} />
+            <PlaceCard name={session.bar?.name ?? "Your recipes"} role={session.bar?.role ?? "owner"} kind="Recipe book" />
+            <div className="count-tiles">
+                <CountTile label="Recipes" n={db.recipes.length} to="/recipes" />
+                <CountTile label="Menus" n={db.menus.length} to="/menus" />
+                <CountTile label="Grocery lists" n={db.groceryLists.length} to="/groceries" />
+            </div>
             <RecipeStrip db={db} noCosts all />
         </div>
     );
@@ -162,16 +170,20 @@ function BusinessHome() {
         );
     }
 
-    const title = step ? "Home" : todayTitle(db);
     return (
         <div className="page home">
-            <div className="home-head">
-                <div>
-                    <div className="muted small">
-                        {session.bar?.name ?? "Your place"}{step ? " · step " + (doneCount + 1) + " of " + steps.length : " · " + todayDate()}
-                    </div>
-                    <h1>{title}</h1>
-                </div>
+            {/* The dashboard: hello, a tip, the place, and how much is in it */}
+            <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
+            <TipCard placeId={placeId} tips={BAR_TIPS} />
+            <PlaceCard name={session.bar?.name ?? "Your place"} role={session.bar?.role ?? "owner"} kind="Bar"
+                note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />
+            <div className="count-tiles">
+                <CountTile label="Team" n={teamSize ?? 1} to="/team" />
+                <CountTile label="Recipes" n={db.recipes.filter((r) => !r.archived).length} to="/recipes" />
+                <CountTile label="Menus" n={db.menus.filter((m) => !m.archived).length} to="/menus" />
+                <CountTile label="Products" n={db.products.length} to="/products" />
+                <CountTile label="Vendors" n={db.vendors.length} to="/vendors" />
+                <CountTile label="Orders" n={db.orders.length} to="/orders" />
             </div>
 
             {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} /></StepCard>}
@@ -202,6 +214,7 @@ function BusinessHome() {
                 </StepCard>
             )}
 
+            {!step && <h2 className="section-label home-today-label">{todayTitle(db)}</h2>}
             {!step && <Today db={db} />}
 
             <RecipeStrip db={db} />
@@ -406,7 +419,7 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
     const shown = useMemo(() => {
         const menuIds = new Set(db.menuItems.map((m) => m.recipeId));
         // Menu recipes first, then the rest; preps last
-        const sorted = [...db.recipes]
+        const sorted = db.recipes.filter((r) => !r.archived)
             .sort((a, b) => all ? a.name.localeCompare(b.name) : Number(b.type !== "Prep") - Number(a.type !== "Prep") || Number(menuIds.has(b.id)) - Number(menuIds.has(a.id)) || a.name.localeCompare(b.name));
         return all ? sorted : sorted.slice(0, 6);
     }, [db.recipes, db.menuItems, all]);
@@ -452,5 +465,100 @@ function Ic({ d }: { d: string }) {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {d.split(" M").map((part, i) => <path key={i} d={(i === 0 ? "" : "M") + part} />)}
         </svg>
+    );
+}
+
+
+// ===== Dashboard pieces =====
+
+// "Spencer" from "Spencer Maniccia", or from the email if there's no name yet
+function firstName(name: string, email: string): string {
+    const full = name.trim() || nameOf({ name: "", email });
+    return full.split(/\s+/)[0] || "there";
+}
+
+interface Tip { id: string; title: string; body: string; to: string; action: string }
+
+const BAR_TIPS: Tip[] = [
+    { id: "scan-recipes", title: "Did you know Agave can read your spec sheets?", body: "Take a photo of a spec sheet or a recipe binder page, and it types every recipe in for you.", to: "/recipes/scan", action: "Scan recipes" },
+    { id: "scan-invoice", title: "Snap your invoices", body: "Photograph each delivery's invoice. Agave reads it, adds the products, and keeps your costs current.", to: "/invoices/scan", action: "Scan an invoice" },
+    { id: "count-any-day", title: "Count any day", body: "A count works any day, before you open or after you close. Two counts show what went missing.", to: "/counts", action: "Start a count" },
+    { id: "scan-waste", title: "Paper waste log?", body: "Keep using it. Take a photo at the end of the night and Agave logs every line.", to: "/waste/scan", action: "Scan the waste log" }
+];
+
+const FAMILY_TIPS: Tip[] = [
+    { id: "scan-cookbook", title: "Did you know Agave can read your recipe cards?", body: "Take a photo of a recipe card or a cookbook page, and it types the recipe in for you.", to: "/recipes/scan", action: "Scan recipes" },
+    { id: "groceries", title: "Planning a big meal?", body: "Pick the recipes you're making and Agave adds up one grocery list for all of them.", to: "/recipes", action: "Pick recipes" }
+];
+
+// One tip at a time; × hides it for good on this device and the next one shows
+function TipCard({ placeId, tips }: { placeId: string; tips: Tip[] }) {
+    const key = "agave.tipsSeen." + placeId;
+    const [seen, setSeen] = useState<string[]>(() => {
+        try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; }
+    });
+    const tip = tips.find((t) => !seen.includes(t.id));
+    if (!tip) return null;
+    function dismiss() {
+        const next = [...seen, tip!.id];
+        setSeen(next);
+        try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+    }
+    return (
+        <section className="tip-card">
+            <button className="tip-close" aria-label="Hide this tip" onClick={dismiss}>×</button>
+            <Ic d="M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+            <h2>{tip.title}</h2>
+            <p>{tip.body}</p>
+            <Link to={tip.to} className="tip-action">{tip.action} →</Link>
+        </section>
+    );
+}
+
+const ROLE_NAMES: Record<string, string> = { owner: "Owner", manager: "Manager", staff: "Staff" };
+
+// The place itself: its name, your role, what kind of place, where it is; tap to manage it
+//     With an address found on the map: a faint, cream-colored map of the streets around it
+//     fades in behind the card, with a small dot where the place is.
+function PlaceCard({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
+    const where = placeAddress(useDb());
+    const [mapLoaded, setMapLoaded] = useState(false);
+    const hasMap = mapsEnabled && where.lat !== null && where.lng !== null;
+    // Two lines: as typed, or split after the street ("123 Main St, Chattanooga, TN" -> street / the rest)
+    const address = where.address.replace(/,\s*(USA|United States)$/i, "");      // the country goes without saying
+    const typed = address.split("\n").map((l) => l.trim()).filter(Boolean);
+    const lines = typed.length > 1 ? typed : address.includes(",")
+        ? [address.slice(0, address.indexOf(",")).trim(), address.slice(address.indexOf(",") + 1).trim()]
+        : typed;
+    return (
+        <Link to="/account" className={"card place-card" + (hasMap ? " with-map" : "")}>
+            {hasMap && (
+                <>
+                    <span className={"place-map" + (mapLoaded ? " loaded" : "")} aria-hidden="true">
+                        <img src={mapPicture(where.lat!, where.lng!, 640, 260)} alt="" loading="lazy" onLoad={() => setMapLoaded(true)} />
+                    </span>
+                    {mapLoaded && <span className="place-map-dot" aria-hidden="true" />}
+                </>
+            )}
+            <span className="place-card-name">{name}</span>
+            <span className="muted">{ROLE_NAMES[role] ?? role} · {kind}</span>
+            {where.address ? (
+                <span className="place-card-address">
+                    <Ic d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4" />
+                    <span>{lines.map((l, i) => <span key={i}>{l}</span>)}</span>
+                </span>
+            ) : role === "owner" ? <span className="muted small place-card-note">+ Add your address</span> : null}
+            {note && <span className="muted small place-card-note">{note}</span>}
+        </Link>
+    );
+}
+
+// A big number with what it counts; tap to go there
+function CountTile({ label, n, to }: { label: string; n: number; to: string }) {
+    return (
+        <Link to={to} className="count-tile">
+            <span>{label}</span>
+            <strong>{n}</strong>
+        </Link>
     );
 }

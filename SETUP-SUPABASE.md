@@ -130,3 +130,73 @@ domain you own, verified in Resend:
 3. Deploy: `npx supabase functions deploy invoice-copy --remote=<project ref> --use-api`
 
 Until `INVOICE_FROM` is set, the function sends nothing and scanning works as usual.
+
+
+## Addresses and the map on Home (optional)
+
+Owners fill in the place's details on Account: the owner's name and email, and the
+address. With a Google Maps key, Google suggests addresses as you type, and Home
+shows a faint, cream-colored map of the streets around the place.
+
+1. Go to console.cloud.google.com → make a project (e.g. "Agave"). Google asks for a
+   billing account; small apps stay inside the free monthly allowance, but set a
+   **budget alert** (Billing → Budgets) at a few dollars so nothing surprises you.
+2. **APIs & Services → Library**: enable **Maps JavaScript API**, **Places API (New)**,
+   **Geocoding API** and **Maps Static API**.
+3. **APIs & Services → Credentials → Create credentials → API key**. Edit it:
+   - **API restrictions** → Restrict key → tick just those four APIs.
+   - **Application restrictions** → Websites → add `https://sjmaniccia.github.io/*`.
+     The iPhone app doesn't send a web address; if the map or suggestions don't show
+     in the app, set this to **None** (the API restrictions above still apply).
+4. GitHub → repo **Settings** → **Secrets and variables** → **Actions** → **Variables** →
+   **New repository variable**: `VITE_GOOGLE_MAPS_KEY` = the key (starts with `AIza`).
+   It's a browser key, meant to be in web pages like the Supabase publishable key.
+5. Rerun the Deploy and iOS workflows, then save the address again and pick Google's suggestion.
+
+Without the key, everything works: the address is a plain text box and shows without a map.
+
+## Sign in with Apple, Google or Facebook (optional)
+
+The sign-in screen shows a button for each one switched on in Supabase, and hides the
+rest. One tap makes the account (first time) or signs in, and brings the person's name
+and email along. Every one of them sends people back to the same Supabase address:
+
+    https://vqzfshvnawcmifkzbrey.supabase.co/auth/v1/callback
+
+First, in Supabase → **Authentication → URL Configuration → Redirect URLs**, make sure
+both of these are listed: `https://sjmaniccia.github.io/bar-tool/**` and `agave://auth**`.
+Then run `supabase/social-login.sql` in the SQL Editor (it picks up names Google and
+Apple send as "full_name").
+
+Each provider's secret goes only into the Supabase dashboard, never into the app,
+GitHub, or chat.
+
+**Google**
+1. console.cloud.google.com (same project as the map is fine) → **APIs & Services →
+   OAuth consent screen**: app name Agave, your email, then **Publish app**.
+2. **Credentials → Create credentials → OAuth client ID** → Web application.
+   Authorized redirect URI: the Supabase callback address above.
+3. Supabase → **Authentication → Sign In / Providers → Google**: switch on, paste the
+   Client ID and Client Secret, Save.
+
+**Apple** (needed in the App Store app if Google or Facebook is offered)
+1. developer.apple.com → **Identifiers**: open the app's App ID, tick **Sign in with Apple**, Save.
+2. **Identifiers → +** → **Services IDs** → e.g. `com.yourname.agave.signin`. Edit it, tick
+   Sign in with Apple → Configure: domain `vqzfshvnawcmifkzbrey.supabase.co`, return URL
+   the callback address above.
+3. **Keys → +** → tick Sign in with Apple → download the `.p8` file (once only). Keep it
+   off chat and GitHub.
+4. Supabase → **Providers → Apple**: switch on, enter the Services ID, Team ID, Key ID,
+   and use Supabase's tool there to turn the `.p8` into the secret. Apple's secret expires
+   every 6 months: put a reminder on your calendar to make a new one.
+
+**Facebook**
+1. developers.facebook.com → **Create app** → "Authenticate and request data from users
+   with Facebook Login". Add the **email** permission.
+2. **Facebook Login → Settings** → Valid OAuth Redirect URIs: the callback address above.
+3. **App settings → Basic**: copy the App ID and App Secret into Supabase →
+   **Providers → Facebook**, switch on, Save. Then switch the Facebook app to **Live**.
+
+Apple and Google ask for their own logo on these buttons. They're text-only for now
+(see the FIXME in `src/pages/AuthScreens.tsx`): download the official button art from
+their brand pages when you want it.

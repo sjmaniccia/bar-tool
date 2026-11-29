@@ -7,6 +7,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
+import { useSession } from "../cloud/session";
+import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question } from "../data/training";
 
 type Mode = "cards" | "quiz";
@@ -18,7 +20,9 @@ export default function Training() {
     // A new key restarts the deck or quiz (React redraws it from scratch)
     const [round, setRound] = useState(0);
 
-    const cards = cardsFor(menuId === "all" ? null : menuId).filter((c) => c.lines.length > 0);
+    const staff = useSession().bar?.role === "staff";
+    // Staff study only what's shared with them
+    const cards = cardsFor(menuId === "all" ? null : menuId).filter((c) => c.lines.length > 0 && (!staff || staffCanSeeId(db, c.id)));
 
     return (
         <div className="page">
@@ -35,7 +39,7 @@ export default function Training() {
                     <span>Study</span>
                     <select value={menuId} onChange={(e) => { setMenuId(e.target.value); setRound(round + 1); }}>
                         <option value="all">Every cocktail</option>
-                        {db.menus.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        {visibleMenus(db).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                 </label>
                 <div className="tab-row" role="tablist">

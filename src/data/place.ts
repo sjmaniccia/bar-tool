@@ -20,6 +20,34 @@ export function setRecipesOnly(on: boolean) {
     commit();
 }
 
+// The business: who owns it and where it is (the owner sets these on the account page)
+export interface PlaceDetails { ownerName: string; ownerEmail: string; address: string; lat: number | null; lng: number | null }
+
+export function placeDetails(data: Database = db): PlaceDetails {
+    const row = data.placeSettings.find((s) => s.id === ROW_ID);
+    return {
+        ownerName: row?.ownerName ?? "", ownerEmail: row?.ownerEmail ?? "",
+        address: row?.address ?? "", lat: row?.lat ?? null, lng: row?.lng ?? null
+    };
+}
+
+// Older name, used by Home
+export const placeAddress = placeDetails;
+
+export function setPlaceDetails(details: PlaceDetails) {
+    let row = db.placeSettings.find((s) => s.id === ROW_ID);
+    if (!row) {
+        row = { id: ROW_ID, recipesOnly: false };
+        db.placeSettings.push(row);
+    }
+    row.ownerName = details.ownerName.trim();
+    row.ownerEmail = details.ownerEmail.trim();
+    row.address = details.address.trim();
+    row.lat = details.lat;
+    row.lng = details.lng;
+    commit();
+}
+
 // For screens: re-renders when the setting changes
 export function useRecipesOnly(): boolean {
     return isRecipesOnly(useDb());

@@ -1,9 +1,11 @@
 // ===== MenuDetail.tsx =====
 // One menu: its recipes in order, one line each (price · cost %), with the averages on top.
 // The name and note are edited where they sit; a line's pencil moves it or takes it off.
-// Red cost % = over that recipe type's target. The page icon (top right) is the spec sheet.
+// Red cost % = over that recipe type's target. The printer icon (top right) prints the specs.
 
+import { PRINT_ICON } from "../components/SpecCard";
 import { useState } from "react";
+import { toast } from "../feedback";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { addToMenu, deleteMenu, menuRows, menuStats, moveItem, removeFromMenu, updateMenu } from "../data/menus";
@@ -49,11 +51,12 @@ export default function MenuDetail() {
         <div className="page menu-page">
             <div className="family-top">
                 <Link to="/menus" className="back">← Menus</Link>
-                <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label="Spec sheet" title="Spec sheet">
-                    <Icon d="M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7" />
+                <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label="Print the specs" title="Print the specs">
+                    <Icon d={PRINT_ICON} />
                 </Link>
             </div>
             <div>
+                {menu.archived && <p className="tag archived-tag">Archived · staff can't see it</p>}
                 <EditableTitle value={menu.name} label="Menu name" onSave={(name) => updateMenu(menu.id, { name })} />
                 <TextInput className="menu-note-input" value={menu.description} placeholder="+ Add a note: where or when it's served"
                     ariaLabel="Menu note" onSave={(description) => updateMenu(menu.id, { description })} />
@@ -117,7 +120,13 @@ export default function MenuDetail() {
                 </li>
             </ul>
 
-            <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> Delete menu</button>
+            <div className="menu-bottom-actions">
+                {/* Archive: off the menus list, and staff can't see it (its recipes stay) */}
+                <button className="link-button family-delete" onClick={() => { updateMenu(menu.id, { archived: !menu.archived }); toast(menu.archived ? "Back on the list" : "Archived " + menu.name, { sub: menu.archived ? undefined : "Staff can't see it. Its recipes stay as they are." }); }}>
+                    <Icon d="M3 4h18v4H3z M5 8v12h14V8 M10 12h4" size={16} /> {menu.archived ? "Bring it back" : "Archive menu"}
+                </button>
+                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> Delete menu</button>
+            </div>
         </div>
     );
 }

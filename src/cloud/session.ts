@@ -11,7 +11,7 @@
 //     ready          signed in with a bar open and syncing
 
 import { setMe } from "../data/me";
-import { APP_LINK, isNative, onAppLink } from "../native";
+import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
 import { useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase, supabaseTransport } from "./client";
@@ -130,7 +130,7 @@ let recovering = false;
 //     IF a reset link arrives meanwhile -> stop (checked after each wait)
 async function signedIn(user: User) {
     if (recovering) return;
-    set({ mode: "loading", email: user.email ?? "", userId: user.id, name: String(user.user_metadata?.name ?? "").trim() });
+    set({ mode: "loading", email: user.email ?? "", userId: user.id, name: nameFrom(user) });
     setMe(user.id);
     await supabase!.rpc("accept_invites");
     if (recovering) return;
@@ -297,8 +297,48 @@ async function openedFromAppLink(link: URL) {
     }
     const code = link.searchParams.get("code");
     if (!code) return;
+    closeSafari();     // coming back from Apple, Google or Facebook
     const { error } = await supabase!.auth.exchangeCodeForSession(code);
     if (error) set({ notice: "That link didn't work. It may have been used already, or it's over an hour old. Ask for a new one." });
+}
+
+// The name on an account: what they typed at sign-up, or what Apple, Google or Facebook gave us
+export function nameFrom(user: User): string {
+    const meta = user.user_metadata ?? {};
+    return String(meta.name ?? meta.full_name ?? "").trim().slice(0, 60);
+}
+
+// ===== Apple, Google, Facebook =====
+// One tap makes the account (first time) or signs in (after): the name and email come with it.
+//     WEBSITE    go to the provider's page, come back here with ?code=..., signed in
+//     IPHONE     open the provider's page in Safari (Google refuses to sign in inside apps),
+//                it comes back as agave://auth?code=..., openedFromAppLink trades the code
+// Each provider is switched on in Supabase (SETUP-SUPABASE.md). Which ones are on,
+// Supabase tells anyone who asks, so the buttons only show for those.
+
+export type Provider = "apple" | "google" | "facebook";
+
+export async function enabledProviders(): Promise<Provider[]> {
+    if (!supabase) return [];
+    try {
+        const url = import.meta.env.VITE_SUPABASE_URL as string;
+        const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+        const reply = await fetch(url + "/auth/v1/settings", { headers: { apikey: key } });
+        const settings = await reply.json() as { external?: Record<string, boolean> };
+        return (["apple", "google", "facebook"] as Provider[]).filter((p) => settings.external?.[p] === true);
+    } catch {
+        return [];
+    }
+}
+
+export async function signInWith(provider: Provider): Promise<string | null> {
+    const { data, error } = await supabase!.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: returnAddress(), skipBrowserRedirect: isNative, scopes: provider === "facebook" ? "email" : undefined }
+    });
+    if (error) return friendly(error.message);
+    if (isNative && data.url) await openInSafari(data.url);
+    return null;
 }
 
 export async function signIn(email: string, password: string): Promise<string | null> {
@@ -376,6 +416,7 @@ function friendly(message: string): string {
     if (/email not confirmed/i.test(message)) return "Confirm your email first: click the link we sent you.";
     if (/rate limit/i.test(message)) return "Too many emails sent for now. Try again in an hour.";
     if (/password should be/i.test(message)) return "Use a password of at least 8 characters.";
+    if (/provider is not enabled|unsupported provider/i.test(message)) return "That sign-in isn't switched on yet. Use your email for now.";
     return message;
 }
 

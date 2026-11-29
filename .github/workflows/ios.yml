@@ -33,6 +33,7 @@ jobs:
               env:
                   VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
                   VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+                  VITE_GOOGLE_MAPS_KEY: ${{ vars.VITE_GOOGLE_MAPS_KEY }}
             - run: npx cap sync ios
 
             # Apple only takes apps built with the newest Xcode

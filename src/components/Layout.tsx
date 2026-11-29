@@ -2,7 +2,7 @@
 // The frame around every page.
 //
 //     PHONE     a tab bar at the bottom: Home · Recipes · (+) · Stock · Numbers
-//               the current section's pages as pills at the top (Menus, Spec sheets...)
+//               the current section's pages as pills at the top (All recipes, Menus...)
 //     COMPUTER  the same sections down the left, with their pages under them
 //     TOP BAR   the place's name, saved/offline, Invite (always one tap away), the profile menu
 //
@@ -29,7 +29,7 @@ import Toasts from "./Toasts";
 import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
 
-type SectionId = "home" | "recipes" | "stock" | "numbers" | "staff-specs" | "staff-training" | "staff-counts" | "staff-waste";
+type SectionId = "home" | "recipes" | "stock" | "numbers" | "staff-recipes" | "staff-training" | "staff-counts" | "staff-waste";
 
 interface Section {
     id: SectionId;
@@ -59,11 +59,10 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/recipes", label: "All recipes" },
             { to: "/menus", label: "Menus" },
             { to: "/ingredients", label: "Ingredients" },     // what recipes are made of (Products, in Stock, is what you buy)
-            { to: "/specs", label: "Spec sheets" },
             { to: "/training", label: "Training" },
             { to: "/classics", label: "Classics" }
         ],
-        match: ["/recipes", "/menus", "/ingredients", "/specs", "/training", "/classics"]
+        match: ["/recipes", "/menus", "/ingredients", "/training", "/classics"]
     },
     {
         id: "stock", label: "Stock", to: "/counts", icon: ICONS.stock,
@@ -99,11 +98,82 @@ const FAMILY_SECTIONS: Section[] = [
 ];
 
 const STAFF_SECTIONS: Section[] = [
-    { id: "staff-specs", label: "Specs", to: "/specs", icon: ICONS.recipes, pages: [{ to: "/specs", label: "Spec sheets" }, { to: "/classics", label: "Classics" }], match: ["/specs", "/menus", "/classics"] },
+    { id: "staff-recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
+        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/classics", label: "Classics" }], match: ["/recipes", "/menus", "/classics"] },
     { id: "staff-training", label: "Training", to: "/training", icon: ICONS.training, pages: [], match: ["/training"] },
     { id: "staff-counts", label: "Counts", to: "/counts", icon: ICONS.stock, pages: [], match: ["/counts"] },
     { id: "staff-waste", label: "Waste", to: "/waste", icon: ICONS.waste, pages: [], match: ["/waste"] }
 ];
+
+// Icons for each page in the logo's menu (a page without one uses its section's)
+const PAGE_ICONS: Record<string, string> = {
+    "/recipes": ICONS.recipes,
+    "/menus": "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4",
+    "/ingredients": "M7 3h10 M9 3v5l-4 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L15 8V3 M7 14h10",
+    "/training": ICONS.training,
+    "/classics": "M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z M20 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z",
+    "/groceries": "M3 4h2l2.4 11h10.2L20 7H6.2 M9 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01",
+    "/counts": "M8 4h8v3H8z M6 5H5v16h14V5h-1 M9 12l2 2 4-4",
+    "/products": ICONS.stock,
+    "/orders": "M3 4h2l2.4 11h10.2L20 7H6.2 M9 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01",
+    "/invoices": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3",
+    "/vendors": "M2 7h11v9H2z M13 10h4l3 3v3h-7 M6 19a1.5 1.5 0 1 0 0-.01 M17 19a1.5 1.5 0 1 0 0-.01",
+    "/waste": "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13",
+    "/dashboard": ICONS.numbers,
+    "/reports": "M4 19h16 M7 15l4-4 3 3 5-6",
+    "/sales": "M12 3v18 M16 7H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8"
+};
+
+// The logo's menu: every page, grouped by section, with icons (like a sidebar)
+//     Home on top · one group per section (tap the heading to fold it) · Settings at the bottom
+function NavMenu({ sections, home, onClose }: { sections: Section[]; home: string | null; onClose: () => void }) {
+    const location = useLocation();
+    const [folded, setFolded] = useState<Set<string>>(new Set());
+    const here = (to: string) => to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(to + "/");
+    const fold = (id: string) => {
+        const next = new Set(folded);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        setFolded(next);
+    };
+    const item = (to: string, label: string, icon: string) => (
+        <Link key={to} to={to} className={"nav-item" + (here(to) ? " here" : "")} onClick={onClose}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+            <span>{label}</span>
+        </Link>
+    );
+
+    // Escape closes it
+    useEffect(() => {
+        const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+        window.addEventListener("keydown", key);
+        return () => window.removeEventListener("keydown", key);
+    }, [onClose]);
+
+    return (
+        <>
+            <div className="nav-backdrop" onClick={onClose} />
+            <nav className="nav-menu" aria-label="All pages">
+                <div className="nav-scroll">
+                    {home && <div className="nav-home">{item(home, "Home", ICONS.home)}</div>}
+                    {sections.filter((s) => s.id !== "home").map((section) => section.pages.length === 0 ? (
+                        <div key={section.id} className="nav-group">{item(section.to, section.label, section.icon)}</div>
+                    ) : (
+                        <div key={section.id} className="nav-group">
+                            <button className="nav-head" aria-expanded={!folded.has(section.id)} onClick={() => fold(section.id)}>
+                                <span>{section.label}</span>
+                                <span className={"nav-chevron" + (folded.has(section.id) ? " folded" : "")} aria-hidden="true">⌃</span>
+                            </button>
+                            {!folded.has(section.id) && section.pages.map((page) => item(page.to, page.label, PAGE_ICONS[page.to] ?? section.icon))}
+                        </div>
+                    ))}
+                </div>
+                <div className="nav-foot">
+                    {item("/account", "Settings", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z")}
+                </div>
+            </nav>
+        </>
+    );
+}
 
 function sectionOf(path: string, sections: Section[]): Section | null {
     if (path === "/") return sections.find((s) => s.id === "home") ?? null;
@@ -127,6 +197,7 @@ export default function Layout() {
     const prefs = useSetupPrefs(placeId);
     const recipesOnly = useRecipesOnly();
     const [sheet, setSheet] = useState<"actions" | "invite" | null>(null);
+    const [navOpen, setNavOpen] = useState(false);      // the logo's menu of every page
 
     // WHEN the page changes, close any open sheet
     useEffect(() => setSheet(null), [location.pathname]);
@@ -147,8 +218,8 @@ export default function Layout() {
     }, [session.notice]);
 
     const staff = role === "staff";
-    // Staff start on the spec sheets (Home and recipes show costs)
-    if (staff && (location.pathname === "/" || location.pathname === "/recipes")) return <Navigate to="/specs" replace />;
+    // Staff start on the recipes shared with them (Home shows costs)
+    if (staff && location.pathname === "/") return <Navigate to="/recipes" replace />;
 
     const unlocked = unlockedTabs(data, prefs.showAll);
     const all = staff ? STAFF_SECTIONS : recipesOnly ? FAMILY_SECTIONS : MANAGER_SECTIONS;
@@ -167,7 +238,11 @@ export default function Layout() {
     return (
         <div className="app">
             <header className="topbar no-print">
-                <Link to={staff ? "/specs" : "/"} className="brand"><BrandMark />Agave</Link>
+                {/* The logo opens a menu of every page */}
+                <button className="brand brand-button" aria-expanded={navOpen} aria-label="All pages" onClick={() => setNavOpen(!navOpen)}>
+                    <BrandMark />Agave<span className="brand-caret" aria-hidden="true">⌄</span>
+                </button>
+                {navOpen && <NavMenu sections={sections} home={staff ? null : "/"} onClose={() => setNavOpen(false)} />}
                 {session.mode === "ready" && <BarName session={session} />}
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
@@ -382,8 +457,8 @@ function NotAllowed() {
     return (
         <div className="page">
             <h1>Managers only</h1>
-            <p className="muted">Your account can see spec sheets and training, count stock and log waste. Ask a manager if you need more.</p>
-            <p><Link to="/specs">Go to spec sheets</Link></p>
+            <p className="muted">Your account can see the recipes and menus shared with staff, train, count stock and log waste. Ask a manager if you need more.</p>
+            <p><Link to="/recipes">Go to recipes</Link></p>
         </div>
     );
 }

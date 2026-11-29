@@ -8,7 +8,7 @@ import { isNative, PRIVACY_URL } from "../native";
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
-    clearNotice, createBar, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp,
+    clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp,
     startDemo, useSession, type StartWith
 } from "../cloud/session";
 import { appJoinUrl, peekInviteLink, setMyName } from "../cloud/team";
@@ -134,6 +134,7 @@ export function SignInScreen() {
                     <button type="button" role="tab" aria-selected={tab === "up"} className={"tab" + (tab === "up" ? " active" : "")} onClick={() => switchTab("up")}>Create account</button>
                 </div>
             )}
+            {tab !== "forgot" && <SocialButtons creating={tab === "up"} onError={setError} />}
             <form className="auth-form" onSubmit={submit}>
                 {tab === "up" && (
                     <label className="form-field">
@@ -312,5 +313,38 @@ export function BarSetupScreen() {
                 </div>
             </div>
         </AuthCard>
+    );
+}
+
+
+// "Continue with Apple / Google / Facebook": one tap makes the account or signs in,
+// bringing the name and email along. Only the ones switched on in Supabase show.
+// FIXME: Apple and Google ask for their own logo on these buttons: download the official
+// button art from each one's brand guidelines and put it in public/ (text-only until then).
+const PROVIDER_NAMES: Record<Provider, string> = { apple: "Apple", google: "Google", facebook: "Facebook" };
+
+function SocialButtons({ creating, onError }: { creating: boolean; onError: (error: string) => void }) {
+    const [providers, setProviders] = useState<Provider[]>([]);
+    const [busy, setBusy] = useState<Provider | null>(null);
+    useEffect(() => { void enabledProviders().then(setProviders); }, []);
+    if (providers.length === 0) return null;
+
+    async function go(provider: Provider) {
+        setBusy(provider);
+        onError("");
+        const problem = await signInWith(provider);
+        if (problem) onError(problem);
+        setBusy(null);
+    }
+
+    return (
+        <div className="social-sign-in">
+            {providers.map((p) => (
+                <button key={p} type="button" className={"social-button " + p} disabled={busy !== null} onClick={() => void go(p)}>
+                    {busy === p ? "Opening " + PROVIDER_NAMES[p] + "…" : (creating ? "Sign up with " : "Continue with ") + PROVIDER_NAMES[p]}
+                </button>
+            ))}
+            <div className="or-line"><span>or use your email</span></div>
+        </div>
     );
 }

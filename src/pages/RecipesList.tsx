@@ -9,7 +9,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { summarize, type RecipeSummary } from "../data/costing";
-import { createRecipe, deleteRecipe, linesUsingRecipe } from "../data/actions";
+import { createRecipe, deleteRecipe, linesUsingRecipe, updateRecipe } from "../data/actions";
+import { searchMatch, visibleRecipes } from "../data/visibility";
+import { PRINT_ICON } from "../components/SpecCard";
 import { addToMenu, createMenu } from "../data/menus";
 import { useSession } from "../cloud/session";
 import { toast } from "../feedback";
@@ -41,6 +43,7 @@ const GRID_ICON = "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z";
 const SELECT_ICON = "M9 11.5l2.2 2.2L15.5 9.5 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18";
 const MENU_ICON = "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4";
 const TRASH_ICON = "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6";
+const ARCHIVE_ICON = "M3 4h18v4H3z M5 8v12h14V8 M10 12h4";
 const CAMERA_ICON = "M4 8h3l2-3h6l2 3h3v11H4z M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7";
 
 // Work out a recipe's summary without crashing the whole list if one has a loop
@@ -71,9 +74,22 @@ export default function RecipesList() {
         if (next.has(id)) next.delete(id); else next.add(id);
         setPicked(next);
     };
-    const sortKey: SortKey = recipesOnly ? "name" : sort;
+    const staff = useSession().bar?.role === "staff";
+    const [showArchived, setShowArchived] = useState(false);
+    const sortKey: SortKey = recipesOnly || staff ? "name" : sort;
     const [menuSheet, setMenuSheet] = useState(false);
     const session = useSession();
+
+    // Archive the picked recipes (or bring them all back, if every one picked is archived)
+    const allArchived = picked !== null && picked.size > 0 && [...picked].every((id) => findById(db.recipes, id)?.archived);
+    function archivePicked() {
+        if (!picked || picked.size === 0) return;
+        const archive = !allArchived;
+        for (const id of picked) updateRecipe(id, { archived: archive });
+        toast((archive ? "Archived " : "Brought back ") + (picked.size === 1 ? findById(db.recipes, [...picked][0])?.name : picked.size + " recipes"),
+            { sub: archive ? "Staff can't see them. Find them under Archived." : undefined });
+        setPicked(null);
+    }
 
     // Delete the picked recipes
     //     skip ones another recipe uses (a prep, say), and in a recipe book, ones someone else added
@@ -96,9 +112,14 @@ export default function RecipesList() {
     }
 
     // Each recipe with its summary, filtered by the search box
-    const rows = db.recipes
-        .filter((recipe) => recipe.name.toLowerCase().includes(search.trim().toLowerCase()))
-        .map((recipe) => ({ recipe, summary: recipesOnly ? null : safeSummary(recipe) }));
+    //     by name OR what's in it ("lime" finds a Daiquiri); staff only see what's shared with them
+    const rows = visibleRecipes(db, staff, showArchived)
+        .map((recipe) => ({ recipe, match: searchMatch(db, recipe, search) }))
+        .filter((row) => row.match !== null)
+        .map(({ recipe, match }) => ({ recipe, match: match ?? "", summary: recipesOnly || staff ? null : safeSummary(recipe) }));
+    const archivedCount = db.recipes.filter((r) => r.archived).length;
+
+    const rowMatch = (id: string) => rows.find((row) => row.recipe.id === id)?.match ?? "";
 
     // Sort by the chosen column (blank values sort last)
     rows.sort((a, b) => {
@@ -124,7 +145,7 @@ export default function RecipesList() {
                 {searching || search !== "" ? (
                     <label className="search-box">
                         <Icon d={SEARCH_ICON} size={18} />
-                        <input type="search" aria-label="Search recipes" placeholder="Search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
+                        <input type="search" aria-label="Search recipes" placeholder="Name or ingredient" autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
                             onBlur={() => search === "" && setSearching(false)} />
                     </label>
                 ) : (
@@ -134,16 +155,18 @@ export default function RecipesList() {
                     {searching || search !== ""
                         ? <button className="icon-circle" aria-label="Close search" title="Close search" onClick={() => { setSearch(""); setSearching(false); }}>×</button>
                         : <button className="icon-circle" aria-label="Search" title="Search" onClick={() => setSearching(true)}><Icon d={SEARCH_ICON} size={18} /></button>}
-                    {!recipesOnly && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView} />}
+                    {!recipesOnly && !staff && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
+                        archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
                     {db.recipes.length > 0 && (
                         <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? "Done picking" : "Pick recipes"} title={picked ? "Done" : "Pick"}
                             onClick={() => setPicked(picked ? null : new Set())}><Icon d={SELECT_ICON} size={18} /></button>
                     )}
-                    <Link className="icon-circle" to="/recipes/scan" aria-label="Scan recipes" title="Scan recipes"><Icon d={CAMERA_ICON} size={18} /></Link>
-                    <button className="icon-circle new-circle solid" aria-label="New recipe" title="New recipe" onClick={newRecipe}>+</button>
+                    {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label="Scan recipes" title="Scan recipes"><Icon d={CAMERA_ICON} size={18} /></Link>}
+                    {!staff && <button className="icon-circle new-circle solid" aria-label="New recipe" title="New recipe" onClick={newRecipe}>+</button>}
                 </div>
             </div>
             {picked && <p className="muted small pick-hint">Tap recipes to pick them.</p>}
+            {showArchived && <p className="muted small pick-hint">Showing archived recipes too. <button className="link-button" onClick={() => setShowArchived(false)}>Hide them</button></p>}
 
             {rows.length === 0 ? (
                 <section className="card empty">
@@ -151,25 +174,29 @@ export default function RecipesList() {
                         ? <>No recipes yet. <Link to="/recipes/scan">Scan a page</Link> from a cookbook or a recipe card, or type one in with +.</>
                         : db.recipes.length === 0
                         ? <>No recipes yet. Create one, start from the <Link to="/classics">classics library</Link>, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
+                        : staff && rows.length === 0 && search === ""
+                        ? "No recipes shared with staff yet."
                         : "No recipes match that search."}
                 </section>
             ) : recipesOnly ? (
                 <MiniGrid>
                     {rows.map(({ recipe }) => (
                         <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined}
-                            meta={names.get(recipe.createdBy) ? "By " + names.get(recipe.createdBy) : recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? "Serves " + formatFraction(recipe.yieldAmount) : undefined}
+                            meta={search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id) : names.get(recipe.createdBy) ? "By " + names.get(recipe.createdBy) : recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? "Serves " + formatFraction(recipe.yieldAmount) : undefined}
                             to={"/recipes/" + recipe.id} picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)} />
                     ))}
                 </MiniGrid>
-            ) : view === "grid" || picked ? (
+            ) : view === "grid" || picked || staff ? (
                 <MiniGrid>
                     {rows.map(({ recipe, summary }) => {
                         const over = summary?.ingredientRatio != null && summary.ingredientRatio > summary.targetCost + 0.05;
                         return (
                             <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined} tint={TINTS[recipe.type]} to={"/recipes/" + recipe.id}
                                 picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)}
-                                badge={summary !== null && summary.missing.length > 0 ? "no price" : undefined}
-                                meta={<>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{formatPercent(summary.ingredientRatio)}</span> : recipe.type}
+                                badge={recipe.archived ? "archived" : recipe.staffCanSee === false && !staff ? "managers" : summary !== null && summary.missing.length > 0 ? "no price" : undefined}
+                                meta={search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id)
+                                    : staff ? recipe.type
+                                    : <>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{formatPercent(summary.ingredientRatio)}</span> : recipe.type}
                                     {recipe.menuPrice !== null ? " · " + formatMoney(recipe.menuPrice) : ""}</>} />
                         );
                     })}
@@ -216,21 +243,32 @@ export default function RecipesList() {
                     </table>
                 </div>
             )}
-            {/* Picked: grocery list (recipe books), add to a menu, delete */}
+            {/* Picked: print, grocery list (recipe books), add to a menu, archive, delete. Staff: print. */}
             {picked && (
                 <div className="pick-bar">
                     <span>{picked.size} picked</span>
                     <span className="pick-actions labeled">
+                        <Link className={"icon-circle" + (picked.size === 0 ? " disabled" : "")} aria-disabled={picked.size === 0} aria-label="Print" title="Print"
+                            to={picked.size === 0 ? "#" : "/recipes/print?ids=" + [...picked].join(",")}><Icon d={PRINT_ICON} size={18} /><span className="icon-label">Print</span></Link>
                         {recipesOnly && (
                             <Link className={"icon-circle" + (picked.size === 0 ? " disabled" : "")} aria-disabled={picked.size === 0} aria-label="Grocery list" title="Grocery list"
                                 to={picked.size === 0 ? "#" : "/groceries/new?recipes=" + [...picked].join(",")}><Icon d={CART_ICON} size={18} /><span className="icon-label">Groceries</span></Link>
                         )}
-                        <button className="icon-circle" disabled={picked.size === 0} aria-label="Add to a menu" title="Add to a menu" onClick={() => setMenuSheet(true)}>
-                            <Icon d={MENU_ICON} size={18} /><span className="icon-label">Menu</span>
-                        </button>
-                        <button className="icon-circle danger-icon" disabled={picked.size === 0} aria-label="Delete" title="Delete" onClick={removePicked}>
-                            <Icon d={TRASH_ICON} size={18} /><span className="icon-label">Delete</span>
-                        </button>
+                        {!staff && (
+                            <button className="icon-circle" disabled={picked.size === 0} aria-label="Add to a menu" title="Add to a menu" onClick={() => setMenuSheet(true)}>
+                                <Icon d={MENU_ICON} size={18} /><span className="icon-label">Menu</span>
+                            </button>
+                        )}
+                        {!staff && !recipesOnly && (
+                            <button className="icon-circle" disabled={picked.size === 0} aria-label={allArchived ? "Bring back" : "Archive"} title={allArchived ? "Bring back" : "Archive"} onClick={archivePicked}>
+                                <Icon d={ARCHIVE_ICON} size={18} /><span className="icon-label">{allArchived ? "Unarchive" : "Archive"}</span>
+                            </button>
+                        )}
+                        {!staff && (
+                            <button className="icon-circle danger-icon" disabled={picked.size === 0} aria-label="Delete" title="Delete" onClick={removePicked}>
+                                <Icon d={TRASH_ICON} size={18} /><span className="icon-label">Delete</span>
+                            </button>
+                        )}
                     </span>
                 </div>
             )}
@@ -240,11 +278,14 @@ export default function RecipesList() {
 }
 
 // One icon for how the list looks: sort by, and tiles or a list with costs
-function ViewMenu({ sort, onSort, view, onView }: { sort: SortKey; onSort: (key: SortKey) => void; view: "grid" | "list"; onView: (v: "grid" | "list") => void }) {
+function ViewMenu({ sort, onSort, view, onView, archived, showArchived, onShowArchived }: {
+    sort: SortKey; onSort: (key: SortKey) => void; view: "grid" | "list"; onView: (v: "grid" | "list") => void;
+    archived: number; showArchived: boolean; onShowArchived: (on: boolean) => void;
+}) {
     const [open, setOpen] = useState(false);
     return (
         <span className="pop-wrap">
-            <button className={"icon-circle" + (sort !== "name" || view !== "grid" ? " on" : "")} aria-label="Sort and view" title="Sort and view" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button className={"icon-circle" + (sort !== "name" || view !== "grid" || showArchived ? " on" : "")} aria-label="Sort and view" title="Sort and view" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Icon d={SORT_ICON} size={18} />
             </button>
             {open && (
@@ -262,6 +303,14 @@ function ViewMenu({ sort, onSort, view, onView }: { sort: SortKey; onSort: (key:
                                 <span>{s.label}</span>{sort === s.key && <span aria-hidden="true">✓</span>}
                             </button>
                         ))}
+                        {archived > 0 && (
+                            <>
+                                <span className="pop-title">Archived</span>
+                                <button role="menuitemcheckbox" aria-checked={showArchived} className="pop-item" onClick={() => { onShowArchived(!showArchived); setOpen(false); }}>
+                                    <span>Show archived ({archived})</span>{showArchived && <span aria-hidden="true">✓</span>}
+                                </button>
+                            </>
+                        )}
                     </span>
                 </>
             )}

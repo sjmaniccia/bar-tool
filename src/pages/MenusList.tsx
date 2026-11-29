@@ -6,6 +6,9 @@ import { useDb } from "../data/storage";
 import { createMenu, itemsOf, menuStats } from "../data/menus";
 import { findById, formatMoney, formatPercent } from "../data/utils";
 import { useRecipesOnly } from "../data/place";
+import { useState } from "react";
+import { useSession } from "../cloud/session";
+import { staffCanSee, visibleMenus } from "../data/visibility";
 import { FamilyMenusList } from "./FamilyMenus";
 
 export default function MenusList() {
@@ -15,37 +18,44 @@ export default function MenusList() {
 function BarMenusList() {
     const db = useDb();
     const navigate = useNavigate();
+    const staff = useSession().bar?.role === "staff";
+    const [showArchived, setShowArchived] = useState(false);
+    const archived = db.menus.filter((m) => m.archived).length;
+    // Staff: live menus, to read and print (no costs). Managers: archived ones on request.
+    const menus = visibleMenus(db, showArchived && !staff).sort((a, b) => a.name.localeCompare(b.name));
 
     return (
         <div className="page menu-page tile-page">
             <div className="page-header">
                 <div>
                     <h1>Menus</h1>
-                    <p className="muted">Group recipes into menus to see their margins together and print a spec sheet for staff.</p>
+                    <p className="muted">Group recipes into menus to see their margins together and print their specs for staff.</p>
                 </div>
-                <button className="icon-circle new-circle" aria-label="New menu" title="New menu" onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>
+                {!staff && <button className="icon-circle new-circle" aria-label="New menu" title="New menu" onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>}
             </div>
 
-            {db.menus.length === 0 ? (
-                <section className="card empty">No menus yet. Make one with +, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</section>
+            {menus.length === 0 ? (
+                <section className="card empty">{staff ? "No menus yet. A manager makes them." : <>No menus yet. Make one with +, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>}</section>
             ) : (
                 // One line per menu: a peek at what's on it, the name, the count, avg cost · avg profit
                 <ul className="card menu-lines">
-                    {[...db.menus].sort((a, b) => a.name.localeCompare(b.name)).map((menu) => {
+                    {menus.map((menu) => {
                         const stats = menuStats(menu.id);
-                        const recipes = itemsOf(menu.id).map((i) => findById(db.recipes, i.recipeId)).filter((r) => r !== null);
+                        const recipes = itemsOf(menu.id).map((i) => findById(db.recipes, i.recipeId)).filter((r) => r !== null && (!staff || staffCanSee(r)));
                         return (
                             <li key={menu.id} className="menu-line">
-                                <Link to={"/menus/" + menu.id} className="menu-line-row menu-list-row">
+                                <Link to={"/menus/" + menu.id + (staff ? "/specs" : "")} className="menu-line-row menu-list-row">
                                     <MenuPeek name={menu.name} />
                                     <span className="menu-list-name">
                                         <strong>{menu.name}</strong>
-                                        <span className="muted small">{recipes.length} {recipes.length === 1 ? "item" : "items"}</span>
+                                        <span className="muted small">{recipes.length} {recipes.length === 1 ? "item" : "items"}{menu.archived ? " · archived" : ""}</span>
                                     </span>
-                                    <span className="menu-line-nums">
-                                        {stats.averageCostRatio === null ? <span className="muted">no prices</span>
-                                            : <>{formatPercent(stats.averageCostRatio)}<span className="muted"> · {formatMoney(stats.averageProfit ?? 0)}</span></>}
-                                    </span>
+                                    {!staff && (
+                                        <span className="menu-line-nums">
+                                            {stats.averageCostRatio === null ? <span className="muted">no prices</span>
+                                                : <>{formatPercent(stats.averageCostRatio)}<span className="muted"> · {formatMoney(stats.averageProfit ?? 0)}</span></>}
+                                        </span>
+                                    )}
                                     <span className="chevron" aria-hidden="true">›</span>
                                 </Link>
                             </li>
@@ -53,7 +63,12 @@ function BarMenusList() {
                     })}
                 </ul>
             )}
-            {db.menus.length > 0 && <p className="muted small">Avg cost of menu price · avg profit per item sold.</p>}
+            {!staff && menus.length > 0 && <p className="muted small">Avg cost of menu price · avg profit per item sold.</p>}
+            {!staff && archived > 0 && (
+                <button className="link-button" onClick={() => setShowArchived(!showArchived)}>
+                    {showArchived ? "Hide archived menus" : "Show archived menus (" + archived + ")"}
+                </button>
+            )}
         </div>
     );
 }
