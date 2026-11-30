@@ -1,18 +1,19 @@
 // ===== Home.tsx =====
 // The first screen. It grows with the place:
 //
+//     TOP          hello, and the place card (name, role, address, a faint map)
 //     NOT SET UP   one next step at a time (data/setup.ts), each saying what you get before
 //                  asking for the work, with a "Later" so nobody gets stuck:
 //                      1 get your recipes in      2 get your team on them
 //                      3 what each recipe costs   4 which recipes make money   5 count once
 //     SET UP       "Today": what needs you (invoices to approve, a count to finish,
-//                  recipes over their cost target), or "All caught up"
-//     ALWAYS       your recipes, with their cost % (or a dashed "$ ?" until there are prices)
+//                  recipes over their cost target); nothing at all when nothing does
+//     No recipes here: they're a tap away on Recipes (the Home stays short).
 //
 // When a step gets done, the next time Home opens it celebrates (a chime and a pop-up).
 //
 // STAFF get their own Home: tonight's pre-shift notes and 86 list on top (data/tonight.ts),
-// then shortcuts to what they use on shift, and their own recipes. No costs, no counts.
+// then shortcuts to what they use on shift, and a link to My recipes (staff only). No costs, no counts.
 // Managers see the same notes and 86 list at the top of theirs, where they post them.
 //
 // A "Just recipes" place (data/place.ts) gets a simpler Home:
@@ -82,10 +83,8 @@ function StaffHome() {
     return (
         <div className="page home staff-home">
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <p className="muted staff-place">{session.bar?.name} · Staff</p>
+            <PlaceCard name={session.bar?.name ?? "Your place"} role="staff" kind="Bar" />
             <PreshiftCard />
-            {/* The + menu's "86 something" lands here with ?eightySix=1 */}
-            <EightySixCard startOpen={params.get("eightySix") === "1"} />
             <nav className="staff-shortcuts" aria-label="Shortcuts">
                 {SHORTCUTS.map((s) => (
                     <Link key={s.to} to={s.to} className="staff-shortcut">
@@ -94,6 +93,8 @@ function StaffHome() {
                     </Link>
                 ))}
             </nav>
+            {/* The + menu's "86 something" lands here with ?eightySix=1 */}
+            <EightySixCard startOpen={params.get("eightySix") === "1"} />
             {session.mode === "ready" && <MineCard />}
         </div>
     );
@@ -213,14 +214,12 @@ function BusinessHome() {
 
     return (
         <div className="page home">
-            {/* The dashboard: hello, a tip, the place, and how much is in it */}
+            {/* The dashboard: hello, the place (with its map), the pre-shift note, the tiles (all in view
+                without scrolling on a phone), then the 86 list and a tip */}
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            {/* Tonight first: notes to post, and what's 86'd */}
-            <PreshiftCard />
-            <EightySixCard startOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("eightySix") === "1"} />
-            <TipCard placeId={placeId} tips={BAR_TIPS} />
             <PlaceCard name={session.bar?.name ?? "Your place"} role={session.bar?.role ?? "owner"} kind="Bar"
                 note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />
+            <PreshiftCard />
             <div className="count-tiles">
                 <CountTile label="Team" n={teamSize ?? 1} to="/team" />
                 <CountTile label="Recipes" n={db.recipes.filter((r) => !r.archived).length} to="/recipes" />
@@ -229,6 +228,8 @@ function BusinessHome() {
                 <CountTile label="Vendors" n={db.vendors.length} to="/vendors" />
                 <CountTile label="Orders" n={db.orders.length} to="/orders" />
             </div>
+            <EightySixCard startOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("eightySix") === "1"} />
+            <TipCard placeId={placeId} tips={BAR_TIPS} />
 
             {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} /></StepCard>}
             {step?.id === "team" && (
@@ -258,10 +259,9 @@ function BusinessHome() {
                 </StepCard>
             )}
 
-            {!step && <h2 className="section-label home-today-label">{todayTitle(db)}</h2>}
+            {/* Only when something needs doing: no "all caught up" filler */}
+            {!step && todayItems(db).length > 0 && <h2 className="section-label home-today-label">{todayTitle(db)}</h2>}
             {!step && <Today db={db} />}
-
-            <RecipeStrip db={db} />
 
             {putOffSteps.length > 0 && (
                 <section className="card home-later">
@@ -427,19 +427,12 @@ function todayItems(db: Database): TodayItem[] {
 
 function todayTitle(db: Database): string {
     const n = todayItems(db).length;
-    return n === 0 ? "All caught up" : n === 1 ? "1 thing today" : n + " things today";
+    return n === 1 ? "1 thing today" : n + " things today";
 }
 
 function Today({ db }: { db: Database }) {
     const items = todayItems(db);
-    if (items.length === 0) {
-        return (
-            <section className="card today-clear">
-                <span className="today-icon good"><Ic d="M5 12.5l4.5 4.5L19 7.5" /></span>
-                <span>Nothing needs you right now. Nice.</span>
-            </section>
-        );
-    }
+    if (items.length === 0) return null;
     return (
         <div className="today">
             {items.map((item) => (

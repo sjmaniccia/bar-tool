@@ -68,8 +68,8 @@ export function PreshiftCard() {
             </div>
             {manager && (
                 <form className="preshift-form" onSubmit={post}>
-                    <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1000}
-                        placeholder="What does the team need to know tonight?" aria-label="Pre-shift note" />
+                    <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000}
+                        placeholder="Note for tonight's team" aria-label="Pre-shift note" />
                     <button type="submit" className="preshift-post" disabled={text.trim() === ""}>Post</button>
                 </form>
             )}
@@ -93,8 +93,8 @@ function NoteRow({ note, manager }: { note: PreshiftNote; manager: boolean }) {
     return (
         <div className="preshift-note">
             <p className="preshift-text">{note.text}</p>
-            <div className="preshift-meta muted small">{poster ? first(poster) + ", " : ""}{clock(note.createdAt)}</div>
             <div className="preshift-foot">
+                <span className="preshift-meta muted small">{poster ? first(poster) + ", " : ""}{clock(note.createdAt)}</span>
                 {manager ? (
                     <>
                         <span className="heard-faces" aria-label={heardCount + " of " + team.length + " heard"}>
