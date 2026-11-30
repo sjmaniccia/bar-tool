@@ -101,6 +101,7 @@ export interface Recipe {
     staffCanSee?: boolean;                // false = managers only (missing = staff can see it)
     archived?: boolean;                   // retired: off the list, and staff can't see it
     specStamp?: SpecStamp;                // the spec staff learn, and when it last changed (data/practice.ts)
+    prepPar?: number;                     // how much should be ready for service, in the yield unit (data/prep.ts); missing = no par
 }
 
 // What staff learn from a recipe, so a change can be shown: "Lime ¾ → 1 oz"

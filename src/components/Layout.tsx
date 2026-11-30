@@ -62,12 +62,13 @@ const MANAGER_SECTIONS: Section[] = [
         pages: [
             { to: "/recipes", label: "All recipes" },
             { to: "/menus", label: "Menus" },
+            { to: "/prep", label: "Prep list" },
             { to: "/events", label: "Event calendar" },
             { to: "/ingredients", label: "Ingredients" },     // what recipes are made of (Products, in Stock, is what you buy)
             { to: "/training", label: "Training" },
             { to: "/classics", label: "Classics" }
         ],
-        match: ["/recipes", "/menus", "/events", "/ingredients", "/training", "/classics"]
+        match: ["/recipes", "/menus", "/prep", "/events", "/ingredients", "/training", "/classics"]
     },
     {
         id: "stock", label: "Stock", to: "/counts", icon: ICONS.stock,
@@ -86,10 +87,11 @@ const MANAGER_SECTIONS: Section[] = [
         pages: [
             { to: "/dashboard", label: "Overview" },
             { to: "/week", label: "Your week" },
+            { to: "/menu-engineering", label: "Menu engineering" },
             { to: "/reports", label: "Variance" },
             { to: "/sales", label: "Sales" }
         ],
-        match: ["/dashboard", "/week", "/reports", "/sales"]
+        match: ["/dashboard", "/week", "/menu-engineering", "/reports", "/sales"]
     }
 ];
 
@@ -106,7 +108,7 @@ const FAMILY_SECTIONS: Section[] = [
 const STAFF_SECTIONS: Section[] = [
     { id: "home", label: "Home", to: "/", icon: ICONS.home, pages: [], match: [] },
     { id: "staff-recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
-        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/classics", label: "Classics" }], match: ["/recipes", "/menus", "/classics"] },
+        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/classics", label: "Classics" }], match: ["/recipes", "/menus", "/prep", "/classics"] },
     { id: "staff-training", label: "Training", to: "/training", icon: ICONS.training, pages: [], match: ["/training"] },
     { id: "staff-waste", label: "Waste", to: "/waste", icon: ICONS.waste, pages: [], match: ["/waste"] }
 ];

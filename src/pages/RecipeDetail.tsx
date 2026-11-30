@@ -57,6 +57,7 @@ export default function RecipeDetail() {
             <div className="page spec-book">
                 <div className="family-top no-print">
                     <Link to="/recipes" className="back">← Recipes</Link>
+                    <CookButton recipeId={recipe.id} />
                 </div>
                 <SpecCard recipe={recipe} />
                 <HouseNote />
@@ -125,6 +126,7 @@ export default function RecipeDetail() {
                 {/* Edit details in words (it's the main one); the rest as icons */}
                 <div className="button-row recipe-actions no-print">
                     <button className="secondary" onClick={() => setEditing(true)}>Edit details</button>
+                    <CookButton recipeId={recipe.id} />
                     <button className="icon-circle" aria-label="Duplicate" title="Duplicate" onClick={duplicate}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 8h12v12H8z M4 16V4h12" /></svg>
                     </button>
@@ -244,7 +246,10 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
         <div className="page recipe-page family-recipe">
             <div className="family-top no-print">
                 <Link to="/recipes" className="back">← All recipes</Link>
-                <button className="icon-button plain" aria-label="Print" title="Print" onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
+                <span className="button-row">
+                    <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label="Full screen" title="Full screen, for cooking"><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
+                    <button className="icon-button plain" aria-label="Print" title="Print" onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
+                </span>
             </div>
             {/* With a picture: the picture big and centered, the name under it */}
             <div className={"recipe-title" + (recipe.photo ? " with-picture" : "")}>
@@ -394,5 +399,15 @@ function AllergenLine({ recipeId }: { recipeId: string }) {
             {containsLine(list)}
             {guessed.length > 0 && <span className="muted"> ({guessed.map((g) => g.toLowerCase()).join(", ")} guessed from ingredient names: confirm on the ingredient)</span>}
         </p>
+    );
+}
+
+
+// Opens the recipe full screen, for making it (pages/CookView.tsx)
+export function CookButton({ recipeId }: { recipeId: string }) {
+    return (
+        <Link to={"/recipes/" + recipeId + "/cook"} className="icon-circle no-print" aria-label="Full screen" title="Full screen, for making it">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></svg>
+        </Link>
     );
 }

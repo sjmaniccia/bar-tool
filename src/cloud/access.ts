@@ -1,6 +1,6 @@
 // ===== access.ts =====
 // Which pages each role can open. Staff get what they need on shift:
-// Home (tonight's notes and 86 list), the waste log, training, and the recipes and menus shared with them (no costs or ordering).
+// Home (tonight's notes and 86 list), the waste log, training, the prep list and full-screen recipes, and the recipes and menus shared with them (no costs or ordering).
 // House recipes are the bar's: staff read them at work, but can't print, copy or export them
 // (no print page here; Layout blocks copying and printing for staff).
 // The database enforces what they can CHANGE (schema.sql); this keeps the
@@ -13,7 +13,7 @@ import type { Role } from "./sync";
 // Page addresses staff can open (":" parts match anything)
 //     plus their own account things: feedback, account, starting a place of their own
 const STAFF_PAGES = ["/", "/waste", "/waste/scan", "/training", "/classics",
-    "/recipes", "/recipes/:id", "/menus", "/menus/:id/specs",
+    "/recipes", "/recipes/:id", "/recipes/:id/cook", "/prep", "/menus", "/menus/:id/specs",
     "/feedback", "/account", "/places/new"];
 
 export function canOpen(path: string, role: Role | null): boolean {

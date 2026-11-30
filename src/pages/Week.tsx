@@ -4,7 +4,7 @@
 //
 //     PLAN IT     the next holiday in its planning window, until it has an event or is skipped
 //     SALES       the last 7 days, and the top sellers
-//     MONEY       pour cost and $ missing between the last two counts; $ wasted
+//     MONEY       pour cost and $ missing between the last two counts; $ wasted; vendor price changes
 //     AHEAD       events in the next 7 days
 
 import { Link, useNavigate } from "react-router";
@@ -17,6 +17,8 @@ import IgnoreHoliday from "../components/IgnoreHoliday";
 import { businessDay } from "../data/tonight";
 import { formatDate, formatMoney, formatPercent } from "../data/utils";
 import { planHoliday } from "./Events";
+import { priceChanges } from "../data/alerts";
+import PriceChanges from "../components/PriceChanges";
 
 export default function Week() {
     useDb();
@@ -66,8 +68,11 @@ export default function Week() {
                     {week.topSellers.map((t) => (
                         <div key={t.name} className="change-row"><span>{t.name} <span className="muted small">· {Math.round(t.quantity)} sold</span></span><strong>{formatMoney(t.revenue)}</strong></div>
                     ))}
+                    <Link to="/menu-engineering" className="small">Which drinks earn their spot? Menu engineering →</Link>
                 </section>
             )}
+
+            <PriceChanges changes={priceChanges(businessDay(), 7)} days={7} limit={3} />
 
             {week.eventsAhead.length > 0 && (
                 <section className="card">

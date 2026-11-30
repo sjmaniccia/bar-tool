@@ -1,0 +1,207 @@
+// ===== CookView.tsx =====
+// A recipe full screen, for making it: big type, the batch size you need,
+// tap ingredients off as they go in, one step at a time with timers, and the screen stays on.
+//     #/recipes/<id>/cook          one batch
+//     #/recipes/<id>/cook?x=1.5    1½ batches (the prep list links like this)
+// Replaces the prep binder: prop a tablet on the shelf and cook from it.
+
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useDb } from "../data/storage";
+import { findById, formatFraction } from "../data/utils";
+import { linesFor } from "../data/costing";
+import { amountText } from "../data/lineText";
+import { staffCanSee } from "../data/visibility";
+import { containsLine, recipeAllergens } from "../data/allergens";
+import { batchChoices, clock, scaled, stepsOf, timerOf, timesLabel } from "../data/cook";
+import { useSession } from "../cloud/session";
+import { useKeepAwake } from "../components/useKeepAwake";
+
+export default function CookView() {
+    const db = useDb();
+    const navigate = useNavigate();
+    const { recipeId } = useParams();
+    const [params, setParams] = useSearchParams();
+    const staff = useSession().bar?.role === "staff";
+    const awake = useKeepAwake();
+
+    const asked = Number(params.get("x")) > 0 ? Number(params.get("x")) : 1;
+    const [times, setTimes] = useState(asked);
+    const [checked, setChecked] = useState<Set<string>>(new Set());
+    const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
+    const [timers, setTimers] = useState<Map<number, number>>(new Map());    // step -> ends at (ms)
+    const [, tick] = useState(0);
+    const rang = useRef<Set<number>>(new Set());
+
+    // One clock for every running timer; ring once when each reaches zero
+    useEffect(() => {
+        if (timers.size === 0) return;
+        const id = setInterval(() => {
+            tick((n) => n + 1);
+            for (const [step, endsAt] of timers) {
+                if (Date.now() >= endsAt && !rang.current.has(step)) {
+                    rang.current.add(step);
+                    ring();
+                }
+            }
+        }, 500);
+        return () => clearInterval(id);
+    }, [timers]);
+
+    const recipe = findById(db.recipes, recipeId ?? null);
+    if (recipe === null || (staff && !staffCanSee(recipe))) {
+        return (
+            <div className="page">
+                <h1>Recipe not found</h1>
+                <Link to="/recipes">← All Recipes</Link>
+            </div>
+        );
+    }
+
+    const lines = linesFor(recipe.id);
+    const steps = stepsOf(recipe.directions);
+    const allergens = recipeAllergens(recipe.id, db).list;
+    const servings = recipe.yieldUnit === "serving";
+    const makes = recipe.yieldAmount * times;
+    const makesText = recipe.yieldAmount > 0
+        ? "Makes " + formatFraction(makes) + " " + (servings ? (makes === 1 ? "drink" : recipe.type === "Dish" ? "servings" : "drinks") : recipe.yieldUnit)
+        : "";
+
+    function close() {
+        if (window.history.length > 1) navigate(-1);
+        else navigate("/recipes/" + recipe!.id);
+    }
+
+    // A new batch size starts the checklist over (the amounts changed)
+    function pickTimes(x: number) {
+        setTimes(x);
+        setChecked(new Set());
+        setParams(x === 1 ? {} : { x: String(x) }, { replace: true });
+    }
+
+    function toggle<T>(set: Set<T>, value: T): Set<T> {
+        const next = new Set(set);
+        if (next.has(value)) next.delete(value);
+        else next.add(value);
+        return next;
+    }
+
+    // Start a step's timer, or stop it if it's running
+    function timer(step: number, seconds: number) {
+        const next = new Map(timers);
+        rang.current.delete(step);
+        if (next.has(step)) next.delete(step);
+        else next.set(step, Date.now() + seconds * 1000);
+        setTimers(next);
+    }
+
+    // The step to look at: the first one not done
+    const current = steps.findIndex((_, i) => !doneSteps.has(i));
+
+    return (
+        <div className={"cook" + (staff ? " house-locked" : "")}>
+            <header className="cook-top">
+                <button className="icon-circle cook-close" aria-label="Close" title="Close" onClick={close}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg>
+                </button>
+                <div className="cook-title">
+                    <h1>{recipe.name}</h1>
+                    <p className="muted">
+                        {makesText}
+                        {(recipe.glass || recipe.garnish) && <> · {[recipe.glass, recipe.garnish].filter(Boolean).join(", ")}</>}
+                    </p>
+                </div>
+                <span className={"cook-awake" + (awake === "on" ? " on" : "")} title={awake === "on" ? "The screen won't go to sleep" : "This device may still dim the screen"}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" /></svg>
+                    {awake === "on" ? "Screen stays on" : awake === "trying" ? "…" : "Screen may dim"}
+                </span>
+            </header>
+
+            {recipe.yieldAmount > 0 && (
+                <div className="segmented cook-times" role="group" aria-label="Batch size">
+                    {batchChoices(asked).map((x) => (
+                        <button key={x} className={x === times ? "on" : ""} onClick={() => pickTimes(x)}>{timesLabel(x)}</button>
+                    ))}
+                </div>
+            )}
+
+            <div className="cook-body">
+                <section>
+                    <h2 className="section-label">Ingredients</h2>
+                    <ul className="cook-list">
+                        {lines.map((line) => {
+                            const name = line.ingredientId !== null
+                                ? findById(db.ingredients, line.ingredientId)?.name
+                                : findById(db.recipes, line.subRecipeId)?.name;
+                            const amount = line.amount > 0 ? amountText({ ...line, amount: scaled(line.amount, times, line.unit) }) : "";
+                            const on = checked.has(line.id);
+                            return (
+                                <li key={line.id}>
+                                    <button className={"cook-line" + (on ? " on" : "")} aria-pressed={on} onClick={() => setChecked(toggle(checked, line.id))}>
+                                        <span className="cook-check" aria-hidden="true">{on ? "✓" : ""}</span>
+                                        <span className="cook-amount">{amount}</span>
+                                        <span className="cook-name">{name ?? "house prep"}{line.note ? (amount ? ", " : " ") + line.note : ""}</span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
+                </section>
+
+                <section>
+                    <h2 className="section-label">Steps</h2>
+                    {steps.length === 0 && <p className="muted">No directions yet.</p>}
+                    <ol className="cook-steps">
+                        {steps.map((step, i) => {
+                            const seconds = timerOf(step);
+                            const endsAt = timers.get(i);
+                            const left = endsAt === undefined ? null : Math.max(0, (endsAt - Date.now()) / 1000);
+                            const done = doneSteps.has(i);
+                            return (
+                                <li key={i} className={"cook-step" + (done ? " done" : "") + (i === current ? " current" : "")}>
+                                    <button className="cook-step-number" aria-label={done ? "Step " + (i + 1) + " done" : "Mark step " + (i + 1) + " done"}
+                                        onClick={() => setDoneSteps(toggle(doneSteps, i))}>
+                                        {done ? "✓" : i + 1}
+                                    </button>
+                                    <p onClick={() => setDoneSteps(toggle(doneSteps, i))}>{step}</p>
+                                    {seconds !== null && (
+                                        <button className={"cook-timer" + (left === 0 ? " ringing" : left !== null ? " running" : "")} onClick={() => timer(i, seconds)}>
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2 M9 2h6" /></svg>
+                                            {left === null ? clock(seconds) : left === 0 ? "Done!" : clock(left)}
+                                        </button>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ol>
+                </section>
+            </div>
+        </div>
+    );
+}
+
+// Buzz and beep when a timer is up (whatever the device can do)
+function ring() {
+    try {
+        navigator.vibrate?.([300, 150, 300]);
+    } catch {
+        // no vibration
+    }
+    try {
+        const Audio = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const audio = new Audio();
+        for (const [start, freq] of [[0, 880], [0.35, 880], [0.7, 1175]] as const) {
+            const tone = audio.createOscillator();
+            const volume = audio.createGain();
+            tone.frequency.value = freq;
+            volume.gain.setValueAtTime(0.25, audio.currentTime + start);
+            volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + start + 0.3);
+            tone.connect(volume).connect(audio.destination);
+            tone.start(audio.currentTime + start);
+            tone.stop(audio.currentTime + start + 0.3);
+        }
+    } catch {
+        // no sound
+    }
+}

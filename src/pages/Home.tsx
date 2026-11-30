@@ -81,17 +81,22 @@ const SHORTCUTS = [
     { to: "/training", label: "Training", icon: "M4 6h16v10H4z M8 20h8 M12 16v4" },
     { to: "/waste", label: "Spilled", icon: "M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z" }
 ];
+// Shown once a manager has set prep pars (kitchens and prep cooks)
+const PREP_SHORTCUT = { to: "/prep", label: "Prep", icon: "M9 4h6v3H9z M6 6h12v15H6z M9 12l2 2 4-4 M9 18h6" };
 
 function StaffHome() {
     const session = useSession();
     const [params] = useSearchParams();
+    const db = useDb();
+    const hasPrep = db.recipes.some((r) => (r.prepPar ?? 0) > 0 && !r.archived);
+    const shortcuts = hasPrep ? [SHORTCUTS[0], PREP_SHORTCUT, ...SHORTCUTS.slice(1)] : SHORTCUTS;
     return (
         <div className="page home staff-home">
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
             <PlaceCard name={session.bar?.name ?? "Your place"} role="staff" kind="Bar" />
             <PreshiftCard />
-            <nav className="staff-shortcuts" aria-label="Shortcuts">
-                {SHORTCUTS.map((s) => (
+            <nav className="staff-shortcuts" aria-label="Shortcuts" style={{ "--n": shortcuts.length } as React.CSSProperties}>
+                {shortcuts.map((s) => (
                     <Link key={s.to} to={s.to} className="staff-shortcut">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={s.icon} /></svg>
                         <span>{s.label}</span>

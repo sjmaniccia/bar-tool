@@ -1,0 +1,64 @@
+// ===== cook.ts =====
+// The pieces of the full-screen recipe (pages/CookView.tsx), kept here so they can be tested:
+//     steps    the directions, one step at a time
+//     timers   "simmer 10 minutes" -> a 10 minute timer on that step
+//     scale    amounts for ½×, 2×, 3× a batch
+
+// Split directions into steps
+//     IF they're on separate lines (or numbered), each line is a step
+//     ELSE split a paragraph into sentences
+//     drop "1." / "Step 2:" numbering, since the screen numbers them
+export function stepsOf(directions: string): string[] {
+    const text = directions.trim();
+    if (text === "") return [];
+    let parts = text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 1) {
+        // Sentences: split after . ! ? followed by a space and a capital or a number
+        parts = text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((p) => p.trim()).filter(Boolean);
+    }
+    return parts.map((p) => p.replace(/^(step\s*)?\d+\s*[.):-]\s*/i, "").trim()).filter(Boolean);
+}
+
+// The first time in a step, in seconds (null = none)
+//     "10 minutes", "10 min", "1 hour", "1½ hours", "30 sec", "5-7 minutes" (uses the longer)
+export function timerOf(step: string): number | null {
+    const match = step.match(/(\d+(?:[.,]\d+)?|½)(?:\s*(½))?(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/i);
+    if (!match) return null;
+    const first = match[1] === "½" ? 0.5 : parseFloat(match[1].replace(",", ".")) + (match[2] ? 0.5 : 0);
+    const amount = match[3] ? parseFloat(match[3].replace(",", ".")) : first;
+    const unit = match[4].toLowerCase();
+    const seconds = unit.startsWith("h") ? 3600 : unit.startsWith("m") ? 60 : 1;
+    const total = Math.round(amount * seconds);
+    return total > 0 ? total : null;
+}
+
+// "10:00", "1:05:00"
+export function clock(seconds: number): string {
+    const s = Math.max(0, Math.round(seconds));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec);
+}
+
+// An amount times the batch size, rounded so it can be measured
+//     counts (each) round to the nearest half: 2.5 eggs is fine, 2.37 isn't
+//     measures round to the nearest 1/8 under 10, to a whole number above
+export function scaled(amount: number, times: number, unit: string): number {
+    const value = amount * times;
+    if (unit === "each" || unit === "") return Math.max(0.5, Math.round(value * 2) / 2);
+    if (value < 10) return Math.max(0.125, Math.round(value * 8) / 8);
+    return Math.round(value);
+}
+
+// The batch sizes to offer, plus whatever the link asked for (prep list: ?x=1.5)
+export function batchChoices(asked: number): number[] {
+    const base = [0.5, 1, 2, 3];
+    return base.includes(asked) ? base : [...base, asked].sort((a, b) => a - b);
+}
+
+// "½×", "1×", "1½×"
+export function timesLabel(times: number): string {
+    const whole = Math.floor(times);
+    const half = times - whole >= 0.5 ? "½" : "";
+    return (whole > 0 ? String(whole) : "") + half + "×";
+}

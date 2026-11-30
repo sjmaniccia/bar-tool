@@ -13,6 +13,7 @@ export function addPrice(purchaseUnitId: string, amount: number, recordedAt: str
 // The newest price (0 if there are none)
 //     IF two have the exact same time, the one added last wins
 export function currentPrice(purchaseUnitId: string): number {
+    if (pretend !== null && pretend.has(purchaseUnitId)) return pretend.get(purchaseUnitId)!;
     let newest = null;
     for (const entry of db.priceEntries) {
         if (entry.purchaseUnitId !== purchaseUnitId) {
@@ -23,6 +24,18 @@ export function currentPrice(purchaseUnitId: string): number {
         }
     }
     return newest === null ? 0 : newest.amount;
+}
+
+// Cost things as if some prices were different (to show what a recipe cost before a price change)
+//     SET the pretend prices, RUN, then always clear them again
+let pretend: Map<string, number> | null = null;
+export function withPrices<T>(prices: Map<string, number>, run: () => T): T {
+    pretend = prices;
+    try {
+        return run();
+    } finally {
+        pretend = null;
+    }
 }
 
 // FIXME: Price history view, and edit or delete a single price entry

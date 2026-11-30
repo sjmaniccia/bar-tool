@@ -1,5 +1,6 @@
 // ===== Dashboard.tsx =====
-// Numbers: the four that matter (pour cost, missing, sales, on the shelf), then what needs doing.
+// Numbers: the four that matter (pour cost, missing, sales, on the shelf), then what needs doing,
+// then what vendors changed in the last 30 days and what it did to drink costs.
 //     Needs attention   items below par, invoices waiting, counts left open, recipes missing prices
 
 import { Link } from "react-router";
@@ -10,7 +11,9 @@ import { invoiceTotal, suggestions } from "../data/purchasing";
 import { missingPrices } from "../data/costing";
 import { findById, formatAmount, plural, formatMoney, formatPercent } from "../data/utils";
 import { closedCounts, varianceReport } from "../data/variance";
-import { latestShortages, recipesOverTarget } from "../data/alerts";
+import { latestShortages, priceChanges, recipesOverTarget } from "../data/alerts";
+import { today } from "../data/utils";
+import PriceChanges from "../components/PriceChanges";
 import { formatLabel, unitWord } from "../data/inventory";
 
 export default function Dashboard() {
@@ -145,6 +148,8 @@ export default function Dashboard() {
                     </ul>
                 </>
             )}
+
+            <PriceChanges changes={priceChanges(today())} />
 
             {/* What's in Agave, small, at the bottom */}
             <div className="what-chips">
