@@ -22,6 +22,7 @@ import CookView from "./pages/CookView";
 import PrepList from "./pages/PrepList";
 import MenuEngineering from "./pages/MenuEngineering";
 import Places from "./pages/Places";
+import Pitch from "./pages/Pitch";
 import { createHashRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import Gate from "./components/Gate";
@@ -90,6 +91,15 @@ if (import.meta.env.PROD && !isNative && "serviceWorker" in navigator) {
     });
 }
 
+// Brought here by someone's invite (pages/Pitch.tsx): remember who, so they can be thanked
+// FIXME: send it to the server with the first place this person makes (needs a referrals table)
+try {
+    const ref = new URLSearchParams(location.search).get("ref");
+    if (ref) localStorage.setItem("agave.ref", ref);
+} catch {
+    // storage blocked: no thank-you, nothing else breaks
+}
+
 const router = createHashRouter([
     {
         path: "/",
@@ -104,7 +114,8 @@ const router = createHashRouter([
             { path: "recipes/:recipeId/cook", element: <CookView /> },      // full screen, for making it
             { path: "prep", element: <PrepList /> },
             { path: "menu-engineering", element: <MenuEngineering /> },
-            { path: "all-places", element: <Places /> },            // all your locations side by side   // :recipeId is filled from the address
+            { path: "all-places", element: <Places /> },
+            { path: "pitch", element: <Pitch /> },              // "Bring Agave to work": an invite for your manager            // all your locations side by side   // :recipeId is filled from the address
             { path: "products", element: <ProductsList /> },
             { path: "products/:productId", element: <ProductDetail /> },
             { path: "ingredients", element: <IngredientsList /> },

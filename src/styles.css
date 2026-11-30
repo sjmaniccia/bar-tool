@@ -1988,3 +1988,43 @@ blockquote.sell-line { font-size: 1.15rem; line-height: 1.5; padding: 10px 14px;
 .crew-text { display: grid; line-height: 1.2; }
 .crew-text strong { font-size: 0.9rem; }
 .connect-steps .link-button, .pos-card > .link-button { justify-self: start; padding: 0; }
+
+
+/* ----- Bring Agave to work (the invite) ----- */
+
+.pitch-invite { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--accent); border-radius: 12px; background: var(--accent-soft); color: var(--text); text-decoration: none; }
+.pitch-invite > span:first-child { display: grid; }
+.pitch-page { max-width: 760px; }
+.pitch-form { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+.pitch-sheet { display: grid; gap: 18px; padding: 28px 30px; }
+.pitch-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent); padding-bottom: 12px; }
+.pitch-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 1.5rem; font-weight: 700; color: var(--text); }
+.pitch-note p { margin: 0 0 8px; }
+.pitch-sign { font-size: 1.6rem; color: var(--accent); margin-top: 4px !important; }
+.pitch-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 22px; }
+.pitch-points li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.pitch-points li > span:last-child { display: grid; gap: 2px; }
+.pitch-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+.pitch-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
+.pitch-link { color: var(--accent); word-break: break-all; }
+.pitch-actions button { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 600px) {
+    .pitch-points { grid-template-columns: 1fr; }
+    .pitch-sheet { padding: 20px; }
+}
+@media print {
+    .pitch-page { max-width: none; }
+    .pitch-sheet { border: 0; box-shadow: none; padding: 0; }
+    .pitch-icon, .pitch-foot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.pitch-brand svg { width: 30px; height: 30px; color: var(--accent); }
+.pitch-sheet { gap: 10px; }
+.pitch-hello { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 1.05rem; }
+.pitch-name { width: auto; min-width: 0; padding: 2px 4px; border: 0; border-bottom: 1.5px dashed var(--accent); border-radius: 0; background: transparent; font: inherit; color: var(--text); }
+.pitch-name:focus { outline: none; border-bottom-style: solid; }
+.pitch-body { width: 100%; padding: 8px 10px; margin: 0 -10px; border: 1.5px dashed transparent; border-radius: 8px; background: transparent; font: inherit; font-size: 1.05rem; line-height: 1.55; color: var(--text); resize: vertical; }
+.pitch-body:hover { border-color: var(--border); }
+.pitch-body:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.pitch-to { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); }
+.pitch-to input { flex: 1; border: 0; background: transparent; padding: 6px 0; font: inherit; font-size: 1.05rem; }
+.pitch-to input:focus { outline: none; }

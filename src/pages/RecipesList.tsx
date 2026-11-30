@@ -287,6 +287,13 @@ export default function RecipesList() {
                 </div>
             )}
             {menuSheet && picked && <AddToMenuSheet recipeIds={[...picked]} onClose={() => setMenuSheet(false)} onDone={() => { setMenuSheet(false); setPicked(null); }} />}
+            {/* Under the recipes: content first */}
+            {personal && !picked && (
+                <Link to="/pitch" className="pitch-invite">
+                    <span><strong>Want Agave at work?</strong><span className="muted small">Send your manager an invite.</span></span>
+                    <span className="mine-go" aria-hidden="true">›</span>
+                </Link>
+            )}
         </div>
     );
 }
