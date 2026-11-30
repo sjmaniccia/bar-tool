@@ -1,28 +1,55 @@
 // ===== Training.tsx =====
 // Staff learn the house specs from the bar's own recipes.
 //     Pick what to study: one menu, or every cocktail
+//     PRACTICE     say each drink's build from memory, flip, tap what you got right; drinks with a
+//                  near-twin sometimes ask you to spot the mistake. Saved, so what you miss comes
+//                  back and what you know waits (components/TrainingParts.tsx, data/practice.ts)
 //     FLASHCARDS   tap to flip, then "Got it" or "Again" (missed cards come back at the end)
 //     QUIZ         10 multiple-choice questions, score at the end, review what was missed
+//     TEAM         managers: everyone's progress, sign-offs, spec changes, most missed
+//
+//     #/training?practice=1   opens straight into a practice round (from Home)
 
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { PracticeSession, TeamTraining, studyCards } from "../components/TrainingParts";
+import { practiceLabel, practiceQueue, progressOn } from "../data/practice";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question } from "../data/training";
 
-type Mode = "cards" | "quiz";
+type Mode = "practice" | "cards" | "quiz" | "team";
 
 export default function Training() {
     const db = useDb();
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
     const [menuId, setMenuId] = useState<string>("all");
-    const [mode, setMode] = useState<Mode>("cards");
+    const [mode, setMode] = useState<Mode>(params.get("tab") === "team" ? "team" : "practice");
+    const [practicing, setPracticing] = useState(params.get("practice") === "1");
     // A new key restarts the deck or quiz (React redraws it from scratch)
     const [round, setRound] = useState(0);
 
     const staff = useSession().bar?.role === "staff";
     // Staff study only what's shared with them
     const cards = cardsFor(menuId === "all" ? null : menuId).filter((c) => c.lines.length > 0 && (!staff || staffCanSeeId(db, c.id)));
+    const signedIn = useSession().mode === "ready";
+
+    function stopPracticing() {
+        setPracticing(false);
+        setRound(round + 1);
+        if (params.get("practice")) navigate("/training", { replace: true });
+    }
+
+    // A practice round takes the whole page
+    if (practicing && cards.length > 0) {
+        return (
+            <div className="page">
+                <PracticeSession key={round} cards={studyCards(db, menuId === "all" ? null : menuId, staff)} onDone={stopPracticing} />
+            </div>
+        );
+    }
 
     return (
         <div className="page">
@@ -35,25 +62,35 @@ export default function Training() {
             </div>
 
             <div className="training-controls">
-                <label className="form-field">
+                {mode !== "team" && <label className="form-field">
                     <span>Study</span>
                     <select value={menuId} onChange={(e) => { setMenuId(e.target.value); setRound(round + 1); }}>
                         <option value="all">Every cocktail</option>
                         {visibleMenus(db).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
-                </label>
+                </label>}
                 <div className="tab-row" role="tablist">
+                    <button role="tab" aria-selected={mode === "practice"} className={"tab" + (mode === "practice" ? " active" : "")}
+                        onClick={() => { setMode("practice"); setRound(round + 1); }}>Practice</button>
                     <button role="tab" aria-selected={mode === "cards"} className={"tab" + (mode === "cards" ? " active" : "")}
                         onClick={() => { setMode("cards"); setRound(round + 1); }}>Flashcards</button>
                     <button role="tab" aria-selected={mode === "quiz"} className={"tab" + (mode === "quiz" ? " active" : "")}
                         onClick={() => { setMode("quiz"); setRound(round + 1); }}>Quiz</button>
+                    {!staff && signedIn && (
+                        <button role="tab" aria-selected={mode === "team"} className={"tab" + (mode === "team" ? " active" : "")}
+                            onClick={() => setMode("team")}>Team</button>
+                    )}
                 </div>
             </div>
 
-            {cards.length === 0 ? (
+            {mode === "team" ? (
+                <TeamTraining />
+            ) : cards.length === 0 ? (
                 <section className="card">
                     <p className="muted">No cocktails with a build to study yet. Add some <Link to="/recipes">recipes</Link>, or start from the <Link to="/classics">classics</Link>.</p>
                 </section>
+            ) : mode === "practice" ? (
+                <PracticeStart cards={cards} onStart={() => setPracticing(true)} />
             ) : mode === "cards" ? (
                 <Flashcards key={round} cards={cards} onRestart={() => setRound(round + 1)} />
             ) : (
@@ -209,6 +246,31 @@ function Quiz({ cards, withProducts, onRestart }: { cards: Card[]; withProducts:
                     {card && <div className="quiz-card"><h3>{card.name}</h3><SpecDetails card={card} /></div>}
                     <button onClick={next}>{index + 1 === questions.length ? "See score" : "Next"}</button>
                 </div>
+            )}
+        </section>
+    );
+}
+
+
+// ===== Practice: where you stand, and the button =====
+
+function PracticeStart({ cards, onStart }: { cards: Card[]; onStart: () => void }) {
+    useDb();    // redraw when progress changes
+    const progress = progressOn(cards.map((c) => c.id));
+    const queue = practiceQueue(cards);
+    const pct = progress.total === 0 ? 0 : Math.round(100 * progress.learned / progress.total);
+    return (
+        <section className="card practice-start">
+            <div className="practice-start-line">
+                <strong>{progress.learned} of {progress.total} learned</strong>
+                <span className="muted small">{progress.lastAt ? "Last practiced " + new Date(progress.lastAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Not started"}</span>
+            </div>
+            <div className="progress-track"><div className="progress-fill" style={{ width: pct + "%" }} /></div>
+            <p className="muted small">See a drink's name, say the build from memory, then flip and check. Drinks you miss come back tomorrow; ones you know wait a few days.</p>
+            {queue.length > 0 ? (
+                <button onClick={onStart}>{practiceLabel(queue.length)}</button>
+            ) : (
+                <p className="small">Nothing due today. New drinks and anything you miss show up here.</p>
             )}
         </section>
     );

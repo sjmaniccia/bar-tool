@@ -99,6 +99,15 @@ export interface Recipe {
     createdBy: string;                    // who put it in (an account id), "" = before accounts or unknown
     staffCanSee?: boolean;                // false = managers only (missing = staff can see it)
     archived?: boolean;                   // retired: off the list, and staff can't see it
+    specStamp?: SpecStamp;                // the spec staff learn, and when it last changed (data/practice.ts)
+}
+
+// What staff learn from a recipe, so a change can be shown: "Lime ¾ → 1 oz"
+//     key = the build, glass and garnish as text (practice.ts specKey)
+export interface SpecStamp {
+    key: string;
+    previous: string;       // the key before the last change ("" = never changed)
+    changedAt: string;      // ISO time of that change ("" = never changed)
 }
 
 // One ingredient line: uses an ingredient OR a sub-recipe
@@ -175,6 +184,34 @@ export interface Heard {
     about: string;              // "note:<id>" (later "recipe:<id>@<version>")
     userId: string;
     at: string;
+}
+
+// ===== Training (data/practice.ts) =====
+
+// Where one person stands on one recipe. Missed recipes come back soon; known ones
+// further apart (a box from 0 to 5, like flashcard boxes).
+//     id = userId + "|" + recipeId: everyone has their own, and only they change it
+export interface TrainingCard {
+    id: string;
+    userId: string;
+    recipeId: string;
+    box: number;            // 0 = still learning ... 5 = solid
+    due: string;            // business day it comes back: "2026-12-02"
+    right: number;
+    wrong: number;
+    lastAt: string;         // ISO time last practiced
+    missed: string;         // what was wrong last time: "Lime juice amount", "glass" ("" = nothing)
+    learnedSpec: string;    // the spec key they learned; differs from the recipe's after a change
+}
+
+// A manager watched someone make the drinks and signed them off on a menu
+//     id = userId + "|" + menuId
+export interface SignOff {
+    id: string;
+    userId: string;
+    menuId: string;
+    by: string;             // the manager
+    at: string;             // ISO time
 }
 
 export interface PlaceSettings {
@@ -382,4 +419,6 @@ export interface Database {
     preshiftNotes: PreshiftNote[];
     eightySix: EightySix[];
     heard: Heard[];
+    trainingCards: TrainingCard[];
+    signOffs: SignOff[];
 }

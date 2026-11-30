@@ -40,7 +40,9 @@ export function emptyData(): Database {
         groceryItems: [],
         preshiftNotes: [],
         eightySix: [],
-        heard: []
+        heard: [],
+        trainingCards: [],
+        signOffs: []
     };
 }
 

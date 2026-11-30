@@ -205,6 +205,8 @@ export function sampleData(): Database {
         groceryItems: [],
         preshiftNotes: [],
         eightySix: [],
-        heard: []
+        heard: [],
+        trainingCards: [],
+        signOffs: []
     };
 }

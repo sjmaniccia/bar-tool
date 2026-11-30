@@ -43,6 +43,7 @@ import { placeAddress, useRecipesOnly } from "../data/place";
 import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
 import { EightySixCard, PreshiftCard } from "../components/Tonight";
+import { YourTraining } from "../components/TrainingParts";
 import { MineCard } from "./RecipesList";
 
 const STEP_NAMES: Record<StepId, string> = {
@@ -93,6 +94,8 @@ function StaffHome() {
                     </Link>
                 ))}
             </nav>
+            {/* Spec changes to hear, progress by menu, and today's practice */}
+            <YourTraining />
             {/* The + menu's "86 something" lands here with ?eightySix=1 */}
             <EightySixCard startOpen={params.get("eightySix") === "1"} />
             {session.mode === "ready" && <MineCard />}

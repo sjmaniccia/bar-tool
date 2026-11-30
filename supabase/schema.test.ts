@@ -66,6 +66,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./my-recipes.sql", import.meta.url), "utf8"));         // safe to run twice
     await db.exec(readFileSync(new URL("./tonight.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./tonight.sql", import.meta.url), "utf8"));            // safe to run twice
+    await db.exec(readFileSync(new URL("./training.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./training.sql", import.meta.url), "utf8"));           // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -543,6 +545,33 @@ describe("pre-shift notes, the 86 list, Heard!", () => {
         await expect(save(STAFF, "eightySix", "t-86b", { ...item(OWNER, { backAt: "now" }), id: "t-86b" })).rejects.toThrow(/bring it back/);
         // the owner can bring back and pin anything
         expect((await save(OWNER, "eightySix", "t-86", item(STAFF, { pinned: true }))).rows).toHaveLength(1);
+    });
+});
+
+describe("training", () => {
+    const save = (who: string, kind: string, id: string, data: object) => as(who,
+        "insert into public.records (bar_id, kind, id, data) values ($1, $2, $3, $4) on conflict (bar_id, kind, id) do update set data = excluded.data returning id",
+        [barId, kind, id, JSON.stringify(data)]);
+    const card = (userId: string, box = 1) => ({ id: userId + "|r1", userId, recipeId: "r1", box, due: "2026-11-30", right: 1, wrong: 0, lastAt: "", missed: "", learnedSpec: "" });
+
+    test("staff save their own progress, never someone else's", async () => {
+        expect((await save(STAFF, "trainingCards", STAFF + "|r1", card(STAFF))).rows).toHaveLength(1);
+        expect((await save(STAFF, "trainingCards", STAFF + "|r1", card(STAFF, 2))).rows).toHaveLength(1);
+        await expect(save(STAFF, "trainingCards", OWNER + "|r1", card(OWNER))).rejects.toThrow(/your own training/);
+        // nor bump a teammate's card by writing it under their own name
+        await save(OWNER, "trainingCards", OWNER + "|r1", card(OWNER));
+        await expect(save(STAFF, "trainingCards", OWNER + "|r1", card(STAFF, 5))).rejects.toThrow(/your own training/);
+    });
+
+    test("managers can't edit someone's progress either", async () => {
+        await expect(save(OWNER, "trainingCards", STAFF + "|r1", card(STAFF, 5))).rejects.toThrow(/your own training/);
+    });
+
+    test("only managers sign people off", async () => {
+        const off = { id: STAFF + "|m1", userId: STAFF, menuId: "m1", by: OWNER, at: "" };
+        expect((await save(OWNER, "signOffs", STAFF + "|m1", off)).rows).toHaveLength(1);
+        const tried = await save(STAFF, "signOffs", STAFF + "|m2", { ...off, id: STAFF + "|m2", menuId: "m2" }).catch(() => ({ rows: [] }));
+        expect(tried.rows).toEqual([]);
     });
 });
 

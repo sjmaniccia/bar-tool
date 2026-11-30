@@ -29,6 +29,7 @@ import { unlockedTabs, useSetupPrefs } from "../data/setup";
 import { toast, unlockSound } from "../feedback";
 import { BrandMark } from "./BrandMark";
 import Toasts from "./Toasts";
+import { SpecStamper } from "./TrainingParts";
 import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
 
@@ -349,6 +350,7 @@ export default function Layout() {
             </nav>
 
             <Toasts />
+            <SpecStamper />
             {sheet === "actions" && <ActionSheet staff={staff} recipesOnly={recipesOnly} canInvite={canInvite} onInvite={() => setSheet("invite")} onClose={() => setSheet(null)} />}
             {sheet === "invite" && (
                 <Sheet title="Share recipes" onClose={() => setSheet(null)}>
