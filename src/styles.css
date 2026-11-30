@@ -2067,3 +2067,16 @@ blockquote.sell-line { font-size: 1.15rem; line-height: 1.5; padding: 10px 14px;
 /* Google's "G": the middle 24 x 24 of its 44 x 44 icon button (the G, on white, without that button's border) */
 .google-g { width: 24px; height: 24px; overflow: hidden; flex: 0 0 auto; position: relative; }
 .google-g img { position: absolute; left: -10px; top: -10px; width: 44px; height: 44px; max-width: none; }
+
+
+/* ----- Account: "You" and "Your places", clearly apart; rename with a pencil ----- */
+
+.account-group { display: grid; gap: 16px; padding-top: 8px; }
+.account-group + .account-group { margin-top: 18px; padding-top: 26px; border-top: 2px solid var(--border); }
+.account-group-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.account-group-note { margin: -10px 0 0; }
+.place-title { display: flex; align-items: center; gap: 6px; }
+.place-title h2 { margin: 0; }
+.rename-pencil { color: var(--muted); padding: 6px; }
+.rename-pencil:hover { color: var(--text); }
+.rename-sheet { display: grid; gap: 14px; }

@@ -13,7 +13,7 @@ import AboutYou from "../components/AboutYou";
 import { PRIVACY_URL } from "../native";
 import { supabase } from "../cloud/client";
 import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/account";
-import { makeHandoffLink } from "../cloud/team";
+import { makeHandoffLink, renameBar } from "../cloud/team";
 import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
 import { findOnMap, mapsEnabled, suggestAddresses, type Suggestion } from "../cloud/maps";
 import { useDb } from "../data/storage";
@@ -43,6 +43,7 @@ export default function Account() {
                 <h1>Account</h1>
                 <p className="muted">You're using Agave without an account, so there's nothing to delete. Your data stays on this device; clear it from <Link to="/data">Backup &amp; export</Link>.</p>
                 <AppSettings />
+                <PlaceSettings />
                 <SoundSettings />
             </div>
         );
@@ -65,13 +66,30 @@ export default function Account() {
                 </div>
             </div>
 
-            <YourPlaces />
-            {session.mode !== "ready" || session.bar ? <PlaceDetailsCard /> : null}
-            <HandOver />
-            <YourName />
-            <AppSettings />
-            {session.mode === "ready" && <EmailSettings />}
-            <SoundSettings />
+            {/* Two clearly separate parts: what's about ME, then what's about the BUSINESS */}
+            <div className="account-group">
+                <h2 className="account-group-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8 M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>
+                    You
+                </h2>
+                <p className="muted small account-group-note">Just you, in every place you're in.</p>
+                <YourName />
+                <AppSettings />
+                {session.mode === "ready" && <EmailSettings />}
+                <SoundSettings />
+            </div>
+
+            <div className="account-group">
+                <h2 className="account-group-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" /></svg>
+                    Your places
+                </h2>
+                <p className="muted small account-group-note">The businesses and recipe books you belong to. Changes here are seen by everyone in that place.</p>
+                <YourPlaces />
+                {session.mode !== "ready" || session.bar ? <PlaceDetailsCard /> : null}
+                <PlaceSettings />
+                <HandOver />
+            </div>
 
             <p className="muted small">How Agave handles your data: <a href={PRIVACY_URL} target="_blank" rel="noreferrer">privacy policy</a>.</p>
 
@@ -225,7 +243,10 @@ function PlaceDetailsCard() {
     }
     return (
         <section className="card">
-            <h2>{session.bar?.name ?? "Your place"}</h2>
+            <div className="place-title">
+                <h2>{session.bar?.name ?? "Your place"}</h2>
+                {session.mode === "ready" && session.bar && <RenamePlace barId={session.bar.id} name={session.bar.name} />}
+            </div>
             <form className="details-form" onSubmit={(e) => void save(e)}>
                 <label className="form-field"><span>Owner's name</span>
                     <input value={shown.ownerName} maxLength={80} autoComplete="name" onChange={(e) => change({ ownerName: e.target.value })} /></label>
@@ -340,30 +361,38 @@ function YourName() {
     );
 }
 
-// Settings that used to be in the profile menu: what shows, how it looks, backups,
-// and the POS (Send feedback stays in the profile menu)
+// My own settings: how Agave looks on my devices
 function AppSettings() {
-    const session = useSession();
-    const recipesOnly = useRecipesOnly();
-    const prefs = useSetupPrefs(session.bar?.id ?? "local");
     const [theme, setTheme] = useState(currentTheme);
-    const manager = session.bar?.role !== "staff";
     return (
         <section className="card">
             <h2>Settings</h2>
-            {manager && !recipesOnly && (
+            <label className="menu-toggle costing-toggle">
+                <span><strong>Dark mode</strong></span>
+                <input type="checkbox" checked={theme === "dark"} onChange={() => setTheme(toggleTheme())} />
+            </label>
+        </section>
+    );
+}
+
+// The open place's settings (managers and owners): what shows, backups, the POS
+function PlaceSettings() {
+    const session = useSession();
+    const recipesOnly = useRecipesOnly();
+    const prefs = useSetupPrefs(session.bar?.id ?? "local");
+    if (session.bar?.role === "staff") return null;
+    return (
+        <section className="card">
+            <h2>{session.bar?.name ?? "This place"}: settings</h2>
+            {!recipesOnly && (
                 <label className="menu-toggle costing-toggle">
                     <span><strong>Show everything</strong><span className="muted small">Every section, even ones you haven't set up yet.</span></span>
                     <input type="checkbox" checked={prefs.showAll} onChange={(e) => setShowEverything(e.target.checked)} />
                 </label>
             )}
-            <label className="menu-toggle costing-toggle">
-                <span><strong>Dark mode</strong></span>
-                <input type="checkbox" checked={theme === "dark"} onChange={() => setTheme(toggleTheme())} />
-            </label>
             <div className="settings-links">
-                {manager && <Link to="/data">Backup &amp; export</Link>}
-                {manager && !recipesOnly && <Link to="/sales">Square &amp; sales</Link>}
+                <Link to="/data">Backup &amp; export</Link>
+                {!recipesOnly && <Link to="/sales">POS &amp; sales</Link>}
             </div>
         </section>
     );
@@ -423,5 +452,53 @@ function EmailSettings() {
             </label>
             {note && <p className="muted small" role="status">{note}</p>}
         </section>
+    );
+}
+
+
+// Rename the place: a small pencil (not something to tap by accident), then a warning first
+//     everyone in the place sees the new name, and so does anyone with an old invite
+function RenamePlace({ barId, name }: { barId: string; name: string }) {
+    const [open, setOpen] = useState(false);
+    const [typed, setTyped] = useState(name);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const clean = typed.trim();
+
+    async function save() {
+        setBusy(true);
+        setError("");
+        const failed = await renameBar(barId, clean);
+        setBusy(false);
+        if (failed) return setError(failed);
+        toast("Renamed", { sub: "It's " + clean + " now, for everyone.", sound: "tick" });
+        setOpen(false);
+    }
+
+    return (
+        <>
+            <button type="button" className="icon-button plain rename-pencil" aria-label={"Rename " + name} title="Rename" onClick={() => { setTyped(name); setError(""); setOpen(true); }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" /></svg>
+            </button>
+            {open && (
+                <Sheet title={"Rename " + name + "?"} onClose={() => setOpen(false)}>
+                    <div className="rename-sheet">
+                        <p className="warn-box small">
+                            <strong>Everyone in {name} will see the new name</strong>: on their Home, in the place list, and on invites you've already sent.
+                            Recipes, counts and everything else stay exactly as they are.
+                        </p>
+                        <label className="form-field"><span>New name</span>
+                            <input value={typed} maxLength={80} autoFocus onChange={(e) => setTyped(e.target.value)}
+                                onKeyDown={(e) => e.key === "Enter" && clean && clean !== name && void save()} />
+                        </label>
+                        {error && <p className="error small">{error}</p>}
+                        <div className="button-row">
+                            <button disabled={busy || !clean || clean === name} onClick={() => void save()}>{busy ? "Renaming…" : "Rename"}</button>
+                            <button className="secondary" onClick={() => setOpen(false)}>Cancel</button>
+                        </div>
+                    </div>
+                </Sheet>
+            )}
+        </>
     );
 }
