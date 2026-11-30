@@ -3,6 +3,7 @@
 // No costs, so it can go behind the bar. Used on a recipe's own page (staff),
 // a menu's specs, and printing picked recipes. Each prints on its own half page.
 
+import { Link } from "react-router";
 import { amountText } from "../data/lineText";
 import { useDb } from "../data/storage";
 import { linesFor } from "../data/costing";
@@ -10,13 +11,15 @@ import { findById } from "../data/utils";
 import { containsLine, recipeAllergens } from "../data/allergens";
 import type { Recipe } from "../data/types";
 
-export default function SpecCard({ recipe }: { recipe: Recipe }) {
+//     hideName   the page already shows it (a manager's recipe page)
+//     linkPreps  a house prep's line links to its own recipe ("Lime juice ›")
+export default function SpecCard({ recipe, hideName = false, linkPreps = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean }) {
     const db = useDb();
     const allergens = recipeAllergens(recipe.id, db).list;
     const pairs = (recipe.pairsWith ?? []).map((id) => findById(db.recipes, id)).filter((r) => r !== null && !r.archived).map((r) => r!.name);
     return (
         <article className="card spec">
-            <h2>{recipe.name}</h2>
+            {!hideName && <h2>{recipe.name}</h2>}
             <div className="spec-meta">
                 {recipe.glass && <span><span className="field-label">Glass</span> {recipe.glass}</span>}
                 {recipe.garnish && <span><span className="field-label">Garnish</span> {recipe.garnish}</span>}
@@ -26,10 +29,12 @@ export default function SpecCard({ recipe }: { recipe: Recipe }) {
                     const name = line.ingredientId !== null
                         ? findById(db.ingredients, line.ingredientId)?.name
                         : findById(db.recipes, line.subRecipeId)?.name;
+                    const prepId = line.subRecipeId ?? findById(db.ingredients, line.ingredientId)?.houseRecipeId ?? null;
+                    const shown = name ?? (line.subRecipeId !== null ? "house prep" : "?");
                     return (
                         <li key={line.id}>
                             <span className="spec-amount">{amountText(line.amount > 0 ? line : { ...line, amount: null })}</span>
-                            <span>{name ?? (line.subRecipeId !== null ? "house prep" : "?")}{line.note ? (line.amount > 0 ? ", " : " ") + line.note : ""}</span>
+                            <span>{linkPreps && prepId ? <Link to={"/recipes/" + prepId} className="prep-link">{shown} <span className="muted small">(house prep ›)</span></Link> : shown}{line.note ? (line.amount > 0 ? ", " : " ") + line.note : ""}</span>
                         </li>
                     );
                 })}

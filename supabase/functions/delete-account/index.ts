@@ -8,7 +8,7 @@
 //     PLAN    places they own alone are deleted; others they just leave (_shared/account.ts)
 //     DELETE  each of those places' recipe photos, then the place (its data, team, invite
 //             links, sales connection and scan counts go with it: "on delete cascade")
-//             then the sign-in itself (their memberships go with it)
+//             then their profile picture, then the sign-in itself (their memberships go with it)
 // Needs the secret key, which Supabase gives every function automatically.
 
 import { admin, CORS, json } from "../_shared/scan-server.ts";
@@ -54,6 +54,11 @@ Deno.serve(async (req) => {
             if (error) throw error;
         }
         // FIXME: more than 1000 photos in one place would leave the rest behind; loop with offset if that ever happens
+
+        // DELETE their profile picture(s) (avatars.sql); fine if there are none or the bucket isn't made yet
+        const { data: faces } = await db.storage.from("avatars").list(userId, { limit: 100 });
+        const facePaths = (faces ?? []).map((f) => userId + "/" + f.name);
+        if (facePaths.length > 0) await db.storage.from("avatars").remove(facePaths);
 
         // DELETE the sign-in (memberships go with it)
         const { error: userError } = await db.auth.admin.deleteUser(userId);

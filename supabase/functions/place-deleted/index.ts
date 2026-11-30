@@ -1,0 +1,64 @@
+// ===== place-deleted/index.ts =====
+// Right after an owner deletes a place in the app, this emails them a restore link.
+//
+//     POST {barId} -> {emailed: true} or {emailed: false, reason}
+//
+//     CHECK   who's asking, from their sign-in token
+//     FIND    the place: it must be deleted, BY THEM (so nobody can get someone else's link)
+//     SEND    one email to their own address, with the restore link (_shared/place-email.ts)
+// The delete itself already happened in the database (place-delete.sql). If this email
+// fails, the place can still be restored from Account > Recently deleted.
+//
+// Secrets (Supabase > Edge Functions > Secrets):
+//     RESEND_API_KEY   already set for feedback
+//     EMAIL_FROM       who it's from, e.g. "Agave <hello@getagaveapp.com>"
+//                      (falls back to INVOICE_FROM if that's the only one set)
+
+import { admin, CORS, env, json } from "../_shared/scan-server.ts";
+import { deletedPlaceEmail } from "../_shared/place-email.ts";
+
+const WEB_ADDRESS = "https://app.getagaveapp.com/";
+const RESTORE_DAYS = 30;       // same as restore_days() in place-delete.sql
+
+Deno.serve(async (req) => {
+    if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+    if (req.method !== "POST") return json({ error: "Use POST." }, 405);
+    try {
+        const db = admin();
+        const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+        const { data: who, error: whoError } = await db.auth.getUser(token);
+        if (whoError || !who.user?.email) return json({ error: "Sign in first." }, 401);
+
+        const key = env("RESEND_API_KEY");
+        const from = env("EMAIL_FROM") || env("INVOICE_FROM");
+        if (!key || !from) return json({ emailed: false, reason: "Email isn't set up yet." });
+
+        const body = await req.json().catch(() => ({}));
+        const barId = String(body.barId ?? "");
+        const { data: bar } = await db.from("bars").select("name, deleted_at, deleted_by, restore_code").eq("id", barId).maybeSingle();
+        if (!bar || !bar.deleted_at || bar.deleted_by !== who.user.id || !bar.restore_code) {
+            return json({ emailed: false, reason: "That place wasn't deleted by you." }, 404);
+        }
+        const { count } = await db.from("members").select("user_id", { count: "exact", head: true }).eq("bar_id", barId);
+
+        const mail = deletedPlaceEmail({
+            placeName: bar.name,
+            restoreUrl: WEB_ADDRESS + "#/restore/" + bar.restore_code,
+            restoreUntil: new Date(Date.parse(bar.deleted_at) + RESTORE_DAYS * 86400000),
+            people: Math.max(0, (count ?? 1) - 1)
+        });
+        const sent = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+            body: JSON.stringify({ from, to: [who.user.email], subject: mail.subject, text: mail.text, html: mail.html })
+        });
+        if (!sent.ok) {
+            console.error("restore email failed", sent.status, await sent.text());
+            return json({ emailed: false, reason: "The email didn't send." });
+        }
+        return json({ emailed: true });
+    } catch (e) {
+        console.error(e);
+        return json({ error: "Couldn't send the email." }, 500);
+    }
+});

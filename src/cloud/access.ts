@@ -14,7 +14,7 @@ import type { Role } from "./sync";
 //     plus their own account things: feedback, account, starting a place of their own
 const STAFF_PAGES = ["/", "/waste", "/waste/scan", "/training", "/classics",
     "/recipes", "/recipes/:id", "/recipes/:id/cook", "/prep", "/menus", "/menus/:id/specs",
-    "/feedback", "/account", "/places/new", "/pitch"];
+    "/feedback", "/account", "/account/:section", "/account/place/:id", "/restore/:code", "/places/new", "/pitch"];
 
 export function canOpen(path: string, role: Role | null): boolean {
     if (role !== "staff") return true;

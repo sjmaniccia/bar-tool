@@ -17,6 +17,7 @@
 // Staff can't copy or print house recipes: selecting text, copying and printing are
 // blocked for them (a screenshot can't be stopped, but leaving the bar ends access).
 
+import { Avatar } from "./SettingsList";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { leaveDemo, openMyRecipes, signOut, switchBar, useSession, clearNotice, type Session } from "../cloud/session";
@@ -482,7 +483,7 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
     return (
         <div className="account">
             <button className="account-button" aria-label="Profile and settings" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-                {ready ? session.email.slice(0, 1).toUpperCase() : <Icon d="M12 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" size={20} />}
+                {ready ? <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={34} /> : <Icon d="M12 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" size={20} />}
             </button>
             {open && (
                 <div className="account-menu" role="menu">

@@ -14,9 +14,12 @@
 //     Stock     once there are products, prices or counts
 //     Numbers   once there are sales or a closed count
 // "Show everything" (profile menu) turns every tab on.
+// The worked example a new place can start with (data/examples.ts) never counts as a done
+// step, but it does open the tabs it fills, so there's something to look at.
 
 import { useSyncExternalStore } from "react";
 import type { Database } from "./types";
+import { isExample } from "./examples";
 
 export type StepId = "recipes" | "team" | "costs" | "sales" | "count";
 
@@ -30,9 +33,9 @@ export const STEP_ORDER: StepId[] = ["recipes", "team", "costs", "sales", "count
 // teamSize: people on the team (null = no accounts here, so the team step doesn't apply)
 export function setupSteps(data: Database, teamSize: number | null): Step[] {
     const done: Record<StepId, boolean> = {
-        recipes: data.recipes.length > 0,
+        recipes: data.recipes.some((r) => !isExample(r.id)),
         team: teamSize !== null && teamSize > 1,
-        costs: data.priceEntries.length > 0,
+        costs: data.priceEntries.some((p) => !isExample(p.id)),
         sales: data.salesImports.length > 0,
         count: data.stockCounts.some((c) => c.status === "closed")
     };

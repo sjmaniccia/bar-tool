@@ -17,7 +17,7 @@ import type { User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase, supabaseTransport } from "./client";
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
 import { db, deviceData, emptyData, loadData, commit, setSaveHook, showData } from "../data/storage";
-import { sampleData } from "../data/sampleData";
+import { exampleData } from "../data/examples";
 import { peekInviteLink } from "./team";
 import { needsProfile, profileOf, type Profile } from "./profile";
 import type { Database } from "../data/types";
@@ -69,7 +69,7 @@ let session: Session = {
     sync: { state: "saved", pending: 0, message: "" },
     notice: "",
     invite: null,
-    profile: { name: "", phone: "", job: "" }
+    profile: { name: "", phone: "", job: "", avatar: "" }
 };
 let engine: SyncEngine | null = null;
 const listeners = new Set<() => void>();
@@ -330,7 +330,7 @@ export async function switchBar(barId: string) {
     if (bar && bar.id !== session.bar?.id) await openBar(bar);
 }
 
-export type StartWith = "empty" | "sample" | "device";
+export type StartWith = "example" | "device" | "empty";     // "empty" is only for My recipes: new places always get the example
 
 // After I set my name (team.ts setMyName)
 export function rememberMyName(name: string) {
@@ -345,7 +345,7 @@ export async function createBar(name: string, startWith: StartWith, recipesOnly 
     const bars = await loadBars();
     set({ bars });
     const bar = bars.find((b) => b.id === data)!;
-    let start = startWith === "sample" ? sampleData() : startWith === "device" ? deviceData() : null;
+    let start = startWith === "example" ? exampleData(new Date().toLocaleDateString("en-CA")) : startWith === "device" ? deviceData() : null;
     if (recipesOnly) {
         start = emptyData();
         start.placeSettings.push(personal ? { id: "place", recipesOnly: true, personal: true } : { id: "place", recipesOnly: true });
@@ -446,6 +446,29 @@ export async function checkAccess(): Promise<void> {
         return;
     }
     set({ bars, bar: still ?? open });
+}
+
+// I just left or deleted a place (cloud/placeLife.ts): take it off this device
+//     IF it was open -> open the next place I'm in, or "no place yet"
+export async function goneFrom(barId: string, notice: string) {
+    remove(CACHE_PREFIX + barId);
+    const bars = (await loadBars()).filter((b) => b.id !== barId);
+    if (session.bar?.id !== barId) {
+        set({ bars, notice });
+        return;
+    }
+    engine?.stop();
+    engine = null;
+    setSaveHook(null);
+    showData(emptyData());
+    const next = bars[0] ?? null;
+    if (next === null) {
+        remove(BAR_KEY);
+        set({ mode: "no-bar", bars, bar: null, notice });
+    } else {
+        set({ bars, notice });
+        await openBar(next);
+    }
 }
 
 // Delete every saved place copy on this device except the places in `bars`.

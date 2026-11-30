@@ -16,10 +16,9 @@ import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { refreshBars, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
-import { cancelInvite, invite, listInvites, listMembers, removeMember, renameBar, ROLE_NOTES, setRole, type Invite, type Member } from "../cloud/team";
+import { cancelInvite, invite, listInvites, listMembers, removeMember, ROLE_NOTES, setRole, type Invite, type Member } from "../cloud/team";
 import type { Role } from "../cloud/sync";
 import { formatDate } from "../data/utils";
-import TextInput from "../components/TextInput";
 import InviteCard from "../components/InviteCard";
 
 export default function Team() {
@@ -57,12 +56,9 @@ export default function Team() {
         : ROLE_NOTES;
     const shownRoles: Role[] = recipesOnly ? ["owner", "manager"] : ["owner", "manager", "staff"];
 
-    // Costing on/off: nothing is deleted either way
+    // An old recipe book -> a business (nothing is deleted). The other way was retired.
     function switchCosting(on: boolean) {
-        const ask = on
-            ? "Turn on costing, stock and sales for " + bar!.name + "? Everyone here will see costs, the Stock and Numbers sections, and invoice scanning."
-            : "Make " + bar!.name + " a recipe book? Costs, stock, sales and invoices get hidden for everyone (not deleted)."
-                + (members.some((m) => m.role === "staff") ? " Staff become \"Family\", since a recipes place has no staff." : "");
+        const ask = "Turn on costing, stock and sales for " + bar!.name + "? Everyone here will see costs, the Stock and Numbers sections, and invoice scanning.";
         if (!confirm(ask)) return;
         setRecipesOnly(!on);
         setTimeout(() => void refreshBars(), 2500);
@@ -100,21 +96,17 @@ export default function Team() {
                 </section>
             )}
 
-            {isOwner && (
+            {/* An old family recipe book can still turn into a business (the other way was retired).
+                Renaming lives in Settings, behind its pencil and warning (pages/PlaceSettings.tsx). */}
+            {isOwner && recipesOnly && !bar.personal && (
                 <section className="card">
-                    <h2>{recipesOnly ? "This recipe book" : "This place"}</h2>
-                    <label className="form-field narrow-field">
-                        <span>Name</span>
-                        <TextInput value={bar.name} required onSave={(name) => void run(renameBar(bar.id, name))} />
-                    </label>
+                    <h2>This recipe book</h2>
                     <label className="menu-toggle costing-toggle">
                         <span>
                             <strong>Costing, stock and sales</strong>
-                            <span className="muted small">{recipesOnly
-                                ? "Off: it's a recipe book. Turn it on to cost recipes, count stock and scan invoices."
-                                : "On. Turn it off to make this a recipe book (family or personal recipes)."}</span>
+                            <span className="muted small">Off: it's a recipe book. Turn it on to cost recipes, count stock and scan invoices.</span>
                         </span>
-                        <input type="checkbox" checked={!recipesOnly} onChange={(e) => switchCosting(e.target.checked)} />
+                        <input type="checkbox" checked={false} onChange={() => switchCosting(true)} />
                     </label>
                 </section>
             )}

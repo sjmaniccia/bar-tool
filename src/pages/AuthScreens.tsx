@@ -8,8 +8,7 @@ import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickBar, profileSaved } from "../cloud/session";
-import { appJoinUrl, peekInviteLink, setMyName } from "../cloud/team";
-import { reloadNames } from "../cloud/names";
+import { appJoinUrl, peekInviteLink } from "../cloud/team";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
 import AboutYou from "../components/AboutYou";
@@ -204,79 +203,56 @@ export function NewPasswordScreen() {
 
 // ===== Signed in, but not in a bar yet =====
 
-// The form for a new place: what it's for, its name, what it starts with
+// The form for a new place: its name, and what it starts with
 //     used here (first place) and on "Start a new place" (another one)
-//     A bar/restaurant/brewery -> costing, stock, sales; can start with sample data
-//     A recipe book            -> just recipes (family or personal); starts empty
+//     Always a bar, restaurant or brewery: family recipe books were retired (Nov 2026),
+//     and someone's own recipes live in My recipes. Old recipe books still open and work.
 export function PlaceSetupForm({ onCancel, onDone }: { onCancel?: () => void; onDone?: () => void }) {
     const deviceHasData = hasDeviceData() && !onCancel;    // only offered for a first place
-    const session = useSession();
-    const askName = session.name === "";                    // accounts made before names were asked
-    const [myName, setMyNameText] = useState("");
-    const [kind, setKind] = useState<"business" | "family">("business");
     const [name, setName] = useState("");
-    const [start, setStart] = useState<StartWith>(deviceHasData ? "device" : "empty");
+    const [start, setStart] = useState<StartWith>(deviceHasData ? "device" : "example");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
-    const family = kind === "family";
-
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (name.trim() === "") return setError(family ? "Give your recipe book a name." : "Give your place a name.");
-        if (askName && family && myName.trim() === "") return setError("Add your name, so everyone knows which recipes are yours.");
+        if (name.trim() === "") return setError("Give your place a name.");
         setBusy(true);
-        const result = await createBar(name, family ? "empty" : start, family);
+        const result = await createBar(name, start);
         if (result) {
             setError(result);
             setBusy(false);
         } else {
-            if (askName && myName.trim() && (await setMyName(myName)) === null) reloadNames();
             onDone?.();
         }
     }
 
-    const kinds = [
-        { value: "business" as const, label: "A bar, restaurant or brewery", note: "Recipes with costs, menus, stock counts, invoices and sales." },
-        { value: "family" as const, label: "A recipe book", note: "Family or personal recipes: scan them, share them, cook from them. No costs." }
-    ];
-    const options: { value: StartWith; label: string; note: string; show: boolean }[] = [
-        { value: "device", label: "What I set up on this device", note: "Bring along the recipes and products you made before signing up.", show: deviceHasData },
-        { value: "empty", label: "Nothing", note: "Start fresh, or import a price list from Backup & export.", show: true },
-        { value: "sample", label: "Sample recipes and data", note: "Example recipes, counts and invoices to explore. You can clear them later.", show: true }
-    ];
-
+    // No "start blank": every new place opens with one worked example (data/examples.ts), and
+    // anyone who doesn't need it removes it in one tap. Only someone who already made recipes
+    // on this device before signing up gets a choice: theirs, or the example.
     return (
         <form className="auth-form" onSubmit={submit}>
-            <fieldset className="start-options">
-                <legend>What's it for?</legend>
-                {kinds.map((k) => (
-                    <label key={k.value} className={"start-option" + (kind === k.value ? " chosen" : "")}>
-                        <input type="radio" name="kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} />
-                        <span><strong>{k.label}</strong><span className="muted small">{k.note}</span></span>
-                    </label>
-                ))}
-            </fieldset>
             <label className="form-field">
-                <span>{family ? "Recipe book name" : "Bar, restaurant or brewery name"}</span>
-                <input required maxLength={100} value={name} placeholder={family ? "Family recipes" : "Shady's Corner"} onChange={(e) => setName(e.target.value)} />
+                <span>Bar, restaurant or brewery name</span>
+                <input required maxLength={100} value={name} placeholder="Shady's Corner" onChange={(e) => setName(e.target.value)} />
             </label>
-            {family && askName && (
-                <label className="form-field">
-                    <span>Your name</span>
-                    <input required maxLength={60} value={myName} placeholder="What your family calls you" onChange={(e) => setMyNameText(e.target.value)} />
-                    <span className="muted small">Shown on recipes you add, like "Added by Mom".</span>
-                </label>
-            )}
-            {!family && (
+            {deviceHasData ? (
                 <fieldset className="start-options">
                     <legend>Start with</legend>
-                    {options.filter((o) => o.show).map((o) => (
+                    {[
+                        { value: "device" as const, label: "What I set up on this device", note: "Bring along the recipes and products you made before signing up." },
+                        { value: "example" as const, label: "One example drink", note: "A Gimlet, start to finish, marked (Example). Remove it in one tap." }
+                    ].map((o) => (
                         <label key={o.value} className={"start-option" + (start === o.value ? " chosen" : "")}>
                             <input type="radio" name="start" value={o.value} checked={start === o.value} onChange={() => setStart(o.value)} />
                             <span><strong>{o.label}</strong><span className="muted small">{o.note}</span></span>
                         </label>
                     ))}
                 </fieldset>
+            ) : (
+                <p className="muted small example-promise">
+                    You'll start with one drink, start to finish: a Gimlet, its simple syrup, the distributor and an invoice,
+                    each marked (Example). Already know what you're doing? Remove them in one tap.
+                </p>
             )}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="button-row">

@@ -5,6 +5,7 @@
 // Shown as a grid of small tiles (3 across on a phone, cost % on each); bars can switch to
 // the detailed table with the list icon.
 
+import { clearExamples, hasExamples, isExample } from "../data/examples";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -166,6 +167,7 @@ export default function RecipesList() {
                     {!staff && <button className="icon-circle new-circle solid" aria-label="New recipe" title="New recipe" onClick={newRecipe}>+</button>}
                 </div>
             </div>
+            {!staff && !picked && <ExamplesNote />}
             {personal && !picked && <p className="muted small notebook-note">Only you see these. They're yours, wherever you work.</p>}
             {staff && session.mode === "ready" && <MineCard />}
             {picked && <p className="muted small pick-hint">Tap recipes to pick them.</p>}
@@ -400,5 +402,27 @@ export function MineCard() {
             </span>
             <span className="mine-go" aria-hidden="true">›</span>
         </button>
+    );
+}
+
+
+// The worked example every new place starts with (data/examples.ts), and the one tap to remove it:
+//     only examples   -> "Made up: open the Gimlet to see how it works. Know your way around? Remove them"
+//     some of theirs  -> "Done with the examples? Remove them"
+function ExamplesNote() {
+    const db = useDb();
+    if (!hasExamples(db)) return null;
+    const theirs = db.recipes.some((r) => !isExample(r.id));
+    function remove() {
+        if (!confirm("Remove every (Example) item? The example drink, preps, products, distributor, invoice and menu go. Anything of yours stays.")) return;
+        clearExamples();
+        toast("Examples removed", { sub: "It's all yours from here.", sound: "tick" });
+    }
+    return (
+        <p className="muted small examples-note">
+            {theirs
+                ? <>Done with the examples? <button className="link-button" onClick={remove}>Remove them</button></>
+                : <>The (Example) recipes are made up: open the Gimlet to see how its cost adds up. Know your way around? <button className="link-button" onClick={remove}>Remove them</button></>}
+        </p>
     );
 }

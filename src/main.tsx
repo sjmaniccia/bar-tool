@@ -58,7 +58,9 @@ import Training from "./pages/Training";
 import Classics from "./pages/Classics";
 import PrintRecipes from "./pages/PrintRecipes";
 import Team from "./pages/Team";
-import Account from "./pages/Account";
+import Account, { AccountSection } from "./pages/Account";
+import PlaceSettings from "./pages/PlaceSettings";
+import RestorePlace from "./pages/RestorePlace";
 import Feedback from "./pages/Feedback";
 import NewPlace from "./pages/NewPlace";
 import ScanWaste from "./pages/ScanWaste";
@@ -147,6 +149,9 @@ const router = createHashRouter([
             { path: "specs", element: <Navigate to="/menus" replace /> },     // old address: spec sheets are now on each menu and recipe
             { path: "team", element: <Team /> },
             { path: "account", element: <Account /> },
+            { path: "account/place/:barId", element: <PlaceSettings /> },    // one place: details, team, leave, delete
+            { path: "account/:section", element: <AccountSection /> },       // profile, emails, sounds, appearance, help, delete
+            { path: "restore/:code", element: <RestorePlace /> },            // the link in the "sorry to see you go" email
             { path: "feedback", element: <Feedback /> },
             { path: "places/new", element: <NewPlace /> },
             { path: "groceries", element: <GroceryLists /> },

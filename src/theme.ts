@@ -1,21 +1,29 @@
 // ===== theme.ts =====
-// Light or dark mode.
-//     IF the person picked one with the switch -> use it (saved in this browser)
-//     ELSE follow the phone or computer setting
+// How Agave looks: follow the phone (System, the default), or always Light, or always Dark.
+//     IF the person picked Light or Dark -> use it (saved in this browser)
+//     ELSE follow the phone or computer setting, and keep following it when it changes
+//         (phones switch to dark at sunset)
 
 import { syncStatusBar } from "./native";
 
 export type Theme = "light" | "dark";
+export type Appearance = "system" | Theme;
+
+export const APPEARANCES: { id: Appearance; label: string }[] = [
+    { id: "system", label: "System" },
+    { id: "light", label: "Light" },
+    { id: "dark", label: "Dark" }
+];
 
 const KEY = "agave.theme";
 
-// The theme the person picked, or null if they never picked one
-function savedTheme(): Theme | null {
+// What the person picked ("system" if they never picked one)
+export function savedAppearance(): Appearance {
     try {
         const value = localStorage.getItem(KEY);
-        return value === "light" || value === "dark" ? value : null;
+        return value === "light" || value === "dark" ? value : "system";
     } catch {
-        return null;   // storage can be blocked (private mode, etc.)
+        return "system";   // storage can be blocked (private mode, etc.)
     }
 }
 
@@ -26,29 +34,33 @@ function deviceTheme(): Theme {
 
 // The theme showing right now
 export function currentTheme(): Theme {
-    return savedTheme() ?? deviceTheme();
+    const picked = savedAppearance();
+    return picked === "system" ? deviceTheme() : picked;
 }
 
-// Tell the stylesheet which colors to use
-function apply(theme: Theme | null) {
-    if (theme) document.documentElement.dataset.theme = theme;
-    else delete document.documentElement.dataset.theme;
-    syncStatusBar((theme ?? deviceTheme()) === "dark");
+// Tell the stylesheet which colors to use (no data-theme = the stylesheet follows the device)
+function apply(appearance: Appearance) {
+    if (appearance === "system") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = appearance;
+    syncStatusBar(currentTheme() === "dark");
 }
 
-// Run once at startup so a saved choice shows before the first draw
+// Run once at startup so a saved choice shows before the first draw,
+// and keep the status bar in step when the device switches while on System
 export function applySavedTheme() {
-    apply(savedTheme());
+    apply(savedAppearance());
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+        if (savedAppearance() === "system") syncStatusBar(deviceTheme() === "dark");
+    });
 }
 
-// Flip light <-> dark and remember the choice
-export function toggleTheme(): Theme {
-    const next: Theme = currentTheme() === "dark" ? "light" : "dark";
-    apply(next);
+// Pick System, Light or Dark, and remember it
+export function setAppearance(appearance: Appearance) {
     try {
-        localStorage.setItem(KEY, next);
+        if (appearance === "system") localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, appearance);
     } catch {
         // FIXME: tell the person their choice won't be remembered
     }
-    return next;
+    apply(appearance);
 }

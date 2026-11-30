@@ -1,15 +1,17 @@
 // ===== RecipeDetail.tsx =====
-// One recipe, laid out as:
-//     header: picture (add/change), name, and Edit details / Duplicate / Print / Delete
-//     yield and labor | training details | cost breakdown
-//     costing summary (menu price, ingredient, labor, total, profit, suggested)
-//     ingredients table (edit in place, add at the bottom)
+// One recipe, simple first, details a tap away (a beginner sees a short page):
+//     header: picture, name, and Edit details / Cook / Print / ⋯ (who sees it, duplicate, send, delete)
+//     COST STRIP   cost · pour cost · price
+//     THE RECIPE   the spec card staff see: glass, garnish, the build, directions (preps link)
+//     FOLDED       Ingredients and products (the full editor)    "3 ingredients ›"
+//                  Costs and pricing (summary and breakdown)       "$1.69 · 8.9% ›"
+//                  Yield and labor                                 "1 serving · 1 min ›"
+//     A new recipe with nothing in it opens straight to its ingredients.
 // A "Just recipes" place: picture, name, serves, the ingredient lines (pencil to edit),
 // notes and directions. No costs, yield/labor or training.
 
-import { containsLine, recipeAllergens } from "../data/allergens";
 import type { Recipe, RecipeLine } from "../data/types";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { findById, formatFraction, formatMoney } from "../data/utils";
@@ -30,8 +32,9 @@ import { nameOf } from "../cloud/team";
 import { useSession } from "../cloud/session";
 import { toast } from "../feedback";
 import SpecCard, { PrintButton } from "../components/SpecCard";
+import Sheet from "../components/Sheet";
 import { staffCanSee } from "../data/visibility";
-import SendToPlaces, { SEND_ICON, useOtherPlaces } from "../components/SendToPlaces";
+import SendToPlaces, { useOtherPlaces } from "../components/SendToPlaces";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -43,6 +46,7 @@ export default function RecipeDetail() {
     const staff = useSession().bar?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
+    const [more, setMore] = useState(false);          // the ⋯ sheet: who sees it, duplicate, send, delete
 
     const recipe = findById(db.recipes, recipeId ?? null);
     if (recipe === null || (staff && !staffCanSee(recipe))) {
@@ -109,6 +113,11 @@ export default function RecipeDetail() {
         return <FamilyRecipe recipe={recipe} lines={lines} remove={remove} />;
     }
 
+    // Ingredient cost, so it matches the pour cost beside it (labor is under Costs and pricing)
+    const costLabel = summary === null ? "Can't cost" : formatMoney(summary.ingredientCost)
+        + (summary.ingredientRatio !== null ? " · " + Math.round(summary.ingredientRatio * 1000) / 10 + "%" : "");
+    const empty = lines.length === 0;
+
     return (
         <div className="page recipe-page">
             <Link to="/recipes" className="back no-print">← Recipes</Link>
@@ -123,89 +132,118 @@ export default function RecipeDetail() {
                         {makes && <span className="tag house">makes {makes.name}</span>}
                         {usedBy.length > 0 && <span className="tag">used in {usedBy.map((r) => r.name).join(", ")}</span>}
                     </div>
-                    <AllergenLine recipeId={recipe.id} />
                     </div>
                 </div>
-                {/* Edit details in words (it's the main one); the rest as icons */}
+                {/* Edit in words (it's the main one); Cook, Print, and everything else under ⋯ */}
                 <div className="button-row recipe-actions no-print">
                     <button className="secondary" onClick={() => setEditing(true)}>Edit details</button>
                     <CookButton recipeId={recipe.id} />
-                    <button className="icon-circle" aria-label="Duplicate" title="Duplicate" onClick={duplicate}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 8h12v12H8z M4 16V4h12" /></svg>
-                    </button>
                     <PrintButton />
-                    {otherPlaces.length > 0 && (
-                        <button className="icon-circle" aria-label="Send to another place" title="Send to another place" onClick={() => setSending(true)}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SEND_ICON} /></svg>
-                        </button>
-                    )}
-                    <button className="icon-circle danger-icon" aria-label="Delete" title="Delete" onClick={remove}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6" /></svg>
+                    <button className="icon-circle" aria-label="More" title="More" onClick={() => setMore(true)}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
                     </button>
                 </div>
             </div>
 
-            <WhoSees recipe={recipe} />
+            {recipe.archived && <WhoSees recipe={recipe} />}
             {sending && <SendToPlaces recipeId={recipe.id} recipeName={recipe.name} onClose={() => setSending(false)} />}
+            {more && (
+                <Sheet title={recipe.name} onClose={() => setMore(false)}>
+                    {!recipe.archived && <WhoSees recipe={recipe} />}
+                    <div className="more-actions">
+                        <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>Duplicate</button>
+                        {otherPlaces.length > 0 && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>Send to another place</button>}
+                        <button className="danger" onClick={() => { setMore(false); remove(); }}>Delete</button>
+                    </div>
+                </Sheet>
+            )}
 
             {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
 
-            {/* Warnings first, so nothing below is misread */}
+            {/* The three numbers that matter, at a glance */}
+            {summary !== null && !empty && (
+                <div className="cost-strip">
+                    <div><span className="field-label">Cost</span><strong>{formatMoney(summary.ingredientCost)}</strong></div>
+                    <div><span className="field-label">Pour cost</span><strong>{summary.ingredientRatio !== null ? Math.round(summary.ingredientRatio * 1000) / 10 + "%" : "—"}</strong></div>
+                    <div><span className="field-label">Price</span><strong>{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</strong></div>
+                </div>
+            )}
             {summary === null && (
                 <section className="card warn-box">This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.</section>
             )}
             {summary !== null && summary.missing.length > 0 && (
-                <section className="card warn-box">
-                    No price yet for <strong>{summary.missing.join(", ")}</strong>. Costs below leave {summary.missing.length === 1 ? "it" : "them"} out
-                    until a product is added on <Link to="/products">Products</Link>.
-                </section>
+                <p className="warn small missing-note">No price yet for {summary.missing.join(", ")}, so the cost leaves {summary.missing.length === 1 ? "it" : "them"} out.</p>
             )}
 
-            {/* The build comes first: it's what people open a recipe to see */}
-            <IngredientsTable recipe={recipe} lines={lines} />
+            {/* The recipe itself, the way staff see it; preps link to their own recipe */}
+            {!empty && <SpecCard recipe={recipe} hideName linkPreps />}
 
-            {summary !== null && (
-                <>
+            {/* Everything else, folded: tap to open (each remembers if you leave it open) */}
+            <Disclosure id="ingredients" title="Ingredients and products" value={empty ? "Add some" : lines.length + (lines.length === 1 ? " ingredient" : " ingredients")} defaultOpen={empty}>
+                <IngredientsTable recipe={recipe} lines={lines} />
+            </Disclosure>
+            {summary !== null && !empty && (
+                <Disclosure id="costs" title="Costs and pricing" value={costLabel}>
                     <CostingSummary recipe={recipe} summary={summary} />
-
-                    <div className="card-grid">
-                        {/* Training details for staff */}
-                        <section className="card">
-                            <h2>Training</h2>
-                            <div className="field"><span className="field-label">Glass</span><span className="field-value">{recipe.glass || "—"}</span></div>
-                            <div className="field"><span className="field-label">Garnish</span><span className="field-value">{recipe.garnish || "—"}</span></div>
-                            {recipe.description && <p>{recipe.description}</p>}
-                            {recipe.directions ? <p className="directions">{recipe.directions}</p>
-                                : <p className="muted small">No directions yet. Add them with Edit details.</p>}
-                        </section>
-
-                        <CostBreakdown lines={lines} />
-
-                        {/* Yield and labor: labor = wage × minutes, per batch */}
-                        <section className="card">
-                            <h2>Yield &amp; labor</h2>
-                            <div className="field">
-                                <span className="field-label">Makes</span>
-                                <span className="field-value">{formatFraction(recipe.yieldAmount)} {recipe.yieldUnit}</span>
-                            </div>
-                            <label className="field">
-                                <span className="field-label">Labor wage ($/hr)</span>
-                                <AmountInput value={recipe.laborWage} money allowBlank placeholder="20.00"
-                                    onSave={(v) => updateRecipe(recipe.id, { laborWage: v })} />
-                            </label>
-                            <label className="field">
-                                <span className="field-label">Labor time (minutes per batch)</span>
-                                <AmountInput value={recipe.laborMinutes} allowBlank placeholder="1"
-                                    onSave={(v) => updateRecipe(recipe.id, { laborMinutes: v })} />
-                            </label>
-                            <p className="muted small">
-                                Labor per batch {formatMoney(summary.batchLaborCost)}, including in-house preps.
-                            </p>
-                        </section>
-                    </div>
-                </>
+                    <CostBreakdown lines={lines} />
+                </Disclosure>
+            )}
+            {summary !== null && (
+                <Disclosure id="yield" title="Yield and labor" value={formatFraction(recipe.yieldAmount) + " " + recipe.yieldUnit + (recipe.laborMinutes ? " · " + recipe.laborMinutes + " min" : "")}>
+                    {/* Labor = wage × minutes, per batch */}
+                    <section className="card">
+                        <div className="field">
+                            <span className="field-label">Makes</span>
+                            <span className="field-value">{formatFraction(recipe.yieldAmount)} {recipe.yieldUnit}</span>
+                        </div>
+                        <label className="field">
+                            <span className="field-label">Labor wage ($/hr)</span>
+                            <AmountInput value={recipe.laborWage} money allowBlank placeholder="20.00"
+                                onSave={(v) => updateRecipe(recipe.id, { laborWage: v })} />
+                        </label>
+                        <label className="field">
+                            <span className="field-label">Labor time (minutes per batch)</span>
+                            <AmountInput value={recipe.laborMinutes} allowBlank placeholder="1"
+                                onSave={(v) => updateRecipe(recipe.id, { laborMinutes: v })} />
+                        </label>
+                        <p className="muted small">
+                            Labor per batch {formatMoney(summary.batchLaborCost)}, including in-house preps.
+                        </p>
+                    </section>
+                </Disclosure>
             )}
         </div>
+    );
+}
+
+
+// A folded section: its title and a short value on one row; tap to open.
+//     Remembered on this device per section, so someone who wants costs open keeps them open
+//     (beginners see a short page; people who know what they want aren't slowed down)
+function Disclosure({ id, title, value, defaultOpen = false, children }: { id: string; title: string; value?: string; defaultOpen?: boolean; children: ReactNode }) {
+    const key = "agave.recipe.open." + id;
+    const [open, setOpen] = useState(() => {
+        try {
+            const saved = localStorage.getItem(key);
+            return saved === null ? defaultOpen : saved === "1";
+        } catch {
+            return defaultOpen;
+        }
+    });
+    function toggle() {
+        const next = !open;
+        setOpen(next);
+        try { localStorage.setItem(key, next ? "1" : "0"); } catch { /* private mode: just this visit */ }
+    }
+    return (
+        <section className={"disclosure no-print" + (open ? " open" : "")}>
+            <button type="button" className="disclosure-head" aria-expanded={open} onClick={toggle}>
+                <span className="disclosure-title">{title}</span>
+                {value && <span className="disclosure-value">{value}</span>}
+                <span className="disclosure-chevron" aria-hidden="true">›</span>
+            </button>
+            {open && <div className="disclosure-body">{children}</div>}
+        </section>
     );
 }
 
@@ -398,18 +436,6 @@ function HouseNote() {
 }
 
 
-// "Contains egg, milk" under a recipe's name; guesses are marked so a manager confirms them
-function AllergenLine({ recipeId }: { recipeId: string }) {
-    useDb();
-    const { list, guessed } = recipeAllergens(recipeId);
-    if (list.length === 0) return null;
-    return (
-        <p className="allergen-line small">
-            {containsLine(list)}
-            {guessed.length > 0 && <span className="muted"> ({guessed.map((g) => g.toLowerCase()).join(", ")} guessed from ingredient names: confirm on the ingredient)</span>}
-        </p>
-    );
-}
 
 
 // Opens the recipe full screen, for making it (pages/CookView.tsx)

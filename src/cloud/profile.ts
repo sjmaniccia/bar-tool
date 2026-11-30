@@ -5,6 +5,7 @@
 //     name    shown on recipes they add ("Added by Jess") and on the team list
 //     phone   optional, for the people they work with
 //     job     what they do, so Home suggests the right first steps
+//     avatar  their picture's address (cloud/avatar.ts); Google sign-ins start with theirs
 
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./client";
@@ -25,6 +26,7 @@ export interface Profile {
     name: string;
     phone: string;
     job: Job | "";
+    avatar: string;         // "" = no picture: initials instead
 }
 
 export function profileOf(user: User): Profile {
@@ -32,8 +34,23 @@ export function profileOf(user: User): Profile {
     return {
         name: String(meta.name ?? meta.full_name ?? "").trim().slice(0, 60),
         phone: String(meta.phone ?? "").trim(),
-        job: JOBS.some((j) => j.id === meta.job) ? meta.job as Job : ""
+        job: JOBS.some((j) => j.id === meta.job) ? meta.job as Job : "",
+        avatar: avatarOf(meta)
     };
+}
+
+// Their own picture first (agave_avatar: "" = they removed it), then the one Google or Facebook
+// gave us. Ours has its own key because Google rewrites avatar_url at every sign-in.
+function avatarOf(meta: Record<string, unknown>): string {
+    const url = String("agave_avatar" in meta ? meta.agave_avatar ?? "" : meta.avatar_url ?? meta.picture ?? "");
+    return /^https:\/\//.test(url) ? url : "";
+}
+
+// "Spencer Maniccia" -> "SM", "jess" -> "J", "" -> "?"
+export function initialsOf(name: string, email = ""): string {
+    const words = (name.trim() || email.split("@")[0]).split(/[\s._-]+/).filter(Boolean);
+    if (words.length === 0) return "?";
+    return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 }
 
 // Ask a new account once: made in the last week and never saved

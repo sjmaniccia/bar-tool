@@ -43,8 +43,9 @@ export async function allowed(req: Request, barId: string, what: string, roles =
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const { data, error } = await db.auth.getUser(token);
     if (error || !data.user) return json({ error: "Sign in first." }, 401);
-    const { data: member } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
-    if (!member || !roles.includes(member.role)) return json({ error: roles.includes("staff") ? "You're not part of this place." : "Only owners and managers can scan " + what + "." }, 403);
+    const { data: member } = await db.from("members").select("role, bars(deleted_at)").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
+    const deleted = (member?.bars as { deleted_at?: string | null } | null)?.deleted_at;     // place-delete.sql
+    if (!member || deleted || !roles.includes(member.role)) return json({ error: roles.includes("staff") ? "You're not part of this place." : "Only owners and managers can scan " + what + "." }, 403);
     return data.user.id;
 }
 

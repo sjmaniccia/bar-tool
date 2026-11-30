@@ -74,6 +74,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./schedule.sql", import.meta.url), "utf8"));           // safe to run twice
     await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));         // safe to run twice
+    await db.exec(readFileSync(new URL("./place-delete.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./place-delete.sql", import.meta.url), "utf8"));       // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -706,5 +708,83 @@ describe("My recipes", () => {
         expect(write?.rows ?? []).toEqual([]);
         const mine = await as(STAFF, "select public.my_personal_books() as id");
         expect(mine.rows).toEqual([{ id: book }]);
+    });
+});
+
+describe("deleting a place, with 30 days to restore it", () => {
+    let place = "";
+    let code = "";
+    const seen = (who: string) => as(who, "select count(*)::int as n from public.records where bar_id = $1", [place]).then((r) => r.rows[0].n);
+
+    test("only an owner can delete it", async () => {
+        place = (await as(OWNER, "select public.create_bar('Taco Mamacita') as id")).rows[0].id as string;
+        await db.exec(`insert into public.members (bar_id, user_id, email, role) values ('${place}', '${STAFF}', 'staff@bar.com', 'staff')`);
+        await as(OWNER, "insert into public.records (bar_id, kind, id, data) values ($1, 'recipes', 'r1', '{}')", [place]);
+        expect(await seen(STAFF)).toBe(1);
+        await expect(as(STAFF, "select public.delete_place($1)", [place])).rejects.toThrow(/owner/);
+        await expect(as(STRANGER, "select public.delete_place($1)", [place])).rejects.toThrow(/owner/);
+    });
+
+    test("once deleted, it's hidden from everyone, but not gone", async () => {
+        await as(OWNER, "select public.delete_place($1)", [place]);
+        expect(await seen(OWNER)).toBe(0);
+        expect(await seen(STAFF)).toBe(0);
+        const listed = await as(OWNER, "select bar_id from public.members where bar_id = $1", [place]);
+        expect(listed.rows).toEqual([]);
+        const bars = await as(OWNER, "select id from public.bars where id = $1", [place]);
+        expect(bars.rows).toEqual([]);
+        await expect(as(OWNER, "insert into public.records (bar_id, kind, id, data) values ($1, 'recipes', 'r2', '{}')", [place])).rejects.toThrow();
+        const kept = await db.query<{ n: number }>("select count(*)::int as n from public.records where bar_id = $1", [place]);
+        expect(kept.rows[0].n).toBe(1);
+        code = (await db.query<{ restore_code: string }>("select restore_code from public.bars where id = $1", [place])).rows[0].restore_code;
+        expect(code).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    test("its owners see it under Recently deleted; staff don't", async () => {
+        const mine = await as(OWNER, "select bar_name from public.my_deleted_places()");
+        expect(mine.rows).toEqual([{ bar_name: "Taco Mamacita" }]);
+        const staff = await as(STAFF, "select bar_name from public.my_deleted_places()");
+        expect(staff.rows).toEqual([]);
+    });
+
+    test("nobody can join it while it's deleted", async () => {
+        await expect(db.exec(`insert into public.members (bar_id, user_id, email, role) values ('${place}', '${STRANGER}', 'someone@else.com', 'staff')`))
+            .rejects.toThrow(/deleted/);
+    });
+
+    test("only an owner can restore it, and then everyone has it back", async () => {
+        await expect(as(STAFF, "select * from public.restore_place($1)", [code])).rejects.toThrow(/owner/);
+        await expect(as(STRANGER, "select * from public.restore_place($1)", [code])).rejects.toThrow(/owner/);
+        const back = await as(OWNER, "select bar_name from public.restore_place($1)", [code]);
+        expect(back.rows).toEqual([{ bar_name: "Taco Mamacita" }]);
+        expect(await seen(STAFF)).toBe(1);
+        await expect(as(OWNER, "select * from public.restore_place($1)", [code])).rejects.toThrow(/isn't deleted/);
+    });
+
+    test("restoring by id works from the app too", async () => {
+        await as(OWNER, "select public.delete_place($1)", [place]);
+        const back = await as(OWNER, "select bar_name from public.restore_place(null, $1)", [place]);
+        expect(back.rows).toEqual([{ bar_name: "Taco Mamacita" }]);
+    });
+
+    test("after 30 days it can't be restored, and the nightly purge deletes it for real", async () => {
+        await as(OWNER, "select public.delete_place($1)", [place]);
+        await db.query("update public.bars set deleted_at = now() - interval '31 days' where id = $1", [place]);
+        await expect(as(OWNER, "select * from public.restore_place(null, $1)", [place])).rejects.toThrow(/30 days/);
+        const listed = await as(OWNER, "select bar_name from public.my_deleted_places()");
+        expect(listed.rows).toEqual([]);
+        const purged = await db.query<{ n: number }>("select public.purge_deleted_places() as n");
+        expect(purged.rows[0].n).toBe(1);
+        const left = await db.query<{ n: number }>("select count(*)::int as n from public.records where bar_id = $1", [place]);
+        expect(left.rows[0].n).toBe(0);
+    });
+
+    test("the app can't run the purge itself", async () => {
+        await expect(as(OWNER, "select public.purge_deleted_places()")).rejects.toThrow();
+    });
+
+    test("My recipes can't be deleted on its own", async () => {
+        const book = (await as(STAFF, "select public.my_personal_books() as id")).rows[0].id as string;
+        await expect(as(STAFF, "select public.delete_place($1)", [book])).rejects.toThrow(/My recipes/);
     });
 });
