@@ -245,10 +245,9 @@ function BusinessHome() {
                     <h2 className="step-title">Which recipes make you the most money?</h2>
                     <p className="step-body">Connect your register. Agave pulls in what sold each day and puts it next to what each recipe costs: your real cost %, best sellers, and the ones losing you money.</p>
                     <div className="step-actions two">
-                        <Link className="button" to="/sales">Connect Square</Link>
+                        <Link className="button" to="/sales">Connect Toast or Square</Link>
                         <Link className="button secondary-link" to="/sales">Upload a sales report</Link>
                     </div>
-                    <p className="muted small step-note">Toast is coming. Until then, Toast's sales report uploads fine.</p>
                 </StepCard>
             )}
             {step?.id === "count" && (

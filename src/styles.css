@@ -1656,3 +1656,16 @@ button.eighty-six-chip { cursor: pointer; }
 .staff-shortcut { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: 13px; }
 .staff-shortcut svg { color: var(--accent); }
 .staff-shortcut:hover { background: var(--hover); }
+
+/* ===== Toast connection form (components/ToastCard.tsx) ===== */
+.toast-form { display: grid; gap: 10px; margin-top: 6px; }
+.toast-form label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 500; }
+.toast-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--muted); }
+.toast-steps strong { color: var(--text); font-weight: 600; }
+.toast-more summary { cursor: pointer; color: var(--muted); }
+.toast-more label { margin-top: 8px; }
+.toast-computer { margin-top: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-soft); }
+.toast-computer-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-weight: 600; color: var(--accent); }
+.toast-computer p.small { margin: 0 0 10px; }
+.toast-computer .button-row { flex-wrap: wrap; }
+.toast-anyway { margin-top: 8px; padding: 0; }

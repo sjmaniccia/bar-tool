@@ -127,7 +127,6 @@ export default function SquareCard() {
                 </>
             )}
             {note && <p className={note.ok ? "success" : "error"} role="status">{note.text}</p>}
-            <p className="muted small pos-next">Toast is next. Until then, use the CSV import below.</p>
         </section>
     );
 }

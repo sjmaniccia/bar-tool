@@ -32,6 +32,7 @@ Then, the same way, each in its own new query, once:
 | `supabase/owner-handoff.sql` | Hand a place to its real owner (a one-time link from the Account page). Safe to run again |
 | `supabase/recipes-only.sql` | "Just recipes" places: no staff, family change only their own recipes, names for "Added by". Safe to run again |
 | `supabase/pos.sql` | Square (see SETUP-SQUARE.md) |
+| `supabase/toast.sql` | Toast (after pos.sql, see SETUP-TOAST.md). Safe to run again |
 | `supabase/scanning.sql`, then `supabase/recipe-scanning.sql` | Scan limits (see SETUP-SCANNING.md) |
 | `supabase/staff-visibility.sql` | Archived and managers-only recipes hidden from staff (after recipes-only.sql). Safe to run again |
 | `supabase/my-recipes.sql` | "My recipes": each person's own book that nobody else can join (after recipes-only.sql). Safe to run again |

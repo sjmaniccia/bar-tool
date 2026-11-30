@@ -3,7 +3,8 @@
 //     1. Pick the file -> the columns are guessed from their headers
 //     2. Check the guesses and the dates it covers
 //     3. Import -> items that match a recipe by name are matched; the rest you match once
-// Every POS can export this. Square can also be connected directly (SquareCard), so sales come in by themselves.
+// Every POS can export this. Toast and Square can also be connected directly (ToastCard, SquareCard),
+// so sales come in by themselves.
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -12,6 +13,7 @@ import { findColumn, parseCsv, parseMoney } from "../data/csv";
 import { deleteSalesImport, importSales, isIgnored, type ParsedSale } from "../data/variance";
 import { formatDate, formatMoney, today } from "../data/utils";
 import SquareCard from "../components/SquareCard";
+import ToastCard from "../components/ToastCard";
 
 interface Draft {
     fileName: string;
@@ -82,6 +84,7 @@ export default function SalesList() {
                 </div>
             </div>
 
+            <ToastCard />
             <SquareCard />
 
             <section className="card">

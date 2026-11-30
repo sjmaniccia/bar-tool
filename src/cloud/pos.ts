@@ -1,6 +1,11 @@
 // ===== pos.ts =====
-// The app's side of the Square connection. The keys live on the server; this file
-// only asks the server function (supabase/functions/square) to connect, sync or disconnect.
+// The app's side of the Square and Toast connections. The keys live on the server; this file
+// only asks the server functions (supabase/functions/square, supabase/functions/toast)
+// to connect, sync or disconnect.
+//
+//     SQUARE   "Connect Square" opens Square's approval page (OAuth)
+//     TOAST    no approval page: the owner pastes read-only keys from Toast Web once
+//              (Standard API access, orders:read and menus:read), and the server keeps them
 //
 //     SYNC   fetch from the day after the newest FINISHED Square day through today,
 //            the first time the last 14 days. Each day becomes its own sales import
@@ -14,6 +19,10 @@ import { supabase } from "./client";
 import { db } from "../data/storage";
 import { deleteSalesImport, importSales } from "../data/variance";
 import { today } from "../data/utils";
+import { businessDay } from "../data/tonight";
+
+export type Provider = "square" | "toast";
+const NAMES: Record<Provider, string> = { square: "Square", toast: "Toast" };
 
 export interface PosStatus {
     provider: string;
@@ -23,16 +32,20 @@ export interface PosStatus {
     lastError: string | null;
 }
 
-const PREFIX = "Square ";
+const prefix = (provider: Provider) => NAMES[provider] + " ";     // "Square 2026-11-20", "Toast 2026-11-20"
 const FIRST_SYNC_DAYS = 14;
 const MAX_DAYS_PER_SYNC = 31;
 
-// Is Square connected for this bar? (null = not connected)
+// Is Square (or Toast) connected for this bar? (null = not connected)
 export async function squareStatus(barId: string): Promise<PosStatus | null> {
+    return posStatus(barId, "square");
+}
+
+export async function posStatus(barId: string, provider: Provider): Promise<PosStatus | null> {
     const { data, error } = await supabase!.rpc("pos_status", { target_bar: barId });
     if (error) throw error;
     const row = (data as { provider: string; merchant_name: string; connected_at: string; last_synced_at: string | null; last_error: string | null }[])
-        .find((r) => r.provider === "square");
+        .find((r) => r.provider === provider);
     return row ? { provider: row.provider, merchantName: row.merchant_name, connectedAt: row.connected_at, lastSyncedAt: row.last_synced_at, lastError: row.last_error } : null;
 }
 
@@ -41,14 +54,32 @@ export async function squareStatus(barId: string): Promise<PosStatus | null> {
 //     come back to the app yet); the connection is saved either way, so the app sees it
 export async function connectSquare(barId: string): Promise<string | null> {
     const returnUrl = isNative ? WEB_ADDRESS : location.origin + location.pathname;
-    const result = await callSquare({ action: "connect", barId, returnUrl });
+    const result = await callFunction("square", { action: "connect", barId, returnUrl });
     if (!result.ok) return result.error;
     location.href = (result.data as { url: string }).url;
     return null;
 }
 
 export async function disconnectSquare(barId: string): Promise<string | null> {
-    const result = await callSquare({ action: "disconnect", barId });
+    return disconnectPos(barId, "square");
+}
+
+export async function disconnectPos(barId: string, provider: Provider): Promise<string | null> {
+    const result = await callFunction(provider, { action: "disconnect", barId });
+    return result.ok ? null : result.error;
+}
+
+// Toast: send the keys from Toast Web to the server once. It logs in and reads a day of
+// orders to check them before saving; the app doesn't keep them.
+export interface ToastKeys {
+    clientId: string;
+    clientSecret: string;
+    locationId: string;     // the location's GUID (in Toast's email)
+    host: string;           // "Copy API Access URL"; blank = the usual one
+}
+
+export async function connectToast(barId: string, keys: ToastKeys): Promise<string | null> {
+    const result = await callFunction("toast", { action: "connect", barId, ...keys });
     return result.ok ? null : result.error;
 }
 
@@ -83,26 +114,31 @@ export function daysToSync(todayDate: string, imported: ImportedDay[]): { start:
     return { start, end: cap < todayDate ? cap : todayDate };
 }
 
-export function squareDays(): ImportedDay[] {
+// The days already brought in from a register, and the day each was brought in on
+//     Toast counts in business days (a 1am import is still that night), Square in calendar days
+export function posDays(provider: Provider = "square"): ImportedDay[] {
+    const on = (iso: string) => provider === "toast" ? businessDay(new Date(iso)) : localDate(iso);
     return db.salesImports
-        .filter((i) => i.name.startsWith(PREFIX))
-        .map((i) => ({ day: i.startDate, importedOn: localDate(i.importedAt) }));
+        .filter((i) => i.name.startsWith(prefix(provider)))
+        .map((i) => ({ day: i.startDate, importedOn: on(i.importedAt) }));
 }
+
+export const squareDays = () => posDays("square");
 
 // Should the page sync by itself? Only if this browser hasn't tried in the last hour
 // (remembering the TRY, not the result, so a day with no sales can't cause a loop)
-const LAST_TRY_KEY = "agave.squareLastTry";
+const lastTryKey = (provider: Provider) => provider === "square" ? "agave.squareLastTry" : "agave." + provider + "LastTry";
 
-export function syncDue(): boolean {
+export function syncDue(provider: Provider = "square"): boolean {
     try {
-        return Date.now() - Number(sessionStorage.getItem(LAST_TRY_KEY) ?? 0) > 3600000;
+        return Date.now() - Number(sessionStorage.getItem(lastTryKey(provider)) ?? 0) > 3600000;
     } catch {
         return false;
     }
 }
 
-function rememberTry() {
-    try { sessionStorage.setItem(LAST_TRY_KEY, String(Date.now())); } catch { /* private mode: just don't auto-sync */ }
+function rememberTry(provider: Provider) {
+    try { sessionStorage.setItem(lastTryKey(provider), String(Date.now())); } catch { /* private mode: just don't auto-sync */ }
 }
 
 export interface SyncResult {
@@ -111,26 +147,39 @@ export interface SyncResult {
     message: string;
 }
 
-// Fetch the missing days from Square and add each as a sales import
+// Fetch the missing days from Square (or Toast) and add each as a sales import
 //     FOR each day Square returns:
 //         IF it's already in and finished -> skip it
 //         IF it's in but wasn't finished (imported that same day) -> replace it
 // Only one sync at a time: a second call while one is running gets the same result
-let running: Promise<SyncResult | string> | null = null;
+const running = new Map<Provider, Promise<SyncResult | string>>();
 
 export function syncSquare(barId: string): Promise<SyncResult | string> {
-    running ??= runSync(barId).finally(() => { running = null; });
-    return running;
+    return syncPos(barId, "square");
 }
 
-async function runSync(barId: string): Promise<SyncResult | string> {
-    rememberTry();
-    const range = daysToSync(today(), squareDays());
+export function syncPos(barId: string, provider: Provider): Promise<SyncResult | string> {
+    let now = running.get(provider);
+    if (!now) {
+        now = runSync(barId, provider).finally(() => { running.delete(provider); });
+        running.set(provider, now);
+    }
+    return now;
+}
 
-    // Local midnight at the start of the first day, to local midnight after the last day
+async function runSync(barId: string, provider: Provider): Promise<SyncResult | string> {
+    rememberTry(provider);
+    const PREFIX = prefix(provider);
+    const name = NAMES[provider];
+    // Toast's days are business days (before 5am it's still last night)
+    const range = daysToSync(provider === "toast" ? businessDay() : today(), posDays(provider));
+    const toFinished = (day: string, importedAt: string) => ({ day, importedOn: provider === "toast" ? businessDay(new Date(importedAt)) : localDate(importedAt) });
+
+    // Square: local midnight at the start of the first day, to local midnight after the last day
+    // Toast: just the business days
     const [y1, m1, d1] = range.start.split("-").map(Number);
     const [y2, m2, d2] = addDays(range.end, 1).split("-").map(Number);
-    const result = await callSquare({
+    const result = await callFunction(provider, provider === "toast" ? { action: "sync", barId, start: range.start, end: range.end } : {
         action: "sync", barId,
         start: new Date(y1, m1 - 1, d1).toISOString(),
         end: new Date(y2, m2 - 1, d2).toISOString(),
@@ -142,27 +191,27 @@ async function runSync(barId: string): Promise<SyncResult | string> {
     let added = 0;
     for (const day of days) {
         const existing = db.salesImports.find((i) => i.name === PREFIX + day.date);
-        if (existing && isFinished({ day: day.date, importedOn: localDate(existing.importedAt) })) continue;
+        if (existing && isFinished(toFinished(day.date, existing.importedAt))) continue;
         if (existing) deleteSalesImport(existing.id);
         if (day.rows.length === 0) continue;
         importSales(PREFIX + day.date, day.date, day.date, day.rows);
         added++;
     }
     const message = added === 0
-        ? "No Square sales from " + range.start + " to " + range.end + "."
-        : "Updated " + added + (added === 1 ? " day" : " days") + " of Square sales (" + orders + " orders), through today so far.";
+        ? "No " + name + " sales from " + range.start + " to " + range.end + "."
+        : "Updated " + added + (added === 1 ? " day" : " days") + " of " + name + " sales (" + orders + " orders), through today so far.";
     return { days: added, orders, message };
 }
 
 // Call the server function; turn its errors into a message
 type Reply = { ok: true; data: unknown } | { ok: false; error: string };
 
-async function callSquare(body: Record<string, unknown>): Promise<Reply> {
-    const { data, error } = await supabase!.functions.invoke("square", { body });
+async function callFunction(provider: Provider, body: Record<string, unknown>): Promise<Reply> {
+    const { data, error } = await supabase!.functions.invoke(provider, { body });
     if (!error) return { ok: true, data };
     try {
         const detail = await (error as { context?: Response }).context?.json();
         if (detail?.error) return { ok: false, error: detail.error };
     } catch { /* not a JSON error body */ }
-    return { ok: false, error: "Couldn't reach the Square connection. Is the server function deployed? (" + error.message + ")" };
+    return { ok: false, error: "Couldn't reach the " + NAMES[provider] + " connection. Is the server function deployed? (" + error.message + ")" };
 }
