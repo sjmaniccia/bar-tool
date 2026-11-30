@@ -9,7 +9,7 @@ import { addPrice, currentPrice, withPrices } from "./prices";
 import { priceChanges, roundPrice } from "./alerts";
 import { summarize } from "./costing";
 import { engineeredTypes, menuEngineering } from "./menuEngineering";
-import { batchesFor, prepRows } from "./prep";
+import { batchesFor, prepRows, prepState, setOnHand, toggleMade } from "./prep";
 import { batchChoices, clock, scaled, stepsOf, timerOf, timesLabel } from "./cook";
 import { findById } from "./utils";
 
@@ -95,6 +95,20 @@ describe("prep list", () => {
         expect(rows[0].batches).toBe(batchesFor(rows[0].need, syrup.yieldAmount));
         const none = prepRows({ day: "2026-11-29", onHand: { "r-syrup": 40 }, done: [] });
         expect(none[0].batches).toBe(0);
+    });
+});
+
+describe("shared prep", () => {
+    test("checks and made ticks are rows for today, one per recipe, that every device sees", () => {
+        setOnHand("2026-11-29", "r-syrup", 10);
+        setOnHand("2026-11-29", "r-syrup", 12);     // same row, changed
+        toggleMade("2026-11-29", "r-syrup");
+        setOnHand("2026-11-28", "r-limejuice", 4);  // yesterday doesn't count today
+        expect(db.prepCounts.filter((r) => r.day === "2026-11-29")).toHaveLength(1);
+        expect(prepState("2026-11-29")).toEqual({ day: "2026-11-29", onHand: { "r-syrup": 12 }, done: ["r-syrup"] });
+        expect(db.prepCounts[0].by).toBe("u-marco");
+        toggleMade("2026-11-29", "r-syrup");
+        expect(prepState("2026-11-29").done).toEqual([]);
     });
 });
 

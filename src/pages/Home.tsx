@@ -21,6 +21,7 @@
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
 
+import TonightCrew from "../components/TonightCrew";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
@@ -95,6 +96,7 @@ function StaffHome() {
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
             <PlaceCard name={session.bar?.name ?? "Your place"} role="staff" kind="Bar" />
             <PreshiftCard />
+            <TonightCrew />
             <nav className="staff-shortcuts" aria-label="Shortcuts" style={{ "--n": shortcuts.length } as React.CSSProperties}>
                 {shortcuts.map((s) => (
                     <Link key={s.to} to={s.to} className="staff-shortcut">
@@ -232,6 +234,7 @@ function BusinessHome() {
             <PlaceCard name={session.bar?.name ?? "Your place"} role={session.bar?.role ?? "owner"} kind="Bar"
                 note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />
             <PreshiftCard />
+            <TonightCrew />
             <div className="count-tiles">
                 <CountTile label="Team" n={teamSize ?? 1} to="/team" />
                 <CountTile label="Recipes" n={db.recipes.filter((r) => !r.archived).length} to="/recipes" />

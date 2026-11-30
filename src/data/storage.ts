@@ -43,7 +43,8 @@ export function emptyData(): Database {
         heard: [],
         trainingCards: [],
         signOffs: [],
-        events: []
+        events: [],
+        prepCounts: []
     };
 }
 

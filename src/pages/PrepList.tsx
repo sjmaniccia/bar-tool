@@ -11,7 +11,7 @@ import { useDb } from "../data/storage";
 import { formatFraction } from "../data/utils";
 import { updateRecipe } from "../data/actions";
 import { businessDay } from "../data/tonight";
-import { loadPrep, prepRecipes, prepRows, savePrep, type PrepState } from "../data/prep";
+import { prepRecipes, prepRows, prepState, setOnHand, toggleMade } from "../data/prep";
 import { timesLabel } from "../data/cook";
 import { canEdit } from "../cloud/access";
 import { useSession } from "../cloud/session";
@@ -19,28 +19,12 @@ import AmountInput from "../components/AmountInput";
 import { staffCanSee } from "../data/visibility";
 
 export default function PrepList() {
-    useDb();    // redraw when recipes change
+    useDb();    // redraw when recipes change, or another device checks something off
     const session = useSession();
-    const placeId = session.bar?.id ?? "local";
     const manager = canEdit(session.bar?.role ?? null);
     const day = businessDay();
-    const [state, setState] = useState<PrepState>(() => loadPrep(placeId, day));
+    const state = prepState(day);
     const [settingPars, setSettingPars] = useState(false);
-
-    function change(next: PrepState) {
-        setState(next);
-        savePrep(placeId, next);
-    }
-    function setOnHand(recipeId: string, amount: number | null) {
-        const onHand = { ...state.onHand };
-        if (amount === null) delete onHand[recipeId];
-        else onHand[recipeId] = amount;
-        change({ ...state, onHand });
-    }
-    function toggleDone(recipeId: string) {
-        const done = state.done.includes(recipeId) ? state.done.filter((id) => id !== recipeId) : [...state.done, recipeId];
-        change({ ...state, done });
-    }
 
     const rows = prepRows(state).filter((r) => manager || staffCanSee(r.recipe));   // staff: only what they can open
     const toMake = rows.filter((r) => r.batches > 0 && !r.done).length;
@@ -79,7 +63,7 @@ export default function PrepList() {
                             const unit = row.recipe.yieldUnit;
                             return (
                                 <li key={row.recipe.id} className={"prep-row" + (row.done ? " done" : "") + (row.onHand !== null && row.batches === 0 ? " covered" : "")}>
-                                    <button className="prep-done" aria-pressed={row.done} aria-label={row.done ? "Made" : "Mark made"} onClick={() => toggleDone(row.recipe.id)}>
+                                    <button className="prep-done" aria-pressed={row.done} aria-label={row.done ? "Made" : "Mark made"} onClick={() => toggleMade(day, row.recipe.id)}>
                                         {row.done ? "✓" : ""}
                                     </button>
                                     <div className="prep-what">
@@ -89,7 +73,7 @@ export default function PrepList() {
                                     <label className="prep-have">
                                         <span className="muted small">Have</span>
                                         <AmountInput value={row.onHand} allowBlank placeholder="?" ariaLabel={"On hand: " + row.recipe.name}
-                                            onSave={(v) => setOnHand(row.recipe.id, v)} />
+                                            onSave={(v) => setOnHand(day, row.recipe.id, v)} />
                                         <span className="muted small">{unit}</span>
                                     </label>
                                     <div className="prep-make">

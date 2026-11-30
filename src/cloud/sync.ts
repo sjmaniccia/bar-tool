@@ -40,8 +40,8 @@ export interface DataPort {
     saveCache(barId: string, data: Database, base: Snapshot): void;
 }
 
-// Staff can only change counting, waste, the 86 list, their own "Heard!" and their own training (the database enforces this too)
-const STAFF_KINDS = new Set(["stockCounts", "countLines", "wasteEntries", "eightySix", "heard", "trainingCards"]);
+// Staff can only change counting, waste, the 86 list, their own "Heard!", their own training and today's prep (the database enforces this too)
+const STAFF_KINDS = new Set(["stockCounts", "countLines", "wasteEntries", "eightySix", "heard", "trainingCards", "prepCounts"]);
 const PUSH_DELAY = 700;      // ms to wait after the last edit before sending
 const RETRY_DELAY = 15000;   // ms between tries while offline
 

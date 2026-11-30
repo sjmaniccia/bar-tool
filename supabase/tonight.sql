@@ -13,7 +13,7 @@
 create or replace function public.staff_can_write(kind text) returns boolean
 language sql immutable set search_path = ''
 as $$
-    select kind in ('stockCounts', 'countLines', 'wasteEntries', 'eightySix', 'heard')
+    select kind in ('stockCounts', 'countLines', 'wasteEntries', 'eightySix', 'heard', 'trainingCards', 'prepCounts')
 $$;
 
 -- The finer rules, checked on every save

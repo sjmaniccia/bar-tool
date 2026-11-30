@@ -6,12 +6,14 @@
 // recipe's yield unit (Recipe.prepPar). Managers set pars; whoever preps types in
 // what's on hand, and the list says how many batches to make.
 //
-// On hand is kept on this device, for today's business day only (it turns over at 5am).
-// FIXME: share on-hand and "done" across devices (a synced, staff-writable kind), so a
-//        manager's phone sees what the prep cook's tablet did.
+// On hand and "made" are shared by every device at the place, for today's business day only
+// (it turns over at 5am), so the manager's phone sees what the prep cook's tablet did.
+// Staff can write them (prep cooks are staff); see supabase/prep.sql.
 
-import { db } from "./storage";
-import type { Recipe } from "./types";
+import { db, commit } from "./storage";
+import { me } from "./me";
+import { now } from "./utils";
+import type { Database, PrepCount, Recipe } from "./types";
 
 export interface PrepRow {
     recipe: Recipe;
@@ -53,7 +55,7 @@ export function prepRows(state: PrepState): PrepRow[] {
 }
 
 
-// ===== Today's counts on this device =====
+// ===== Today's counts, shared =====
 
 export interface PrepState {
     day: string;                         // business day these are for
@@ -61,22 +63,35 @@ export interface PrepState {
     done: string[];                      // recipe ids made today
 }
 
-const KEY = "agave.prep.";
-
-export function loadPrep(placeId: string, day: string): PrepState {
-    try {
-        const saved = JSON.parse(localStorage.getItem(KEY + placeId) ?? "null") as PrepState | null;
-        if (saved && saved.day === day) return { day, onHand: saved.onHand ?? {}, done: saved.done ?? [] };
-    } catch {
-        // storage blocked or broken: start fresh
+// What's been checked and made today, from the shared rows
+export function prepState(day: string, data: Database = db): PrepState {
+    const state: PrepState = { day, onHand: {}, done: [] };
+    for (const row of data.prepCounts) {
+        if (row.day !== day) continue;
+        if (row.onHand !== null) state.onHand[row.recipeId] = row.onHand;
+        if (row.done) state.done.push(row.recipeId);
     }
-    return { day, onHand: {}, done: [] };
+    return state;
 }
 
-export function savePrep(placeId: string, state: PrepState) {
-    try {
-        localStorage.setItem(KEY + placeId, JSON.stringify(state));
-    } catch {
-        // storage blocked: today's list just won't survive a reload
+// Change today's row for a recipe (made the first time it's touched)
+function change(day: string, recipeId: string, changes: Partial<Pick<PrepCount, "onHand" | "done">>) {
+    const id = day + "|" + recipeId;
+    let row = db.prepCounts.find((r) => r.id === id);
+    if (!row) {
+        row = { id, day, recipeId, onHand: null, done: false, by: "", at: "" };
+        db.prepCounts.push(row);
     }
+    Object.assign(row, changes, { by: me(), at: now() });
+    commit();
 }
+
+export function setOnHand(day: string, recipeId: string, amount: number | null) {
+    change(day, recipeId, { onHand: amount });
+}
+
+export function toggleMade(day: string, recipeId: string) {
+    const made = prepState(day).done.includes(recipeId);
+    change(day, recipeId, { done: !made });
+}
+// FIXME: clear out old days' rows now and then (they're small, but they add up over a year)

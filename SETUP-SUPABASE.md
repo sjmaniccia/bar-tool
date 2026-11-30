@@ -38,6 +38,7 @@ Then, the same way, each in its own new query, once:
 | `supabase/my-recipes.sql` | "My recipes": each person's own book that nobody else can join (after recipes-only.sql). Safe to run again |
 | `supabase/tonight.sql` | Pre-shift notes, the 86 list and "Heard!" (staff 86 things and say Heard for themselves). Safe to run again |
 | `supabase/training.sql` | Training progress (everyone saves only their own) and sign-offs (managers only). After tonight.sql. Safe to run again |
+| `supabase/prep.sql` | The prep list, shared by every device at a place (prep cooks are staff, so staff can save it). Safe to run again |
 | `supabase/email-list.sql` | Email choices per person: weekly wrap-up (on) and brand offers (off until they opt in). Safe to run again |
 
 ## 3. Sign-in settings

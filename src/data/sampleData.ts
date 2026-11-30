@@ -208,6 +208,7 @@ export function sampleData(): Database {
         heard: [],
         trainingCards: [],
         signOffs: [],
-        events: []
+        events: [],
+        prepCounts: []
     };
 }

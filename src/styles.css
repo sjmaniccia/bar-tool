@@ -1972,3 +1972,19 @@ blockquote.sell-line { font-size: 1.15rem; line-height: 1.5; padding: 10px 14px;
 .send-places { display: grid; gap: 14px; }
 .send-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .send-what { margin: 4px 0 0 28px; }
+
+
+/* ----- 7shifts: connect card and tonight's crew ----- */
+
+.connect-steps { display: grid; gap: 10px; }
+.connect-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.connect-form input { flex: 1 1 240px; font-family: ui-monospace, Menlo, monospace; font-size: 0.9rem; }
+.crew-card { display: grid; gap: 8px; }
+.crew-list { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.crew-member { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); white-space: nowrap; }
+.crew-member.me { border-color: var(--accent); background: var(--accent-soft); }
+.crew-avatar { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 700; font-size: 0.85rem; }
+.crew-member.me .crew-avatar { background: var(--accent); color: var(--on-accent); }
+.crew-text { display: grid; line-height: 1.2; }
+.crew-text strong { font-size: 0.9rem; }
+.connect-steps .link-button, .pos-card > .link-button { justify-self: start; padding: 0; }

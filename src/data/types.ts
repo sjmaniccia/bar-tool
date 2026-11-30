@@ -412,6 +412,18 @@ export interface MenuItem {
 }
 
 
+// Today's prep, shared by every device at the place (data/prep.ts): one row per prep recipe per business day
+//     id = day + "|" + recipe id, so two devices checking the same thing write the same row
+export interface PrepCount {
+    id: string;
+    day: string;                // business day, "2026-11-29"
+    recipeId: string;
+    onHand: number | null;      // in the recipe's yield unit; null = not checked yet
+    done: boolean;              // made today
+    by: string;                 // who last changed it (account id)
+    at: string;                 // when
+}
+
 // Every table together
 export interface Database {
     vendors: Vendor[];
@@ -447,4 +459,5 @@ export interface Database {
     trainingCards: TrainingCard[];
     signOffs: SignOff[];
     events: EventPlan[];
+    prepCounts: PrepCount[];
 }

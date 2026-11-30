@@ -12,6 +12,7 @@
 // New places (another bar, or family recipes) start from "Start a new place" in the profile menu.
 // FIXME: send invite emails (a Supabase Edge Function with an email service like Resend)
 
+import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { refreshBars, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
@@ -163,6 +164,8 @@ export default function Team() {
                     ))}
                 </dl>
             </section>
+
+            {!recipesOnly && bar.role !== "staff" && <SevenShiftsCard />}
 
             {canInvite && (
                 <section className="card">

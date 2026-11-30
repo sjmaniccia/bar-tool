@@ -68,6 +68,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./tonight.sql", import.meta.url), "utf8"));            // safe to run twice
     await db.exec(readFileSync(new URL("./training.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./training.sql", import.meta.url), "utf8"));           // safe to run twice
+    await db.exec(readFileSync(new URL("./prep.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./prep.sql", import.meta.url), "utf8"));               // safe to run twice
+    await db.exec(readFileSync(new URL("./schedule.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./schedule.sql", import.meta.url), "utf8"));           // safe to run twice
     await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));         // safe to run twice
     await db.exec(`
@@ -158,6 +162,20 @@ describe("POS connections", () => {
         expect(Object.keys(mine.rows[0])).not.toContain("access_token");
         const theirs = await as(STRANGER, "select * from public.pos_status($1)", [barId]);
         expect(theirs.rows).toEqual([]);
+    });
+});
+
+describe("7shifts connection", () => {
+    test("the token is locked away; members see only connected or not", async () => {
+        await db.exec(`insert into public.schedule_connections (bar_id, provider, access_token, company_id, location_id, location_name)
+            values ('${barId}', '7shifts', 'secret-7shifts-token', 1234, 4569, 'Downtown')
+            on conflict do nothing`);
+        await expect(as(OWNER, "select access_token from public.schedule_connections")).rejects.toThrow();
+        await expect(as(OWNER, "insert into public.schedule_connections (bar_id, provider, access_token, company_id, location_id) values ($1, '7shifts', 'x', 1, 1)", [barId])).rejects.toThrow();
+        const mine = await as(STAFF, "select * from public.schedule_status($1)", [barId]);
+        expect(mine.rows[0]).toMatchObject({ provider: "7shifts", location_name: "Downtown" });
+        expect(Object.keys(mine.rows[0])).not.toContain("access_token");
+        expect((await as(STRANGER, "select * from public.schedule_status($1)", [barId])).rows).toEqual([]);
     });
 });
 
@@ -558,6 +576,8 @@ describe("training", () => {
 
     test("staff save their own progress, never someone else's", async () => {
         expect((await save(STAFF, "trainingCards", STAFF + "|r1", card(STAFF))).rows).toHaveLength(1);
+        // Prep cooks are staff: they can check off today's prep
+        expect((await save(STAFF, "prepCounts", "2026-11-29|r1", { id: "2026-11-29|r1", day: "2026-11-29", recipeId: "r1", onHand: 2, done: false })).rows).toHaveLength(1);
         expect((await save(STAFF, "trainingCards", STAFF + "|r1", card(STAFF, 2))).rows).toHaveLength(1);
         await expect(save(STAFF, "trainingCards", OWNER + "|r1", card(OWNER))).rejects.toThrow(/your own training/);
         // nor bump a teammate's card by writing it under their own name
