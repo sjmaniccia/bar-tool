@@ -82,19 +82,9 @@ Every change after that: push, then Run workflow again.
 
 In App Store Connect > your app > the **1.0** version:
 
-- **Screenshots**: iPhone 6.9" (1320 × 2868). Take them on your phone from the TestFlight build.
-- **Subtitle**: `Scan & price recipes instantly`
-- **Keywords** (hidden, 100 characters): inventory, pour cost, food cost, menu pricing, bar, kitchen, brewery...
-- **Description, support URL** (`https://sjmaniccia.github.io/bar-tool/`).
-- **Privacy policy URL**: `https://sjmaniccia.github.io/bar-tool/privacy.html`
-- **App Privacy** questions: Agave collects **Contact info > Email address** and
-  **User content > Photos** and **Other user content**, all for **App functionality**, linked to the
-  person, **not** used for tracking.
-- **Category**: Business. **Price**: Free. **Availability**: United States only, to start.
-- **Sign-in information**: make a review account (e.g. `review@getagaveapp...` or a second
-  Gmail), set up a place with **Sample recipes and data**, and give Apple that email and password.
-- **Notes for the reviewer**: "Agave is a recipe costing and inventory tool for bars and
-  restaurants. Sign in with the account above. Tap + to scan an invoice or recipe page."
+Everything to paste (name, subtitle, keywords, description, privacy answers, review account and notes,
+screenshots) is in **STORE-LISTING.md**, checked against Apple's length limits.
+
 - Pick the TestFlight build, then **Add for Review** > **Submit**.
 
 Review usually takes a day or two. If they reject it, the message says why: send it to Claude.

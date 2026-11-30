@@ -317,14 +317,21 @@ export function BarSetupScreen() {
 
 // "Continue with Apple / Google / Facebook": one tap makes the account or signs in,
 // bringing the name and email along. Only the ones switched on in Supabase show.
-// FIXME: Apple and Google ask for their own logo on these buttons: download the official
-// button art from each one's brand guidelines and put it in public/ (text-only until then).
+// The buttons follow each company's rules (App Store review and Google's verification check):
+//     APPLE    first, black, white logo + "Sign up with Apple" / "Continue with Apple", system font,
+//              no smaller than the other buttons
+//     GOOGLE   white, 1px #747775 border, #1F1F1F text in Roboto Medium, the color "G" logo
+// The logos are the official files from Apple and Google, never redrawn (SETUP-BRAND-ASSETS.md):
+//     public/brand/apple-logo-white.svg, public/brand/google-g.svg
+// Until they're added, the buttons show text only (a missing logo hides itself).
 const PROVIDER_NAMES: Record<Provider, string> = { apple: "Apple", google: "Google", facebook: "Facebook" };
+const LOGOS: Partial<Record<Provider, string>> = { apple: "brand/apple-logo-white.svg", google: "brand/google-g.svg" };
+const ORDER: Provider[] = ["apple", "google", "facebook"];     // Apple's button goes on top
 
 function SocialButtons({ creating, onError }: { creating: boolean; onError: (error: string) => void }) {
     const [providers, setProviders] = useState<Provider[]>([]);
     const [busy, setBusy] = useState<Provider | null>(null);
-    useEffect(() => { void enabledProviders().then(setProviders); }, []);
+    useEffect(() => { void enabledProviders().then((found) => setProviders(ORDER.filter((p) => found.includes(p)))); }, []);
     if (providers.length === 0) return null;
 
     async function go(provider: Provider) {
@@ -339,7 +346,9 @@ function SocialButtons({ creating, onError }: { creating: boolean; onError: (err
         <div className="social-sign-in">
             {providers.map((p) => (
                 <button key={p} type="button" className={"social-button " + p} disabled={busy !== null} onClick={() => void go(p)}>
-                    {busy === p ? "Opening " + PROVIDER_NAMES[p] + "…" : (creating ? "Sign up with " : "Continue with ") + PROVIDER_NAMES[p]}
+                    {LOGOS[p] && <img className="social-logo" src={import.meta.env.BASE_URL + LOGOS[p]} alt="" aria-hidden="true"
+                        onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+                    <span>{busy === p ? "Opening " + PROVIDER_NAMES[p] + "…" : (creating ? "Sign up with " : "Continue with ") + PROVIDER_NAMES[p]}</span>
                 </button>
             ))}
             <div className="or-line"><span>or use your email</span></div>

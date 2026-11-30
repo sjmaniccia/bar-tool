@@ -17,7 +17,7 @@
 <body>
 <main>
     <h1>Privacy policy</h1>
-    <p class="muted">Agave · last updated November 23, 2026</p>
+    <p class="muted">Agave · last updated November 30, 2026</p>
 
     <p>Agave is a recipe costing and inventory tool for bars, restaurants and breweries.
     This page says what it keeps, why, and who else touches it. Short version: your data is
@@ -25,10 +25,15 @@
 
     <h2>What Agave keeps</h2>
     <ul>
-        <li><strong>Your account:</strong> your email address and a password (stored scrambled; nobody can read it).</li>
+        <li><strong>Your account:</strong> your email address and a password (stored scrambled; nobody can read it), or your Apple or Google sign-in if you use one. With Apple, you can hide your real email; Apple then gives Agave a private relay address.</li>
+        <li><strong>About you:</strong> your name, and if you add them, your phone number and what you do (bartender, manager...). Your name and phone are shown to people in places you belong to.</li>
         <li><strong>Your place's data:</strong> what you and your team put in: recipes, products, prices, vendors, invoices, counts, waste, menus, and recipe photos.</li>
-        <li><strong>Your team:</strong> the email addresses and roles of the people in your place.</li>
-        <li><strong>Sales, if you connect Square:</strong> item names, quantities and totals from your orders, used to work out what was poured. Agave doesn't ask Square for customer details.</li>
+        <li><strong>Your team:</strong> the names, email addresses and roles of the people in your place, and each person's training progress (which specs they've practiced), seen by the place's managers.</li>
+        <li><strong>Your place's address</strong>, if you add it, to show it on a map.</li>
+        <li><strong>Sales, if you connect Square or Toast:</strong> item names, quantities and totals from your orders, used to work out what was poured and which items earn the most. Agave doesn't ask for customer details.</li>
+        <li><strong>Your schedule, if you connect 7shifts:</strong> who's working each day (names, roles and shift times), shown on Home. Agave reads it and doesn't change anything in 7shifts.</li>
+        <li><strong>Email choices:</strong> whether you want the weekly summary, and whether you agreed to offers from drink brands (and when you agreed). Both are off unless you turn them on.</li>
+        <li><strong>Invites:</strong> when you send someone an invite to Agave, the link carries a short code for your account, so we know who brought them.</li>
         <li><strong>Feedback you send:</strong> your message, your email, your place, the page you were on, and whether you used the app or the website, so we can follow up and fix things. Only the Agave team can read it.</li>
         <li><strong>Scan counts:</strong> how many invoice and recipe pages your place has scanned, to keep within limits.</li>
     </ul>
@@ -37,7 +42,11 @@
     <ul>
         <li><strong>Supabase</strong> stores Agave's data and handles sign-in.</li>
         <li><strong>Anthropic (Claude)</strong> reads the invoice and recipe photos you scan and sends back the text. The photos aren't kept by Agave after they're read.</li>
-        <li><strong>Square</strong>, only if you connect it, to send your sales to Agave.</li>
+        <li><strong>Apple and Google</strong>, only if you sign in with them.</li>
+        <li><strong>Square or Toast</strong>, only if you connect one, to send your sales to Agave.</li>
+        <li><strong>7shifts</strong>, only if you connect it, to send your schedule to Agave.</li>
+        <li><strong>Google Maps</strong> finds your place's address and shows the map.</li>
+        <li><strong>Resend</strong> delivers the emails Agave sends.</li>
         <li><strong>GitHub Pages</strong> hosts the website.</li>
     </ul>
     <p>Each of these only gets what it needs to do its part.</p>

@@ -1551,9 +1551,13 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 
 /* Apple, Google, Facebook sign-in */
 .social-sign-in { display: grid; gap: 8px; margin: 4px 0 2px; }
-.social-button, .social-button:hover { width: 100%; padding: 12px; border-radius: 12px; font-weight: 600; font-size: 1rem; border: 1px solid var(--border); }
-.social-button.apple, .social-button.apple:hover { background: #000; color: #fff; border-color: #000; }
-.social-button.google, .social-button.google:hover { background: #fff; color: #1f1f1f; border-color: #747775; }
+.social-button, .social-button:hover { width: 100%; min-height: 48px; padding: 0 16px; border-radius: 12px; font-weight: 600; font-size: 1rem; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.social-logo { width: 18px; height: 18px; flex: 0 0 auto; }
+/* Apple: black, white logo and text, the system font */
+.social-button.apple, .social-button.apple:hover { background: #000; color: #fff; border-color: #000; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: 1.05rem; }
+.social-button.apple .social-logo { width: 16px; height: 19px; margin-top: -2px; }
+/* Google (light theme): white, #747775 border, #1F1F1F Roboto Medium */
+.social-button.google, .social-button.google:hover { background: #fff; color: #1f1f1f; border-color: #747775; font-family: "Roboto", sans-serif; font-weight: 500; font-size: 15px; }
 .social-button.facebook, .social-button.facebook:hover { background: #1877f2; color: #fff; border-color: #1877f2; }
 .or-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; margin: 6px 0 2px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--border); }
