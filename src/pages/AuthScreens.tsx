@@ -320,17 +320,21 @@ export function BarSetupScreen() {
 // The buttons follow each company's rules (App Store review and Google's verification check):
 //     APPLE    first, black, white logo + "Sign up with Apple" / "Continue with Apple", system font,
 //              no smaller than the other buttons
-//     GOOGLE   white, 1px #747775 border, #1F1F1F text in Roboto Medium, the color "G" logo
-// The logos are the official files from Apple and Google, never redrawn (SETUP-BRAND-ASSETS.md):
-//     public/brand/apple-logo-white.svg, public/brand/google-g.svg
-// Until they're added, the buttons show text only (a missing logo hides itself).
+//     GOOGLE   white, 1px #747775 border, #1F1F1F text in Roboto Medium, and Google's own "G"
+//              (the middle of its official 44 x 44 icon button, so there's no second border)
+//     BOTH     the same size: full width, 44 tall
+// The art is the official files from Apple and Google, never redrawn (SETUP-BRAND-ASSETS.md):
+//     public/brand/apple-logo-white.svg (Apple's left-aligned logo for black buttons, 31 x 44)
+//     public/brand/google-g.svg (Google's light square icon-only button, 44 x 44)
 const PROVIDER_NAMES: Record<Provider, string> = { apple: "Apple", google: "Google", facebook: "Facebook" };
-const LOGOS: Partial<Record<Provider, string>> = { apple: "brand/apple-logo-white.svg", google: "brand/google-g.svg" };
+const LOGOS: Partial<Record<Provider, string>> = { apple: "brand/apple-logo-white.svg" };
+const GOOGLE_G = "brand/google-g.svg";
 const ORDER: Provider[] = ["apple", "google", "facebook"];     // Apple's button goes on top
 
 function SocialButtons({ creating, onError }: { creating: boolean; onError: (error: string) => void }) {
     const [providers, setProviders] = useState<Provider[]>([]);
     const [busy, setBusy] = useState<Provider | null>(null);
+    const [googleG, setGoogleG] = useState(true);          // false = the file is missing: text only
     useEffect(() => { void enabledProviders().then((found) => setProviders(ORDER.filter((p) => found.includes(p)))); }, []);
     if (providers.length === 0) return null;
 
@@ -346,6 +350,11 @@ function SocialButtons({ creating, onError }: { creating: boolean; onError: (err
         <div className="social-sign-in">
             {providers.map((p) => (
                 <button key={p} type="button" className={"social-button " + p} disabled={busy !== null} onClick={() => void go(p)}>
+                    {p === "google" && googleG && (
+                        <span className="google-g" aria-hidden="true">
+                            <img src={import.meta.env.BASE_URL + GOOGLE_G} width={44} height={44} alt="" onError={() => setGoogleG(false)} />
+                        </span>
+                    )}
                     {LOGOS[p] && <img className="social-logo" src={import.meta.env.BASE_URL + LOGOS[p]} alt="" aria-hidden="true"
                         onError={(e) => { e.currentTarget.style.display = "none"; }} />}
                     <span>{busy === p ? "Opening " + PROVIDER_NAMES[p] + "…" : (creating ? "Sign up with " : "Continue with ") + PROVIDER_NAMES[p]}</span>

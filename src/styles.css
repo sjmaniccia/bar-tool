@@ -1551,13 +1551,15 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 
 /* Apple, Google, Facebook sign-in */
 .social-sign-in { display: grid; gap: 8px; margin: 4px 0 2px; }
-.social-button, .social-button:hover { width: 100%; min-height: 48px; padding: 0 16px; border-radius: 12px; font-weight: 600; font-size: 1rem; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.social-button, .social-button:hover { width: 100%; min-height: 44px; height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 600; font-size: 1rem; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .social-logo { width: 18px; height: 18px; flex: 0 0 auto; }
 /* Apple: black, white logo and text, the system font */
 .social-button.apple, .social-button.apple:hover { background: #000; color: #fff; border-color: #000; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: 1.05rem; }
-.social-button.apple .social-logo { width: 16px; height: 19px; margin-top: -2px; }
+/* Apple's left-aligned logo file is 31 x 44 with its own spacing built in: shown at its real size, so the button is 44 tall */
+.social-button.apple { min-height: 44px; height: 44px; padding: 0 16px 0 4px; gap: 2px; }
+.social-button.apple .social-logo { width: 31px; height: 44px; }
 /* Google (light theme): white, #747775 border, #1F1F1F Roboto Medium */
-.social-button.google, .social-button.google:hover { background: #fff; color: #1f1f1f; border-color: #747775; font-family: "Roboto", sans-serif; font-weight: 500; font-size: 15px; }
+.social-button.google, .social-button.google:hover { background: #fff; color: #1f1f1f; border-color: #747775; font-family: "Roboto", sans-serif; font-weight: 500; font-size: 16px; gap: 8px; }
 .social-button.facebook, .social-button.facebook:hover { background: #1877f2; color: #fff; border-color: #1877f2; }
 .or-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; margin: 6px 0 2px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--border); }
@@ -2062,3 +2064,6 @@ blockquote.sell-line { font-size: 1.15rem; line-height: 1.5; padding: 10px 14px;
 .setup-tip-go { padding: 8px 16px; }
 .setup-tip-skip { border: 0; background: transparent; color: var(--muted); font-size: 1.3rem; padding: 4px 8px; line-height: 1; }
 .setup-tip-skip:hover { background: transparent; color: var(--text); }
+/* Google's "G": the middle 24 x 24 of its 44 x 44 icon button (the G, on white, without that button's border) */
+.google-g { width: 24px; height: 24px; overflow: hidden; flex: 0 0 auto; position: relative; }
+.google-g img { position: absolute; left: -10px; top: -10px; width: 44px; height: 44px; max-width: none; }
