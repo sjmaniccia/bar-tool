@@ -17,7 +17,7 @@ What's in the repo for this:
 | `.github/workflows/ios.yml` | The cloud build that sends the app to TestFlight |
 | `src/native.ts` | Haptics, status bar, notch, and where email links point |
 | `src/pages/Account.tsx` + `supabase/functions/delete-account` | Deleting your account (Apple requires it) |
-| `public/privacy.html` | The privacy policy, at sjmaniccia.github.io/bar-tool/privacy.html |
+| `public/privacy.html` | The privacy policy, at app.getagaveapp.com/privacy.html |
 
 **Never paste the API key (.p8), its contents, or any Apple password into chat, email or the code.**
 It only goes into GitHub's secrets.

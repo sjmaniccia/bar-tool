@@ -21,7 +21,7 @@ import { Browser } from "@capacitor/browser";
 
 export const isNative = Capacitor.isNativePlatform();
 
-export const WEB_ADDRESS = "https://sjmaniccia.github.io/bar-tool/";
+export const WEB_ADDRESS = "https://app.getagaveapp.com/";
 
 // Email links made in the app come back to the app (Info.plist registers "agave")
 export const APP_LINK = "agave://auth";

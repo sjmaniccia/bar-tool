@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { writeFileSync } from "node:fs";
 import { DEFAULT_NOTE, inviteEmail, inviteText } from "./invite";
 
-const invite = { manager: "Rick", note: "", from: "Jess", link: "https://sjmaniccia.github.io/bar-tool/?ref=b144570a" };
+const invite = { manager: "Rick", note: "", from: "Jess", link: "https://app.getagaveapp.com/?ref=b144570a" };
 
 describe("invite", () => {
     test("the email: hello, the note, what it does, the link alone on a line, then who it's from", () => {

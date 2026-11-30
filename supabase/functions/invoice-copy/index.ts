@@ -20,7 +20,7 @@
 import { admin, allowed, CORS, env, json } from "../_shared/scan-server.ts";
 import { invoiceEmail, type InvoiceCopy } from "../_shared/invoice-email.ts";
 
-const WEB_ADDRESS = "https://sjmaniccia.github.io/bar-tool/";
+const WEB_ADDRESS = "https://app.getagaveapp.com/";
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_CHARS = 7_000_000;      // ~5 MB of picture, as text
 const MAX_LINES = 300;

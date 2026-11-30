@@ -45,7 +45,7 @@ Then, the same way, each in its own new query, once:
 
 Open **Authentication** → **URL Configuration**:
 
-- **Site URL**: `https://sjmaniccia.github.io/bar-tool/`
+- **Site URL**: `https://app.getagaveapp.com/` (was sjmaniccia.github.io/bar-tool/)
 - **Redirect URLs**: add both
   - `https://sjmaniccia.github.io/bar-tool/`
   - `http://localhost:5173/`
