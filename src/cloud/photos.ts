@@ -6,6 +6,7 @@
 //     savePhoto(...)         signed in: upload to Supabase Storage (recipe-photos.sql) -> its web address
 //                            the demo (no account): a small picture kept inside the recipe itself
 //     removePhoto(url)       deletes an uploaded picture (best effort)
+//     saveLogo(...)          a place's logo, as PNG (data/brand.ts)
 
 import { supabase } from "./client";
 import type { PhotoBox } from "../../supabase/functions/_shared/recipe-scan";
@@ -72,4 +73,28 @@ export async function removePhoto(url: string) {
     if (!supabase || !url.includes("/recipe-photos/")) return;
     const path = url.split("/recipe-photos/")[1];
     if (path) await supabase.storage.from("recipe-photos").remove([path]);
+}
+
+
+// A place's logo: at most 512px on its long side, kept as PNG (a transparent logo stays
+// transparent on dark mode). Signed in: uploaded beside the recipe photos; the demo: kept inline.
+export async function saveLogo(placeId: string | null, file: Blob): Promise<{ url: string } | { error: string }> {
+    let picture: Blob;
+    try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, (placeId === null ? 256 : 512) / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        picture = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no picture"))), "image/png"));
+    } catch {
+        return { error: "Couldn't read that picture. Try a PNG or JPEG." };
+    }
+    if (placeId === null || !supabase) return { url: await asDataUrl(picture) };
+    const path = placeId + "/logo-" + crypto.randomUUID() + ".png";
+    const { error } = await supabase.storage.from("recipe-photos").upload(path, picture, { contentType: "image/png", cacheControl: "31536000" });
+    if (error) return { error: /bucket not found/i.test(error.message) ? "Pictures aren't set up yet: run supabase/recipe-photos.sql." : error.message };
+    return { url: supabase.storage.from("recipe-photos").getPublicUrl(path).data.publicUrl };
 }

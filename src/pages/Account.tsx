@@ -25,6 +25,7 @@ import { daysLeft, deletedPlaces, restorePlace, type DeletedPlace } from "../clo
 import { useRecipesOnly } from "../data/place";
 import { setShowEverything, useSetupPrefs } from "../data/setup";
 import { APPEARANCES, savedAppearance, setAppearance, type Appearance } from "../theme";
+import { TEXT_SIZES, savedTextSize, setTextSize, type TextSize } from "../textSize";
 import { reloadNames } from "../cloud/names";
 import { setCelebrations, setHaptics, setSounds, toast, useFeedbackSettings, type Celebrations } from "../feedback";
 import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop } from "../components/SettingsList";
@@ -86,7 +87,8 @@ function AccountHome() {
         await signOut();
     }
 
-    const appearance = APPEARANCES.find((a) => a.id === savedAppearance())?.label;
+    const textSize = savedTextSize();
+    const appearance = (APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + TEXT_SIZES.find((t) => t.id === textSize)?.label + " text");
     return (
         <div className="page page-narrow settings-page">
             <h1 className="settings-heading">Settings</h1>
@@ -234,20 +236,60 @@ function ProfileScreen() {
 
 // ===== One setting each =====
 
+// Three picture cards, like Supabase's: each a tiny drawing of Agave in that mode.
+//     System is split corner to corner (half light, half dark): it follows the phone.
 function AppearanceScreen() {
     const [picked, setPicked] = useState<Appearance>(savedAppearance);
     const choose = (a: Appearance) => { setAppearance(a); setPicked(a); };
+    const [size, setSize] = useState<TextSize>(savedTextSize);
+    const pickSize = (t: TextSize) => { setTextSize(t); setSize(t); };
     return (
         <div className="page page-narrow settings-page">
             <ScreenTop title="Appearance" />
-            <Group>
+            <p className="muted small">Choose how Agave looks to you, or match your phone. System switches with it at night.</p>
+            <section className="appearance-section">
+            <h2>Theme</h2>
+            <div className="theme-cards" role="radiogroup" aria-label="Appearance">
                 {APPEARANCES.map((a) => (
-                    <Row key={a.id} title={a.label} sub={a.id === "system" ? "Matches your phone, and switches with it at night." : undefined}
-                        onClick={() => choose(a.id)} choice
-                        value={picked === a.id ? <span className="settings-check" aria-label="Chosen">✓</span> : ""} />
+                    <label key={a.id} className={"theme-card" + (picked === a.id ? " chosen" : "")}>
+                        <span className={"theme-preview " + a.id} aria-hidden="true">
+                            <MiniApp tone={a.id === "dark" ? "dark" : "light"} />
+                            {a.id === "system" && <span className="theme-split"><MiniApp tone="dark" /></span>}
+                        </span>
+                        <span className="theme-label">
+                            <input type="radio" name="appearance" checked={picked === a.id} onChange={() => choose(a.id)} />
+                            {a.label}
+                        </span>
+                    </label>
                 ))}
-            </Group>
+            </div>
+            </section>
+
+            <section className="appearance-section">
+                <h2>Text size</h2>
+                <div className="text-cards" role="radiogroup" aria-label="Text size">
+                    {TEXT_SIZES.map((t) => (
+                        <label key={t.id} className={"text-card" + (size === t.id ? " chosen" : "")}>
+                            <input type="radio" name="text-size" checked={size === t.id} onChange={() => pickSize(t.id)} />
+                            <span className="text-sample" style={{ fontSize: 22 * t.scale + "px" }} aria-hidden="true">Aa</span>
+                            <span className="text-card-label">{t.label}</span>
+                        </label>
+                    ))}
+                </div>
+                <p className="muted small">On an iPhone, Agave also follows the text size in your phone's Settings. Increase Contrast and Reduce Motion are followed too.</p>
+            </section>
         </div>
+    );
+}
+
+// A tiny Agave screen: top bar with the green mark, two cards with lines (one green, like a price)
+function MiniApp({ tone }: { tone: "light" | "dark" }) {
+    return (
+        <span className={"mini-app " + tone}>
+            <span className="mini-bar"><span className="mini-mark" /><span className="mini-tab" /><span className="mini-tab" /></span>
+            <span className="mini-card"><span className="mini-line short" /><span className="mini-line" /><span className="mini-line accent" /></span>
+            <span className="mini-card"><span className="mini-line short" /><span className="mini-line" /></span>
+        </span>
     );
 }
 

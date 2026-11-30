@@ -21,6 +21,7 @@
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
 
+import { placeBrand } from "../data/brand";
 import SetupTip from "../components/SetupTip";
 import TonightCrew from "../components/TonightCrew";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -576,7 +577,9 @@ const ROLE_NAMES: Record<string, string> = { owner: "Owner", manager: "Manager",
 //     With an address found on the map: a faint, cream-colored map of the streets around it
 //     fades in behind the card, with a small dot where the place is.
 function PlaceCard({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
-    const where = placeAddress(useDb());
+    const data = useDb();
+    const where = placeAddress(data);
+    const logo = placeBrand(data).logo;
     const [mapLoaded, setMapLoaded] = useState(false);
     const hasMap = mapsEnabled && where.lat !== null && where.lng !== null;
     // Two lines: as typed, or split after the street ("123 Main St, Chattanooga, TN" -> street / the rest)
@@ -595,7 +598,7 @@ function PlaceCard({ name, role, kind, note }: { name: string; role: string; kin
                     {mapLoaded && <span className="place-map-dot" aria-hidden="true" />}
                 </>
             )}
-            <span className="place-card-name">{name}</span>
+            <span className="place-card-name">{logo && <img className="place-card-logo" src={logo} alt="" />}{name}</span>
             <span className="muted">{ROLE_NAMES[role] ?? role} · {kind}</span>
             {where.address ? (
                 <span className="place-card-address">

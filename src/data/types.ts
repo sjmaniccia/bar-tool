@@ -247,6 +247,8 @@ export interface PlaceSettings {
     address?: string;           // where it is: "123 Main St, Chattanooga, TN 37402, USA"
     lat?: number | null;        // found from the address, for the little map on Home
     lng?: number | null;
+    brandColor?: string;        // the place's color (data/brand.ts BRAND_COLORS id); missing = Agave green
+    logo?: string;              // the place's logo: a web address, or a small picture in the demo
 }
 
 // Where things are kept: "Back bar", "Walk-in"

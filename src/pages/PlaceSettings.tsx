@@ -30,10 +30,12 @@ import { setShowEverything, useSetupPrefs } from "../data/setup";
 import Sheet from "../components/Sheet";
 import { toast } from "../feedback";
 import { clearExamples, hasExamples } from "../data/examples";
+import { BRAND_COLORS, BRANDING_ON, placeBrand, setPlaceBrand } from "../data/brand";
+import { removePhoto, saveLogo } from "../cloud/photos";
 import { Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
 import NotFound from "./NotFound";
 
-type Open = "" | "details" | "rename" | "handover" | "leave" | "delete";
+type Open = "" | "details" | "rename" | "handover" | "leave" | "delete" | "brand";
 
 export default function PlaceSettings() {
     const { barId } = useParams();
@@ -105,6 +107,7 @@ export default function PlaceSettings() {
                                 <input type="checkbox" className="switch" checked={prefs.showAll} onChange={(e) => setShowEverything(e.target.checked)} aria-label="Show everything" />
                             </Row>
                         )}
+                        {BRANDING_ON && <Row icon={ICONS.palette} title="Color and logo" value={<BrandPreview />} onClick={() => setSheet("brand")} />}
                         <Row icon={ICONS.export} title="Backup and export" to="/data" />
                         {hasExamples(db) && <Row icon={ICONS.trash} title="Remove examples" sub="The made-up Gimlet, its preps, products, distributor and invoice." onClick={removeExamples} />}
                     </Group>
@@ -136,11 +139,88 @@ export default function PlaceSettings() {
             )}
 
             {sheet === "details" && open && <DetailsSheet onClose={close} />}
+            {sheet === "brand" && open && BRANDING_ON && <BrandSheet placeId={place.id} onClose={close} />}
             {sheet === "rename" && <RenameSheet place={place} onClose={close} />}
             {sheet === "handover" && <HandOverSheet place={place} book={book} onClose={close} />}
             {sheet === "leave" && <LeaveSheet place={place} onClose={close} />}
             {sheet === "delete" && <DeleteSheet place={place} people={people} onClose={close} />}
         </div>
+    );
+}
+
+// ===== Color and logo (data/brand.ts): seen by everyone in the place =====
+//     the color changes right away (tap and look); the logo shows in the header, on Home,
+//     and on printed spec cards
+
+function BrandPreview() {
+    const brand = placeBrand(useDb());
+    const color = BRAND_COLORS.find((c) => c.id === brand.color)!;
+    return (
+        <>
+            {brand.logo && <img src={brand.logo} alt="" style={{ height: 20, maxWidth: 60, objectFit: "contain" }} />}
+            <span className="brand-dot" style={{ width: 18, height: 18, background: color.light.accent }} aria-label={color.label} />
+        </>
+    );
+}
+
+function BrandSheet({ placeId, onClose }: { placeId: string; onClose: () => void }) {
+    const db = useDb();
+    const brand = placeBrand(db);
+    const session = useSession();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function pickLogo(file: File | undefined) {
+        if (!file) return;
+        setBusy(true);
+        setError("");
+        const result = await saveLogo(session.mode === "ready" ? placeId : null, file);
+        setBusy(false);
+        if ("error" in result) return setError(result.error);
+        const old = brand.logo;
+        setPlaceBrand({ logo: result.url });
+        if (old) void removePhoto(old);
+        toast("Logo added", { sub: "Everyone here sees it now.", sound: "tick" });
+    }
+
+    function removeLogo() {
+        const old = brand.logo;
+        setPlaceBrand({ logo: "" });
+        if (old) void removePhoto(old);
+    }
+
+    return (
+        <Sheet title="Color and logo" onClose={onClose}>
+            <div className="brand-sheet">
+                <p className="muted small">Make Agave look like your place. Everyone here sees it: buttons, links and the header take your color, and your logo shows on Home and on printed specs.</p>
+                <section>
+                    <h3>Logo</h3>
+                    <div className="brand-logo-row">
+                        <span className="brand-logo-preview">{brand.logo ? <img src={brand.logo} alt="Your logo" /> : <span className="muted small">None</span>}</span>
+                        <label className={"button secondary" + (busy ? " disabled" : "")}>
+                            {busy ? "Saving…" : brand.logo ? "Change" : "Add a logo"}
+                            <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                        </label>
+                        {brand.logo && <button className="link-button small" onClick={removeLogo}>Remove</button>}
+                    </div>
+                    <p className="muted small">A PNG with a see-through background looks best in both light and dark.</p>
+                    {error && <p className="error small" role="alert">{error}</p>}
+                </section>
+                <section>
+                    <h3>Color</h3>
+                    <div className="brand-swatches" role="radiogroup" aria-label="Color">
+                        {BRAND_COLORS.map((c) => (
+                            <label key={c.id} className={"brand-swatch" + (brand.color === c.id ? " chosen" : "")}>
+                                <input type="radio" name="brand-color" checked={brand.color === c.id} onChange={() => setPlaceBrand({ color: c.id })} />
+                                <span className="brand-dot" style={{ background: c.light.accent, boxShadow: "inset 0 0 0 9px " + c.light.soft }} aria-hidden="true" />
+                                {c.label}
+                            </label>
+                        ))}
+                    </div>
+                </section>
+                <button onClick={onClose}>Done</button>
+            </div>
+        </Sheet>
     );
 }
 

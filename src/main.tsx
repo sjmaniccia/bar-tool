@@ -77,9 +77,11 @@ import "@fontsource/caveat/600.css";      // handwriting, for "My recipes"
 import "@fontsource/caveat/700.css";
 import "./styles.css";
 import { applySavedTheme, currentTheme } from "./theme";
+import { applyTextSize } from "./textSize";
 
-// Show a saved light/dark choice before the first draw (no flash)
+// Show a saved light/dark choice and text size before the first draw (no flash)
 applySavedTheme();
+applyTextSize();
 
 // Check who's signed in (does nothing if no Supabase project is set up)
 startSession();

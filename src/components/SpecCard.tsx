@@ -4,6 +4,7 @@
 // a menu's specs, and printing picked recipes. Each prints on its own half page.
 
 import { Link } from "react-router";
+import { placeBrand } from "../data/brand";
 import { amountText } from "../data/lineText";
 import { useDb } from "../data/storage";
 import { linesFor } from "../data/costing";
@@ -16,9 +17,11 @@ import type { Recipe } from "../data/types";
 export default function SpecCard({ recipe, hideName = false, linkPreps = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean }) {
     const db = useDb();
     const allergens = recipeAllergens(recipe.id, db).list;
+    const logo = placeBrand(db).logo;       // the place's logo, on printed specs
     const pairs = (recipe.pairsWith ?? []).map((id) => findById(db.recipes, id)).filter((r) => r !== null && !r.archived).map((r) => r!.name);
     return (
         <article className="card spec">
+            {logo && <img className="spec-logo print-only" src={logo} alt="" />}
             {!hideName && <h2>{recipe.name}</h2>}
             <div className="spec-meta">
                 {recipe.glass && <span><span className="field-label">Glass</span> {recipe.glass}</span>}

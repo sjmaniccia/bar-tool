@@ -30,6 +30,7 @@ import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { unlockedTabs, useSetupPrefs } from "../data/setup";
 import { toast, unlockSound } from "../feedback";
 import { BrandMark } from "./BrandMark";
+import { applyBrand, placeBrand } from "../data/brand";
 import Toasts from "./Toasts";
 import { SpecStamper } from "./TrainingParts";
 import Sheet from "./Sheet";
@@ -244,6 +245,13 @@ export default function Layout() {
     // WHEN the page changes, close any open sheet
     useEffect(() => setSheet(null), [location.pathname]);
 
+    // The place's own color and logo (data/brand.ts): on while it's open, off when it isn't
+    const brand = placeBrand(data);
+    useEffect(() => {
+        applyBrand(brand.color);
+        return () => applyBrand("agave");
+    }, [brand.color]);
+
     // Phones only play sound after a tap: unlock it on the first one
     useEffect(() => {
         const unlock = () => unlockSound();
@@ -301,7 +309,10 @@ export default function Layout() {
             <header className="topbar no-print">
                 {/* The logo opens a menu of every page */}
                 <button className="brand brand-button" aria-expanded={navOpen} aria-label="All pages" onClick={() => setNavOpen(!navOpen)}>
-                    <BrandMark />Agave<span className="brand-caret" aria-hidden="true">⌄</span>
+                    {brand.logo
+                        ? <img className="brand-logo" src={brand.logo} alt={session.bar?.name ?? "Your place"} />
+                        : <><BrandMark />Agave</>}
+                    <span className="brand-caret" aria-hidden="true">⌄</span>
                 </button>
                 {navOpen && <NavMenu sections={sections} home="/" onClose={() => setNavOpen(false)} />}
                 {session.mode === "ready" && <BarName session={session} />}
