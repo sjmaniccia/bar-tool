@@ -48,6 +48,7 @@ export function closeSafari() {
 
 // The privacy policy (public/privacy.html). In the app it opens in Safari.
 export const PRIVACY_URL = isNative ? WEB_ADDRESS + "privacy.html" : "privacy.html";
+export const TERMS_URL = isNative ? WEB_ADDRESS + "terms.html" : "terms.html";
 
 // Dark text on a light app, light text on a dark one
 export function syncStatusBar(dark: boolean) {

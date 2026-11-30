@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { switchBar, updateProfile, useSession } from "../cloud/session";
 import AboutYou from "../components/AboutYou";
-import { PRIVACY_URL } from "../native";
+import { PRIVACY_URL, TERMS_URL } from "../native";
 import { supabase } from "../cloud/client";
 import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/account";
 import { makeHandoffLink, renameBar } from "../cloud/team";
@@ -91,7 +91,7 @@ export default function Account() {
                 <HandOver />
             </div>
 
-            <p className="muted small">How Agave handles your data: <a href={PRIVACY_URL} target="_blank" rel="noreferrer">privacy policy</a>.</p>
+            <p className="muted small">How Agave handles your data: <a href={PRIVACY_URL} target="_blank" rel="noreferrer">privacy policy</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">terms of service</a>. Questions: <a href="mailto:support@getagaveapp.com">support@getagaveapp.com</a></p>
 
             {/* Deleting isn't a button you stumble on: a quiet link at the very bottom opens it
                 (Apple requires it to be findable in the app, so it can't be removed) */}

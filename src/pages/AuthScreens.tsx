@@ -2,7 +2,7 @@
 // The screens before the app: sign in, create an account, reset a password,
 // and set up a bar. They share one centered card with the Agave seal.
 
-import { isNative, PRIVACY_URL } from "../native";
+import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 
 // iPhones and iPads (iPadOS says "Macintosh" but has a touch screen)
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
@@ -168,7 +168,7 @@ export function SignInScreen() {
                     <button className="secondary" onClick={startDemo}>Try it without an account</button>
                 </div>
             )}
-            <p className="muted small auth-legal"><a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a></p>
+            <p className="muted small auth-legal"><a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">Terms</a></p>
         </AuthCard>
     );
 }

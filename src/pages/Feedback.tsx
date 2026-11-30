@@ -18,7 +18,7 @@ const KINDS: { kind: SuggestionKind; label: string; hint: string }[] = [
     { kind: "other", label: "Something else", hint: "Anything at all." }
 ];
 
-const SUPPORT_EMAIL = "getagaveapp@gmail.com";
+const SUPPORT_EMAIL = "support@getagaveapp.com";
 
 export default function Feedback() {
     const session = useSession();
