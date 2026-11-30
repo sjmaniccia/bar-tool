@@ -7,14 +7,12 @@ import { isNative, PRIVACY_URL } from "../native";
 // iPhones and iPads (iPadOS says "Macintosh" but has a touch screen)
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import {
-    clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp,
-    startDemo, useSession, type StartWith
-} from "../cloud/session";
+import { clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickBar, profileSaved } from "../cloud/session";
 import { appJoinUrl, peekInviteLink, setMyName } from "../cloud/team";
 import { reloadNames } from "../cloud/names";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
+import AboutYou from "../components/AboutYou";
 
 // The card every screen sits in
 //     a one-time notice (like "that link didn't work") shows at the top until dismissed
@@ -346,5 +344,88 @@ function SocialButtons({ creating, onError }: { creating: boolean; onError: (err
             ))}
             <div className="or-line"><span>or use your email</span></div>
         </div>
+    );
+}
+
+
+// ===== Right after signing in =====
+
+const ROLE_WORDS: Record<string, string> = { owner: "the owner", manager: "a manager", staff: "staff" };
+
+// Opened someone's invite link: ask before joining
+//     "Join Shady's Corner as staff?"  [Join]  Not now
+export function JoinAskScreen() {
+    const { invite, email } = useSession();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    if (!invite) return null;
+
+    async function join() {
+        setBusy(true);
+        const failed = await acceptInvite();
+        if (failed) {
+            setError(failed);
+            setBusy(false);
+        }
+    }
+
+    // Just the access level: "You're joining Shady's Corner as a manager."
+    const what = invite.recipeBook
+        ? "You're joining the " + invite.barName + " recipe book."
+        : "You're joining " + invite.barName + " as " + ROLE_WORDS[invite.role] + ".";
+    return (
+        <AuthCard title={"Join " + invite.barName + "?"} subtitle={what}>
+            <div className="join-ask">
+                <button disabled={busy} onClick={() => void join()}>{busy ? "Joining…" : "Join " + invite.barName}</button>
+                <button className="link-button" disabled={busy} onClick={() => void declineInvite()}>Not now</button>
+                {error && <p className="error small">{error}</p>}
+                <p className="muted small">Signed in as {email}. Not you? <button className="link-button small" onClick={() => void signOut()}>Sign out</button></p>
+            </div>
+        </AuthCard>
+    );
+}
+
+// Several places on this account: which one to open
+export function PickPlaceScreen() {
+    const { bars, email } = useSession();
+    const [opening, setOpening] = useState<string | null>(null);
+
+    async function open(id: string) {
+        setOpening(id);
+        await pickBar(id);
+    }
+
+    return (
+        <AuthCard title="Which place?" subtitle={"Signed in as " + email + ". You can switch any time from the Agave menu."}>
+            <ul className="pick-places">
+                {bars.map((bar) => (
+                    <li key={bar.id}>
+                        <button className={"pick-place" + (bar.personal ? " personal" : "")} disabled={opening !== null} onClick={() => void open(bar.id)}>
+                            <span className="pick-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d={bar.personal || bar.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5"} />
+                                </svg>
+                            </span>
+                            <span className="pick-text">
+                                <strong className={bar.personal ? "handwritten" : ""}>{bar.name}</strong>
+                                <span className="muted small">{bar.personal ? "Only you" : bar.recipeBook ? "Recipe book" : bar.role === "owner" ? "Owner" : bar.role === "manager" ? "Manager" : "Staff"}</span>
+                            </span>
+                            <span className="pick-go" aria-hidden="true">{opening === bar.id ? "…" : "›"}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </AuthCard>
+    );
+}
+
+// A new account's first step: a little about you, then Home
+export function ProfileScreen() {
+    const { profile, email } = useSession();
+    return (
+        <AuthCard title="Welcome to Agave" subtitle="A little about you first. You can change it any time in Account settings.">
+            <AboutYou start={profile} saveLabel="Save and continue" onSaved={profileSaved} />
+            <p className="muted small auth-signed-in">Signed in as {email}.</p>
+        </AuthCard>
     );
 }

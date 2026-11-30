@@ -2028,3 +2028,33 @@ blockquote.sell-line { font-size: 1.15rem; line-height: 1.5; padding: 10px 14px;
 .pitch-to { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); }
 .pitch-to input { flex: 1; border: 0; background: transparent; padding: 6px 0; font: inherit; font-size: 1.05rem; }
 .pitch-to input:focus { outline: none; }
+
+
+/* ----- After signing in: join an invite, pick a place ----- */
+
+.join-ask { display: grid; gap: 12px; margin-top: 8px; }
+.join-ask .link-button { justify-self: center; }
+.pick-places { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.pick-place { width: 100%; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 400; }
+.pick-place:hover { border-color: var(--accent); background: var(--surface); }
+.pick-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+.pick-text { display: grid; }
+.pick-text strong { font-size: 1.05rem; }
+.pick-text strong.handwritten { font-size: 1.35rem; color: var(--accent); line-height: 1.1; }
+.pick-go { color: var(--muted); font-size: 1.3rem; }
+
+
+/* ----- About you, and one-time setup tips ----- */
+
+.about-you { display: grid; gap: 14px; margin-top: 8px; }
+.job-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.job-chip { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 500; font-size: 0.92rem; }
+.job-chip:hover { background: var(--surface); border-color: var(--accent); }
+.job-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.auth-signed-in { text-align: center; margin-top: 12px; }
+.setup-tip { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 12px 10px 12px 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent); }
+.setup-tip-text { display: grid; gap: 2px; }
+.setup-tip-kicker { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.setup-tip-go { padding: 8px 16px; }
+.setup-tip-skip { border: 0; background: transparent; color: var(--muted); font-size: 1.3rem; padding: 4px 8px; line-height: 1; }
+.setup-tip-skip:hover { background: transparent; color: var(--text); }

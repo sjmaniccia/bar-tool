@@ -18,9 +18,11 @@ import { cloudEnabled, supabase, supabaseTransport } from "./client";
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
 import { db, deviceData, emptyData, loadData, commit, setSaveHook, showData } from "../data/storage";
 import { sampleData } from "../data/sampleData";
+import { peekInviteLink } from "./team";
+import { needsProfile, profileOf, type Profile } from "./profile";
 import type { Database } from "../data/types";
 
-export type Mode = "local" | "loading" | "signed-out" | "recovery" | "no-bar" | "ready";
+export type Mode = "local" | "loading" | "signed-out" | "recovery" | "join-ask" | "profile" | "pick" | "no-bar" | "ready";
 
 export interface BarInfo {
     id: string;
@@ -40,6 +42,15 @@ export interface Session {
     bar: BarInfo | null;
     sync: SyncStatus;
     notice: string;             // a one-time message, like "You joined Shady's Corner"
+    invite: PendingInvite | null;   // an invite link waiting for "Join?" (mode "join-ask")
+    profile: Profile;               // about me: name (also above), phone, what I do
+}
+
+export interface PendingInvite {
+    code: string;
+    barName: string;
+    role: Role;
+    recipeBook: boolean;
 }
 
 const DEMO_KEY = "agave.demo";
@@ -56,7 +67,9 @@ let session: Session = {
     bars: [],
     bar: null,
     sync: { state: "saved", pending: 0, message: "" },
-    notice: ""
+    notice: "",
+    invite: null,
+    profile: { name: "", phone: "", job: "" }
 };
 let engine: SyncEngine | null = null;
 const listeners = new Set<() => void>();
@@ -106,7 +119,7 @@ export function startSession() {
                 set({ mode: "recovery" });
             }
             else if (auth?.user && recovering) return;
-            else if (auth?.user && (auth.user.id !== session.userId || session.mode === "loading" || session.mode === "signed-out")) void signedIn(auth.user);
+            else if (auth?.user && (auth.user.id !== session.userId || session.mode === "loading" || session.mode === "signed-out")) void signedIn(auth.user, event === "SIGNED_IN");
             else if (!auth?.user && session.mode !== "local") signedOutLocally();
         }, 0);
     });
@@ -129,37 +142,124 @@ let recovering = false;
 // Someone signed in: join any bars that invited them, then open a bar
 //     IF they came from an invite link -> join that bar and open it
 //     IF a reset link arrives meanwhile -> stop (checked after each wait)
-async function signedIn(user: User) {
+// Signed in (or the app opened already signed in):
+//     1. email invites: join them (someone added this email on their Team page)
+//     2. an invite LINK they opened: ASK "Join Shady's Corner?" first (mode "join-ask")
+//     3. a new account: "About you" first (mode "profile"), then on to Home
+//     4. which place to open:
+//         none         -> set one up (mode "no-bar")
+//         one          -> open it
+//         several      -> a fresh sign-in ASKS which (mode "pick");
+//                         reopening the app goes back to the last one used on this device
+async function signedIn(user: User, fresh = false) {
     if (recovering) return;
-    set({ mode: "loading", email: user.email ?? "", userId: user.id, name: nameFrom(user) });
+    set({ mode: "loading", email: user.email ?? "", userId: user.id, name: nameFrom(user), invite: null, profile: profileOf(user) });
+    askProfile = needsProfile(user);
     setMe(user.id);
     await supabase!.rpc("accept_invites");
     if (recovering) return;
     const joinCode = read(JOIN_KEY);
-    let joinedBar: string | null = null;
     if (joinCode) {
-        remove(JOIN_KEY);
-        const { data, error } = await supabase!.rpc("join_with_link", { link_code: joinCode });
-        if (error) set({ notice: error.message });
-        else joinedBar = data as string;
+        const link = await peekInviteLink(joinCode);
+        if (link === null) {
+            remove(JOIN_KEY);
+            set({ notice: "That invite link doesn't work anymore. Ask for a new one." });
+        } else {
+            const bars = await loadBars();
+            const already = bars.find((b) => b.name === link.barName && !b.personal);
+            if (already && link.role !== "owner") {
+                // Already in that place: nothing to ask, just open it
+                remove(JOIN_KEY);
+                set({ bars });
+                await afterInvite(() => openBar(already));
+                return;
+            }
+            set({ mode: "join-ask", bars, invite: { code: joinCode, ...link } });
+            return;
+        }
     }
+    await afterInvite(() => chooseBar(fresh));
+}
+
+// A new account answers "About you" before going on (once)
+let askProfile = false;
+let thenGoOn: (() => Promise<void>) | null = null;
+
+async function afterInvite(goOn: () => Promise<void>) {
+    if (askProfile) {
+        thenGoOn = goOn;
+        set({ mode: "profile" });
+        return;
+    }
+    await goOn();
+}
+
+// Saved from Account settings: remember it here too
+export function updateProfile(profile: Profile) {
+    set({ profile, name: profile.name.trim() });
+}
+
+// Saved "About you": remember it here, then carry on to the place (Home)
+export async function profileSaved(profile: Profile) {
+    askProfile = false;
+    set({ profile, name: profile.name.trim() });
+    const goOn = thenGoOn ?? (() => chooseBar(true));
+    thenGoOn = null;
+    location.hash = "#/";
+    await goOn();
+}
+
+// "Join" on the invite question
+export async function acceptInvite(): Promise<string | null> {
+    const invite = session.invite;
+    if (!invite) return null;
+    const { data, error } = await supabase!.rpc("join_with_link", { link_code: invite.code });
+    if (error) return error.message;
+    remove(JOIN_KEY);
+    const bars = await loadBars();
+    const bar = bars.find((b) => b.id === (data as string));
+    set({ bars, invite: null });
+    if (!bar) return "Joined, but couldn't open it. Try signing in again.";
+    // The welcome shows once they're in (not over the "About you" step)
+    const welcome = bar.role === "owner" ? "You're now the owner of " + bar.name + "." : "You joined " + bar.name + (bar.recipeBook ? ". Welcome!" : ". Welcome to the team.");
+    await afterInvite(async () => {
+        set({ notice: welcome });
+        await openBar(bar);
+    });
+    return null;
+}
+
+// "Not now" on the invite question: forget the link, carry on as usual
+export async function declineInvite() {
+    remove(JOIN_KEY);
+    set({ invite: null });
+    await afterInvite(() => chooseBar(true));
+}
+
+// Which place to open (see signedIn)
+async function chooseBar(fresh: boolean) {
     const bars = await loadBars();
     if (recovering) return;
     // Places I was removed from while the app was closed: wipe their copies from this device
     const lost = forgetPlacesNotIn(bars);
-    if (lost && !joinedBar) set({ notice: "You no longer have access to a place you were in, so its recipes and info were removed from this device." });
-    if (joinedBar) {
-        write(BAR_KEY, joinedBar);
-        const bar = bars.find((b) => b.id === joinedBar);
-        if (bar) set({ notice: bar.role === "owner" ? "You're now the owner of " + bar.name + "." : "You joined " + bar.name + (bar.recipeBook ? ". Welcome!" : ". Welcome to the team.") });
-    }
-    const saved = bars.find((b) => b.id === read(BAR_KEY)) ?? bars[0] ?? null;
-    if (saved === null) {
+    if (lost) set({ notice: "You no longer have access to a place you were in, so its recipes and info were removed from this device." });
+    if (bars.length === 0) {
         set({ mode: "no-bar", bars });
         return;
     }
+    const last = bars.find((b) => b.id === read(BAR_KEY));
+    if (bars.length > 1 && (fresh || !last)) {
+        set({ mode: "pick", bars });
+        return;
+    }
     set({ bars });
-    await openBar(saved);
+    await openBar(last ?? bars[0]);
+}
+
+// Picked on the "Which place?" screen
+export async function pickBar(barId: string) {
+    const bar = session.bars.find((b) => b.id === barId);
+    if (bar) await openBar(bar);
 }
 
 // The bars I belong to, with my role in each

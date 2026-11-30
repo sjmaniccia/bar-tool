@@ -21,6 +21,7 @@
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
 
+import SetupTip from "../components/SetupTip";
 import TonightCrew from "../components/TonightCrew";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -95,6 +96,7 @@ function StaffHome() {
         <div className="page home staff-home">
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
             <PlaceCard name={session.bar?.name ?? "Your place"} role="staff" kind="Bar" />
+            <SetupTip kind="staff" />
             <PreshiftCard />
             <TonightCrew />
             <nav className="staff-shortcuts" aria-label="Shortcuts" style={{ "--n": shortcuts.length } as React.CSSProperties}>
@@ -137,6 +139,7 @@ function FamilyHome() {
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
             <TipCard placeId={session.bar?.id ?? "local"} tips={FAMILY_TIPS} />
             <PlaceCard name={session.bar?.name ?? "Your recipes"} role={session.bar?.role ?? "owner"} kind="Recipe book" />
+            <SetupTip kind="book" />
             <div className="count-tiles">
                 <CountTile label="Recipes" n={db.recipes.length} to="/recipes" />
                 <CountTile label="Menus" n={db.menus.length} to="/menus" />

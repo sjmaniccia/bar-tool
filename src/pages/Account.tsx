@@ -8,11 +8,12 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { switchBar, useSession } from "../cloud/session";
+import { switchBar, updateProfile, useSession } from "../cloud/session";
+import AboutYou from "../components/AboutYou";
 import { PRIVACY_URL } from "../native";
 import { supabase } from "../cloud/client";
 import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/account";
-import { makeHandoffLink, setMyName } from "../cloud/team";
+import { makeHandoffLink } from "../cloud/team";
 import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
 import { findOnMap, mapsEnabled, suggestAddresses, type Suggestion } from "../cloud/maps";
 import { useDb } from "../data/storage";
@@ -20,7 +21,7 @@ import Sheet from "../components/Sheet";
 import { setShowEverything, useSetupPrefs } from "../data/setup";
 import { currentTheme, toggleTheme } from "../theme";
 import { reloadNames } from "../cloud/names";
-import { setCelebrations, setHaptics, setSounds, useFeedbackSettings, type Celebrations } from "../feedback";
+import { setCelebrations, setHaptics, setSounds, toast, useFeedbackSettings, type Celebrations } from "../feedback";
 
 export default function Account() {
     const session = useSession();
@@ -320,32 +321,21 @@ function HandOver() {
 }
 
 // Your name: shown on recipes you add ("Added by Mom") and your versions ("(Mom's Version)")
+// About you: name, phone, what you do (the same card a new account fills in first)
+//     Save -> "Saved", and on to Home
 function YourName() {
-    const saved = useSession().name;
-    const [name, setName] = useState<string | null>(null);     // null = not edited yet
-    const [note, setNote] = useState("");
-    const shown = name ?? saved;
-
-    async function save(event: React.FormEvent) {
-        event.preventDefault();
-        const problem = await setMyName(shown);
-        setNote(problem ?? "Saved.");
-        if (!problem) {
-            setName(null);
-            reloadNames();
-        }
-    }
-
+    const session = useSession();
+    const navigate = useNavigate();
     return (
         <section className="card">
-            <h2>Your name</h2>
-            <p className="muted small">Shown on recipes you add, like "Added by Mom", and on your versions of others' recipes.</p>
-            <form className="button-row" onSubmit={save}>
-                <input value={shown} maxLength={60} placeholder="Mom, Sarah, Uncle Joe" aria-label="Your name"
-                    onChange={(e) => { setName(e.target.value); setNote(""); }} />
-                <button type="submit" disabled={name === null || name.trim() === saved}>Save</button>
-            </form>
-            {note && <p className="muted small" role="status">{note}</p>}
+            <h2>About you</h2>
+            <p className="muted small">Your name shows on recipes you add ("Added by Jess") and on your team's list.</p>
+            <AboutYou key={session.profile.name + session.profile.phone + session.profile.job} start={session.profile} onSaved={(profile) => {
+                updateProfile(profile);
+                reloadNames();
+                toast("Saved", { sub: "Your info is up to date.", sound: "tick" });
+                navigate("/");
+            }} />
         </section>
     );
 }
