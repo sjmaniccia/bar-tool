@@ -1,5 +1,6 @@
 // ===== InvoicesList.tsx =====
 // Invoices from vendors. Approving one records its prices, so recipe costs follow real invoices.
+// Approved ones export as bills for QuickBooks or Xero (components/AccountingExport.tsx).
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -7,11 +8,13 @@ import { useDb } from "../data/storage";
 import { createInvoice, invoiceTotal } from "../data/purchasing";
 import { findById, formatDate, formatMoney } from "../data/utils";
 import Status from "../components/Status";
+import AccountingExport from "../components/AccountingExport";
 
 export default function InvoicesList() {
     const db = useDb();
     const navigate = useNavigate();
     const [vendorId, setVendorId] = useState("");
+    const [exporting, setExporting] = useState(false);
     const invoices = [...db.invoices].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
     const waiting = invoices.filter((i) => i.status !== "approved");
 
@@ -41,8 +44,12 @@ export default function InvoicesList() {
                 <div className="stat">
                     <span className="stat-label">Approved</span>
                     <span className="stat-value">{invoices.length - waiting.length}</span>
+                    {invoices.length > waiting.length && (
+                        <button className="link-button small" onClick={() => setExporting(true)}>Export for accounting →</button>
+                    )}
                 </div>
             </div>
+            {exporting && <AccountingExport onClose={() => setExporting(false)} />}
 
             <section className="card table-card">
                 {invoices.length === 0 ? (

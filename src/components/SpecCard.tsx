@@ -13,6 +13,7 @@ import type { Recipe } from "../data/types";
 export default function SpecCard({ recipe }: { recipe: Recipe }) {
     const db = useDb();
     const allergens = recipeAllergens(recipe.id, db).list;
+    const pairs = (recipe.pairsWith ?? []).map((id) => findById(db.recipes, id)).filter((r) => r !== null && !r.archived).map((r) => r!.name);
     return (
         <article className="card spec">
             <h2>{recipe.name}</h2>
@@ -36,6 +37,8 @@ export default function SpecCard({ recipe }: { recipe: Recipe }) {
             {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
             {recipe.directions && <p className="directions">{recipe.directions}</p>}
             {recipe.description && <p className="muted">{recipe.description}</p>}
+            {recipe.sellLine && <p className="sell-line small"><span className="field-label">Sell it</span> {recipe.sellLine}</p>}
+            {pairs.length > 0 && <p className="small"><span className="field-label">Goes with</span> {pairs.join(", ")}</p>}
         </article>
     );
 }

@@ -11,6 +11,7 @@ import { formatFraction, parseAmount, findById } from "../../data/utils";
 import { db } from "../../data/storage";
 import { getOrCreateIngredient, findIngredientByName, updateRecipe } from "../../data/actions";
 import { recipeUsesIngredient } from "../../data/costing";
+import { setPairs } from "../../data/selling";
 
 const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
 
@@ -33,8 +34,10 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
         glass: recipe.glass,
         garnish: recipe.garnish,
         description: recipe.description,
-        directions: recipe.directions
+        directions: recipe.directions,
+        sellLine: recipe.sellLine ?? ""
     });
+    const [pairs, setPairList] = useState<string[]>(recipe.pairsWith ?? []);
     const [error, setError] = useState("");
 
     // Change one field of the form copy
@@ -61,6 +64,7 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
             producesIngredientId = getOrCreateIngredient(form.makes).id;
         }
 
+        if (!recipesOnly) setPairs(recipe.id, pairs);     // both ways: saved with the rest below
         updateRecipe(recipe.id, {
             type: form.type as RecipeType,
             yieldAmount,
@@ -70,7 +74,8 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
             glass: form.glass.trim(),
             garnish: form.garnish.trim(),
             description: form.description.trim(),
-            directions: form.directions.trim()
+            directions: form.directions.trim(),
+            ...(recipesOnly ? {} : { sellLine: form.sellLine.trim() || undefined })
         });
         onDone();
     }
@@ -121,6 +126,34 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
                 <label className="span-2">Directions
                     <textarea rows={3} value={form.directions} onChange={(e) => set("directions", e.target.value)} />
                 </label>
+                {!recipesOnly && form.type !== "Prep" && (
+                    <>
+                        <label className="span-2">How to sell it (what servers say to a guest)
+                            <textarea rows={2} value={form.sellLine} placeholder="Bright and tart, like a grown-up limeade. Fresh lime, a good white rum, nothing to hide behind."
+                                onChange={(e) => set("sellLine", e.target.value)} />
+                        </label>
+                        <div className="span-2 form-field">
+                            <span>Goes well with</span>
+                            <div className="pair-chips">
+                                {pairs.map((id) => {
+                                    const other = findById(db.recipes, id);
+                                    return other && (
+                                        <span key={id} className="chip pair-chip">{other.name}
+                                            <button type="button" aria-label={"Remove " + other.name} onClick={() => setPairList(pairs.filter((p) => p !== id))}>×</button>
+                                        </span>
+                                    );
+                                })}
+                                <select value="" aria-label="Add something that goes with it" onChange={(e) => e.target.value && setPairList([...pairs, e.target.value])}>
+                                    <option value="">+ Add a pairing…</option>
+                                    {db.recipes
+                                        .filter((r) => r.id !== recipe.id && r.type !== "Prep" && !r.archived && !pairs.includes(r.id))
+                                        .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name))
+                                        .map((r) => <option key={r.id} value={r.id}>{r.name} · {r.type === "Dish" ? "food" : r.type.toLowerCase()}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                    </>
+                )}
             </div>
             {error && <p className="error">{error}</p>}
             <div className="button-row">

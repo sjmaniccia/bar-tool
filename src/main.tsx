@@ -21,6 +21,7 @@ import { createRoot } from "react-dom/client";
 import CookView from "./pages/CookView";
 import PrepList from "./pages/PrepList";
 import MenuEngineering from "./pages/MenuEngineering";
+import Places from "./pages/Places";
 import { createHashRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import Gate from "./components/Gate";
@@ -102,7 +103,8 @@ const router = createHashRouter([
             { path: "recipes/:recipeId", element: <RecipeDetail /> },
             { path: "recipes/:recipeId/cook", element: <CookView /> },      // full screen, for making it
             { path: "prep", element: <PrepList /> },
-            { path: "menu-engineering", element: <MenuEngineering /> },   // :recipeId is filled from the address
+            { path: "menu-engineering", element: <MenuEngineering /> },
+            { path: "all-places", element: <Places /> },            // all your locations side by side   // :recipeId is filled from the address
             { path: "products", element: <ProductsList /> },
             { path: "products/:productId", element: <ProductDetail /> },
             { path: "ingredients", element: <IngredientsList /> },

@@ -1931,3 +1931,44 @@ button.eighty-six-chip { cursor: pointer; }
     .price-change-head { grid-template-columns: 1fr auto; }
     .price-change-head .small { grid-column: 1 / -1; }
 }
+
+
+/* ----- Selling practice and pairings ----- */
+
+.sell-line { margin: 4px 0; }
+blockquote.sell-line { font-size: 1.15rem; line-height: 1.5; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.sell .recall-back p { margin: 6px 0; }
+.pair-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pair-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-text); font-size: 0.9rem; }
+.pair-chip button { border: 0; background: transparent; color: inherit; padding: 0 4px; font-size: 1rem; line-height: 1; }
+.pair-chips select { width: auto; }
+
+
+/* ----- Accounting export ----- */
+
+.export-form { display: grid; gap: 14px; }
+.export-form .segmented { justify-self: start; }
+.export-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check-line { display: inline-flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+.check-line input { width: auto; margin: 0; }
+.export-summary { margin: 0; font-size: 1.05rem; }
+.export-accounts { display: grid; gap: 8px; }
+.export-accounts .link-button { justify-self: start; padding: 0; text-align: left; }
+.export-account { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; align-items: center; font-size: 0.95rem; }
+
+
+/* ----- All places and sending recipes ----- */
+
+.places-card { overflow-x: auto; }
+.places-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+.places-table th, .places-table td { padding: 12px 14px; border-top: 1px solid var(--border-soft); text-align: left; white-space: nowrap; }
+.places-table thead th { border-top: 0; font-size: 0.8rem; color: var(--muted); font-weight: 600; background: var(--surface-2); }
+.places-table .num { text-align: right; }
+.places-table .best { color: var(--accent); font-weight: 700; }
+.places-table tr.this-place td { background: var(--accent-soft); }
+.place-name { padding: 0; font-weight: 600; font-size: 1rem; }
+.best-key { color: var(--accent); font-weight: 700; }
+.inline-icon { vertical-align: -2px; margin: 0 2px; color: var(--accent); }
+.send-places { display: grid; gap: 14px; }
+.send-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.send-what { margin: 4px 0 0 28px; }

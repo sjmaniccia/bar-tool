@@ -6,6 +6,7 @@
 //     Tap a band -> that level is picked; the bands below it fill in
 //     Tap "Empty" -> no partial bottle
 
+
 import { useId, useState } from "react";
 
 interface Props {
@@ -66,3 +67,4 @@ export default function FillPicker({ value, onPick, onClose }: Props) {
         </div>
     );
 }
+

@@ -31,6 +31,7 @@ import { useSession } from "../cloud/session";
 import { toast } from "../feedback";
 import SpecCard, { PrintButton } from "../components/SpecCard";
 import { staffCanSee } from "../data/visibility";
+import SendToPlaces, { SEND_ICON, useOtherPlaces } from "../components/SendToPlaces";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -40,6 +41,8 @@ export default function RecipeDetail() {
     const editing = searchParams.get("edit") === "1";       // #/recipes/<id>?edit=1 opens the form
     const recipesOnly = useRecipesOnly();
     const staff = useSession().bar?.role === "staff";
+    const otherPlaces = useOtherPlaces();
+    const [sending, setSending] = useState(false);
 
     const recipe = findById(db.recipes, recipeId ?? null);
     if (recipe === null || (staff && !staffCanSee(recipe))) {
@@ -131,6 +134,11 @@ export default function RecipeDetail() {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 8h12v12H8z M4 16V4h12" /></svg>
                     </button>
                     <PrintButton />
+                    {otherPlaces.length > 0 && (
+                        <button className="icon-circle" aria-label="Send to another place" title="Send to another place" onClick={() => setSending(true)}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SEND_ICON} /></svg>
+                        </button>
+                    )}
                     <button className="icon-circle danger-icon" aria-label="Delete" title="Delete" onClick={remove}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6" /></svg>
                     </button>
@@ -138,6 +146,7 @@ export default function RecipeDetail() {
             </div>
 
             <WhoSees recipe={recipe} />
+            {sending && <SendToPlaces recipeId={recipe.id} recipeName={recipe.name} onClose={() => setSending(false)} />}
 
             {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
 

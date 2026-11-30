@@ -4,6 +4,8 @@
 //     PRACTICE     say each drink's build from memory, flip, tap what you got right; drinks with a
 //                  near-twin sometimes ask you to spot the mistake. Saved, so what you miss comes
 //                  back and what you know waits (components/TrainingParts.tsx, data/practice.ts)
+//     SELLING      servers: say how you'd sell each drink or dish, flip, tick what you covered
+//                  (description, allergens, a pairing); missed ones come back (data/selling.ts)
 //     FLASHCARDS   tap to flip, then "Got it" or "Again" (missed cards come back at the end)
 //     QUIZ         10 multiple-choice questions, score at the end, review what was missed
 //     TEAM         managers: everyone's progress, sign-offs, spec changes, most missed
@@ -18,8 +20,10 @@ import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question } from "../data/training";
+import { sellCards } from "../data/selling";
+import SellPractice from "../components/SellPractice";
 
-type Mode = "practice" | "cards" | "quiz" | "team";
+type Mode = "practice" | "selling" | "cards" | "quiz" | "team";
 
 export default function Training() {
     const db = useDb();
@@ -35,6 +39,7 @@ export default function Training() {
     // Staff study only what's shared with them
     const cards = cardsFor(menuId === "all" ? null : menuId).filter((c) => c.lines.length > 0 && (!staff || staffCanSeeId(db, c.id)));
     const signedIn = useSession().mode === "ready";
+    const selling = mode === "selling" ? sellCards(menuId === "all" ? null : menuId, staff) : [];
 
     function stopPracticing() {
         setPracticing(false);
@@ -56,7 +61,7 @@ export default function Training() {
             <div className="page-header">
                 <div>
                     <h1>Training</h1>
-                    <p className="muted">Learn the house specs. Cards come from your own recipes, so they're always current.</p>
+                    <p className="muted">Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.</p>
                 </div>
                 <Link to="/classics" className="button secondary-link">Classics library</Link>
             </div>
@@ -65,13 +70,15 @@ export default function Training() {
                 {mode !== "team" && <label className="form-field">
                     <span>Study</span>
                     <select value={menuId} onChange={(e) => { setMenuId(e.target.value); setRound(round + 1); }}>
-                        <option value="all">Every cocktail</option>
+                        <option value="all">{mode === "selling" ? "Everything we sell" : "Every cocktail"}</option>
                         {visibleMenus(db).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                 </label>}
                 <div className="tab-row" role="tablist">
                     <button role="tab" aria-selected={mode === "practice"} className={"tab" + (mode === "practice" ? " active" : "")}
                         onClick={() => { setMode("practice"); setRound(round + 1); }}>Practice</button>
+                    <button role="tab" aria-selected={mode === "selling"} className={"tab" + (mode === "selling" ? " active" : "")}
+                        onClick={() => { setMode("selling"); setRound(round + 1); }}>Selling</button>
                     <button role="tab" aria-selected={mode === "cards"} className={"tab" + (mode === "cards" ? " active" : "")}
                         onClick={() => { setMode("cards"); setRound(round + 1); }}>Flashcards</button>
                     <button role="tab" aria-selected={mode === "quiz"} className={"tab" + (mode === "quiz" ? " active" : "")}
@@ -85,6 +92,10 @@ export default function Training() {
 
             {mode === "team" ? (
                 <TeamTraining />
+            ) : mode === "selling" ? (
+                selling.length === 0
+                    ? <section className="card"><p className="muted">Nothing on a menu yet. Give recipes a menu price or put them on a <Link to="/menus">menu</Link>.</p></section>
+                    : <SellPractice key={round} cards={selling} canEdit={!staff} onRestart={() => setRound(round + 1)} />
             ) : cards.length === 0 ? (
                 <section className="card">
                     <p className="muted">No cocktails with a build to study yet. Add some <Link to="/recipes">recipes</Link>, or start from the <Link to="/classics">classics</Link>.</p>

@@ -20,6 +20,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { leaveDemo, openMyRecipes, signOut, switchBar, useSession, clearNotice, type Session } from "../cloud/session";
+import { placesIManage } from "../cloud/places";
 import { cloudEnabled } from "../cloud/client";
 import { canOpen } from "../cloud/access";
 import { useDb } from "../data/storage";
@@ -88,10 +89,11 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/dashboard", label: "Overview" },
             { to: "/week", label: "Your week" },
             { to: "/menu-engineering", label: "Menu engineering" },
+            { to: "/all-places", label: "All places" },
             { to: "/reports", label: "Variance" },
             { to: "/sales", label: "Sales" }
         ],
-        match: ["/dashboard", "/week", "/menu-engineering", "/reports", "/sales"]
+        match: ["/dashboard", "/week", "/menu-engineering", "/all-places", "/reports", "/sales"]
     }
 ];
 
@@ -129,7 +131,11 @@ const PAGE_ICONS: Record<string, string> = {
     "/waste": "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13",
     "/dashboard": ICONS.numbers,
     "/reports": "M4 19h16 M7 15l4-4 3 3 5-6",
-    "/sales": "M12 3v18 M16 7H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8"
+    "/sales": "M12 3v18 M16 7H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8",
+    "/prep": "M9 4h6v3H9z M6 6h12v15H6z M9 12l2 2 4-4 M9 18h6",
+    "/menu-engineering": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
+    "/all-places": "M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z M12 9a1.5 1.5 0 1 0 0 .01",
+    "/week": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5"
 };
 
 // The logo's menu: every page, grouped by section, with icons (like a sidebar)
@@ -275,9 +281,12 @@ export default function Layout() {
     const all = staff ? STAFF_SECTIONS : recipesOnly ? FAMILY_SECTIONS : MANAGER_SECTIONS;
     const current = sectionOf(location.pathname, all);
     // A locked section still shows while you're on one of its pages
-    const sections = all.filter((s) =>
+    const unlockedSections = all.filter((s) =>
         (s.id !== "stock" || unlocked.stock || current?.id === "stock") &&
         (s.id !== "numbers" || unlocked.numbers || current?.id === "numbers"));
+    // "All places" only once you run more than one
+    const multi = placesIManage(session.bars).length > 1;
+    const sections = multi ? unlockedSections : unlockedSections.map((s) => s.id === "numbers" ? { ...s, pages: s.pages.filter((p) => p.to !== "/all-places") } : s);
     // Family places: the owner invites (everyone joins able to add recipes)
     const canInvite = session.mode === "ready" && !staff && !personal && (!recipesOnly || role === "owner");
 

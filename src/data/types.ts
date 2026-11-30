@@ -102,6 +102,9 @@ export interface Recipe {
     archived?: boolean;                   // retired: off the list, and staff can't see it
     specStamp?: SpecStamp;                // the spec staff learn, and when it last changed (data/practice.ts)
     prepPar?: number;                     // how much should be ready for service, in the yield unit (data/prep.ts); missing = no par
+    sellLine?: string;                    // how a server describes it to a guest, in one or two sentences (data/selling.ts)
+    pairsWith?: string[];                 // recipe ids to suggest with it ("try it with the fish tacos")
+    copiedFrom?: { placeId: string; recipeId: string };   // sent from another place; sending again updates it (data/placeCopy.ts)
 }
 
 // What staff learn from a recipe, so a change can be shown: "Lime ¾ → 1 oz"
@@ -307,6 +310,7 @@ export interface Invoice {
     invoiceDate: string;
     status: InvoiceStatus;
     note: string;
+    exportedAt?: string;   // when it last went out in an accounting export (data/accounting.ts), so it isn't sent twice
 }
 
 export interface InvoiceLine {
