@@ -1734,3 +1734,76 @@ button.eighty-six-chip { cursor: pointer; }
 .spot-row.wrong-line { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
 .spot-row.picked { border-color: #ba7517; }
 .spot-result .practice-right, .spot-result .practice-wrong { margin: 8px 0; font-size: 15px; }
+
+
+/* ===== Allergens, events, holidays, your week ===== */
+.allergen-line { margin: 6px 0 0; color: #8a4b12; font-weight: 500; }
+:root[data-theme="dark"] .allergen-line { color: #e8b86a; }
+.allergen-note { margin: 8px 0 0; }
+.holiday-card { display: grid; gap: 4px; }
+.holiday-card-top { display: flex; justify-content: space-between; align-items: center; }
+.plan-kicker { font-size: 11px; letter-spacing: .05em; font-weight: 600; color: var(--accent); margin: 0; }
+.holiday-card-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.holiday-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border-soft); }
+.holiday-row:first-of-type { border-top: none; }
+.holiday-idea { display: block; margin-top: 2px; }
+.event-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border-soft); color: var(--text); text-decoration: none; }
+.event-row:first-of-type { border-top: none; }
+.event-name { font-size: 1.6rem; font-weight: 700; border: none; background: transparent; color: var(--text); padding: 4px 0; width: 100%; font-family: inherit; }
+.event-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.event-rule { grid-column: 1 / -1; margin: 0; }
+.event-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 6px; }
+.event-stats .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 4px; font-size: 13px; }
+.event-stats .stat strong { font-size: 1.25rem; color: var(--accent); }
+@media (max-width: 520px) { .event-stats { grid-template-columns: repeat(2, 1fr); } }
+.event-drink { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.event-drink:first-of-type { border-top: none; }
+.event-drink-main { display: grid; }
+.event-drink-main a { color: var(--text); text-decoration: none; }
+.share { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.share-n { min-width: 22px; text-align: center; font-weight: 600; }
+.event-add { margin-top: 10px; width: 100%; }
+.event-table td, .event-table th { font-size: 14px; }
+.event-notes { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+.plan-prompt { background: var(--accent-soft); border-color: transparent; }
+.plan-prompt h2 { margin: 2px 0 4px; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.check-row input { margin-top: 4px; }
+.check-row strong { display: block; }
+.holiday-row button, .holiday-card-actions button { white-space: nowrap; flex: 0 0 auto; }
+.check-row input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; margin: 3px 0 0; }
+.check-row > span { flex: 1; min-width: 0; }
+.fun-switch { margin: -4px 0 8px; }
+.cal-month { padding-top: 12px; padding-bottom: 6px; }
+.cal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-soft); color: var(--text); text-decoration: none; }
+.cal-month .card-title + .cal-row { border-top: none; }
+.cal-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cal-event strong { font-size: 15px; }
+.cal-holiday .cal-main > span:first-child { font-size: 14px; }
+.cal-go { color: var(--muted); font-size: 1.3rem; }
+.cal-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+.cal-actions button { white-space: nowrap; }
+.date-pill { flex: 0 0 auto; width: 44px; display: grid; justify-items: center; padding: 5px 0; border-radius: 10px; background: var(--accent); color: #fff; line-height: 1.1; }
+.date-pill.faint { background: var(--surface-2); color: var(--text); }
+.date-pill-day { font-size: 17px; font-weight: 700; }
+.date-pill-week { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; opacity: .85; }
+.fun-tag { margin-left: 6px; font-size: 10px; }
+.ignore-choices { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.cal-past-toggle { padding: 0; }
+.cal-ignored { margin-top: 4px; }
+.switch-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; margin-top: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-weight: 500; cursor: pointer; }
+.switch { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--input-border); position: relative; cursor: pointer; transition: background .2s; margin: 0; flex: 0 0 auto; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(18px); }
+.ignore-sheet { display: grid; gap: 8px; margin-top: 12px; }
+.ignore-sheet button { justify-content: center; }
+.draft-tag { margin-left: 6px; font-size: 10px; background: var(--surface-2); color: var(--muted); }
+.share-card { display: grid; gap: 10px; }
+.share-card.shared { border-color: var(--accent); }
+.switch-row.bare { padding: 0; margin: 0; border: none; background: none; gap: 12px; }
+.switch-row.bare > span { display: grid; gap: 2px; font-weight: 400; }
+.share-why { line-height: 1.4; }
+.staff-note textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+.preshift-event .preshift-text strong { color: #854f0b; }
+.preshift-draft { margin: 4px 0 0; color: #854f0b; }

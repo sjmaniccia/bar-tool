@@ -19,7 +19,9 @@ import {
 } from "../data/tonight";
 import { toast } from "../feedback";
 import Sheet from "./Sheet";
-import type { PreshiftNote } from "../data/types";
+import type { EventPlan, PreshiftNote } from "../data/types";
+import { eventsOn, eventMath } from "../data/events";
+import { businessDay } from "../data/tonight";
 
 const PIN = "M12 17v5 M9 3h6l-1 6 3 3H7l3-3z";
 
@@ -48,10 +50,11 @@ export function PreshiftCard() {
     const session = useSession();
     const manager = canPostNotes(session.bar?.role ?? null);
     const notes = todaysNotes(db);
+    const events = eventsOn(businessDay(), !manager, db);
     const [text, setText] = useState("");
 
     // Staff with nothing posted today: nothing to show
-    if (!manager && notes.length === 0) return null;
+    if (!manager && notes.length === 0 && events.length === 0) return null;
 
     function post(event: React.FormEvent) {
         event.preventDefault();
@@ -73,8 +76,26 @@ export function PreshiftCard() {
                     <button type="submit" className="preshift-post" disabled={text.trim() === ""}>Post</button>
                 </form>
             )}
+            {events.map((event) => <EventNote key={event.id} event={event} manager={manager} />)}
             {notes.map((note) => <NoteRow key={note.id} note={note} manager={manager} />)}
         </section>
+    );
+}
+
+// Tonight's event, in the pre-shift notes: what it is and what staff should know.
+// Managers also see one that isn't shared yet, marked, with a link to share it.
+function EventNote({ event, manager }: { event: EventPlan; manager: boolean }) {
+    const db = useDb();
+    const math = eventMath(event, db);
+    return (
+        <div className="preshift-note preshift-event">
+            <p className="preshift-text">
+                <strong>Tonight: {event.name}</strong>
+                {" "}· {event.guests} guests{math.drinks.length > 0 ? " · " + math.drinks.map((d) => d.recipe.name).join(", ") : ""}
+            </p>
+            {event.staffNote && <p className="preshift-text">{event.staffNote}</p>}
+            {manager && !event.shared && <p className="small preshift-draft">Staff can't see this yet. <a href={"#/events/" + event.id}>Share it</a></p>}
+        </div>
     );
 }
 

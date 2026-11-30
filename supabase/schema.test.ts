@@ -68,6 +68,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./tonight.sql", import.meta.url), "utf8"));            // safe to run twice
     await db.exec(readFileSync(new URL("./training.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./training.sql", import.meta.url), "utf8"));           // safe to run twice
+    await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));         // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -572,6 +574,40 @@ describe("training", () => {
         expect((await save(OWNER, "signOffs", STAFF + "|m1", off)).rows).toHaveLength(1);
         const tried = await save(STAFF, "signOffs", STAFF + "|m2", { ...off, id: STAFF + "|m2", menuId: "m2" }).catch(() => ({ rows: [] }));
         expect(tried.rows).toEqual([]);
+    });
+});
+
+describe("events", () => {
+    test("staff can't see an event until it's shared with them", async () => {
+        const save = (data: object) => as(OWNER,
+            "insert into public.records (bar_id, kind, id, data) values ($1, 'events', 'ev1', $2) on conflict (bar_id, kind, id) do update set data = excluded.data",
+            [barId, JSON.stringify(data)]);
+        const staffSees = async () => (await as(STAFF, "select id from public.records where bar_id = $1 and kind = 'events'", [barId])).rows.length;
+        await save({ id: "ev1", name: "NYE", shared: false });
+        expect(await staffSees()).toBe(0);
+        expect((await as(OWNER, "select id from public.records where bar_id = $1 and kind = 'events'", [barId])).rows).toHaveLength(1);
+        await save({ id: "ev1", name: "NYE", shared: true });
+        expect(await staffSees()).toBe(1);
+        // and staff can't write events
+        const tried = await as(STAFF, "insert into public.records (bar_id, kind, id, data) values ($1, 'events', 'ev2', '{}') returning id", [barId]).catch(() => ({ rows: [] }));
+        expect(tried.rows).toEqual([]);
+    });
+});
+
+describe("email list", () => {
+    test("weekly on, brand offers off until asked; consent time kept; only your own row", async () => {
+        expect((await as(OWNER, "select * from public.my_email_prefs()")).rows).toEqual([{ weekly_wrap: true, brand_offers: false }]);
+        await as(OWNER, "select public.set_email_prefs(true, true)");
+        expect((await as(OWNER, "select * from public.my_email_prefs()")).rows).toEqual([{ weekly_wrap: true, brand_offers: true }]);
+        const row = (await db.query<{ email: string; brand_offers_at: string | null }>(`select email, brand_offers_at from public.email_prefs where user_id = '${OWNER}'`)).rows[0];
+        expect(row.email).toBe("owner@bar.com");
+        expect(row.brand_offers_at).not.toBeNull();
+        await as(OWNER, "select public.set_email_prefs(false, false)");
+        const off = (await db.query<{ brand_offers_at: string | null }>(`select brand_offers_at from public.email_prefs where user_id = '${OWNER}'`)).rows[0];
+        expect(off.brand_offers_at).toBeNull();
+        // Nobody reads the list directly
+        await expect(as(STAFF, "select * from public.email_prefs")).rejects.toThrow();
+        expect((await as(STAFF, "select * from public.my_email_prefs()")).rows).toEqual([{ weekly_wrap: true, brand_offers: false }]);
     });
 });
 

@@ -44,6 +44,10 @@ import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
 import { EightySixCard, PreshiftCard } from "../components/Tonight";
 import { YourTraining } from "../components/TrainingParts";
+import { hiddenHolidays, upcomingHolidays, whenLabel } from "../data/holidays";
+import IgnoreHoliday from "../components/IgnoreHoliday";
+import { eventFor } from "../data/events";
+import { businessDay } from "../data/tonight";
 import { MineCard } from "./RecipesList";
 
 const STEP_NAMES: Record<StepId, string> = {
@@ -231,6 +235,7 @@ function BusinessHome() {
                 <CountTile label="Vendors" n={db.vendors.length} to="/vendors" />
                 <CountTile label="Orders" n={db.orders.length} to="/orders" />
             </div>
+            <HolidayReminder placeId={placeId} />
             <EightySixCard startOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("eightySix") === "1"} />
             <TipCard placeId={placeId} tips={BAR_TIPS} />
 
@@ -599,5 +604,41 @@ function CountTile({ label, n, to }: { label: string; n: number; to: string }) {
             <span>{label}</span>
             <strong>{n}</strong>
         </Link>
+    );
+}
+
+
+// ===== Holiday reminder (owners and managers) =====
+// The next holiday in its planning window with no event yet: plan it, or skip it this year.
+// Plus a way into "Your week", the owner's wrap-up.
+function HolidayReminder({ placeId }: { placeId: string }) {
+    const db = useDb();
+    const navigate = useNavigate();
+    const [hide, setHide] = useState(() => hiddenHolidays(placeId));
+    const next = upcomingHolidays(businessDay(), 70, hide).find((u) => u.inWindow && !eventFor(u.key, db));
+    const [asking, setAsking] = useState(false);
+    return (
+        <section className="card holiday-card">
+            {next ? (
+                <>
+                    <div className="holiday-card-top">
+                        <span className="plan-kicker">COMING UP · {whenLabel(next.daysAway).toUpperCase()}</span>
+                        <button className="link-button small muted" onClick={() => setAsking(true)}>Ignore</button>
+                    </div>
+                    <strong>{next.holiday.name}</strong>
+                    <span className="muted small">{next.holiday.idea}</span>
+                    {asking && <IgnoreHoliday upcoming={next} placeId={placeId} onClose={(changed) => { setAsking(false); if (changed) setHide(hiddenHolidays(placeId)); }} />}
+                    <div className="holiday-card-actions">
+                        <button className="small-button" onClick={() => navigate("/events?holiday=" + next.key)}>Plan it</button>
+                        <Link to="/week" className="small">Your week →</Link>
+                    </div>
+                </>
+            ) : (
+                <div className="holiday-card-actions">
+                    <span className="small muted">Nothing to plan right now.</span>
+                    <Link to="/week" className="small">Your week →</Link>
+                </div>
+            )}
+        </section>
     );
 }

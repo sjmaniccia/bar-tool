@@ -7,6 +7,7 @@
 // A "Just recipes" place: picture, name, serves, the ingredient lines (pencil to edit),
 // notes and directions. No costs, yield/labor or training.
 
+import { containsLine, recipeAllergens } from "../data/allergens";
 import type { Recipe, RecipeLine } from "../data/types";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -118,6 +119,7 @@ export default function RecipeDetail() {
                         {makes && <span className="tag house">makes {makes.name}</span>}
                         {usedBy.length > 0 && <span className="tag">used in {usedBy.map((r) => r.name).join(", ")}</span>}
                     </div>
+                    <AllergenLine recipeId={recipe.id} />
                     </div>
                 </div>
                 {/* Edit details in words (it's the main one); the rest as icons */}
@@ -377,6 +379,20 @@ function HouseNote() {
         <p className="house-note muted small">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg>
             {" "}House recipe of {name}. It stays with the bar, so it can't be copied or printed.
+        </p>
+    );
+}
+
+
+// "Contains egg, milk" under a recipe's name; guesses are marked so a manager confirms them
+function AllergenLine({ recipeId }: { recipeId: string }) {
+    useDb();
+    const { list, guessed } = recipeAllergens(recipeId);
+    if (list.length === 0) return null;
+    return (
+        <p className="allergen-line small">
+            {containsLine(list)}
+            {guessed.length > 0 && <span className="muted"> ({guessed.map((g) => g.toLowerCase()).join(", ")} guessed from ingredient names: confirm on the ingredient)</span>}
         </p>
     );
 }

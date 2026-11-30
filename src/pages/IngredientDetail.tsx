@@ -5,6 +5,8 @@
 //     conversions   e.g. 1 each (lime) = 1 fl oz of juice, for units that can't convert on their own
 //     used in       the recipes that call for it
 
+import type { Ingredient } from "../data/types";
+import { ALLERGENS, ingredientAllergens, setAllergens, type Allergen } from "../data/allergens";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
@@ -65,6 +67,8 @@ export default function IngredientDetail() {
                 <TextInput value={ingredient.name} required onSave={(name) => updateIngredient(ingredient.id, { name })} />
                 <p className="muted small">Renaming changes it in every recipe that uses it.</p>
             </section>
+
+            <AllergenPicker ingredient={ingredient} />
 
             <section className="card table-card">
                 <h2>Where it comes from</h2>
@@ -181,5 +185,33 @@ function ConversionForm({ ingredientId }: { ingredientId: string }) {
             <button type="submit" className="secondary">Add</button>
             {error && <p className="error">{error}</p>}
         </form>
+    );
+}
+
+
+// What's in it that someone might be allergic to. Until a manager confirms, it's a guess
+// from the name; every recipe using it shows the same list (data/allergens.ts).
+function AllergenPicker({ ingredient }: { ingredient: Ingredient }) {
+    const { list, guessed } = ingredientAllergens(ingredient);
+    function toggle(a: string) {
+        setAllergens(ingredient.id, list.includes(a as Allergen) ? list.filter((x) => x !== a) : [...list, a]);
+    }
+    return (
+        <section className="card">
+            <h2>Allergens</h2>
+            <div className="chip-row">
+                {ALLERGENS.map((a) => (
+                    <button key={a} type="button" className={"pick-chip small-chip" + (list.includes(a) ? " on" : "")} aria-pressed={list.includes(a)} onClick={() => toggle(a)}>{a}</button>
+                ))}
+            </div>
+            {guessed ? (
+                <p className="muted small allergen-note">
+                    {list.length > 0 ? "Guessed from the name. " : "Nothing guessed from the name. "}
+                    <button className="link-button small" onClick={() => setAllergens(ingredient.id, list)}>{list.length > 0 ? "Confirm" : "Confirm: none"}</button>
+                </p>
+            ) : (
+                <p className="muted small allergen-note">Confirmed. Staff see this on every recipe that uses it.</p>
+            )}
+        </section>
     );
 }

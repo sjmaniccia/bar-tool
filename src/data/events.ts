@@ -1,0 +1,166 @@
+// ===== events.ts =====
+// Plan an event from three numbers: guests, hours, which drinks.
+//
+//     DRINKS     guests × drinks each. The usual rule: 2 the first hour, 1 each hour after
+//                (a manager can set their own number)
+//     SPLIT      the total split across the chosen drinks by share (even by default)
+//     ORDER      every ingredient for all of it, turned into bottles of what the bar buys
+//                (rounded up), and the house-made preps to batch
+//     MONEY      what it costs (ingredients), and a price at the bar's target cost %
+//                (the drinks' own menu prices when they have one)
+//     SHARING    a new event is management only (owners and managers plan it together);
+//                "Share with staff" shows it to staff, and on the day its note for staff
+//                is in the pre-shift notes (components/Tonight.tsx)
+
+import { commit, db } from "./storage";
+import { me } from "./me";
+import { findById, makeId, formatFraction } from "./utils";
+import { convertFor, formatName, formatOf, houseSource, productOf, summarize, TARGET_COST } from "./costing";
+import { recipeAllergens } from "./allergens";
+import type { Database, EventPlan, Recipe } from "./types";
+
+export function createEvent(name: string, date: string, holiday = ""): string {
+    const id = makeId();
+    db.events.push({ id, name, date, guests: 50, hours: 3, perGuest: null, drinks: [], holiday, notes: "", createdBy: me(), createdAt: new Date().toISOString() });
+    commit();
+    return id;
+}
+
+export function updateEvent(id: string, changes: Partial<EventPlan>) {
+    const event = findById(db.events, id);
+    if (!event) return;
+    Object.assign(event, changes);
+    commit();
+}
+
+export function deleteEvent(id: string) {
+    db.events = db.events.filter((e) => e.id !== id);
+    commit();
+}
+
+// Drinks each: 2 the first hour, 1 each hour after (or the manager's own number)
+export function drinksPerGuest(event: EventPlan): number {
+    if (event.perGuest !== null && event.perGuest >= 0) return event.perGuest;
+    return event.hours <= 0 ? 0 : 2 + Math.max(0, event.hours - 1);
+}
+
+export interface DrinkPlan {
+    recipe: Recipe;
+    servings: number;
+    cost: number;           // ingredients for all of them
+    price: number;          // what to charge for all of them
+    allergens: string[];
+}
+
+export interface OrderLine {
+    name: string;           // "Tito's Handmade Vodka"
+    amount: string;         // "142 fl oz"
+    buy: string;            // "5 × 1750 ml bottle" ("" = can't tell: no bottle size)
+}
+
+export interface EventMath {
+    totalDrinks: number;
+    perGuest: number;
+    drinks: DrinkPlan[];
+    order: OrderLine[];     // to buy
+    prep: OrderLine[];      // made in-house: batch this much
+    cost: number;
+    price: number;
+    perHead: number;        // price ÷ guests
+    costRatio: number | null;
+}
+
+// Split a total by shares; leftovers go to the biggest shares so it adds up exactly
+function split(total: number, shares: number[]): number[] {
+    const sum = shares.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return shares.map(() => 0);
+    const exact = shares.map((s) => total * s / sum);
+    const out = exact.map(Math.floor);
+    let left = total - out.reduce((a, b) => a + b, 0);
+    const order = exact.map((e, i) => ({ i, rest: e - Math.floor(e) })).sort((a, b) => b.rest - a.rest);
+    for (const { i } of order) {
+        if (left <= 0) break;
+        out[i]++;
+        left--;
+    }
+    return out;
+}
+
+export function eventMath(event: EventPlan, data: Database = db): EventMath {
+    const perGuest = drinksPerGuest(event);
+    const totalDrinks = Math.ceil(event.guests * perGuest);
+    const chosen = event.drinks.map((d) => ({ ...d, recipe: findById(data.recipes, d.recipeId) })).filter((d): d is typeof d & { recipe: Recipe } => d.recipe !== null);
+    const servings = split(totalDrinks, chosen.map((d) => Math.max(0, d.share)));
+
+    // How much of each ingredient (by ingredient + unit), and of each in-house prep
+    const needs = new Map<string, { ingredientId: string | null; recipeId: string | null; unit: string; amount: number }>();
+    const add = (ingredientId: string | null, recipeId: string | null, unit: string, amount: number) => {
+        const key = (ingredientId ?? "r:" + recipeId) + "|" + unit;
+        const entry = needs.get(key) ?? { ingredientId, recipeId, unit, amount: 0 };
+        entry.amount += amount;
+        needs.set(key, entry);
+    };
+
+    const drinks: DrinkPlan[] = chosen.map((d, i) => {
+        const summary = summarize(d.recipe);
+        const n = servings[i];
+        for (const line of data.recipeLines.filter((l) => l.recipeId === d.recipe.id)) {
+            add(line.ingredientId, line.subRecipeId, line.unit, line.amount / summary.divisor * n);
+        }
+        const target = TARGET_COST[d.recipe.type] ?? 0.2;
+        const each = d.recipe.menuPrice ?? (summary.ingredientCost > 0 ? summary.ingredientCost / target : 0);
+        return { recipe: d.recipe, servings: n, cost: summary.ingredientCost * n, price: each * n, allergens: recipeAllergens(d.recipe.id, data).list };
+    });
+
+    const order: OrderLine[] = [], prep: OrderLine[] = [];
+    for (const need of needs.values()) {
+        const amount = (Math.round(need.amount * 4) / 4);
+        const amountText = formatFraction(amount) + " " + need.unit;
+        if (need.recipeId) {
+            prep.push({ name: findById(data.recipes, need.recipeId)?.name ?? "?", amount: amountText, buy: "" });
+            continue;
+        }
+        const ingredient = findById(data.ingredients, need.ingredientId);
+        if (!ingredient) continue;
+        const source = houseSource(ingredient);
+        if (source?.kind === "recipe") {
+            prep.push({ name: source.recipe.name, amount: amountText, buy: "" });
+            continue;
+        }
+        let buy = "";
+        let name = ingredient.name;
+        if (source?.kind === "unit") {
+            const format = formatOf(source.unit);
+            name = productOf(source.unit)?.name ?? ingredient.name;
+            if (format && format.unitSize > 0) {
+                const inSize = convertFor(ingredient.id, need.amount, need.unit, format.sizeUnit);
+                if (inSize !== null) buy = Math.max(1, Math.ceil(inSize / format.unitSize - 0.02)) + " × " + formatName(format);
+            }
+        }
+        order.push({ name, amount: amountText, buy });
+    }
+    order.sort((a, b) => a.name.localeCompare(b.name));
+    prep.sort((a, b) => a.name.localeCompare(b.name));
+
+    const cost = drinks.reduce((s, d) => s + d.cost, 0);
+    const price = drinks.reduce((s, d) => s + d.price, 0);
+    return {
+        totalDrinks, perGuest, drinks, order, prep, cost, price,
+        perHead: event.guests > 0 ? price / event.guests : 0,
+        costRatio: price > 0 ? cost / price : null
+    };
+}
+
+// Events on one business day, for the pre-shift notes. Staff see only shared ones.
+export function eventsOn(day: string, staff: boolean, data: Database = db): EventPlan[] {
+    return data.events.filter((e) => e.date === day && (!staff || e.shared === true));
+}
+
+// Planned events from today on, soonest first
+export function upcomingEvents(today: string, data: Database = db): EventPlan[] {
+    return data.events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function eventFor(holidayKey: string, data: Database = db): EventPlan | null {
+    return data.events.find((e) => e.holiday === holidayKey) ?? null;
+}

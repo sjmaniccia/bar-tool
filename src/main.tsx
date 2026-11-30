@@ -40,6 +40,8 @@ import ScanRecipes from "./pages/ScanRecipes";
 import InvoicesList from "./pages/InvoicesList";
 import InvoiceDetail from "./pages/InvoiceDetail";
 import MenusList from "./pages/MenusList";
+import { EventDetail, EventsList } from "./pages/Events";
+import Week from "./pages/Week";
 import MenuDetail from "./pages/MenuDetail";
 import SpecBook from "./pages/SpecBook";
 import SalesList from "./pages/SalesList";
@@ -112,6 +114,9 @@ const router = createHashRouter([
             { path: "menus/:menuId", element: <MenuDetail /> },
             { path: "menus/:menuId/specs", element: <SpecBook /> },
             { path: "sales", element: <SalesList /> },
+            { path: "events", element: <EventsList /> },
+            { path: "events/:eventId", element: <EventDetail /> },
+            { path: "week", element: <Week /> },
             { path: "sales/:importId", element: <SalesDetail /> },
             { path: "reports", element: <VarianceReport /> },
             { path: "waste", element: <WasteLog /> },

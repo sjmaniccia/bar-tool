@@ -25,6 +25,7 @@ export interface Ingredient {
     name: string;
     housePurchaseUnitId: string | null;   // the bar's chosen way to buy it...
     houseRecipeId: string | null;         // ...or the in-house recipe that makes it
+    allergens?: string[];                 // confirmed by a manager; missing = guessed from the name (data/allergens.ts)
 }
 
 // e.g. Lemon: 1 each = 0.25 lb
@@ -184,6 +185,25 @@ export interface Heard {
     about: string;              // "note:<id>" (later "recipe:<id>@<version>")
     userId: string;
     at: string;
+}
+
+// ===== Events (data/events.ts) =====
+// A party, a holiday night, a catering job: how many people, for how long, which drinks.
+// Agave works out how many drinks, what to order, the batches and what to charge.
+export interface EventPlan {
+    id: string;
+    name: string;               // "St. Patrick's Day", "Smith wedding"
+    date: string;               // "2027-03-17"
+    guests: number;
+    hours: number;
+    perGuest: number | null;    // drinks per guest; null = rule of thumb (2 the first hour, 1 each hour after)
+    drinks: { recipeId: string; share: number }[];   // share = how much of the total it gets (1 = an even part)
+    holiday: string;            // "stpatricks@2027" when planned from a holiday reminder ("" = none)
+    notes: string;              // management's planning notes (staff never see these)
+    shared?: boolean;           // shown to staff; until then it's management only (also enforced by the database)
+    staffNote?: string;         // what staff should know: shown in the pre-shift notes on the day
+    createdBy: string;
+    createdAt: string;
 }
 
 // ===== Training (data/practice.ts) =====
@@ -421,4 +441,5 @@ export interface Database {
     heard: Heard[];
     trainingCards: TrainingCard[];
     signOffs: SignOff[];
+    events: EventPlan[];
 }

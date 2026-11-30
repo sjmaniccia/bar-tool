@@ -4,6 +4,8 @@
 --     a menu that's ARCHIVED
 --     and the parts of them: a hidden recipe's lines, an archived menu's items,
 --     and menu items pointing at a hidden recipe
+--     an EVENT until a manager switches on "Share with staff" ("shared": true), so owners
+--     and managers can plan it together first
 -- Owners and managers still see everything. Deletes (data is null) always go through,
 -- so staff phones learn when something is gone.
 --
@@ -28,6 +30,7 @@ as $$
         WHEN row_data is null THEN false
         WHEN row_kind = 'recipes' THEN public.recipe_hidden(row_data)
         WHEN row_kind = 'menus' THEN coalesce((row_data ->> 'archived')::boolean, false)
+        WHEN row_kind = 'events' THEN not coalesce((row_data ->> 'shared')::boolean, false)
         WHEN row_kind = 'recipeLines' THEN exists (
             select 1 from public.records r
             where r.bar_id = target and r.kind = 'recipes' and r.id = row_data ->> 'recipeId' and public.recipe_hidden(r.data))
@@ -50,8 +53,8 @@ create policy "members read data" on public.records
             or data is null
             or coalesce((data ->> 'shared')::boolean, true)
             or data ->> 'createdBy' = auth.uid()::text)
-        -- staff: nothing archived or managers-only
+        -- staff: nothing archived or managers-only, and no events still being planned
         and (public.my_role(bar_id) <> 'staff'
-            or kind not in ('recipes', 'recipeLines', 'menus', 'menuItems')
+            or kind not in ('recipes', 'recipeLines', 'menus', 'menuItems', 'events')
             or not public.hidden_from_staff(bar_id, kind, data))
     );

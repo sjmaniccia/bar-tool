@@ -7,10 +7,12 @@ import { amountText } from "../data/lineText";
 import { useDb } from "../data/storage";
 import { linesFor } from "../data/costing";
 import { findById } from "../data/utils";
+import { containsLine, recipeAllergens } from "../data/allergens";
 import type { Recipe } from "../data/types";
 
 export default function SpecCard({ recipe }: { recipe: Recipe }) {
     const db = useDb();
+    const allergens = recipeAllergens(recipe.id, db).list;
     return (
         <article className="card spec">
             <h2>{recipe.name}</h2>
@@ -31,6 +33,7 @@ export default function SpecCard({ recipe }: { recipe: Recipe }) {
                     );
                 })}
             </ul>
+            {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
             {recipe.directions && <p className="directions">{recipe.directions}</p>}
             {recipe.description && <p className="muted">{recipe.description}</p>}
         </article>

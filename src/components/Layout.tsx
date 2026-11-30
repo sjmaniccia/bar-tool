@@ -62,11 +62,12 @@ const MANAGER_SECTIONS: Section[] = [
         pages: [
             { to: "/recipes", label: "All recipes" },
             { to: "/menus", label: "Menus" },
+            { to: "/events", label: "Event calendar" },
             { to: "/ingredients", label: "Ingredients" },     // what recipes are made of (Products, in Stock, is what you buy)
             { to: "/training", label: "Training" },
             { to: "/classics", label: "Classics" }
         ],
-        match: ["/recipes", "/menus", "/ingredients", "/training", "/classics"]
+        match: ["/recipes", "/menus", "/events", "/ingredients", "/training", "/classics"]
     },
     {
         id: "stock", label: "Stock", to: "/counts", icon: ICONS.stock,
@@ -84,10 +85,11 @@ const MANAGER_SECTIONS: Section[] = [
         id: "numbers", label: "Numbers", to: "/dashboard", icon: ICONS.numbers,
         pages: [
             { to: "/dashboard", label: "Overview" },
+            { to: "/week", label: "Your week" },
             { to: "/reports", label: "Variance" },
             { to: "/sales", label: "Sales" }
         ],
-        match: ["/dashboard", "/reports", "/sales"]
+        match: ["/dashboard", "/week", "/reports", "/sales"]
     }
 ];
 

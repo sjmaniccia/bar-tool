@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { switchBar, useSession } from "../cloud/session";
 import { PRIVACY_URL } from "../native";
+import { supabase } from "../cloud/client";
 import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/account";
 import { makeHandoffLink, setMyName } from "../cloud/team";
 import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
@@ -68,6 +69,7 @@ export default function Account() {
             <HandOver />
             <YourName />
             <AppSettings />
+            {session.mode === "ready" && <EmailSettings />}
             <SoundSettings />
 
             <p className="muted small">How Agave handles your data: <a href={PRIVACY_URL} target="_blank" rel="noreferrer">privacy policy</a>.</p>
@@ -395,6 +397,41 @@ function SoundSettings() {
                     <option value="subtle">Subtle</option>
                     <option value="off">Off</option>
                 </select></label>
+        </section>
+    );
+}
+
+
+// ===== Emails =====
+// The weekly wrap-up (on unless turned off) and brand offers (off until they say yes).
+// Saved on the server per person (supabase/email-list.sql), not per place.
+function EmailSettings() {
+    const [prefs, setPrefs] = useState<{ weekly: boolean; brands: boolean } | null>(null);
+    const [note, setNote] = useState("");
+    useEffect(() => {
+        void supabase!.rpc("my_email_prefs").then(({ data, error }) => {
+            const row = (data as { weekly_wrap: boolean; brand_offers: boolean }[] | null)?.[0];
+            setPrefs(error || !row ? { weekly: true, brands: false } : { weekly: row.weekly_wrap, brands: row.brand_offers });
+        });
+    }, []);
+    async function save(next: { weekly: boolean; brands: boolean }) {
+        setPrefs(next);
+        const { error } = await supabase!.rpc("set_email_prefs", { weekly: next.weekly, brands: next.brands });
+        setNote(error ? "Couldn't save. Has email-list.sql been run in Supabase?" : "Saved");
+    }
+    if (!prefs) return null;
+    return (
+        <section className="card">
+            <h2>Emails</h2>
+            <label className="check-row">
+                <input type="checkbox" checked={prefs.weekly} onChange={(e) => void save({ ...prefs, weekly: e.target.checked })} />
+                <span><strong>Weekly wrap-up</strong><span className="muted small"> Your week every Monday: sales, pour cost, what's missing, and the next holiday to plan.</span></span>
+            </label>
+            <label className="check-row">
+                <input type="checkbox" checked={prefs.brands} onChange={(e) => void save({ ...prefs, brands: e.target.checked })} />
+                <span><strong>Holiday ideas and offers from drink brands</strong><span className="muted small"> Now and then, from brands we work with. Off unless you turn it on.</span></span>
+            </label>
+            {note && <p className="muted small" role="status">{note}</p>}
         </section>
     );
 }
