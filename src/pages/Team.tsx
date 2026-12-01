@@ -17,15 +17,17 @@ import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { refreshBars, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
-import { cancelInvite, invite, listInvites, listMembers, removeMember, ROLE_NOTES, setRole, type Invite, type Member } from "../cloud/team";
+import { cancelInvite, invite, listInvites, listMembers, nameOf, removeMember, ROLE_NOTES, setRole, teamPhones, textLink, wayBackText, type Invite, type Member } from "../cloud/team";
+import { isNative, WEB_ADDRESS } from "../native";
+import { toast } from "../feedback";
 import type { Role } from "../cloud/sync";
-import { formatDate } from "../data/utils";
 import InviteCard from "../components/InviteCard";
 
 export default function Team() {
     const session = useSession();
     const bar = session.bar;
     const [members, setMembers] = useState<Member[]>([]);
+    const [phones, setPhones] = useState<Map<string, string>>(new Map());
     const [invites, setInvites] = useState<Invite[]>([]);
     const [error, setError] = useState("");
     const [email, setEmail] = useState("");
@@ -36,9 +38,10 @@ export default function Team() {
     const load = useCallback(async () => {
         if (!bar) return;
         try {
-            const [m, i] = await Promise.all([listMembers(bar.id), listInvites(bar.id)]);
+            const [m, i, p] = await Promise.all([listMembers(bar.id), listInvites(bar.id), bar.role === "staff" ? new Map<string, string>() : teamPhones(bar.id)]);
             setMembers(m);
             setInvites(i);
+            setPhones(p);
         } catch (e) {
             setError("Couldn't load the team. Check your connection. (" + String(e) + ")");
         }
@@ -50,12 +53,34 @@ export default function Team() {
     const isOwner = bar.role === "owner";
     const canInvite = recipesOnly ? isOwner : bar.role !== "staff";
     const roleName: Record<Role, string> = recipesOnly
-        ? { owner: "Owner", manager: "Family", staff: "Staff" }
+        ? { owner: "Owner", manager: "Can add recipes", staff: "Staff" }
         : { owner: "Owner", manager: "Manager", staff: "Staff" };
     const roleNotes: Record<Role, string> = recipesOnly
         ? { owner: "Everything: changes anyone's recipes, and who's in it", manager: "Adds recipes and changes their own. For anyone else's, makes their own version.", staff: "Shared recipes and menus, no costs" }
         : ROLE_NOTES;
     const shownRoles: Role[] = recipesOnly ? ["owner", "manager"] : ["owner", "manager", "staff"];
+
+    // "Text a way back in": Messages, to their number, saying where to go and which account
+    // they used. It never signs them in by itself (see wayBackText). No number on file:
+    // the share sheet, or copy.
+    async function wayBack(member: Member, phone: string) {
+        const site = isNative ? WEB_ADDRESS : location.origin + location.pathname;
+        const text = wayBackText(bar!.name, member, site);
+        if (phone) {
+            location.href = textLink(phone, text);
+            return;
+        }
+        if (navigator.share) {
+            try { await navigator.share({ text }); } catch { /* closed it */ }
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+            toast("Copied", { sub: "Paste it in a text to " + nameOf(member) + ". No number on file for them yet." });
+        } catch {
+            prompt("Copy this and send it to " + nameOf(member) + ":", text);
+        }
+    }
 
     // An old recipe book -> a business (nothing is deleted). The other way was retired.
     function switchCosting(on: boolean) {
@@ -92,7 +117,7 @@ export default function Team() {
 
             {canInvite && (
                 <section className="card">
-                    <h2>{recipesOnly ? "Invite family" : "Invite your team"}</h2>
+                    <h2>{recipesOnly ? "Invite people" : "Invite your team"}</h2>
                     <InviteCard />
                 </section>
             )}
@@ -112,45 +137,52 @@ export default function Team() {
                 </section>
             )}
 
+            {/* Everyone in the place: name, email and number, their role, and for owners and
+                managers a one-tap "Text a way back in" for anyone locked out or on a new phone */}
             <section className="card table-card">
                 <h2>People</h2>
-                <table className="table">
-                    <thead><tr><th>Email</th><th>Role</th><th className="hide-phone">Joined</th><th></th></tr></thead>
-                    <tbody>
-                        {members.map((m) => {
-                            const me = m.userId === session.userId;
-                            return (
-                                <tr key={m.userId}>
-                                    <td>{m.email}{me && <span className="muted small"> (you)</span>}</td>
-                                    <td>
-                                        {isOwner ? (
-                                            <select aria-label={"Role for " + m.email} value={m.role}
-                                                onChange={(e) => void run(setRole(bar.id, m.userId, e.target.value as Role))}>
-                                                {(recipesOnly ? shownRoles : ["owner", "manager", "staff"] as Role[]).map((r) => (
-                                                    <option key={r} value={r}>{roleName[r]}</option>
-                                                ))}
-                                            </select>
-                                        ) : <span className="tag">{roleName[m.role]}</span>}
-                                    </td>
-                                    <td className="hide-phone muted">{formatDate(m.joinedAt)}</td>
-                                    <td className="num">
-                                        {me ? (
-                                            <button className="link-button" onClick={() => {
-                                                if (confirm("Leave " + bar.name + "? You'll need a new invite to come back.")) {
-                                                    void run(removeMember(bar.id, m.userId)).then((r) => r === null && location.reload());
-                                                }
-                                            }}>Leave</button>
-                                        ) : isOwner && (
-                                            <button className="link-button" onClick={() => confirm("Remove " + m.email + " from " + bar.name + "?") && void run(removeMember(bar.id, m.userId))}>
-                                                Remove
-                                            </button>
-                                        )}
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
+                <ul className="people-list">
+                    {members.map((m) => {
+                        const me = m.userId === session.userId;
+                        const phone = phones.get(m.userId) ?? "";
+                        return (
+                            <li key={m.userId} className="person">
+                                <span className="person-avatar" aria-hidden="true">{initials(nameOf(m))}</span>
+                                <span className="person-text">
+                                    <strong>{nameOf(m)}{me && <span className="muted small"> (you)</span>}</strong>
+                                    <span className="muted small">{m.email}</span>
+                                    {phone && <span className="muted small">{phone}</span>}
+                                    {!me && canInvite && (
+                                        <button className="link-button small person-way-back" onClick={() => void wayBack(m, phone)}>
+                                            {phone ? "Text a way back in" : "Send a way back in"}
+                                        </button>
+                                    )}
+                                </span>
+                                <span className="person-role">
+                                    {isOwner ? (
+                                        <select aria-label={"Role for " + nameOf(m)} value={m.role}
+                                            onChange={(e) => void run(setRole(bar.id, m.userId, e.target.value as Role))}>
+                                            {(recipesOnly ? shownRoles : ["owner", "manager", "staff"] as Role[]).map((r) => (
+                                                <option key={r} value={r}>{roleName[r]}</option>
+                                            ))}
+                                        </select>
+                                    ) : <span className="tag">{roleName[m.role]}</span>}
+                                    {me ? (
+                                        <button className="link-button small" onClick={() => {
+                                            if (confirm("Leave " + bar.name + "? You'll need a new invite to come back.")) {
+                                                void run(removeMember(bar.id, m.userId)).then((r) => r === null && location.reload());
+                                            }
+                                        }}>Leave</button>
+                                    ) : isOwner && (
+                                        <button className="link-button small danger-link" onClick={() => confirm("Remove " + nameOf(m) + " from " + bar.name + "?") && void run(removeMember(bar.id, m.userId))}>
+                                            Remove
+                                        </button>
+                                    )}
+                                </span>
+                            </li>
+                        );
+                    })}
+                </ul>
                 <dl className="role-notes card-pad">
                     {shownRoles.map((r) => (
                         <div key={r}><dt>{roleName[r]}</dt><dd className="muted">{roleNotes[r]}</dd></div>
@@ -201,4 +233,9 @@ export default function Team() {
 
         </div>
     );
+}
+
+// "Jess Park" -> "JP"
+function initials(name: string): string {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
 }

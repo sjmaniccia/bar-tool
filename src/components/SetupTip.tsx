@@ -22,6 +22,7 @@ interface Tip {
     text: string;
     to: string;                                  // where Go goes ("my-recipes" opens My recipes)
     done?: (data: Database) => boolean;          // already done: never show it
+    shared?: boolean;                            // only for books other people can join (not My recipes)
 }
 
 const TIPS: Record<HomeKind, Tip[]> = {
@@ -29,8 +30,8 @@ const TIPS: Record<HomeKind, Tip[]> = {
         { id: "mine", title: "Start My recipes", text: "Your own creations, kept just for you, wherever you work.", to: "my-recipes" }
     ],
     book: [
-        { id: "recipes", title: "Add your first recipe", text: "Snap a recipe card or a cookbook page and Agave types it in.", to: "/recipes", done: (d) => d.recipes.length > 0 },
-        { id: "family", title: "Invite your family", text: "Send a link so they can add their recipes too.", to: "/team" }
+        { id: "recipes", title: "Add your first recipe", text: "Snap a spec sheet or a page of your notebook and Agave types it in.", to: "/recipes", done: (d) => d.recipes.length > 0 },
+        { id: "family", title: "Invite your crew", text: "Send a link so they can add their recipes too.", to: "/team", shared: true }
     ]
 };
 
@@ -51,7 +52,7 @@ export default function SetupTip({ kind }: { kind: HomeKind }) {
     const key = KEY + session.userId + "." + (session.bar?.id ?? "local");
     const [seen, setSeen] = useState<string[]>(() => seenTips(key));
 
-    const all = TIPS[kind];
+    const all = TIPS[kind].filter((t) => !(t.shared && session.bar?.personal));
     const left = all.filter((t) => !seen.includes(t.id) && !(t.done?.(db) ?? false));
     if (left.length === 0) return null;
     const tip = left[0];

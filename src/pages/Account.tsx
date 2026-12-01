@@ -15,7 +15,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { signOut, updateProfile, useSession } from "../cloud/session";
+import { myRecipesBook, openMyRecipes, signOut, updateProfile, useSession } from "../cloud/session";
 import AboutYou from "../components/AboutYou";
 import { PRIVACY_URL, TERMS_URL } from "../native";
 import { supabase } from "../cloud/client";
@@ -28,7 +28,7 @@ import { APPEARANCES, savedAppearance, setAppearance, type Appearance } from "..
 import { TEXT_SIZES, savedTextSize, setTextSize, type TextSize } from "../textSize";
 import { reloadNames } from "../cloud/names";
 import { setCelebrations, setHaptics, setSounds, toast, useFeedbackSettings, type Celebrations } from "../feedback";
-import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop } from "../components/SettingsList";
+import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
 import NotFound from "./NotFound";
 
 const SUPPORT = "support@getagaveapp.com";
@@ -63,6 +63,11 @@ function AccountHome() {
     const [weekly, setWeekly] = useState<boolean | null>(null);
     const [deleted, setDeleted] = useState<DeletedPlace[]>([]);
     const [restoring, setRestoring] = useState("");
+    const mine = myRecipesBook();
+    async function openMine() {
+        navigate("/");
+        await openMyRecipes();
+    }
 
     useEffect(() => {
         void supabase!.rpc("my_email_prefs").then(({ data }) => {
@@ -103,17 +108,23 @@ function AccountHome() {
                 <span className="settings-chevron" aria-hidden="true">›</span>
             </Link>
 
+            {/* Places (with my role in each), then my own recipes: kept apart */}
             <Group caption="Your places">
-                {session.bars.map((b) => {
+                {session.bars.filter((b) => !b.personal).map((b) => {
                     const open = b.id === session.bar?.id;
-                    const kind = b.personal ? "Just you" : b.recipeBook ? "Recipe book" : "";
-                    const sub = [open ? "Open now" : "", kind].filter(Boolean).join(" · ");
+                    const sub = [open ? "Open now" : "", b.recipeBook ? "Recipe book" : ""].filter(Boolean).join(" · ");
                     return (
-                        <Row key={b.id} icon={b.personal || b.recipeBook ? ICONS.book : ICONS.place} title={b.personal ? "My recipes" : b.name}
-                            sub={sub || undefined} value={b.personal ? undefined : <RoleTag role={b.role} />} to={"/account/place/" + b.id} />
+                        <Row key={b.id} icon={b.recipeBook ? ICONS.book : ICONS.place} title={b.name}
+                            sub={sub || undefined} value={<RoleTag role={b.role} />} to={"/account/place/" + b.id} />
                     );
                 })}
-                <Row icon={ICONS.plus} title="Add a place" to="/places/new" tone="accent" />
+                <Row icon={ICONS.plus} title={session.bars.some((b) => !b.personal) ? "Add a place" : "Join a team or open a place"} to="/places/new" tone="accent" />
+            </Group>
+
+            <Group caption="Your recipes">
+                {mine
+                    ? <Row icon={ICONS.book} title="My recipes" sub={mine.id === session.bar?.id ? "Open now · Only you" : "Only you. They go with you."} to={"/account/place/" + mine.id} />
+                    : <Row icon={ICONS.book} title="Start My recipes" sub="Your own specs, kept just for you, wherever you work." onClick={() => void openMine()} />}
             </Group>
 
             {deleted.length > 0 && (
@@ -237,8 +248,10 @@ function ProfileScreen() {
 // ===== One setting each =====
 
 // Three picture cards, like Supabase's: each a tiny drawing of Agave in that mode.
-//     System is split corner to corner (half light, half dark): it follows the phone.
+//     System shows whatever the phone is set to right now (light or dark), with a small phone badge
+//     and "Light right now" under it, so it reads as "same as my phone", not as a third look.
 function AppearanceScreen() {
+    const phoneDark = usePhoneDark();
     const [picked, setPicked] = useState<Appearance>(savedAppearance);
     const choose = (a: Appearance) => { setAppearance(a); setPicked(a); };
     const [size, setSize] = useState<TextSize>(savedTextSize);
@@ -253,12 +266,15 @@ function AppearanceScreen() {
                 {APPEARANCES.map((a) => (
                     <label key={a.id} className={"theme-card" + (picked === a.id ? " chosen" : "")}>
                         <span className={"theme-preview " + a.id} aria-hidden="true">
-                            <MiniApp tone={a.id === "dark" ? "dark" : "light"} />
-                            {a.id === "system" && <span className="theme-split"><MiniApp tone="dark" /></span>}
+                            <MiniApp tone={a.id === "dark" || (a.id === "system" && phoneDark) ? "dark" : "light"} />
+                            {a.id === "system" && <span className="theme-phone"><SvgIcon d={PHONE_ICON} size={14} /></span>}
                         </span>
                         <span className="theme-label">
                             <input type="radio" name="appearance" checked={picked === a.id} onChange={() => choose(a.id)} />
-                            {a.label}
+                            <span className="theme-label-text">
+                                {a.label}
+                                {a.id === "system" && <span className="theme-now">{phoneDark ? "Dark right now" : "Light right now"}</span>}
+                            </span>
                         </span>
                     </label>
                 ))}
@@ -280,6 +296,22 @@ function AppearanceScreen() {
             </section>
         </div>
     );
+}
+
+const PHONE_ICON = "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2";
+
+// Is the phone (or computer) set to dark mode right now? Updates the moment it changes.
+function usePhoneDark(): boolean {
+    const darkQuery = () => (typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null);
+    const [dark, setDark] = useState(() => darkQuery()?.matches ?? false);
+    useEffect(() => {
+        const query = darkQuery();
+        if (!query) return;
+        const update = () => setDark(query.matches);
+        query.addEventListener("change", update);
+        return () => query.removeEventListener("change", update);
+    }, []);
+    return dark;
 }
 
 // A tiny Agave screen: top bar with the green mark, two cards with lines (one green, like a price)

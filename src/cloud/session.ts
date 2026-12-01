@@ -229,6 +229,28 @@ export async function acceptInvite(): Promise<string | null> {
     return null;
 }
 
+// Typed on "Join your team": an invite code (KM7Q-2PXR) or a whole invite link
+//     -> the "Join Shady's Corner?" question, same as opening the link; or a message saying what's wrong
+export async function joinWithCode(typed: string): Promise<string | null> {
+    const text = typed.trim();
+    if (text === "") return "Type the code from your manager, or paste their link.";
+    let code = text.match(/join=([0-9a-f]{64})/)?.[1] ?? (/^[0-9a-f]{64}$/.test(text) ? text : null);
+    if (code === null) {
+        const letters = text.replace(/[^A-Za-z0-9]/g, "");
+        if (letters.length !== 8) return "Codes are 8 letters and numbers, like KM7Q-2PXR.";
+        const { data, error } = await supabase!.rpc("find_invite_code", { typed: letters });
+        if (error) return /function/.test(error.message) ? "Codes aren't set up yet. Ask for the link instead." : error.message;
+        if (!data) return "That code doesn't work. Check it with whoever sent it: codes stop working after 14 days.";
+        code = data as string;
+    }
+    const link = await peekInviteLink(code);
+    if (link === null) return "That link doesn't work anymore. Ask for a new one.";
+    write(JOIN_KEY, code);
+    const { data } = await supabase!.auth.getUser();
+    if (data.user) await signedIn(data.user);
+    return null;
+}
+
 // "Not now" on the invite question: forget the link, carry on as usual
 export async function declineInvite() {
     remove(JOIN_KEY);

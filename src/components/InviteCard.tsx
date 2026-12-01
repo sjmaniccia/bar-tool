@@ -8,8 +8,10 @@
 //     Two buttons, nothing else to look at: "Show QR code" fills the screen with it (easy
 //     for another phone's camera), tap anywhere to put it away; "Text a link" opens the
 //     share sheet. The QR code is never shown until it's asked for.
-// Links work for 14 days and 50 people (team-links.sql).
-// A "Just recipes" place: one kind of link (manager = "Family": add recipes, change their own).
+//     "Type their number": opens Messages to that number with the invite already written
+//     The CODE (KM7Q-2PXR) is the same invite in 8 characters, to say across the bar or type in
+// Links work for 14 days and 50 people (team-links.sql); codes are in team-codes.sql.
+// A shared recipe book: one kind of link (manager = can add recipes, change their own).
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -19,7 +21,7 @@ function Icon({ d, size = 22 }: { d: string; size?: number }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 import { useSession } from "../cloud/session";
-import { inviteLinkFor, replaceInviteLink, type InviteLink } from "../cloud/team";
+import { inviteLinkFor, inviteText, replaceInviteLink, showCode, textLink, type InviteLink } from "../cloud/team";
 import type { Role } from "../cloud/sync";
 import { useRecipesOnly } from "../data/place";
 
@@ -35,6 +37,9 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     const [error, setError] = useState("");
     const [copied, setCopied] = useState(false);
     const [full, setFull] = useState(false);
+    const [typing, setTyping] = useState(false);
+    const [number, setNumber] = useState("");
+    const [codeCopied, setCodeCopied] = useState(false);
 
     // Get (or make) the link for the chosen role, then draw it
     useEffect(() => {
@@ -70,7 +75,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
 
     async function share() {
         if (!link) return;
-        const text = "Join " + (session.bar?.name ?? "our team") + " on Agave for our " + (recipesOnly ? "recipes: " : "recipes and specs: ") + link.url;
+        const text = inviteText(session.bar?.name ?? "our team", link);
         if (navigator.share) {
             try {
                 await navigator.share({ title: "Join " + session.bar?.name + " on Agave", text });
@@ -84,6 +89,24 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
         } catch {
             prompt("Copy this link:", link.url);
         }
+    }
+
+    // Messages, to the number they typed, with the invite written out
+    function textTo(event: React.FormEvent) {
+        event.preventDefault();
+        if (!link || number.replace(/[^0-9]/g, "").length < 7) return;
+        location.href = textLink(number, inviteText(session.bar?.name ?? "our team", link));
+        setNumber("");
+        setTyping(false);
+    }
+
+    async function copyCode() {
+        if (!link?.shortCode) return;
+        try {
+            await navigator.clipboard.writeText(showCode(link.shortCode));
+            setCodeCopied(true);
+            setTimeout(() => setCodeCopied(false), 2000);
+        } catch { /* they can read it off the screen */ }
     }
 
     async function fresh() {
@@ -118,6 +141,24 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
                     <span><strong>{copied ? "Link copied" : "Text a link"}</strong><span className="muted small">Messages, email, anything</span></span>
                 </button>
             </div>
+            {typing ? (
+                <form className="invite-number" onSubmit={textTo}>
+                    <input type="tel" autoComplete="off" autoFocus value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Their phone number" aria-label="Their phone number" />
+                    <button type="submit" disabled={!link || number.replace(/[^0-9]/g, "").length < 7}>Text</button>
+                    <button type="button" className="link-button small" onClick={() => setTyping(false)}>Cancel</button>
+                </form>
+            ) : (
+                <button type="button" className="link-button small invite-type-number" disabled={!link} onClick={() => setTyping(true)}>Type their number instead</button>
+            )}
+            {link?.shortCode && (
+                <div className="invite-code">
+                    <span className="muted small">Or they open Agave and type</span>
+                    <button type="button" className="invite-code-value" onClick={() => void copyCode()} title="Copy the code">
+                        {showCode(link.shortCode)}
+                    </button>
+                    {codeCopied && <span className="muted small">Copied</span>}
+                </div>
+            )}
             {error && <p className="error" role="alert">{error}</p>}
             {link && (
                 <p className="muted small invite-foot">
@@ -130,6 +171,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
                     <img src={qr} alt={"QR code to join " + session.bar?.name} />
                     <strong>Join {session.bar?.name}</strong>
                     <span>Point your phone's camera here</span>
+                    {link?.shortCode && <span className="qr-code-text">or type <strong>{showCode(link.shortCode)}</strong></span>}
                     <button type="button" className="secondary">Done</button>
                 </div>,
                 document.body

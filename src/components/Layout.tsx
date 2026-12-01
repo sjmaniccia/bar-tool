@@ -100,7 +100,17 @@ const MANAGER_SECTIONS: Section[] = [
     }
 ];
 
-// Just recipes: the recipe list is the whole Recipes section
+// My recipes: someone's own book, no grocery lists; the classics to start from
+const MINE_SECTIONS: Section[] = [
+    MANAGER_SECTIONS[0],
+    {
+        id: "recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
+        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/classics", label: "Classics" }],
+        match: ["/recipes", "/menus", "/classics"]
+    }
+];
+
+// An old shared recipe book: the recipe list is the whole Recipes section
 const FAMILY_SECTIONS: Section[] = [
     MANAGER_SECTIONS[0],
     {
@@ -181,20 +191,31 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
             <div className="nav-backdrop" onClick={onClose} />
             <nav className="nav-menu" aria-label="All pages">
                 <div className="nav-scroll">
+                    {/* Your places, then Your recipes: two different things, kept apart */}
                     {session.mode === "ready" && (
                         <div className="nav-places">
-                            {!inMine && (
-                                <button className="nav-item nav-mine" onClick={() => void go(openMyRecipes)}>
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" /></svg>
-                                    <span className="handwritten">My recipes</span>
-                                </button>
-                            )}
+                            {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? "Your places" : "Your other places"}</span>}
                             {others.map((b) => (
                                 <button key={b.id} className="nav-item" onClick={() => void go(() => switchBar(b.id))}>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z M10 20v-5h4v5" /></svg>
                                     <span>{b.name}</span>
                                 </button>
                             ))}
+                            {inMine && others.length === 0 && (
+                                <Link to="/places/new" className="nav-item nav-add-place" onClick={onClose}>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>
+                                    <span>Join a team or open a place</span>
+                                </Link>
+                            )}
+                            {!inMine && (
+                                <>
+                                    <span className="nav-group-label">Your recipes</span>
+                                    <button className="nav-item nav-mine" onClick={() => void go(openMyRecipes)}>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" /></svg>
+                                        <span className="handwritten">My recipes</span>
+                                    </button>
+                                </>
+                            )}
                         </div>
                     )}
                     {home && <div className="nav-home">{item(home, "Home", ICONS.home)}</div>}
@@ -288,7 +309,7 @@ export default function Layout() {
     }, [staff]);
 
     const unlocked = unlockedTabs(data, prefs.showAll);
-    const all = staff ? STAFF_SECTIONS : recipesOnly ? FAMILY_SECTIONS : MANAGER_SECTIONS;
+    const all = staff ? STAFF_SECTIONS : personal ? MINE_SECTIONS : recipesOnly ? FAMILY_SECTIONS : MANAGER_SECTIONS;
     const current = sectionOf(location.pathname, all);
     // A locked section still shows while you're on one of its pages
     const unlockedSections = all.filter((s) =>
@@ -320,7 +341,7 @@ export default function Layout() {
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
                     {canInvite && (
-                        <button className="icon-circle" aria-label={recipesOnly ? "Invite family" : "Invite your team"} title={recipesOnly ? "Invite family" : "Invite your team"} onClick={() => setSheet("invite")}>
+                        <button className="icon-circle" aria-label={recipesOnly ? "Invite people" : "Invite your team"} title={recipesOnly ? "Invite people" : "Invite your team"} onClick={() => setSheet("invite")}>
                             <Icon d={ICONS.invite} size={20} />
                         </button>
                     )}

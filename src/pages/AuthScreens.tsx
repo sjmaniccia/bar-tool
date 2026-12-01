@@ -7,7 +7,7 @@ import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 // iPhones and iPads (iPadOS says "Macintosh" but has a touch screen)
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickBar, profileSaved } from "../cloud/session";
+import { clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickBar, profileSaved, joinWithCode, openMyRecipes } from "../cloud/session";
 import { appJoinUrl, peekInviteLink } from "../cloud/team";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
@@ -136,7 +136,7 @@ export function SignInScreen() {
                 {tab === "up" && (
                     <label className="form-field">
                         <span>Your name</span>
-                        <input autoComplete="given-name" required maxLength={60} value={name} placeholder="What your family or team calls you"
+                        <input autoComplete="given-name" required maxLength={60} value={name} placeholder="What your team calls you"
                             onChange={(e) => setName(e.target.value)} />
                     </label>
                 )}
@@ -263,31 +263,100 @@ export function PlaceSetupForm({ onCancel, onDone }: { onCancel?: () => void; on
     );
 }
 
+// Signed in, in no place yet: the two ways in, plus "just my recipes"
+//     JOIN YOUR TEAM     type the code from a manager (KM7Q-2PXR) or paste their link
+//     OPEN YOUR OWN      a bar, restaurant or brewery of their own
+//     an owner or manager (from "About you") sees "Open your own" first; everyone else "Join"
 export function BarSetupScreen() {
     const session = useSession();
-    const [busy, setBusy] = useState(false);
-
-    // Check again for an invite (after someone sends one)
-    async function checkInvites() {
-        setBusy(true);
-        await supabase!.rpc("accept_invites");
-        location.reload();
-    }
-
     return (
-        <AuthCard title="Set up your place" subtitle={"Signed in as " + session.email + "."}>
-            <PlaceSetupForm />
-            <div className="auth-invite">
-                <p className="muted small">
-                    Joining someone else's place instead? Ask them for their invite link or QR code, or to invite <strong>{session.email}</strong>, then:
-                </p>
-                <div className="button-row">
-                    <button className="secondary" disabled={busy} onClick={checkInvites}>I've been invited</button>
-                    <button className="link-button" onClick={() => void signOut()}>Sign out</button>
-                </div>
+        <AuthCard title="Let's get you in" subtitle={"Signed in as " + session.email + "."}>
+            <GetStarted />
+            <div className="get-started-foot">
+                <button className="link-button small" onClick={() => void openMyRecipes()}>Not with a place right now? Keep your own recipes</button>
+                <button className="link-button small" onClick={() => void signOut()}>Sign out</button>
             </div>
         </AuthCard>
     );
+}
+
+// The two choices, also on "Add a place" (pages/NewPlace.tsx)
+export function GetStarted({ onCancel, onDone }: { onCancel?: () => void; onDone?: () => void }) {
+    const session = useSession();
+    const runsPlaces = session.profile.job === "owner" || session.profile.job === "manager";
+    const [opening, setOpening] = useState(false);
+    const join = <JoinCard key="join" />;
+    const own = (
+        <section key="own" className={"start-choice" + (opening ? " open" : "")}>
+            <div className="start-choice-head">
+                <span className="start-choice-icon" aria-hidden="true"><StartIcon d="M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" /></span>
+                <span>
+                    <h2>Open your own place</h2>
+                    <span className="muted small">A bar, restaurant or brewery you run. You'll be its owner.</span>
+                </span>
+            </div>
+            {opening
+                ? <PlaceSetupForm onCancel={() => setOpening(false)} onDone={onDone} />
+                : <button className="secondary start-choice-go" onClick={() => setOpening(true)}>Set up a place</button>}
+        </section>
+    );
+    return (
+        <div className="get-started">
+            {runsPlaces ? [own, join] : [join, own]}
+            {onCancel && <button className="link-button small" onClick={onCancel}>Cancel</button>}
+        </div>
+    );
+}
+
+// "Join your team": a code or a link, then the usual "Join Shady's Corner?"
+function JoinCard() {
+    const [typed, setTyped] = useState("");
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [checked, setChecked] = useState(false);
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        setError("");
+        const failed = await joinWithCode(typed);
+        if (failed) setError(failed);
+        setBusy(false);
+    }
+    // Invited by email: take any invites waiting for this address
+    async function checkEmail() {
+        setBusy(true);
+        const { data } = await supabase!.rpc("accept_invites");
+        if (typeof data === "number" && data > 0) {
+            location.reload();
+            return;
+        }
+        setChecked(true);
+        setBusy(false);
+    }
+    return (
+        <section className="start-choice">
+            <div className="start-choice-head">
+                <span className="start-choice-icon" aria-hidden="true"><StartIcon d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" /></span>
+                <span>
+                    <h2>Join your team</h2>
+                    <span className="muted small">Ask your manager for the code, or open the link they texted you.</span>
+                </span>
+            </div>
+            <form className="join-code" onSubmit={submit}>
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="KM7Q-2PXR" aria-label="Invite code or link"
+                    autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} />
+                <button type="submit" disabled={busy}>{busy ? "Checking…" : "Join"}</button>
+            </form>
+            {error && <p className="error small" role="alert">{error}</p>}
+            <button className="link-button small" disabled={busy} onClick={() => void checkEmail()}>
+                {checked ? "No email invites yet. Check again" : "Invited by email instead? Check for it"}
+            </button>
+        </section>
+    );
+}
+
+function StartIcon({ d }: { d: string }) {
+    return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 }
 
 
@@ -389,26 +458,42 @@ export function PickPlaceScreen() {
         await pickBar(id);
     }
 
+    const places = bars.filter((b) => !b.personal);
+    const mine = bars.find((b) => b.personal);
+    const icon = (d: string) => (
+        <span className="pick-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+        </span>
+    );
     return (
         <AuthCard title="Which place?" subtitle={"Signed in as " + email + ". You can switch any time from the Agave menu."}>
             <ul className="pick-places">
-                {bars.map((bar) => (
+                {places.map((bar) => (
                     <li key={bar.id}>
-                        <button className={"pick-place" + (bar.personal ? " personal" : "")} disabled={opening !== null} onClick={() => void open(bar.id)}>
-                            <span className="pick-icon" aria-hidden="true">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d={bar.personal || bar.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5"} />
-                                </svg>
-                            </span>
+                        <button className="pick-place" disabled={opening !== null} onClick={() => void open(bar.id)}>
+                            {icon(bar.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5")}
                             <span className="pick-text">
-                                <strong className={bar.personal ? "handwritten" : ""}>{bar.name}</strong>
-                                <span className="muted small">{bar.personal ? "Only you" : bar.recipeBook ? "Recipe book" : bar.role === "owner" ? "Owner" : bar.role === "manager" ? "Manager" : "Staff"}</span>
+                                <strong>{bar.name}</strong>
+                                <span className="muted small">{bar.recipeBook ? "Recipe book" : bar.role === "owner" ? "Owner" : bar.role === "manager" ? "Manager" : "Staff"}</span>
                             </span>
                             <span className="pick-go" aria-hidden="true">{opening === bar.id ? "…" : "›"}</span>
                         </button>
                     </li>
                 ))}
             </ul>
+            {mine && (
+                <>
+                    <p className="pick-group-label">Your recipes</p>
+                    <button className="pick-place personal" disabled={opening !== null} onClick={() => void open(mine.id)}>
+                        {icon("M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3")}
+                        <span className="pick-text">
+                            <strong className="handwritten">My recipes</strong>
+                            <span className="muted small">Only you</span>
+                        </span>
+                        <span className="pick-go" aria-hidden="true">{opening === mine.id ? "…" : "›"}</span>
+                    </button>
+                </>
+            )}
         </AuthCard>
     );
 }

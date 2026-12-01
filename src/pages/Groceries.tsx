@@ -58,7 +58,7 @@ export function GroceryLists() {
                 <Link className="button" to="/groceries/new"><Icon d={CART} size={18} /> New list</Link>
             </div>
             {lists.length === 0 ? (
-                <section className="card empty">No lists yet. Make one from your recipes, or from a menu like Thanksgiving.</section>
+                <section className="card empty">No lists yet. Make one from your recipes, or from a menu for an event.</section>
             ) : (
                 <ul className="card recipe-plain-list">
                     {lists.map((list) => {

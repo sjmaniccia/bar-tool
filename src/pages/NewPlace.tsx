@@ -1,9 +1,9 @@
 // ===== NewPlace.tsx =====
-// "New establishment" from the account page: anyone can, staff included.
-// The new place is theirs (owner); the places they already belong to stay in "Your places".
+// "Add a place" from Settings or the menu: join a team with a code, or open your own.
+// Anyone can open a place, staff included; the places they're already in stay as they are.
 
 import { useNavigate } from "react-router";
-import { PlaceSetupForm } from "./AuthScreens";
+import { GetStarted } from "./AuthScreens";
 
 export default function NewPlace() {
     const navigate = useNavigate();
@@ -11,13 +11,11 @@ export default function NewPlace() {
         <div className="page page-narrow">
             <div className="page-header">
                 <div>
-                    <h1>New establishment</h1>
-                    <p className="muted">It's yours, separate from what you're already in. Switch between them from your profile menu.</p>
+                    <h1>Add a place</h1>
+                    <p className="muted">Join another team, or open a place of your own. Switch between them from the Agave menu.</p>
                 </div>
             </div>
-            <section className="card">
-                <PlaceSetupForm onCancel={() => navigate(-1)} onDone={() => navigate("/", { replace: true })} />
-            </section>
+            <GetStarted onCancel={() => navigate(-1)} onDone={() => navigate("/", { replace: true })} />
         </div>
     );
 }

@@ -296,7 +296,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
             <div className="family-top no-print">
                 <Link to="/recipes" className="back">← All recipes</Link>
                 <span className="button-row">
-                    <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label="Full screen" title="Full screen, for cooking"><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
+                    <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label="Full screen" title="Full screen, for making it"><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
                     <button className="icon-button plain" aria-label="Print" title="Print" onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
                 </span>
             </div>
@@ -314,11 +314,11 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
 
             <RecipeLines recipe={recipe} lines={lines} readOnly={!canEdit} />
             <EditableCard title="Directions" value={recipe.directions} canEdit={canEdit} rows={8}
-                empty="+ Add directions" placeholder="Heat the oven to 350. Melt the butter…"
+                empty="+ Add directions" placeholder="Shake hard with ice. Double strain into a chilled coupe…"
                 onSave={(directions) => updateRecipe(recipe.id, { directions })} className="directions" />
             {(recipe.description || canEdit) && (
                 <EditableCard title="Notes" value={recipe.description} canEdit={canEdit} rows={3}
-                    empty="+ Add a note: where it's from, tips" placeholder="Grandma's, from the church cookbook. Double it for Thanksgiving."
+                    empty="+ Add a note: where it's from, tips" placeholder="Where it's from, what you'd tweak, who it's for."
                     onSave={(description) => updateRecipe(recipe.id, { description })} />
             )}
 

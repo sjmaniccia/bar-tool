@@ -95,6 +95,7 @@ export const ROLE_NOTES: Record<Role, string> = {
 
 export interface InviteLink {
     code: string;
+    shortCode: string;      // "KM7Q2PXR", typed instead of opening the link ("" before team-codes.sql)
     role: Role;
     url: string;
     expiresAt: string;
@@ -127,17 +128,20 @@ export function appJoinUrl(code: string): string {
 // The newest working link for a role, or a new one -> the link, or an error message
 export async function inviteLinkFor(barId: string, role: Role): Promise<InviteLink | string> {
     const { data, error } = await supabase!.from("invite_links")
-        .select("code, role, expires_at, uses, max_uses, revoked")
+        .select("*")
         .eq("bar_id", barId).eq("role", role).eq("revoked", false)
         .gt("expires_at", new Date(Date.now() + 24 * 3600 * 1000).toISOString())   // at least a day left
         .order("created_at", { ascending: false }).limit(1);
     if (error) return /invite_links/.test(error.message) ? "Invite links aren't set up yet: run supabase/team-links.sql." : error.message;
     const row = (data ?? []).find((l) => l.uses < l.max_uses);
-    if (row) return { code: row.code, role: row.role, url: linkUrl(row.code), expiresAt: row.expires_at, uses: row.uses };
+    if (row) return { code: row.code, shortCode: row.short_code ?? "", role: row.role, url: linkUrl(row.code), expiresAt: row.expires_at, uses: row.uses };
     const made = await supabase!.rpc("make_invite_link", { target_bar: barId, link_role: role });
     if (made.error) return made.error.message;
     const code = made.data as string;
-    return { code, role, url: linkUrl(code), expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(), uses: 0 };
+    // Its typeable code is made by the database (team-codes.sql)
+    const fresh = await supabase!.from("invite_links").select("*").eq("code", code).maybeSingle();
+    const shortCode = (fresh.data as { short_code?: string } | null)?.short_code ?? "";
+    return { code, shortCode, role, url: linkUrl(code), expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(), uses: 0 };
 }
 
 // Turn a link off and make a fresh one (if the QR code got out somewhere it shouldn't)
@@ -152,4 +156,43 @@ export async function peekInviteLink(code: string): Promise<{ barName: string; r
     const { data, error } = await supabase!.rpc("peek_invite_link", { link_code: code });
     const row = (data as { bar_name: string; role: Role; recipe_book?: boolean }[] | null)?.[0];
     return error || !row ? null : { barName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true };
+}
+
+
+// ===== Typeable codes and phone numbers (team-codes.sql) =====
+
+// "KM7Q2PXR" -> "KM7Q-2PXR", easier to read out loud
+export function showCode(shortCode: string): string {
+    return shortCode.length === 8 ? shortCode.slice(0, 4) + "-" + shortCode.slice(4) : shortCode;
+}
+
+// The phone numbers of the people in a place (owners and managers only; others get none)
+//     account id -> number
+export async function teamPhones(barId: string): Promise<Map<string, string>> {
+    const { data, error } = await supabase!.rpc("team_phones", { target: barId });
+    if (error || !Array.isArray(data)) return new Map();
+    return new Map((data as { user_id: string; phone: string }[]).map((p) => [p.user_id, p.phone]));
+}
+
+// A text message, ready in the phone's Messages app
+//     to: a phone number, or "" to pick someone there
+//     iPhones read "&body=", most Android phones "?body="; "?&body=" works on both
+export function textLink(to: string, body: string): string {
+    const number = to.replace(/[^0-9+]/g, "");
+    return "sms:" + number + "?&body=" + encodeURIComponent(body);
+}
+
+// What an invite text says
+export function inviteText(placeName: string, link: InviteLink): string {
+    const code = link.shortCode ? " Or open Agave and type the code " + showCode(link.shortCode) + "." : "";
+    return "Join " + placeName + " on Agave: " + link.url + code;
+}
+
+// What a "way back in" text says: where to go and which account they used
+//     It never signs them in by itself: they still sign in as themselves (a link that did would
+//     let whoever holds it into their account, and every place they're in).
+export function wayBackText(placeName: string, member: Pick<Member, "email" | "name">, site: string): string {
+    const first = (member.name || "").split(" ")[0];
+    return (first ? "Hi " + first + "! " : "") + "Here's your way back into " + placeName + " on Agave: " + site
+        + "\nSign in with " + member.email + ". Forgot your password? Tap \"Forgot password\" on the sign-in screen.";
 }

@@ -124,6 +124,7 @@ function StaffHome() {
 function FamilyHome() {
     const db = useDb();
     const session = useSession();
+    const personal = session.bar?.personal === true;
     const navigate = useNavigate();
     const newRecipe = () => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1");
 
@@ -131,7 +132,7 @@ function FamilyHome() {
         return (
             <div className="page home">
                 {session.mode === "ready" && session.name === "" && <AskMyName />}
-                <RecipesStep onNew={newRecipe} big family />
+                <RecipesStep onNew={newRecipe} big book={personal ? "mine" : "shared"} />
             </div>
         );
     }
@@ -140,13 +141,13 @@ function FamilyHome() {
             {session.mode === "ready" && session.name === "" && <AskMyName />}
             {/* Hello, a tip, the recipe book, then its recipes; adding more is the + button */}
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <TipCard placeId={session.bar?.id ?? "local"} tips={FAMILY_TIPS} />
-            <PlaceCard name={session.bar?.name ?? "Your recipes"} role={session.bar?.role ?? "owner"} kind="Recipe book" />
+            <TipCard placeId={session.bar?.id ?? "local"} tips={personal ? MINE_TIPS : BOOK_TIPS} />
+            <PlaceCard name={session.bar?.name ?? "Your recipes"} role={session.bar?.role ?? "owner"} kind={personal ? "Only you" : "Recipe book"} />
             <SetupTip kind="book" />
             <div className="count-tiles">
                 <CountTile label="Recipes" n={db.recipes.length} to="/recipes" />
                 <CountTile label="Menus" n={db.menus.length} to="/menus" />
-                <CountTile label="Grocery lists" n={db.groceryLists.length} to="/groceries" />
+                {!personal && <CountTile label="Grocery lists" n={db.groceryLists.length} to="/groceries" />}
             </div>
             <RecipeStrip db={db} noCosts all />
         </div>
@@ -323,13 +324,21 @@ function StepCard({ minutes, onLater, children }: { minutes: string; onLater: ()
     );
 }
 
-function RecipesStep({ onNew, big = false, family = false }: { onNew: () => void; big?: boolean; family?: boolean }) {
+// Getting the first recipes in
+//     a place     everything builds from recipes: scan the book, the classics, or type one
+//     "mine"      My recipes: someone's own specs, the ones they'd take to the next job
+//     "shared"    an old shared recipe book
+function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: boolean; book?: "mine" | "shared" }) {
+    const title = book === "mine" ? "Your recipes, wherever you work." : "Let's get your recipes in.";
+    const body = book === "mine"
+        ? "The specs you created, the ones you'd take to the next job. Only you can see them, and they stay yours when you change places."
+        : book === "shared"
+            ? "Notebooks, spec sheets, prep cards. Keep them all in one place, on everyone's phone."
+            : "Everything in Agave builds from your recipes: costs, training, counts and orders. Start with what you already have.";
     return (
         <div className={"recipes-step" + (big ? " big" : "")}>
-            {big ? <h1>{family ? "Let's get your family's recipes in." : "Let's get your recipes in."}</h1> : <h2 className="step-title">Let's get your recipes in</h2>}
-            <p className="step-body">{family
-                ? "Cookbook pages, recipe cards, Grandma's handwriting. Keep them all in one place, on everyone's phone."
-                : "Everything in Agave builds from your recipes: costs, training, counts and orders. Start with what you already have."}</p>
+            {big ? <h1>{title}</h1> : <h2 className="step-title">Let's get your recipes in</h2>}
+            <p className="step-body">{body}</p>
             <div className="start-ways">
                 {cloudEnabled ? (
                     <Link to="/recipes/scan" className="start-way primary">
@@ -337,11 +346,11 @@ function RecipesStep({ onNew, big = false, family = false }: { onNew: () => void
                             <span className="start-way-icon"><Ic d="M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7" /></span>
                             <span className="start-way-badge">FASTEST</span>
                         </span>
-                        <strong>{family ? "Scan your recipes" : "Scan your recipe book"}</strong>
-                        <span>Photograph the pages{family ? " or cards" : ""}. Agave types them in for you, about a minute a page.</span>
+                        <strong>{book ? "Scan your notebook" : "Scan your recipe book"}</strong>
+                        <span>Photograph the pages{book ? " or spec sheets" : ""}. Agave types them in for you, about a minute a page.</span>
                     </Link>
                 ) : null}
-                {!family && (
+                {book !== "shared" && (
                     <Link to="/classics" className="start-way">
                         <span className="start-way-icon"><Ic d="M5 4h14l-7 8z M12 12v7 M8 20h8" /></span>
                         <span><strong>Start from the classics</strong><span>Pick the ones you make, then make them yours</span></span>
@@ -349,10 +358,10 @@ function RecipesStep({ onNew, big = false, family = false }: { onNew: () => void
                 )}
                 <button className="start-way" onClick={onNew}>
                     <span className="start-way-icon"><Ic d="M12 5v14 M5 12h14" /></span>
-                    <span><strong>Type one in</strong><span>{family ? "The one you know by heart" : "Your signature, to try it out"}</span></span>
+                    <span><strong>Type one in</strong><span>Your signature, to try it out</span></span>
                 </button>
             </div>
-            {!family && <Link to="/data" className="small start-import">Have a spreadsheet? Import it</Link>}
+            {!book && <Link to="/data" className="small start-import">Have a spreadsheet? Import it</Link>}
         </div>
     );
 }
@@ -545,9 +554,16 @@ const BAR_TIPS: Tip[] = [
     { id: "scan-waste", title: "Paper waste log?", body: "Keep using it. Take a photo at the end of the night and Agave logs every line.", to: "/waste/scan", action: "Scan the waste log" }
 ];
 
-const FAMILY_TIPS: Tip[] = [
-    { id: "scan-cookbook", title: "Did you know Agave can read your recipe cards?", body: "Take a photo of a recipe card or a cookbook page, and it types the recipe in for you.", to: "/recipes/scan", action: "Scan recipes" },
-    { id: "groceries", title: "Planning a big meal?", body: "Pick the recipes you're making and Agave adds up one grocery list for all of them.", to: "/recipes", action: "Pick recipes" }
+// My recipes
+const MINE_TIPS: Tip[] = [
+    { id: "scan-cookbook", title: "Agave can read your notebook", body: "Take a photo of a handwritten spec or a printed recipe, and it types it in for you.", to: "/recipes/scan", action: "Scan recipes" },
+    { id: "classics", title: "Start from the classics", body: "Add the ones you make, then change them to your spec.", to: "/classics", action: "See the classics" }
+];
+
+// An old shared recipe book
+const BOOK_TIPS: Tip[] = [
+    MINE_TIPS[0],
+    { id: "groceries", title: "Prepping for an event?", body: "Pick the recipes you're making and Agave adds up one shopping list for all of them.", to: "/recipes", action: "Pick recipes" }
 ];
 
 // One tip at a time; × hides it for good on this device and the next one shows

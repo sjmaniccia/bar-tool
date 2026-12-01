@@ -61,11 +61,16 @@ export function needsProfile(user: User, now = Date.now()): boolean {
     return Number.isFinite(made) && now - made < 7 * 86400000;
 }
 
-// "Jess", "(423) 555-0142", job -> on the account; the name also goes to every place they're in
+// "Jess", "(423) 555-0142", job -> on the account; the name also goes to every place they're in,
+// and the number to their owners and managers
 export async function saveProfile(profile: Profile): Promise<string | null> {
     if (profile.name.trim() === "") return "Add your name, so your team knows who's who.";
     const failed = await setMyName(profile.name);
     if (failed) return failed;
+    // The number also goes where the owners and managers of my places can see it (team-codes.sql),
+    // so they can text me an invite or a way back in. Before that file is run, it's just skipped.
+    const phone = await supabase!.rpc("set_my_phone", { new_phone: profile.phone.trim() });
+    if (phone.error && !/function/.test(phone.error.message)) return phone.error.message;
     const { error } = await supabase!.auth.updateUser({ data: { phone: profile.phone.trim(), job: profile.job, profile_saved: true } });
     return error ? error.message : null;
 }

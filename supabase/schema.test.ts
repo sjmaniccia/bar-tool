@@ -78,6 +78,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./place-delete.sql", import.meta.url), "utf8"));       // safe to run twice
     await db.exec(readFileSync(new URL("./billing.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./billing.sql", import.meta.url), "utf8"));            // safe to run twice
+    await db.exec(readFileSync(new URL("./team-codes.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./team-codes.sql", import.meta.url), "utf8"));         // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -841,5 +843,49 @@ describe("Free and Pro", () => {
     test("a place with no plan row yet counts as Pro on the server (nothing breaks mid-setup)", async () => {
         await db.query("delete from public.bar_plans where bar_id = $1", [place]);
         expect((await db.query<{ p: boolean }>("select public.bar_is_pro($1) as p", [place])).rows[0].p).toBe(true);
+    });
+});
+
+
+describe("typeable invite codes", () => {
+    test("every link gets an 8-character code anyone can type, in any case, with or without the dash", async () => {
+        const code = (await as(OWNER, "select public.make_invite_link($1) as code", [barId])).rows[0].code as string;
+        const row = await as(OWNER, "select short_code from public.invite_links where code = $1", [code]);
+        const short = row.rows[0].short_code as string;
+        expect(short).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/);
+        const typed = short.slice(0, 4).toLowerCase() + "-" + short.slice(4);
+        const found = await as(null, "select public.find_invite_code($1) as code", [typed]);
+        expect(found.rows[0].code).toBe(code);
+    });
+
+    test("a wrong or turned-off code finds nothing", async () => {
+        expect((await as(null, "select public.find_invite_code('ZZZZ-ZZZZ') as code")).rows[0].code).toBeNull();
+        const code = (await as(OWNER, "select public.make_invite_link($1) as code", [barId])).rows[0].code as string;
+        const short = (await as(OWNER, "select short_code from public.invite_links where code = $1", [code])).rows[0].short_code as string;
+        await as(OWNER, "select public.revoke_invite_link($1)", [code]);
+        expect((await as(null, "select public.find_invite_code($1) as code", [short])).rows[0].code).toBeNull();
+    });
+});
+
+describe("phone numbers", () => {
+    const BARBACK = "00000000-0000-0000-0000-0000000ba7e1";
+
+    test("owners and managers see the numbers of their people; staff and strangers don't", async () => {
+        await db.exec(`insert into auth.users values ('${BARBACK}', 'barback@bar.com', now())`);
+        const code = (await as(OWNER, "select public.make_invite_link($1) as code", [barId])).rows[0].code as string;
+        await as(BARBACK, "select public.join_with_link($1)", [code]);
+        await as(BARBACK, "select public.set_my_phone('(423) 555-0142')");
+        const owner = await as(OWNER, "select user_id, phone from public.team_phones($1)", [barId]);
+        expect(owner.rows).toEqual([{ user_id: BARBACK, phone: "(423) 555-0142" }]);
+        expect((await as(BARBACK, "select * from public.team_phones($1)", [barId])).rows).toEqual([]);
+        expect((await as(STRANGER, "select * from public.team_phones($1)", [barId])).rows).toEqual([]);
+        await expect(as(BARBACK, "select * from public.member_phones")).rejects.toThrow();
+    });
+
+    test("only something that looks like a number is saved, and blank takes it away", async () => {
+        await expect(as(BARBACK, "select public.set_my_phone('call me maybe')")).rejects.toThrow(/phone number/);
+        await as(BARBACK, "select public.set_my_phone('')");
+        expect((await as(OWNER, "select * from public.team_phones($1)", [barId])).rows).toEqual([]);
+        await expect(as(null, "select public.set_my_phone('555')")).rejects.toThrow();
     });
 });
