@@ -1,5 +1,5 @@
 // ===== Pro.tsx =====
-// Locking the Pro parts of Agave (data/plans.ts) when a place is on Free.
+// Locking the Pro parts of Agave (data/plans.ts) when a location is on Free.
 //
 //     <ProPage feature="sales">…</ProPage>     a whole page: the page, or a calm locked screen
 //     <ProInline feature="accounting">…</ProInline>   a part of a page: it, or one quiet row
@@ -7,7 +7,7 @@
 // The locked screen explains what the tool does (not that it's "locked"), and who can turn it on:
 //     owner      "See Agave Pro"  (the Upgrade page, opened at this tool)
 //     manager    "Only the owner can turn on Pro"  (no button that leads nowhere)
-// Nothing here hides data: a place that drops to Free keeps everything it made.
+// Nothing here hides data: a location that drops to Free keeps everything it made.
 
 import type { ReactNode } from "react";
 import { Link } from "react-router";

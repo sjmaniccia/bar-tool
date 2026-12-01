@@ -312,7 +312,7 @@ export function useDb(): Database {
     return db;
 }
 
-// Run something against another place's data for a moment (comparing places), then put this place's back.
+// Run something against another location's data for a moment (comparing places), then put this location's back.
 //     Nothing is saved and nothing redraws: it's all done before the screen updates.
 export function withData<T>(data: Database, run: () => T): T {
     const mine = { ...db };

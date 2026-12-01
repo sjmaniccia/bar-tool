@@ -6,7 +6,7 @@
 //     savePhoto(...)         signed in: upload to Supabase Storage (recipe-photos.sql) -> its web address
 //                            the demo (no account): a small picture kept inside the recipe itself
 //     removePhoto(url)       deletes an uploaded picture (best effort)
-//     saveLogo(...)          a place's logo, as PNG (data/brand.ts)
+//     saveLogo(...)          a location's logo, as PNG (data/brand.ts)
 
 import { supabase } from "./client";
 import type { PhotoBox } from "../../supabase/functions/_shared/recipe-scan";

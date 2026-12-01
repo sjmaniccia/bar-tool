@@ -1,7 +1,7 @@
 // ===== plan.ts =====
-// The open place's plan: on a trial, Pro, behind on a payment, or Free (supabase/billing.sql).
+// The open location's plan: on a trial, Pro, behind on a payment, or Free (supabase/billing.sql).
 //
-//     LOAD      when a place opens, and again whenever the app comes back to the front or the
+//     LOAD      when a location opens, and again whenever the app comes back to the front or the
 //               in-app browser closes (that's where Stripe checkout happens on an iPhone)
 //     DEMO      no account (or no server) -> everything unlocked, so the demo shows it all
 //     NOT SET   billing.sql not run yet -> unlocked too (nothing breaks mid-setup)
@@ -68,7 +68,7 @@ function watch() {
     if (isNative) void Browser.addListener("browserFinished", () => reload());
 }
 
-// The open place's plan, kept current
+// The open location's plan, kept current
 export function usePlan(): Plan {
     const session = useSession();
     const barId = session.mode === "ready" ? session.bar?.id ?? null : null;

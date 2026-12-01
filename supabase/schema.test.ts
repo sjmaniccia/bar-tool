@@ -80,6 +80,7 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./billing.sql", import.meta.url), "utf8"));            // safe to run twice
     await db.exec(readFileSync(new URL("./team-codes.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./team-codes.sql", import.meta.url), "utf8"));         // safe to run twice
+    await db.exec(readFileSync(new URL("./staff-waste.sql", import.meta.url), "utf8"));
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -887,5 +888,28 @@ describe("phone numbers", () => {
         await as(BARBACK, "select public.set_my_phone('')");
         expect((await as(OWNER, "select * from public.team_phones($1)", [barId])).rows).toEqual([]);
         await expect(as(null, "select public.set_my_phone('555')")).rejects.toThrow();
+    });
+});
+
+
+describe("the waste log: staff add, managers change", () => {
+    const BARBACK = "00000000-0000-0000-0000-0000000ba7e1";     // staff, from "phone numbers"
+    const upsert = "insert into public.records (bar_id, kind, id, data, deleted) values ($1, 'wasteEntries', $2, $3::jsonb, $4) "
+        + "on conflict (bar_id, kind, id) do update set data = excluded.data, deleted = excluded.deleted";
+
+    test("staff can add what they wasted, and the app can send it again", async () => {
+        await as(BARBACK, upsert, [barId, "w1", '{"quantity":1}', false]);
+        await as(BARBACK, upsert, [barId, "w1", '{"quantity":1}', false]);       // a retry: nothing changes
+        const row = await db.query("select data from public.records where kind = 'wasteEntries' and id = 'w1'");
+        expect(row.rows[0].data).toEqual({ quantity: 1 });
+    });
+
+    test("staff can't change or remove an entry; managers and owners can", async () => {
+        await expect(as(BARBACK, upsert, [barId, "w1", '{"quantity":3}', false])).rejects.toThrow(/Only a manager/);
+        await expect(as(BARBACK, upsert, [barId, "w1", '{"quantity":1}', true])).rejects.toThrow(/Only a manager/);
+        await as(OWNER, upsert, [barId, "w1", '{"quantity":2}', false]);
+        await as(OWNER, upsert, [barId, "w1", '{"quantity":2}', true]);
+        const row = await db.query("select deleted from public.records where kind = 'wasteEntries' and id = 'w1'");
+        expect(row.rows[0].deleted).toBe(true);
     });
 });

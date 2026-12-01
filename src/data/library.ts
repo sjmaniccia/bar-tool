@@ -16,7 +16,7 @@ import { displayUnitFor } from "./units";
 import { getOrCreateIngredient } from "./actions";
 import type { Format, Ingredient, PriceEntry, Product, PurchaseUnit, Vendor } from "./types";
 
-// Things a place buys that never go into a recipe: they can be counted and ordered,
+// Things a location buys that never go into a recipe: they can be counted and ordered,
 // but they're never offered as ingredients and stay out of pour cost and variance
 export const SUPPLY_FAMILIES = ["Paper & disposables", "Cleaning & chemicals", "Smallwares & equipment", "Linens & uniforms"];
 

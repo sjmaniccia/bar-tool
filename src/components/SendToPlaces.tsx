@@ -1,5 +1,5 @@
 // ===== SendToPlaces.tsx =====
-// "Send to another place" on a recipe: pick your other locations, see what it will do there, send.
+// "Send to another location" on a recipe: pick your other locations, see what it will do there, send.
 // Sending again later updates it there (their price and who-sees-it stay theirs), and their staff
 // see "spec changed", so one spec stays the same at every location.
 
@@ -49,12 +49,12 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
                 await sendRecipe(recipeId, id);
                 sent++;
             } catch {
-                toast("Couldn't send to " + (places.find((p) => p.id === id)?.name ?? "a place"), { tone: "warn", sub: "Check the connection and try again." });
+                toast("Couldn't send to " + (places.find((p) => p.id === id)?.name ?? "a location"), { tone: "warn", sub: "Check the connection and try again." });
             }
         }
         setSending(false);
         if (sent > 0) {
-            toast(recipeName + " sent", { sub: sent === 1 ? "to " + places.find((p) => picked.has(p.id))!.name : "to " + sent + " places", sound: "tick" });
+            toast(recipeName + " sent", { sub: sent === 1 ? "to " + places.find((p) => picked.has(p.id))!.name : "to " + sent + " locations", sound: "tick" });
             onClose();
         }
     }
@@ -62,7 +62,7 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
     return (
         <Sheet title={"Send " + recipeName} onClose={onClose}>
             <div className="send-places">
-                <p className="muted small">The same build at your other places. Each place keeps its own price and products.</p>
+                <p className="muted small">The same build at your other locations. Each location keeps its own price and products.</p>
                 <ul className="send-list">
                     {places.map((place) => {
                         const plan = plans.get(place.id);
@@ -85,7 +85,7 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
                     })}
                 </ul>
                 <button disabled={picked.size === 0 || sending || [...picked].some((id) => !plans.has(id) || plans.get(id) === "error")} onClick={send}>
-                    {sending ? "Sending…" : picked.size > 1 ? "Send to " + picked.size + " places" : "Send"}
+                    {sending ? "Sending…" : picked.size > 1 ? "Send to " + picked.size + " locations" : "Send"}
                 </button>
             </div>
         </Sheet>

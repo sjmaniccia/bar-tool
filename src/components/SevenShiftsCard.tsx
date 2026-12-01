@@ -1,7 +1,7 @@
 // ===== SevenShiftsCard.tsx =====
 // The 7shifts connection, on the Team page (owners and managers).
 //     Not connected  -> three steps to make an access token in 7shifts, and a box to paste it
-//     Several locations in that 7shifts account -> pick which one is this place
+//     Several locations in that 7shifts account -> pick which one is this location
 //     Connected      -> which location, and Disconnect
 // The token goes to Agave's server once and stays there; the app never keeps it.
 

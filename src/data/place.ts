@@ -1,5 +1,5 @@
 // ===== place.ts =====
-// How a place uses Agave. Kept with the place's data, so everyone in it sees the same.
+// How a location uses Agave. Kept with the location's data, so everyone in it sees the same.
 //     recipesOnly  a family's or home cook's recipes: costing, stock, sales and
 //                  invoices are hidden everywhere. Nothing is deleted when it's on,
 //                  so turning costing back on later picks up where it left off.

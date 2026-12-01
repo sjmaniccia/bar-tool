@@ -1,7 +1,7 @@
 // ===== Home.tsx =====
-// The first screen. It grows with the place:
+// The first screen. It grows with the location:
 //
-//     TOP          hello, and the place card (name, role, address, a faint map)
+//     TOP          hello, and the location card (name, role, address, a faint map)
 //     NOT SET UP   one next step at a time (data/setup.ts), each saying what you get before
 //                  asking for the work, with a "Later" so nobody gets stuck:
 //                      1 get your recipes in      2 get your team on them
@@ -98,7 +98,7 @@ function StaffHome() {
     return (
         <div className="page home staff-home">
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <PlaceCard name={session.bar?.name ?? "Your place"} role="staff" kind="Bar" />
+            <PlaceCard name={session.bar?.name ?? "Your location"} role="staff" kind="Bar" />
             <SetupTip kind="staff" />
             <PreshiftCard />
             <TonightCrew />
@@ -235,10 +235,10 @@ function BusinessHome() {
 
     return (
         <div className="page home">
-            {/* The dashboard: hello, the place (with its map), the pre-shift note, the tiles (all in view
+            {/* The dashboard: hello, the location (with its map), the pre-shift note, the tiles (all in view
                 without scrolling on a phone), then the 86 list and a tip */}
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <PlaceCard name={session.bar?.name ?? "Your place"} role={session.bar?.role ?? "owner"} kind="Bar"
+            <PlaceCard name={session.bar?.name ?? "Your location"} role={session.bar?.role ?? "owner"} kind="Bar"
                 note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />
             <PlanNote placeId={placeId} />
             <PreshiftCard />
@@ -259,7 +259,7 @@ function BusinessHome() {
             {step?.id === "team" && (
                 <StepCard minutes="1 minute" onLater={() => later("team")}>
                     <h2 className="step-title">Get your {db.recipes.length} {db.recipes.length === 1 ? "recipe" : "recipes"} on everyone's phone</h2>
-                    <p className="step-body">Staff can look up recipes and specs, take quick quizzes, count and log waste. They never see costs or prices.</p>
+                    <p className="step-body">Staff can look up recipes and specs, take quick quizzes, do the prep list and log what they waste. They never see costs or prices.</p>
                     <InviteCard compact />
                 </StepCard>
             )}
@@ -277,7 +277,7 @@ function BusinessHome() {
             {step?.id === "count" && (
                 <StepCard minutes="about 30 minutes, once" onLater={() => later("count")}>
                     <h2 className="step-title">Know what's on the shelf</h2>
-                    <p className="step-body">Walk the place with your phone and count. Tap a bottle for open ones, or scan barcodes. Agave shows what it's all worth, and after the next count, what went missing.</p>
+                    <p className="step-body">Walk your storage areas with your phone and count. Tap a bottle for open ones, or scan barcodes. Agave shows what it's all worth, and after the next count, what went missing.</p>
                     <div className="step-actions"><Link className="button" to="/counts">Start a count</Link></div>
                 </StepCard>
             )}
@@ -325,13 +325,13 @@ function StepCard({ minutes, onLater, children }: { minutes: string; onLater: ()
 }
 
 // Getting the first recipes in
-//     a place     everything builds from recipes: scan the book, the classics, or type one
+//     a location     everything builds from recipes: scan the book, the classics, or type one
 //     "mine"      My recipes: someone's own specs, the ones they'd take to the next job
 //     "shared"    an old shared recipe book
 function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: boolean; book?: "mine" | "shared" }) {
     const title = book === "mine" ? "Your recipes, wherever you work." : "Let's get your recipes in.";
     const body = book === "mine"
-        ? "The specs you created, the ones you'd take to the next job. Only you can see them, and they stay yours when you change places."
+        ? "The specs you created, the ones you'd take to the next job. Only you can see them, and they stay yours when you change jobs."
         : book === "shared"
             ? "Notebooks, spec sheets, prep cards. Keep them all in one place, on everyone's phone."
             : "Everything in Agave builds from your recipes: costs, training, counts and orders. Start with what you already have.";
@@ -592,9 +592,9 @@ function TipCard({ placeId, tips }: { placeId: string; tips: Tip[] }) {
 
 const ROLE_NAMES: Record<string, string> = { owner: "Owner", manager: "Manager", staff: "Staff" };
 
-// The place itself: its name, your role, what kind of place, where it is; tap to manage it
+// The place itself: its name, your role, what kind of location, where it is; tap to manage it
 //     With an address found on the map: a faint, cream-colored map of the streets around it
-//     fades in behind the card, with a small dot where the place is.
+//     fades in behind the card, with a small dot where the location is.
 function PlaceCard({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
     const data = useDb();
     const where = placeAddress(data);

@@ -2,16 +2,24 @@
 // Log what's used without being sold: a dropped bottle, a comped round, a returned drink.
 // Logged waste is subtracted on the variance report, so it doesn't look like theft,
 // and the reasons show where the money goes. The paper sheet can be scanned instead (ScanWaste.tsx).
+//
+// LOGGING is built for the middle of a shift, one hand, a few seconds:
+//     1. type a few letters  ->  the best 8 matches (drinks and dishes, then bottles), the typed part
+//        in bold; before typing, what gets logged most here is one tap away (data/wasteSearch.ts)
+//     2. how many (- 1 +), and why (one tap: Spill, Comp, Sent back...)
+//     3. "Log it"  ->  a toast says what was logged, and it's ready for the next one
+// The date is today unless they change it; a note is there if they want one.
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 import { cloudEnabled } from "../cloud/client";
 import { useDb } from "../data/storage";
-import { visibleRecipes } from "../data/visibility";
 import { useSession } from "../cloud/session";
 import { addWaste, deleteWaste, wasteValue } from "../data/variance";
 import { formatLabel } from "../data/inventory";
 import { findById, formatAmount, formatDate, formatMoney, parseAmount, today } from "../data/utils";
+import { matchParts, searchItems, usualItems, wasteItems, type WasteItem } from "../data/wasteSearch";
+import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
 
 const REASONS: { value: WasteReason; label: string }[] = [
@@ -25,32 +33,10 @@ const REASONS: { value: WasteReason; label: string }[] = [
 
 export default function WasteLog() {
     const db = useDb();
-    const [kind, setKind] = useState<"recipe" | "product">("recipe");
-    const [form, setForm] = useState({ date: today(), itemId: "", quantity: "1", reason: "comp" as WasteReason, note: "" });
-    const [error, setError] = useState("");
-
     const staff = useSession().bar?.role === "staff";
-    const recipes = visibleRecipes(db, staff).filter((r) => r.type !== "Prep").sort((a, b) => a.name.localeCompare(b.name));
-    const formats = db.formats
-        .map((f) => ({ f, label: formatLabel(f) }))
-        .sort((a, b) => a.label.localeCompare(b.label));
-    const entries = [...db.wasteEntries].sort((a, b) => b.date.localeCompare(a.date));
-
-    // CHECK something is picked and the amount is a number above 0, then log it
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        const quantity = parseAmount(form.quantity);
-        if (form.itemId === "") return setError(kind === "recipe" ? "Pick a drink or dish." : "Pick a product.");
-        if (isNaN(quantity) || quantity <= 0) return setError("Enter how many, like 1 or 1/2.");
-        addWaste({
-            date: form.date, kind,
-            formatId: kind === "product" ? form.itemId : null,
-            recipeId: kind === "recipe" ? form.itemId : null,
-            quantity, reason: form.reason, note: form.note.trim()
-        });
-        setForm({ ...form, itemId: "", quantity: "1", note: "" });
-        setError("");
-    }
+    // Staff see the last week (what they and the shift logged); managers see everything
+    const weekAgo = new Date(Date.now() - 7 * 864e5).toLocaleDateString("en-CA");
+    const entries = [...db.wasteEntries].filter((e) => !staff || e.date >= weekAgo).sort((a, b) => b.date.localeCompare(a.date));
 
     // Totals by reason for the last 30 days
     const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
@@ -64,9 +50,11 @@ export default function WasteLog() {
             <div className="page-header">
                 <div>
                     <h1>Waste log</h1>
-                    <p className="muted">Spills, comps and breakage. Logged waste is taken out of the variance, so it isn't counted as missing.</p>
+                    <p className="muted">{staff
+                        ? "Spilled, dropped or comped something? Log it here. Only a manager can change an entry once it's in."
+                        : "Spills, comps and breakage. Logged waste is taken out of the variance, so it isn't counted as missing."}</p>
                 </div>
-                {cloudEnabled && (
+                {cloudEnabled && !staff && (
                     <Link className="button secondary" to="/waste/scan">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
                         {" "}Scan the paper log
@@ -74,38 +62,9 @@ export default function WasteLog() {
                 )}
             </div>
 
-            <section className="card">
-                <h2>Log waste</h2>
-                <div className="tab-row compact" role="tablist">
-                    <button role="tab" aria-selected={kind === "recipe"} className={"tab" + (kind === "recipe" ? " active" : "")}
-                        onClick={() => { setKind("recipe"); setForm({ ...form, itemId: "", reason: "comp" }); }}>A drink or dish</button>
-                    <button role="tab" aria-selected={kind === "product"} className={"tab" + (kind === "product" ? " active" : "")}
-                        onClick={() => { setKind("product"); setForm({ ...form, itemId: "", reason: "breakage" }); }}>A product</button>
-                </div>
-                <form className="form-grid four" onSubmit={submit}>
-                    <label className="form-field span-2"><span>{kind === "recipe" ? "Drink or dish" : "Product"}</span>
-                        <select value={form.itemId} onChange={(e) => setForm({ ...form, itemId: e.target.value })}>
-                            <option value="">Choose…</option>
-                            {kind === "recipe"
-                                ? recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)
-                                : formats.map(({ f, label }) => <option key={f.id} value={f.id}>{label}</option>)}
-                        </select></label>
-                    <label className="form-field"><span>{kind === "recipe" ? "How many" : "How many (bottles, bags…)"}</span>
-                        <input value={form.quantity} inputMode="decimal" onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
-                    <label className="form-field"><span>Reason</span>
-                        <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as WasteReason })}>
-                            {REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                        </select></label>
-                    <label className="form-field"><span>Date</span>
-                        <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-                    <label className="form-field span-2"><span>Note</span>
-                        <input value={form.note} placeholder="Birthday table, dropped on restock…" onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
-                    <div className="form-field"><span>&nbsp;</span><button type="submit">Log it</button></div>
-                    {error && <p className="error span-2">{error}</p>}
-                </form>
-            </section>
+            <QuickLog staff={staff} />
 
-            {byReason.size > 0 && (
+            {!staff && byReason.size > 0 && (
                 <div className="stat-row">
                     {REASONS.filter((r) => byReason.has(r.value)).map((r) => (
                         <div key={r.value} className="stat">
@@ -118,32 +77,188 @@ export default function WasteLog() {
             )}
 
             <section className="card table-card">
-                <h2>Entries</h2>
+                <h2>{staff ? "Logged lately" : "Entries"}</h2>
                 {entries.length === 0 ? <p className="card-pad muted">Nothing logged yet.</p> : (
-                    <div className="table-scroll">
-                        <table className="table">
-                            <thead><tr><th>Date</th><th>What</th><th className="num">How many</th><th>Reason</th><th className="num">Cost</th><th></th></tr></thead>
-                            <tbody>
-                                {entries.map((entry) => {
-                                    const value = wasteValue(entry);
-                                    const format = findById(db.formats, entry.formatId);
-                                    const recipe = findById(db.recipes, entry.recipeId);
-                                    return (
-                                        <tr key={entry.id}>
-                                            <td className="nowrap">{formatDate(entry.date)}</td>
-                                            <td>{recipe ? recipe.name : format ? formatLabel(format) : "?"}{entry.note && <div className="muted small">{entry.note}</div>}</td>
-                                            <td className="num">{formatAmount(entry.quantity)}</td>
-                                            <td><span className="tag">{REASONS.find((r) => r.value === entry.reason)?.label}</span></td>
-                                            <td className="num">{value === null ? "—" : formatMoney(value)}</td>
-                                            <td className="num"><button className="danger icon-button" aria-label="Delete entry" onClick={() => deleteWaste(entry.id)}>✕</button></td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                    // One line each, readable on a phone: "2 × Gimlet", then why and when; managers also see
+                    // the cost and can take an entry out (staff-waste.sql)
+                    <ul className="waste-entries">
+                        {entries.map((entry) => {
+                            const value = wasteValue(entry);
+                            const format = findById(db.formats, entry.formatId);
+                            const recipe = findById(db.recipes, entry.recipeId);
+                            return (
+                                <li key={entry.id} className="waste-entry">
+                                    <span className="waste-entry-text">
+                                        <strong>{formatAmount(entry.quantity)} × {recipe ? recipe.name : format ? formatLabel(format) : "?"}</strong>
+                                        <span className="muted small">
+                                            {REASONS.find((r) => r.value === entry.reason)?.label} · {formatDate(entry.date)}{entry.note && " · " + entry.note}
+                                        </span>
+                                    </span>
+                                    {!staff && <span className="waste-entry-cost">{value === null ? "—" : formatMoney(value)}</span>}
+                                    {!staff && <button className="danger icon-button" aria-label="Delete entry" onClick={() => deleteWaste(entry.id)}>✕</button>}
+                                </li>
+                            );
+                        })}
+                    </ul>
                 )}
             </section>
         </div>
+    );
+}
+
+
+// ===== Logging one thing =====
+
+function QuickLog({ staff }: { staff: boolean }) {
+    const db = useDb();
+    // Worked out fresh each time: the data changes in place as other phones sync (and it's quick)
+    const items = wasteItems(db, staff);
+    const usual = usualItems(db, items, today());
+    const [typed, setTyped] = useState("");
+    const [active, setActive] = useState(0);
+    const [picked, setPicked] = useState<WasteItem | null>(null);
+    const [amount, setAmount] = useState("1");
+    const [reason, setReason] = useState<WasteReason | null>(null);
+    const [note, setNote] = useState<string | null>(null);         // null: "+ Add a note" not opened
+    const [date, setDate] = useState<string | null>(null);         // null: today
+    const [error, setError] = useState("");
+    const search = useRef<HTMLInputElement>(null);
+    const results = searchItems(items, typed);
+
+    function pick(item: WasteItem) {
+        setPicked(item);
+        setTyped("");
+        setActive(0);
+        setError("");
+    }
+
+    function reset() {
+        setPicked(null);
+        setAmount("1");
+        setReason(null);
+        setNote(null);
+        setDate(null);
+        setError("");
+        setTimeout(() => search.current?.focus(), 0);
+    }
+
+    // Up and down to move through the matches, Enter to pick, Escape to clear
+    function keys(event: KeyboardEvent<HTMLInputElement>) {
+        if (event.key === "ArrowDown") { event.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+        else if (event.key === "Enter" && results[active]) { event.preventDefault(); pick(results[active]); }
+        else if (event.key === "Escape") setTyped("");
+    }
+
+    // - and + by whole ones (never below 1); typing allows halves, like 1/2 or 0.5
+    function step(by: number) {
+        const now = parseAmount(amount);
+        setAmount(String(Math.max(1, (isNaN(now) ? 1 : Math.round(now)) + by)));
+    }
+
+    // CHECK the amount is above 0 and there's a reason, then log it and get ready for the next
+    function log() {
+        if (!picked) return;
+        const quantity = parseAmount(amount);
+        if (isNaN(quantity) || quantity <= 0) return setError("Enter how many, like 1 or 1/2.");
+        if (!reason) return setError("Pick why it was wasted.");
+        addWaste({
+            date: date ?? today(), kind: picked.kind,
+            recipeId: picked.kind === "recipe" ? picked.id : null,
+            formatId: picked.kind === "product" ? picked.id : null,
+            quantity, reason, note: (note ?? "").trim()
+        });
+        toast("Logged", { sub: formatAmount(quantity) + " × " + picked.name + " · " + REASONS.find((r) => r.value === reason)!.label, sound: "tick" });
+        reset();
+    }
+
+    if (picked) {
+        return (
+            <section className="card waste-log-card">
+                <div className="waste-picked">
+                    <span className="waste-picked-name">
+                        <strong>{picked.name}</strong>
+                        <span className="muted small">{picked.sub}</span>
+                    </span>
+                    <button className="link-button small" onClick={reset}>Change</button>
+                </div>
+
+                <div className="waste-field">
+                    <span className="waste-label">How many</span>
+                    <div className="stepper">
+                        <button type="button" aria-label="One less" onClick={() => step(-1)} disabled={parseAmount(amount) <= 1}>−</button>
+                        <input value={amount} inputMode="decimal" aria-label="How many" onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} />
+                        <button type="button" aria-label="One more" onClick={() => step(1)}>+</button>
+                    </div>
+                </div>
+
+                <div className="waste-field">
+                    <span className="waste-label" id="waste-why">Why</span>
+                    <div className="reason-chips" role="radiogroup" aria-labelledby="waste-why">
+                        {REASONS.map((r) => (
+                            <button key={r.value} type="button" role="radio" aria-checked={reason === r.value}
+                                className={"reason-chip" + (reason === r.value ? " on" : "")} onClick={() => { setReason(r.value); setError(""); }}>
+                                {r.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="waste-extras">
+                    {note === null
+                        ? <button type="button" className="link-button small" onClick={() => setNote("")}>+ Add a note</button>
+                        : <input className="waste-note" autoFocus value={note} placeholder="Birthday table, dropped on restock…" aria-label="Note" onChange={(e) => setNote(e.target.value)} />}
+                    {date === null
+                        ? <span className="muted small">Today · <button type="button" className="link-button small" onClick={() => setDate(today())}>Change</button></span>
+                        : <input type="date" value={date} max={today()} aria-label="Date" onChange={(e) => setDate(e.target.value || today())} />}
+                </div>
+
+                {error && <p className="error small" role="alert">{error}</p>}
+                <button className="waste-log-it" onClick={log} disabled={!reason}>
+                    {reason ? "Log " + (amount.trim() || "1") + " × " + picked.name : "Pick why, then log it"}
+                </button>
+            </section>
+        );
+    }
+
+    return (
+        <section className="card waste-log-card">
+            <label className="waste-label" htmlFor="waste-search">What was wasted?</label>
+            <div className="waste-search">
+                <svg className="waste-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+                <input id="waste-search" ref={search} type="search" value={typed} autoComplete="off" autoCorrect="off" spellCheck={false}
+                    placeholder="Type a drink, dish or bottle" role="combobox" aria-expanded={results.length > 0}
+                    aria-controls="waste-results" aria-activedescendant={results[active] ? "waste-result-" + active : undefined}
+                    onChange={(e) => { setTyped(e.target.value); setActive(0); }} onKeyDown={keys} />
+            </div>
+
+            {typed.trim() !== "" && (results.length > 0 ? (
+                <ul className="waste-results" id="waste-results" role="listbox">
+                    {results.map((item, i) => (
+                        <li key={item.kind + item.id} id={"waste-result-" + i} role="option" aria-selected={i === active}
+                            className={"waste-result" + (i === active ? " active" : "")}
+                            onMouseDown={(e) => e.preventDefault()} onClick={() => pick(item)} onMouseEnter={() => setActive(i)}>
+                            <span className="waste-result-name">
+                                {matchParts(item.name, typed).map((part, n) => part.hit ? <strong key={n}>{part.text}</strong> : <span key={n}>{part.text}</span>)}
+                            </span>
+                            <span className="waste-result-kind">{item.sub}</span>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p className="muted small waste-none">
+                    Nothing called "{typed.trim()}" here. Check the spelling{staff ? ", or ask a manager to add it." : ", or add it under Recipes or Products."}
+                </p>
+            ))}
+
+            {typed.trim() === "" && usual.length > 0 && (
+                <div className="waste-usual">
+                    <span className="muted small">Logged most here</span>
+                    <div className="waste-usual-chips">
+                        {usual.map((item) => <button key={item.kind + item.id} type="button" className="usual-chip" onClick={() => pick(item)}>{item.name}</button>)}
+                    </div>
+                </div>
+            )}
+        </section>
     );
 }

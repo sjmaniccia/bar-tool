@@ -1,8 +1,8 @@
 // ===== Places.tsx =====
-// All your locations side by side (Numbers → All places, once you run more than one):
+// All your locations side by side (Numbers → All locations, once you run more than one):
 //     sales this week · pour cost · missing · wasted · on the shelf · drinks over target
 // The best place in each column is marked, so it's clear who to ask how they do it.
-// Tap a place's name to switch to it.
+// Tap a location's name to switch to it.
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -33,7 +33,7 @@ export default function Places() {
     const [rows, setRows] = useState<Row[]>(() => places.map((p) => ({ id: p.id, name: p.name, numbers: null, failed: false })));
     const today = businessDay();
 
-    // Fetch each place's data, and work out its numbers as it arrives
+    // Fetch each location's data, and work out its numbers as it arrives
     useEffect(() => {
         let stopped = false;
         for (const place of places) {
@@ -48,11 +48,11 @@ export default function Places() {
     if (places.length < 2) {
         return (
             <div className="page">
-                <h1>All places</h1>
+                <h1>All locations</h1>
                 <section className="card empty-state">
-                    <p><strong>One place so far.</strong></p>
+                    <p><strong>One location so far.</strong></p>
                     <p className="muted">Open a second location and its numbers show up here next to this one. Recipes can be sent between them from each recipe's page.</p>
-                    <Link to="/places/new">+ Add a place</Link>
+                    <Link to="/places/new">+ Add a location</Link>
                 </section>
             </div>
         );
@@ -74,14 +74,14 @@ export default function Places() {
         <div className="page menu-page">
             <div className="page-header">
                 <div>
-                    <h1>All places</h1>
-                    <p className="muted small">This week, side by side. Pour cost and missing are from each place's last two counts.</p>
+                    <h1>All locations</h1>
+                    <p className="muted small">This week, side by side. Pour cost and missing are from each location's last two counts.</p>
                 </div>
             </div>
             <div className="card table-card places-card">
                 <table className="places-table">
                     <thead>
-                        <tr><th>Place</th>{COLUMNS.map((c) => <th key={c.key} className="num">{c.label}</th>)}</tr>
+                        <tr><th>Location</th>{COLUMNS.map((c) => <th key={c.key} className="num">{c.label}</th>)}</tr>
                     </thead>
                     <tbody>
                         {rows.map((row) => (
@@ -107,7 +107,7 @@ export default function Places() {
                 </table>
             </div>
             <p className="muted small">
-                <span className="best-key">Green</span> is the best in each column. Send a recipe to your other places from its page, with the
+                <span className="best-key">Green</span> is the best in each column. Send a recipe to your other locations from its page, with the
                 <svg className="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7" /></svg> button.
             </p>
         </div>

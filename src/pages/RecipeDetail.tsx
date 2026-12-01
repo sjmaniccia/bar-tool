@@ -48,7 +48,7 @@ export default function RecipeDetail() {
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
     const [more, setMore] = useState(false);
-    const plan = usePlan();                           // sending to other places is Agave Pro          // the ⋯ sheet: who sees it, duplicate, send, delete
+    const plan = usePlan();                           // sending to other locations is Agave Pro          // the ⋯ sheet: who sees it, duplicate, send, delete
 
     const recipe = findById(db.recipes, recipeId ?? null);
     if (recipe === null || (staff && !staffCanSee(recipe))) {
@@ -154,7 +154,7 @@ export default function RecipeDetail() {
                     {!recipe.archived && <WhoSees recipe={recipe} />}
                     <div className="more-actions">
                         <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>Duplicate</button>
-                        {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>Send to another place</button>}
+                        {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>Send to another location</button>}
                         <button className="danger" onClick={() => { setMore(false); remove(); }}>Delete</button>
                     </div>
                 </Sheet>

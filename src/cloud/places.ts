@@ -1,5 +1,5 @@
 // ===== places.ts =====
-// More than one location: read another place's data, and send it recipes.
+// More than one location: read another location's data, and send it recipes.
 //     Only places where you're an owner or manager (staff can't send house recipes anywhere),
 //     and never a "My recipes" book or a family recipe book.
 
@@ -28,7 +28,7 @@ export async function previewSend(recipeId: string, barId: string): Promise<Copy
     return planCopy(db, recipeId, await placeData(barId), session.bar?.id ?? "", session.userId);
 }
 
-// Send it: write the plan's changes into that place
+// Send it: write the plan's changes into that location
 export async function sendRecipe(recipeId: string, barId: string): Promise<CopyPlan> {
     const plan = await previewSend(recipeId, barId);
     await supabaseTransport.push(barId, plan.changes);

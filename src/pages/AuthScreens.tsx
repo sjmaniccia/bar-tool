@@ -203,19 +203,19 @@ export function NewPasswordScreen() {
 
 // ===== Signed in, but not in a bar yet =====
 
-// The form for a new place: its name, and what it starts with
-//     used here (first place) and on "Start a new place" (another one)
+// The form for a new location: its name, and what it starts with
+//     used here (first location) and on "Start a new location" (another one)
 //     Always a bar, restaurant or brewery: family recipe books were retired (Nov 2026),
 //     and someone's own recipes live in My recipes. Old recipe books still open and work.
-export function PlaceSetupForm({ onCancel, onDone }: { onCancel?: () => void; onDone?: () => void }) {
-    const deviceHasData = hasDeviceData() && !onCancel;    // only offered for a first place
+export function PlaceSetupForm({ onCancel, onDone, first = false }: { onCancel?: () => void; onDone?: () => void; first?: boolean }) {
+    const deviceHasData = hasDeviceData() && first;    // only offered for a first location
     const [name, setName] = useState("");
     const [start, setStart] = useState<StartWith>(deviceHasData ? "device" : "example");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (name.trim() === "") return setError("Give your place a name.");
+        if (name.trim() === "") return setError("Give your location a name.");
         setBusy(true);
         const result = await createBar(name, start);
         if (result) {
@@ -226,13 +226,13 @@ export function PlaceSetupForm({ onCancel, onDone }: { onCancel?: () => void; on
         }
     }
 
-    // No "start blank": every new place opens with one worked example (data/examples.ts), and
+    // No "start blank": every new location opens with one worked example (data/examples.ts), and
     // anyone who doesn't need it removes it in one tap. Only someone who already made recipes
     // on this device before signing up gets a choice: theirs, or the example.
     return (
         <form className="auth-form" onSubmit={submit}>
             <label className="form-field">
-                <span>Bar, restaurant or brewery name</span>
+                <span>What's your location called?</span>
                 <input required maxLength={100} value={name} placeholder="Shady's Corner" onChange={(e) => setName(e.target.value)} />
             </label>
             {deviceHasData ? (
@@ -257,59 +257,72 @@ export function PlaceSetupForm({ onCancel, onDone }: { onCancel?: () => void; on
             {error && <p className="error" role="alert">{error}</p>}
             <div className="button-row">
                 <button type="submit" disabled={busy}>{busy ? "Setting up…" : "Set it up"}</button>
-                {onCancel && <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>}
+                {onCancel && <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Back</button>}
             </div>
         </form>
     );
 }
 
-// Signed in, in no place yet: the two ways in, plus "just my recipes"
-//     JOIN YOUR TEAM     type the code from a manager (KM7Q-2PXR) or paste their link
-//     OPEN YOUR OWN      a bar, restaurant or brewery of their own
-//     an owner or manager (from "About you") sees "Open your own" first; everyone else "Join"
+// Signed in, in no location yet: ONE question, then one screen for the answer
+//     How will you be using Agave?
+//         Joining my team           -> type the code from a manager (or paste their link) -> Join
+//         Setting it up for my team -> name the location -> in, with the worked example
+//         Just for me               -> My recipes
+//     Anyone with an invite link, or an email invite waiting, never sees this: they go straight in.
+type StartStep = "ask" | "join" | "setup";
+
 export function BarSetupScreen() {
     const session = useSession();
+    const [step, setStep] = useState<StartStep>("ask");
+    const back = <button className="link-button small start-back" onClick={() => setStep("ask")}>‹ Back</button>;
+    if (step === "join") {
+        return (
+            <AuthCard title="Join your team" subtitle="Type the code from your manager, or paste the link they sent you.">
+                <JoinCard />
+                {back}
+            </AuthCard>
+        );
+    }
+    if (step === "setup") {
+        return (
+            <AuthCard title="Set up your location">
+                <PlaceSetupForm first onCancel={() => setStep("ask")} />
+            </AuthCard>
+        );
+    }
     return (
-        <AuthCard title="Let's get you in" subtitle={"Signed in as " + session.email + "."}>
-            <GetStarted />
-            <div className="get-started-foot">
-                <button className="link-button small" onClick={() => void openMyRecipes()}>Not with a place right now? Keep your own recipes</button>
-                <button className="link-button small" onClick={() => void signOut()}>Sign out</button>
-            </div>
+        <AuthCard title="How will you be using Agave?">
+            <StartChoices onPick={(choice) => choice === "mine" ? void openMyRecipes() : setStep(choice)} />
+            <p className="muted small auth-signed-in">
+                Signed in as {session.email}. <button className="link-button small" onClick={() => void signOut()}>Sign out</button>
+            </p>
         </AuthCard>
     );
 }
 
-// The two choices, also on "Add a place" (pages/NewPlace.tsx)
-export function GetStarted({ onCancel, onDone }: { onCancel?: () => void; onDone?: () => void }) {
-    const session = useSession();
-    const runsPlaces = session.profile.job === "owner" || session.profile.job === "manager";
-    const [opening, setOpening] = useState(false);
-    const join = <JoinCard key="join" />;
-    const own = (
-        <section key="own" className={"start-choice" + (opening ? " open" : "")}>
-            <div className="start-choice-head">
-                <span className="start-choice-icon" aria-hidden="true"><StartIcon d="M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" /></span>
-                <span>
-                    <h2>Open your own place</h2>
-                    <span className="muted small">A bar, restaurant or brewery you run. You'll be its owner.</span>
-                </span>
-            </div>
-            {opening
-                ? <PlaceSetupForm onCancel={() => setOpening(false)} onDone={onDone} />
-                : <button className="secondary start-choice-go" onClick={() => setOpening(true)}>Set up a place</button>}
-        </section>
-    );
+// The answers, as big tappable rows
+//     withMine: false when they already keep their own recipes ("Add a location" in Settings)
+export function StartChoices({ onPick, withMine = true }: { onPick: (choice: "join" | "setup" | "mine") => void; withMine?: boolean }) {
+    const choices: { id: "join" | "setup" | "mine"; title: string; sub: string; icon: string }[] = [
+        { id: "join", title: "Joining my team", sub: "My team already uses Agave", icon: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" },
+        { id: "setup", title: "Setting it up for my team", sub: "We're new to Agave", icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
+        { id: "mine", title: "Just for me", sub: "My own specs and recipes", icon: "M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" }
+    ];
     return (
-        <div className="get-started">
-            {runsPlaces ? [own, join] : [join, own]}
-            {onCancel && <button className="link-button small" onClick={onCancel}>Cancel</button>}
+        <div className="start-choices">
+            {choices.filter((c) => withMine || c.id !== "mine").map((c) => (
+                <button key={c.id} className="start-choice-row" onClick={() => onPick(c.id)}>
+                    <span className="start-choice-icon" aria-hidden="true"><StartIcon d={c.icon} /></span>
+                    <span className="start-choice-text"><strong>{c.title}</strong><span className="muted small">{c.sub}</span></span>
+                    <span className="start-choice-go" aria-hidden="true">›</span>
+                </button>
+            ))}
         </div>
     );
 }
 
 // "Join your team": a code or a link, then the usual "Join Shady's Corner?"
-function JoinCard() {
+export function JoinCard() {
     const [typed, setTyped] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -334,16 +347,9 @@ function JoinCard() {
         setBusy(false);
     }
     return (
-        <section className="start-choice">
-            <div className="start-choice-head">
-                <span className="start-choice-icon" aria-hidden="true"><StartIcon d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" /></span>
-                <span>
-                    <h2>Join your team</h2>
-                    <span className="muted small">Ask your manager for the code, or open the link they texted you.</span>
-                </span>
-            </div>
+        <div className="join-step">
             <form className="join-code" onSubmit={submit}>
-                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="KM7Q-2PXR" aria-label="Invite code or link"
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="KM7Q-2PXR" aria-label="Invite code or link" autoFocus
                     autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} />
                 <button type="submit" disabled={busy}>{busy ? "Checking…" : "Join"}</button>
             </form>
@@ -351,7 +357,7 @@ function JoinCard() {
             <button className="link-button small" disabled={busy} onClick={() => void checkEmail()}>
                 {checked ? "No email invites yet. Check again" : "Invited by email instead? Check for it"}
             </button>
-        </section>
+        </div>
     );
 }
 
@@ -466,7 +472,7 @@ export function PickPlaceScreen() {
         </span>
     );
     return (
-        <AuthCard title="Which place?" subtitle={"Signed in as " + email + ". You can switch any time from the Agave menu."}>
+        <AuthCard title="Which location?" subtitle={"Signed in as " + email + ". You can switch any time from the Agave menu."}>
             <ul className="pick-places">
                 {places.map((bar) => (
                     <li key={bar.id}>
@@ -502,8 +508,8 @@ export function PickPlaceScreen() {
 export function ProfileScreen() {
     const { profile, email } = useSession();
     return (
-        <AuthCard title="Welcome to Agave" subtitle="A little about you first. You can change it any time in Account settings.">
-            <AboutYou start={profile} saveLabel="Save and continue" onSaved={profileSaved} />
+        <AuthCard title="Welcome to Agave" subtitle="What should your team call you?">
+            <AboutYou start={profile} saveLabel="Continue" onSaved={profileSaved} askJob={false} />
             <p className="muted small auth-signed-in">Signed in as {email}.</p>
         </AuthCard>
     );

@@ -3,7 +3,7 @@
 // the way a phone's own Settings app looks:
 //     Group      a rounded block of rows, with a small caption above it
 //     Row        icon, title, the current value on the right, and › when it opens something
-//     RoleTag    Owner (purple), Manager (green), Staff (gray): a role is per place
+//     RoleTag    Owner (purple), Manager (green), Staff (gray): a role is per location
 //     Avatar     their picture, or their initials on a colored circle
 //     ScreenTop  "‹ Settings" back link and the screen's title
 

@@ -3,13 +3,13 @@
 // current value, and each opening its own screen.
 //
 //     /account                 you at the top (picture, name), then
-//                              YOUR PLACES   every place you're in, with your role IN THAT PLACE
+//                              YOUR PLACES   every location you're in, with your role IN THAT PLACE
 //                                            (owner of one, staff at another: both show right)
 //                              RECENTLY DELETED   places you can still restore (30 days)
 //                              YOU           emails, sounds, appearance
 //                              help and legal, then quiet Sign out and Delete account
 //     /account/profile         picture, name, phone, what you do
-//     /account/place/:id       one place (pages/PlaceSettings.tsx)
+//     /account/place/:id       one location (pages/PlaceSettings.tsx)
 //     /account/emails, sounds, appearance, help, delete    one setting each
 // Without an account (the demo) it's the same list, minus the account parts.
 
@@ -109,7 +109,7 @@ function AccountHome() {
             </Link>
 
             {/* Places (with my role in each), then my own recipes: kept apart */}
-            <Group caption="Your places">
+            <Group caption="Your locations">
                 {session.bars.filter((b) => !b.personal).map((b) => {
                     const open = b.id === session.bar?.id;
                     const sub = [open ? "Open now" : "", b.recipeBook ? "Recipe book" : ""].filter(Boolean).join(" · ");
@@ -118,7 +118,7 @@ function AccountHome() {
                             sub={sub || undefined} value={<RoleTag role={b.role} />} to={"/account/place/" + b.id} />
                     );
                 })}
-                <Row icon={ICONS.plus} title={session.bars.some((b) => !b.personal) ? "Add a place" : "Join a team or open a place"} to="/places/new" tone="accent" />
+                <Row icon={ICONS.plus} title={session.bars.some((b) => !b.personal) ? "Add a location" : "Join a team or open a location"} to="/places/new" tone="accent" />
             </Group>
 
             <Group caption="Your recipes">
@@ -158,7 +158,7 @@ function AccountHome() {
     );
 }
 
-// No account (the demo): this device's settings and its one place
+// No account (the demo): this device's settings and its one location
 function DeviceSettings() {
     const recipesOnly = useRecipesOnly();
     const prefs = useSetupPrefs("local");
@@ -425,10 +425,10 @@ function DeleteAccountScreen() {
             <ScreenTop title="Delete your account" />
             <section className="card danger-card">
                 <p>This deletes your sign-in for good, with your profile and My recipes. It can't be undone.</p>
-                {plan === null && !error && <p className="muted small">Checking your places…</p>}
+                {plan === null && !error && <p className="muted small">Checking your locations…</p>}
                 {plan && plan.deleted.length > 0 && (
                     <>
-                        <p><strong>These places will be deleted too</strong>, with all their recipes, products, counts and invoices, because you're their only owner:</p>
+                        <p><strong>These locations will be deleted too</strong>, with all their recipes, products, counts and invoices, because you're their only owner:</p>
                         <ul className="plain-list">
                             {plan.deleted.map((p) => (
                                 <li key={p.barId}>
@@ -438,7 +438,7 @@ function DeleteAccountScreen() {
                             ))}
                         </ul>
                         <p className="muted small">
-                            Want a place to live on without you? Hand it over or make someone else an owner from that place's settings first.
+                            Want a location to live on without you? Hand it over or make someone else an owner from that location's settings first.
                             Want a copy of its data? Download one from <Link to="/data">Backup and export</Link>.
                         </p>
                     </>

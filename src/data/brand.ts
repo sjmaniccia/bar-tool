@@ -1,16 +1,16 @@
 // ===== brand.ts =====
 // A place's own look: its color and its logo, chosen by an owner or manager and seen by
-// everyone in the place (saved on the place, so it syncs like anything else).
+// everyone in the location (saved on the location, so it syncs like anything else).
 //
 //     COLOR   one of eight presets, each with a light and a dark version picked so text on it
 //             stays readable (a free color picker would let someone choose an unreadable yellow)
 //     LOGO    a picture, shrunk to 512px and kept as PNG so a transparent logo stays transparent
-//     APPLY   applyBrand(color) swaps Agave's green for the place's color everywhere:
+//     APPLY   applyBrand(color) swaps Agave's green for the location's color everywhere:
 //             buttons, links, the selected tab, the header mark
 
 import type { Database } from "./types";
 
-// Agave Pro (data/plans.ts): a place on Free shows Agave's own look; what it chose stays saved
+// Agave Pro (data/plans.ts): a location on Free shows Agave's own look; what it chose stays saved
 //     for the day it starts Pro (callers pass usePlan().isPro)
 import { commit, db } from "./storage";
 
@@ -60,7 +60,7 @@ export function placeBrand(data: Database = db, pro = false): PlaceBrand {
     return pro ? savedBrand(data) : { color: "agave", logo: "" };
 }
 
-// What's saved on the place, whether or not it's showing
+// What's saved on the location, whether or not it's showing
 export function savedBrand(data: Database = db): PlaceBrand {
     const row = data.placeSettings.find((s) => s.id === ROW_ID);
     const color = BRAND_COLORS.some((c) => c.id === row?.brandColor) ? row!.brandColor! : "agave";
@@ -78,7 +78,7 @@ export function setPlaceBrand(part: Partial<PlaceBrand>) {
     commit();
 }
 
-// The CSS that swaps Agave's green for a place's color, in light and dark ("" for Agave's own)
+// The CSS that swaps Agave's green for a location's color, in light and dark ("" for Agave's own)
 export function brandCss(colorId: string): string {
     const brand = BRAND_COLORS.find((c) => c.id === colorId);
     if (!brand || brand.id === "agave") return "";
@@ -91,7 +91,7 @@ export function brandCss(colorId: string): string {
         + `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${darkVars} } }`;
 }
 
-// Put a place's color on the page (or take it off)
+// Put a location's color on the page (or take it off)
 export function applyBrand(colorId: string) {
     if (typeof document === "undefined") return;
     let style = document.getElementById("place-brand") as HTMLStyleElement | null;

@@ -1,6 +1,6 @@
 // ===== names.ts =====
-// Who's who in the open place, for "Added by Mom" and "(Sarah's Version)".
-// Loaded once per place and kept; refreshed when I change my own name.
+// Who's who in the open location, for "Added by Mom" and "(Sarah's Version)".
+// Loaded once per location and kept; refreshed when I change my own name.
 
 import { useEffect, useState } from "react";
 import { cloudEnabled } from "./client";
@@ -23,7 +23,7 @@ export function reloadNames() {
     ids.forEach((id) => void load(id).catch(() => undefined));
 }
 
-// account id -> name, for the open place (empty until loaded, or without accounts)
+// account id -> name, for the open location (empty until loaded, or without accounts)
 export function useMemberNames(): Map<string, string> {
     const session = useSession();
     const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
@@ -37,7 +37,7 @@ export function useMemberNames(): Map<string, string> {
     return (barId && cache.get(barId)) || new Map();
 }
 
-// My own name in the open place
+// My own name in the open location
 export function useMyName(): string {
     const session = useSession();
     const names = useMemberNames();

@@ -27,7 +27,7 @@ export function dayOf(when: Date): string {
 }
 
 export function deletedPlaceEmail(place: DeletedPlace) {
-    const name = place.placeName.replace(/\s+/g, " ").trim().slice(0, 100) || "Your place";
+    const name = place.placeName.replace(/\s+/g, " ").trim().slice(0, 100) || "Your location";
     const until = dayOf(place.restoreUntil);
     const subject = name + " was deleted. You have 30 days to undo it.";
     const others = place.people === 0 ? "" : place.people === 1 ? " The 1 other person in it lost access too." : " The " + place.people + " other people in it lost access too.";

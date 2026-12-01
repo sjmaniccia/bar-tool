@@ -8,7 +8,7 @@
 //     FUN DAYS    the unofficial ones: National Hot Dog Day, International Beer Day...
 //                 (a switch turns all of them off)
 //     IGNORING    "Skip this year" (that one date) or "Never remind me" (that day, every year),
-//                 kept per place on this device, and undoable from the event calendar
+//                 kept per location on this device, and undoable from the event calendar
 
 export interface Holiday {
     id: string;             // "stpatricks"
@@ -128,7 +128,7 @@ export function whenLabel(daysAway: number): string {
 }
 
 
-// ===== Ignoring (this device, per place) =====
+// ===== Ignoring (this device, per location) =====
 //     skipped  "stpatricks@2027": just that year
 //     never    "hotdogday": every year
 //     fun      false = no fun days at all

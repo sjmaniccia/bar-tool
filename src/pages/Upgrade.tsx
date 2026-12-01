@@ -1,6 +1,6 @@
 // ===== Upgrade.tsx =====
 // Agave Pro (/upgrade), for the open place. The price is shown as a bar tab, the one thing on
-// the page meant to be remembered: the place's name, Pro on the first line, every tool as a
+// the page meant to be remembered: the location's name, Pro on the first line, every tool as a
 // line item, then "Setup fee $0, Contract none" and what's due today.
 //
 //     WHERE THEY ARE        the line above the title changes:
@@ -62,7 +62,7 @@ export default function Upgrade() {
                     : trialing ? "Your Pro trial ends " + day(plan.trialEndsAt) + (left <= 7 ? ", in " + left + (left === 1 ? " day." : " days.") : ".")
                     : plan.status === "canceled" ? "You're on Free. Everything you made is still here."
                     : plan.status === "trialing" ? "Your Pro trial ended. Everything you made is still here."
-                    : signedIn ? "Every new place gets " + TRIAL_DAYS + " days of Pro." : "Pro is for places with an account."}
+                    : signedIn ? "Every new location gets " + TRIAL_DAYS + " days of Pro." : "Pro is for locations with an account."}
             </p>
 
             <h1 className="upgrade-title">Agave Pro</h1>
@@ -84,7 +84,7 @@ export default function Upgrade() {
             {/* The tab */}
             <article className="bill" aria-label="What Agave Pro includes">
                 <header className="tab-head">
-                    <span className="tab-place">{session.bar?.name ?? "Your place"}</span>
+                    <span className="tab-place">{session.bar?.name ?? "Your location"}</span>
                     <span className="tab-date">{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
                 </header>
                 {paying ? (
@@ -125,7 +125,7 @@ export default function Upgrade() {
                 {!signedIn ? (
                     <p className="muted">Create an account to start your {TRIAL_DAYS}-day trial.</p>
                 ) : !owner ? (
-                    <p className="muted">Only the owner of {session.bar?.name ?? "this place"} can turn on Pro.</p>
+                    <p className="muted">Only the owner of {session.bar?.name ?? "this location"} can turn on Pro.</p>
                 ) : paying ? (
                     <button className="upgrade-cta" disabled={busy} onClick={() => void go(openBilling)}>
                         {busy ? "Opening…" : plan.status === "past_due" ? "Update card" : "Manage billing"}
@@ -158,15 +158,15 @@ export default function Upgrade() {
                 </details>
                 <details>
                     <summary>Does every bartender need a plan?</summary>
-                    <p>No. It's one price per place, and your whole team is included.</p>
+                    <p>No. It's one price per location, and your whole team is included.</p>
                 </details>
                 <details>
                     <summary>Can I cancel?</summary>
                     <p>Any time, in Settings under Plan. Pro stays on until the end of what you've paid for.</p>
                 </details>
                 <details>
-                    <summary>I have more than one place.</summary>
-                    <p>Each place has its own plan, so you only pay for the places that use Pro.</p>
+                    <summary>I have more than one location.</summary>
+                    <p>Each location has its own plan, so you only pay for the locations that use Pro.</p>
                 </details>
             </section>
         </div>

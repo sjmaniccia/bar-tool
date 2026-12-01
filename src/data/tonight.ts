@@ -117,7 +117,7 @@ export function setPinned(id: string, pinned: boolean) {
     commit();
 }
 
-// Names to suggest while typing an 86: products and recipes this place has
+// Names to suggest while typing an 86: products and recipes this location has
 export function eightySixSuggestions(data: Database = db): string[] {
     const names = new Set<string>();
     for (const p of data.products) names.add(p.name);

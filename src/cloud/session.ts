@@ -146,7 +146,7 @@ let recovering = false;
 //     1. email invites: join them (someone added this email on their Team page)
 //     2. an invite LINK they opened: ASK "Join Shady's Corner?" first (mode "join-ask")
 //     3. a new account: "About you" first (mode "profile"), then on to Home
-//     4. which place to open:
+//     4. which location to open:
 //         none         -> set one up (mode "no-bar")
 //         one          -> open it
 //         several      -> a fresh sign-in ASKS which (mode "pick");
@@ -168,7 +168,7 @@ async function signedIn(user: User, fresh = false) {
             const bars = await loadBars();
             const already = bars.find((b) => b.name === link.barName && !b.personal);
             if (already && link.role !== "owner") {
-                // Already in that place: nothing to ask, just open it
+                // Already in that location: nothing to ask, just open it
                 remove(JOIN_KEY);
                 set({ bars });
                 await afterInvite(() => openBar(already));
@@ -199,7 +199,7 @@ export function updateProfile(profile: Profile) {
     set({ profile, name: profile.name.trim() });
 }
 
-// Saved "About you": remember it here, then carry on to the place (Home)
+// Saved "About you": remember it here, then carry on to the location (Home)
 export async function profileSaved(profile: Profile) {
     askProfile = false;
     set({ profile, name: profile.name.trim() });
@@ -258,13 +258,13 @@ export async function declineInvite() {
     await afterInvite(() => chooseBar(true));
 }
 
-// Which place to open (see signedIn)
+// Which location to open (see signedIn)
 async function chooseBar(fresh: boolean) {
     const bars = await loadBars();
     if (recovering) return;
     // Places I was removed from while the app was closed: wipe their copies from this device
     const lost = forgetPlacesNotIn(bars);
-    if (lost) set({ notice: "You no longer have access to a place you were in, so its recipes and info were removed from this device." });
+    if (lost) set({ notice: "You no longer have access to a location you were in, so its recipes and info were removed from this device." });
     if (bars.length === 0) {
         set({ mode: "no-bar", bars });
         return;
@@ -278,7 +278,7 @@ async function chooseBar(fresh: boolean) {
     await openBar(last ?? bars[0]);
 }
 
-// Picked on the "Which place?" screen
+// Picked on the "Which location?" screen
 export async function pickBar(barId: string) {
     const bar = session.bars.find((b) => b.id === barId);
     if (bar) await openBar(bar);
@@ -352,14 +352,14 @@ export async function switchBar(barId: string) {
     if (bar && bar.id !== session.bar?.id) await openBar(bar);
 }
 
-export type StartWith = "example" | "device" | "empty";     // "empty" is only for My recipes: new places always get the example
+export type StartWith = "example" | "device" | "empty";     // "empty" is only for My recipes: new locations always get the example
 
 // After I set my name (team.ts setMyName)
 export function rememberMyName(name: string) {
     set({ name: name.trim() });
 }
 
-// Make a new place, with me as owner, and open it
+// Make a new location, with me as owner, and open it
 //     recipesOnly -> a family's recipes: starts empty with costing hidden (data/place.ts)
 export async function createBar(name: string, startWith: StartWith, recipesOnly = false, personal = false): Promise<string | null> {
     const { data, error } = await supabase!.rpc("create_bar", { bar_name: name });
@@ -415,11 +415,11 @@ export async function openMyRecipes(): Promise<string | null> {
 
 
 // ===== Losing access =====
-// WHEN someone is removed from a place, or it's deleted, the server stops sending its
+// WHEN someone is removed from a location, or it's deleted, the server stops sending its
 // data at once (Row Level Security). This also wipes the copy kept on this device:
-//     ON SIGN-IN       forget saved copies of places I'm no longer in
+//     ON SIGN-IN       forget saved copies of locations I'm no longer in
 //     WHILE OPEN       check again when the app comes back to the screen, and every few minutes
-//     IF the open place is gone -> stop syncing, wipe its copy, say so, open another place (or none)
+//     IF the open location is gone -> stop syncing, wipe its copy, say so, open another location (or none)
 // Offline, nothing can be checked: the copy goes the next time this device is online.
 
 const ACCESS_CHECK_EVERY = 5 * 60 * 1000;
@@ -470,8 +470,8 @@ export async function checkAccess(): Promise<void> {
     set({ bars, bar: still ?? open });
 }
 
-// I just left or deleted a place (cloud/placeLife.ts): take it off this device
-//     IF it was open -> open the next place I'm in, or "no place yet"
+// I just left or deleted a location (cloud/placeLife.ts): take it off this device
+//     IF it was open -> open the next place I'm in, or "no location yet"
 export async function goneFrom(barId: string, notice: string) {
     remove(CACHE_PREFIX + barId);
     const bars = (await loadBars()).filter((b) => b.id !== barId);
@@ -493,7 +493,7 @@ export async function goneFrom(barId: string, notice: string) {
     }
 }
 
-// Delete every saved place copy on this device except the places in `bars`.
+// Delete every saved place copy on this device except the locations in `bars`.
 //     Returns TRUE if any were deleted.
 export function forgetPlacesNotIn(bars: { id: string }[]): boolean {
     const keep = new Set(bars.map((b) => CACHE_PREFIX + b.id));
@@ -603,7 +603,7 @@ export async function signIn(email: string, password: string): Promise<string | 
 }
 
 // Returns an error, or "confirm" if they need to click the email link first
-//     name -> kept on the account; every place I join shows it ("Added by Mom", recipes-only.sql)
+//     name -> kept on the account; every location I join shows it ("Added by Mom", recipes-only.sql)
 export async function signUp(email: string, password: string, name = ""): Promise<string | null> {
     const { data, error } = await supabase!.auth.signUp({
         email: email.trim(), password, options: { emailRedirectTo: returnAddress(), data: { name: name.trim() } }
@@ -642,7 +642,7 @@ function signedOutLocally() {
     engine?.stop();
     engine = null;
     setSaveHook(null);
-    for (const key of cacheKeys()) remove(key);       // every place's copy, even ones not listed
+    for (const key of cacheKeys()) remove(key);       // every location's copy, even ones not listed
     remove(BAR_KEY);
     showData(deviceData());
     set({ mode: "signed-out", email: "", userId: "", name: "", bars: [], bar: null });

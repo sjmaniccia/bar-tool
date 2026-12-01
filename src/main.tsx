@@ -99,7 +99,7 @@ if (import.meta.env.PROD && !isNative && "serviceWorker" in navigator) {
 }
 
 // Brought here by someone's invite (pages/Pitch.tsx): remember who, so they can be thanked
-// FIXME: send it to the server with the first place this person makes (needs a referrals table)
+// FIXME: send it to the server with the first location this person makes (needs a referrals table)
 try {
     const ref = new URLSearchParams(location.search).get("ref");
     if (ref) localStorage.setItem("agave.ref", ref);
@@ -154,7 +154,7 @@ const router = createHashRouter([
             { path: "team", element: <Team /> },
             { path: "upgrade", element: <Upgrade /> },                  // Agave Pro: the tab, trial, billing
             { path: "account", element: <Account /> },
-            { path: "account/place/:barId", element: <PlaceSettings /> },    // one place: details, team, leave, delete
+            { path: "account/place/:barId", element: <PlaceSettings /> },    // one location: details, team, leave, delete
             { path: "account/:section", element: <AccountSection /> },       // profile, emails, sounds, appearance, help, delete
             { path: "restore/:code", element: <RestorePlace /> },            // the link in the "sorry to see you go" email
             { path: "feedback", element: <Feedback /> },

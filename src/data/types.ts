@@ -104,7 +104,7 @@ export interface Recipe {
     prepPar?: number;                     // how much should be ready for service, in the yield unit (data/prep.ts); missing = no par
     sellLine?: string;                    // how a server describes it to a guest, in one or two sentences (data/selling.ts)
     pairsWith?: string[];                 // recipe ids to suggest with it ("try it with the fish tacos")
-    copiedFrom?: { placeId: string; recipeId: string };   // sent from another place; sending again updates it (data/placeCopy.ts)
+    copiedFrom?: { placeId: string; recipeId: string };   // sent from another location; sending again updates it (data/placeCopy.ts)
 }
 
 // What staff learn from a recipe, so a change can be shown: "Lime ¾ → 1 oz"
@@ -131,7 +131,7 @@ export interface RecipeLine {
 
 // ===== Stock counts =====
 
-// How a place uses Agave (one row, id "place"; no row = the defaults)
+// How a location uses Agave (one row, id "place"; no row = the defaults)
 //     recipesOnly: a family's or home cook's recipes, with every costing, stock
 //     and sales part hidden. Turning it off later loses nothing.
 // ===== Grocery lists (recipe books) =====
@@ -247,8 +247,8 @@ export interface PlaceSettings {
     address?: string;           // where it is: "123 Main St, Chattanooga, TN 37402, USA"
     lat?: number | null;        // found from the address, for the little map on Home
     lng?: number | null;
-    brandColor?: string;        // the place's color (data/brand.ts BRAND_COLORS id); missing = Agave green
-    logo?: string;              // the place's logo: a web address, or a small picture in the demo
+    brandColor?: string;        // the location's color (data/brand.ts BRAND_COLORS id); missing = Agave green
+    logo?: string;              // the location's logo: a web address, or a small picture in the demo
 }
 
 // Where things are kept: "Back bar", "Walk-in"
@@ -414,7 +414,7 @@ export interface MenuItem {
 }
 
 
-// Today's prep, shared by every device at the place (data/prep.ts): one row per prep recipe per business day
+// Today's prep, shared by every device at the location (data/prep.ts): one row per prep recipe per business day
 //     id = day + "|" + recipe id, so two devices checking the same thing write the same row
 export interface PrepCount {
     id: string;

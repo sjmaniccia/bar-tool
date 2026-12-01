@@ -1,12 +1,12 @@
 // ===== AboutYou.tsx =====
 // Name, phone and what you do, with one Save (cloud/profile.ts).
-// Used twice: a new account's first step (pages/AuthScreens.tsx ProfileScreen),
+// Used twice: a new account's first step (just name and phone; what they do is asked later, in Settings) (pages/AuthScreens.tsx ProfileScreen),
 // and Account settings. onSaved says what happens next (go Home, or just "Saved").
 
 import { useState } from "react";
 import { JOBS, saveProfile, type Profile } from "../cloud/profile";
 
-export default function AboutYou({ start, onSaved, saveLabel = "Save" }: { start: Profile; onSaved: (profile: Profile) => void | Promise<void>; saveLabel?: string }) {
+export default function AboutYou({ start, onSaved, saveLabel = "Save", askJob = true }: { start: Profile; onSaved: (profile: Profile) => void | Promise<void>; saveLabel?: string; askJob?: boolean }) {
     const [profile, setProfile] = useState<Profile>(start);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -33,7 +33,7 @@ export default function AboutYou({ start, onSaved, saveLabel = "Save" }: { start
                     onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
                 <span className="muted small field-help">Your managers can text you invites, or a way back in if you're ever locked out.</span>
             </label>
-            <div className="form-field">
+            {askJob && <div className="form-field">
                 <span>What do you do?</span>
                 <div className="job-chips" role="radiogroup" aria-label="What do you do?">
                     {JOBS.map((job) => (
@@ -42,7 +42,7 @@ export default function AboutYou({ start, onSaved, saveLabel = "Save" }: { start
                             onClick={() => setProfile({ ...profile, job: profile.job === job.id ? "" : job.id })}>{job.label}</button>
                     ))}
                 </div>
-            </div>
+            </div>}
             {error && <p className="error small">{error}</p>}
             <button type="submit" disabled={busy || (!changed && saveLabel === "Save" && start.name !== "")}>{busy ? "Saving…" : saveLabel}</button>
         </form>

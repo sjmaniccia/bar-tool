@@ -28,8 +28,8 @@ export async function listMembers(barId: string): Promise<Member[]> {
     return data.map((m) => ({ userId: m.user_id, email: m.email, name: m.display_name ?? "", role: m.role, joinedAt: m.joined_at }));
 }
 
-// The name others see on recipes I add ("Added by Mom"), in every place I'm in
-//     also kept on the account, for places I join later
+// The name others see on recipes I add ("Added by Mom"), in every location I'm in
+//     also kept on the account, for locations I join later
 export async function setMyName(name: string): Promise<string | null> {
     const { error } = await supabase!.rpc("set_my_name", { new_name: name });
     if (error) return error.message;
@@ -86,7 +86,7 @@ export async function renameBar(barId: string, name: string): Promise<string | n
 export const ROLE_NOTES: Record<Role, string> = {
     owner: "Everything, including who's on the team",
     manager: "Everything except changing owners and managers",
-    staff: "Shared recipes and menus, training, counts and the waste log"
+    staff: "Shared recipes and menus, training, the prep list and logging waste"
 };
 
 
@@ -112,7 +112,7 @@ export function linkUrl(code: string): string {
     return site + "?join=" + code;
 }
 
-// A one-time link that hands the open place to its real owner (owner-handoff.sql):
+// A one-time link that hands the open location to its real owner (owner-handoff.sql):
 // whoever opens it becomes the owner, and I become a manager. Works for 7 days.
 export async function makeHandoffLink(barId: string): Promise<{ url: string } | { error: string }> {
     const { data, error } = await supabase!.rpc("make_handoff_link", { target_bar: barId });
@@ -166,7 +166,7 @@ export function showCode(shortCode: string): string {
     return shortCode.length === 8 ? shortCode.slice(0, 4) + "-" + shortCode.slice(4) : shortCode;
 }
 
-// The phone numbers of the people in a place (owners and managers only; others get none)
+// The phone numbers of the people in a location (owners and managers only; others get none)
 //     account id -> number
 export async function teamPhones(barId: string): Promise<Map<string, string>> {
     const { data, error } = await supabase!.rpc("team_phones", { target: barId });
@@ -190,7 +190,7 @@ export function inviteText(placeName: string, link: InviteLink): string {
 
 // What a "way back in" text says: where to go and which account they used
 //     It never signs them in by itself: they still sign in as themselves (a link that did would
-//     let whoever holds it into their account, and every place they're in).
+//     let whoever holds it into their account, and every location they're in).
 export function wayBackText(placeName: string, member: Pick<Member, "email" | "name">, site: string): string {
     const first = (member.name || "").split(" ")[0];
     return (first ? "Hi " + first + "! " : "") + "Here's your way back into " + placeName + " on Agave: " + site

@@ -30,7 +30,7 @@ export const PRO_FEATURES: FeatureInfo[] = [
     { id: "waste", title: "Waste scanning", sub: "Snap the spill sheet instead of typing it.", icon: "M4 8h3l2-2.5h6L17 8h3v11H4z M12 10.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6" },
     { id: "accounting", title: "QuickBooks and Xero export", sub: "Invoices to your bookkeeper in one tap.", icon: "M12 3v12 M7 10l5 5l5-5 M4 17v3h16v-3" },
     { id: "schedule", title: "7shifts", sub: "Tonight's crew on Home, next to the pre-shift notes.", icon: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" },
-    { id: "places", title: "More than one place", sub: "Every location side by side. Send recipes between them.", icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
+    { id: "places", title: "More than one location", sub: "Every location side by side. Send recipes between them.", icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
     { id: "brand", title: "Your colors and logo", sub: "Agave looks like your bar, for your whole team.", icon: "M12 3a9 9 0 0 0 0 18c1.1 0 1.7-.8 1.7-1.7c0-.5-.2-.9-.5-1.2c-.3-.3-.5-.7-.5-1.2c0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z" }
 ];
 

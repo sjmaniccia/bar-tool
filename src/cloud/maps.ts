@@ -1,5 +1,5 @@
 // ===== maps.ts =====
-// Google Maps, for the place's address:
+// Google Maps, for the location's address:
 //     SUGGEST   as the owner types, addresses Google knows ("1120 Mar…" -> "1120 Market St, Chattanooga…")
 //     FIND      the picked (or typed) address -> a spot on the map
 //     DRAW      one small cream-colored picture of the streets around it, for Home

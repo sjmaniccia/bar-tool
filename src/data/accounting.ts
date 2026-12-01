@@ -142,7 +142,7 @@ export function markExported(invoices: Invoice[]) {
 }
 
 
-// ===== Account choices, kept on this device per place =====
+// ===== Account choices, kept on this device per location =====
 
 const KEY = "agave.accounting.";
 

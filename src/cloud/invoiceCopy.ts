@@ -1,5 +1,5 @@
 // ===== invoiceCopy.ts =====
-// After a scanned invoice is saved: a copy (details + the photos) goes to the place's
+// After a scanned invoice is saved: a copy (details + the photos) goes to the location's
 // owners by email (supabase/functions/invoice-copy). Quietly, in the background: if it
 // can't go out, the invoice is saved all the same.
 

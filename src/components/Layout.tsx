@@ -4,13 +4,13 @@
 //     PHONE     a tab bar at the bottom: Home · Recipes · (+) · Stock · Numbers
 //               the current section's pages as pills at the top (All recipes, Menus...)
 //     COMPUTER  the same sections down the left, with their pages under them
-//     TOP BAR   the place's name, saved/offline, Invite (always one tap away), the profile menu
+//     TOP BAR   the location's name, saved/offline, Invite (always one tap away), the profile menu
 //
-// Sections show up as the place sets up (data/setup.ts): a new place sees only Home and
+// Sections show up as the location sets up (data/setup.ts): a new location sees only Home and
 // Recipes. "Show everything" in the profile menu turns them all on.
 // The + button opens what people actually do on a shift: scan an invoice, count,
 // log something broken, scan recipes, add a recipe, invite the team, order.
-// Staff get their own tabs: Home · Recipes · (+) · Training · Waste. No counts: managers do those.
+// Staff get their own tabs: Home · Recipes · (+) · Training. They log waste from (+); counts and fixing the waste log are managers'.
 // A "Just recipes" place (data/place.ts) gets Home and Recipes only, and a + with
 // recipe things: scan, new, invite family. No costs, stock, sales or invoices.
 // "My recipes" (someone's own book) gets a notebook look, and nobody to invite.
@@ -92,7 +92,7 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/dashboard", label: "Overview" },
             { to: "/week", label: "Your week" },
             { to: "/menu-engineering", label: "Menu engineering" },
-            { to: "/all-places", label: "All places" },
+            { to: "/all-places", label: "All locations" },
             { to: "/reports", label: "Variance" },
             { to: "/sales", label: "Sales" }
         ],
@@ -124,8 +124,7 @@ const STAFF_SECTIONS: Section[] = [
     { id: "home", label: "Home", to: "/", icon: ICONS.home, pages: [], match: [] },
     { id: "staff-recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
         pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/classics", label: "Classics" }], match: ["/recipes", "/menus", "/prep", "/classics"] },
-    { id: "staff-training", label: "Training", to: "/training", icon: ICONS.training, pages: [], match: ["/training"] },
-    { id: "staff-waste", label: "Waste", to: "/waste", icon: ICONS.waste, pages: [], match: ["/waste"] }
+    { id: "staff-training", label: "Training", to: "/training", icon: ICONS.training, pages: [], match: ["/training"] }
 ];
 
 // Icons for each page in the logo's menu (a page without one uses its section's)
@@ -191,10 +190,10 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
             <div className="nav-backdrop" onClick={onClose} />
             <nav className="nav-menu" aria-label="All pages">
                 <div className="nav-scroll">
-                    {/* Your places, then Your recipes: two different things, kept apart */}
+                    {/* Your locations, then Your recipes: two different things, kept apart */}
                     {session.mode === "ready" && (
                         <div className="nav-places">
-                            {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? "Your places" : "Your other places"}</span>}
+                            {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? "Your locations" : "Your other locations"}</span>}
                             {others.map((b) => (
                                 <button key={b.id} className="nav-item" onClick={() => void go(() => switchBar(b.id))}>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z M10 20v-5h4v5" /></svg>
@@ -204,7 +203,7 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
                             {inMine && others.length === 0 && (
                                 <Link to="/places/new" className="nav-item nav-add-place" onClick={onClose}>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>
-                                    <span>Join a team or open a place</span>
+                                    <span>Join a team or open a location</span>
                                 </Link>
                             )}
                             {!inMine && (
@@ -315,7 +314,7 @@ export default function Layout() {
     const unlockedSections = all.filter((s) =>
         (s.id !== "stock" || unlocked.stock || current?.id === "stock") &&
         (s.id !== "numbers" || unlocked.numbers || current?.id === "numbers"));
-    // "All places" only once you run more than one
+    // "All locations" only once you run more than one
     const multi = placesIManage(session.bars).length > 1;
     const sections = multi ? unlockedSections : unlockedSections.map((s) => s.id === "numbers" ? { ...s, pages: s.pages.filter((p) => p.to !== "/all-places") } : s);
     // Family places: the owner invites (everyone joins able to add recipes)
@@ -332,7 +331,7 @@ export default function Layout() {
                 {/* The logo opens a menu of every page */}
                 <button className="brand brand-button" aria-expanded={navOpen} aria-label="All pages" onClick={() => setNavOpen(!navOpen)}>
                     {brand.logo
-                        ? <img className="brand-logo" src={brand.logo} alt={session.bar?.name ?? "Your place"} />
+                        ? <img className="brand-logo" src={brand.logo} alt={session.bar?.name ?? "Your location"} />
                         : <><BrandMark />Agave</>}
                     <span className="brand-caret" aria-hidden="true">⌄</span>
                 </button>
@@ -433,7 +432,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
         ? [
             { title: "86 something", sub: "It ran out", icon: "M5 5l14 14 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", run: () => go("/?eightySix=1") },
             spillTile,
-            wasteScanTile,
+            { title: "Practice specs", sub: "A quick quiz", icon: ICONS.training, run: () => go("/training") },
             feedbackTile
         ]
         : [
@@ -470,7 +469,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
 
 // ===== Top bar pieces =====
 
-// The open place's name (computers). Switching places is on the Account page.
+// The open location's name (computers). Switching places is on the Account page.
 function BarName({ session }: { session: Session }) {
     if (session.bar?.personal) return <span className="bar-name handwritten">My recipes</span>;
     return <span className="bar-name">{session.bar?.name}</span>;
@@ -553,7 +552,7 @@ function NotAllowed() {
     return (
         <div className="page">
             <h1>Managers only</h1>
-            <p className="muted">Your account can see the recipes and menus shared with staff, train, count stock and log waste. Ask a manager if you need more.</p>
+            <p className="muted">Your account can see the recipes and menus shared with staff, train, do the prep list and log waste. Ask a manager if you need more.</p>
             <p><Link to="/recipes">Go to recipes</Link></p>
         </div>
     );

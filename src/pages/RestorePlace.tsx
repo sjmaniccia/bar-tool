@@ -1,7 +1,7 @@
 // ===== RestorePlace.tsx =====
 // Where the "Didn't mean to delete it?" email lands: /restore/<code>
 //     signed in (the sign-in screens come first if not) -> RESTORE right away
-//     THEN open the place, "Welcome back"
+//     THEN open the location, "Welcome back"
 //     IF it can't (too late, or not an owner) -> say why, with a way back to Settings
 
 import { useEffect, useRef, useState } from "react";

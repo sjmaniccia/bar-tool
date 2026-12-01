@@ -1,6 +1,6 @@
 // ===== placeCopy.ts =====
-// Send a recipe from this place to another place you manage (more than one location).
-// Works out exactly what to write in the other place, without touching anything here:
+// Send a recipe from this location to another location you manage (more than one location).
+// Works out exactly what to write in the other location, without touching anything here:
 //
 //     FIND the recipe there: one sent before from this recipe, or one with the same name
 //         IF found: update its build, keeping what's local there (its menu price, who sees it, its par)
@@ -8,7 +8,7 @@
 //     INGREDIENTS are matched by name; any it doesn't have yet are added (its own products cost them)
 //     SUB-RECIPES and house preps it needs (simple syrup...) are sent along the same way
 //
-// The other place's spec stamp is kept, so its staff see "spec changed" and relearn it.
+// The other location's spec stamp is kept, so its staff see "spec changed" and relearn it.
 
 import type { Change } from "../cloud/records";
 import type { Database, Ingredient, Recipe, RecipeLine } from "./types";
@@ -73,7 +73,7 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
             id,
             copiedFrom: { placeId: sourcePlaceId, recipeId: recipe.id },
             createdBy: existing?.createdBy || userId,
-            menuPrice: existing ? existing.menuPrice : recipe.menuPrice,   // each place sets its own prices
+            menuPrice: existing ? existing.menuPrice : recipe.menuPrice,   // each location sets its own prices
             staffCanSee: existing ? existing.staffCanSee : recipe.staffCanSee,
             prepPar: existing ? existing.prepPar : undefined,
             specStamp: existing?.specStamp,     // theirs: a change shows up as "spec changed" there
@@ -99,7 +99,7 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
                 recipeId: id,
                 ingredientId: line.ingredientId ? ingredientThere(line.ingredientId) : null,
                 subRecipeId: line.subRecipeId ? copy(line.subRecipeId) : null,
-                choicePurchaseUnitId: null,     // products are each place's own
+                choicePurchaseUnitId: null,     // products are each location's own
                 choiceRecipeId: null
             };
             plan.changes.push({ kind: "recipeLines", id: newLine.id, data: { ...newLine } as unknown as Record<string, unknown> });

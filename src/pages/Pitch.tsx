@@ -7,7 +7,7 @@
 //         left blank, the phone's share sheet
 //
 // The link carries ?ref=<their id>, so we can thank whoever brought a bar in.
-// FIXME: save the ref with the new place on the server (referrals table), and a thank-you when one signs up.
+// FIXME: save the ref with the new location on the server (referrals table), and a thank-you when one signs up.
 
 import { useState } from "react";
 import { Link } from "react-router";

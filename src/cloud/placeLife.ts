@@ -1,12 +1,12 @@
 // ===== placeLife.ts =====
-// Leaving a place, deleting one, and bringing a deleted one back (supabase/place-delete.sql).
+// Leaving a location, deleting one, and bringing a deleted one back (supabase/place-delete.sql).
 //
 //     leavePlace(id)       I leave; the last owner can't (they hand it over or delete it)
 //     deletePlace(id)      owners: hidden from everyone at once, restorable for 30 days,
 //                          and a restore link is emailed to me (place-deleted function)
 //     deletedPlaces()      what I can still restore ("Recently deleted" in Account)
 //     restorePlace(...)    by the code in the email, or by id from Account
-// After leaving or deleting, the place is gone from this device (session.goneFrom).
+// After leaving or deleting, the location is gone from this device (session.goneFrom).
 
 import { supabase } from "./client";
 import { goneFrom, refreshBars, switchBar } from "./session";
@@ -36,7 +36,7 @@ export async function deletePlace(barId: string, name: string): Promise<{ emaile
     const { error } = await supabase!.rpc("delete_place", { target: barId });
     if (error) {
         return /function .* does not exist|could not find the function/i.test(error.message)
-            ? "Deleting places isn't set up yet: run supabase/place-delete.sql."
+            ? "Deleting locations isn't set up yet: run supabase/place-delete.sql."
             : reason(error.message);
     }
     let emailed = false;

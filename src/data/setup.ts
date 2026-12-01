@@ -10,11 +10,11 @@
 //
 // The home screen shows ONE next step: the first that isn't done and wasn't put off
 // with "Later". Put-off steps wait in a short "set up later" list.
-// Tabs show up as their step is done, so a new place sees only Home and Recipes:
+// Tabs show up as their step is done, so a new location sees only Home and Recipes:
 //     Stock     once there are products, prices or counts
 //     Numbers   once there are sales or a closed count
 // "Show everything" (profile menu) turns every tab on.
-// The worked example a new place can start with (data/examples.ts) never counts as a done
+// The worked example a new location can start with (data/examples.ts) never counts as a done
 // step, but it does open the tabs it fills, so there's something to look at.
 
 import { useSyncExternalStore } from "react";
@@ -56,7 +56,7 @@ export function unlockedTabs(data: Database, showAll: boolean) {
 }
 
 
-// ===== "Later" and "Show everything" (this device, per place) =====
+// ===== "Later" and "Show everything" (this device, per location) =====
 
 const listeners = new Set<() => void>();
 let version = 0;

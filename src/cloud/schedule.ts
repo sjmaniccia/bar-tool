@@ -3,7 +3,7 @@
 // supabase/functions/sevenshifts, supabase/schedule.sql).
 //     scheduleStatus   connected or not, and which location
 //     connect7shifts   send the pasted token once; if the account has several locations, pick one
-//     crewOn           who's working a business day (anyone at the place can see this)
+//     crewOn           who's working a business day (anyone at the location can see this)
 
 import { supabase } from "./client";
 

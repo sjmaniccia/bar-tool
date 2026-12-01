@@ -1,8 +1,8 @@
 // ===== placeCompare.ts =====
-// The numbers that matter, for one place, so places can sit side by side (pages/Places.tsx):
+// The numbers that matter, for one location, so places can sit side by side (pages/Places.tsx):
 //     sales last 7 days · pour cost and $ missing (last two counts) · $ wasted this week
 //     · stock on the shelf · drinks over target cost
-// Works on any place's data, not just the one that's open.
+// Works on any location's data, not just the one that's open.
 
 import { withData } from "./storage";
 import { weekSummary } from "./wrap";

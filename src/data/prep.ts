@@ -6,7 +6,7 @@
 // recipe's yield unit (Recipe.prepPar). Managers set pars; whoever preps types in
 // what's on hand, and the list says how many batches to make.
 //
-// On hand and "made" are shared by every device at the place, for today's business day only
+// On hand and "made" are shared by every device at the location, for today's business day only
 // (it turns over at 5am), so the manager's phone sees what the prep cook's tablet did.
 // Staff can write them (prep cooks are staff); see supabase/prep.sql.
 

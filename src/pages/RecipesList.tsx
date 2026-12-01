@@ -406,7 +406,7 @@ export function MineCard() {
 }
 
 
-// The worked example every new place starts with (data/examples.ts), and the one tap to remove it:
+// The worked example every new location starts with (data/examples.ts), and the one tap to remove it:
 //     only examples   -> "Made up: open the Gimlet to see how it works. Know your way around? Remove them"
 //     some of theirs  -> "Done with the examples? Remove them"
 function ExamplesNote() {

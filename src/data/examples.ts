@@ -1,5 +1,5 @@
 // ===== examples.ts =====
-// A new place can start with ONE worked example, start to finish, instead of a blank screen:
+// A new location can start with ONE worked example, start to finish, instead of a blank screen:
 //
 //     Example Beverage Co.  a distributor, with a rep and an order day
 //       London Dry Gin, Limes, Sugar      priced from the distributor
@@ -206,7 +206,7 @@ export function removeExamples(data: Database): Database {
     return next as unknown as Database;
 }
 
-// Settings > the place > Remove examples (synced like any other change, so they go everywhere)
+// Settings > the location > Remove examples (synced like any other change, so they go everywhere)
 export function clearExamples() {
     replaceAll(removeExamples(db));
 }

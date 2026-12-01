@@ -1,6 +1,6 @@
 // ===== account.ts =====
 // Deleting your own account (the delete-account function does the work).
-//     previewDeletion -> which places go with you and which you just leave
+//     previewDeletion -> which locations go with you and which you just leave
 //     deleteAccount   -> does it, then signs this device out and clears its copy
 
 import { supabase } from "./client";

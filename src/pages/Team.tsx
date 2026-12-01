@@ -9,7 +9,7 @@
 // A "Just recipes" place: called "People", only the owner invites, and everyone joins
 // as a manager ("Family": add recipes, change only their own); there's no staff role to pick.
 // The database enforces that too (recipes-only.sql). The owner can turn costing on or off.
-// New places (another bar, or family recipes) start from "Start a new place" in the profile menu.
+// New places (another bar, or family recipes) start from "Start a new location" in the profile menu.
 // FIXME: send invite emails (a Supabase Edge Function with an email service like Resend)
 
 import { ProInline } from "../components/Pro";
@@ -22,12 +22,15 @@ import { isNative, WEB_ADDRESS } from "../native";
 import { toast } from "../feedback";
 import type { Role } from "../cloud/sync";
 import InviteCard from "../components/InviteCard";
+import ConfirmRole from "../components/ConfirmRole";
 
 export default function Team() {
     const session = useSession();
     const bar = session.bar;
     const [members, setMembers] = useState<Member[]>([]);
     const [phones, setPhones] = useState<Map<string, string>>(new Map());
+    // A change that gives more than staff access waits for "Yes" (components/ConfirmRole.tsx)
+    const [promote, setPromote] = useState<{ member: Member | null; role: Role; go: () => void; who?: string } | null>(null);
     const [invites, setInvites] = useState<Invite[]>([]);
     const [error, setError] = useState("");
     const [email, setEmail] = useState("");
@@ -102,11 +105,17 @@ export default function Team() {
 
     async function sendInvite(event: FormEvent) {
         event.preventDefault();
-        if ((await run(invite(bar!.id, email, recipesOnly ? "manager" : role))) === null) setEmail("");
+        const go = async () => { if ((await run(invite(bar!.id, email, recipesOnly ? "manager" : role))) === null) setEmail(""); };
+        if (!recipesOnly && role === "manager") setPromote({ member: null, role, go: () => void go(), who: email.trim() });
+        else await go();
     }
 
     return (
         <div className="page">
+            {promote && (
+                <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} role={promote.role} place={bar.name}
+                    onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
+            )}
             <div className="page-header">
                 <div>
                     <h1>{recipesOnly ? "People" : "Team"}</h1>
@@ -137,7 +146,7 @@ export default function Team() {
                 </section>
             )}
 
-            {/* Everyone in the place: name, email and number, their role, and for owners and
+            {/* Everyone in the location: name, email and number, their role, and for owners and
                 managers a one-tap "Text a way back in" for anyone locked out or on a new phone */}
             <section className="card table-card">
                 <h2>People</h2>
@@ -161,7 +170,12 @@ export default function Team() {
                                 <span className="person-role">
                                     {isOwner ? (
                                         <select aria-label={"Role for " + nameOf(m)} value={m.role}
-                                            onChange={(e) => void run(setRole(bar.id, m.userId, e.target.value as Role))}>
+                                            onChange={(e) => {
+                                                const next = e.target.value as Role;
+                                                const go = () => void run(setRole(bar.id, m.userId, next));
+                                                if (next === "staff" || next === m.role) go();
+                                                else setPromote({ member: m, role: next, go });
+                                            }}>
                                             {(recipesOnly ? shownRoles : ["owner", "manager", "staff"] as Role[]).map((r) => (
                                                 <option key={r} value={r}>{roleName[r]}</option>
                                             ))}

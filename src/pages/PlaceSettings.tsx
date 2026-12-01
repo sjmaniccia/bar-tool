@@ -10,11 +10,11 @@
 //     bottom of the screen  Leave   Leave     Leave
 //                           Delete
 //
-//     The place's details live on its own data, so they show for the place that's OPEN.
+//     The place's details live on its own data, so they show for the location that's OPEN.
 //     Another place gets an "Open it" row first.
 //     LEAVE and DELETE sit at the very bottom, as plain text, under empty space:
 //         leave    "Leave Shady's?" -> gone from my list (the last owner is told to hand it over)
-//         delete   owners: type the place's name -> hidden for everyone, restorable 30 days,
+//         delete   owners: type the location's name -> hidden for everyone, restorable 30 days,
 //                  restore link emailed (cloud/placeLife.ts, supabase/place-delete.sql)
 //     My recipes has neither: it's yours until you delete your account.
 
@@ -48,7 +48,7 @@ export default function PlaceSettings() {
     const prefs = useSetupPrefs(barId ?? "local");
     const [sheet, setSheet] = useState<Open>("");
     const [people, setPeople] = useState<number | null>(null);
-    const plan = usePlan();                     // the open place's plan (cloud/plan.ts)
+    const plan = usePlan();                     // the open location's plan (cloud/plan.ts)
     const place = session.bars.find((b) => b.id === barId);
 
     useEffect(() => {
@@ -101,7 +101,7 @@ export default function PlaceSettings() {
 
             {open && !place.personal && (
                 runs ? (
-                    <Group caption="This place">
+                    <Group caption="This location">
                         {planLabel(plan) && <Row icon={ICONS.star} title="Plan" value={planLabel(plan)} to="/upgrade" />}
                         <Row icon={ICONS.pin} title="Details and address" value={details?.address ? shortAddress(details.address) : "Add"} onClick={() => setSheet("details")} />
                         <Row icon={ICONS.people} title={book ? "People" : "Team"} value={people ?? undefined} to="/team" />
@@ -117,7 +117,7 @@ export default function PlaceSettings() {
                         {hasExamples(db) && <Row icon={ICONS.trash} title="Remove examples" sub="The made-up Gimlet, its preps, products, distributor and invoice." onClick={removeExamples} />}
                     </Group>
                 ) : (details?.address || details?.ownerName) ? (
-                    <Group caption="This place">
+                    <Group caption="This location">
                         {details.address && <Row icon={ICONS.pin} title={details.address} />}
                         {details.ownerName && <Row icon={ICONS.user} title="Owner" value={details.ownerName} />}
                     </Group>
@@ -153,7 +153,7 @@ export default function PlaceSettings() {
     );
 }
 
-// ===== Color and logo (data/brand.ts): seen by everyone in the place =====
+// ===== Color and logo (data/brand.ts): seen by everyone in the location =====
 //     the color changes right away (tap and look); the logo shows in the header, on Home,
 //     and on printed spec cards
 
@@ -197,7 +197,7 @@ function BrandSheet({ placeId, onClose }: { placeId: string; onClose: () => void
     return (
         <Sheet title="Color and logo" onClose={onClose}>
             <div className="brand-sheet">
-                <p className="muted small">Make Agave look like your place. Everyone here sees it: buttons, links and the header take your color, and your logo shows on Home and on printed specs.</p>
+                <p className="muted small">Make Agave look like your location. Everyone here sees it: buttons, links and the header take your color, and your logo shows on Home and on printed specs.</p>
                 <section>
                     <h3>Logo</h3>
                     <div className="brand-logo-row">
@@ -344,7 +344,7 @@ function RenameSheet({ place, onClose }: { place: BarInfo; onClose: () => void }
         <Sheet title={"Rename " + place.name + "?"} onClose={onClose}>
             <div className="rename-sheet">
                 <p className="warn-box small">
-                    <strong>Everyone in {place.name} will see the new name</strong>: on their Home, in their list of places, and on invites you've already sent.
+                    <strong>Everyone in {place.name} will see the new name</strong>: on their Home, in their list of locations, and on invites you've already sent.
                     Recipes, counts and everything else stay exactly as they are.
                 </p>
                 <label className="form-field"><span>New name</span>
@@ -390,7 +390,7 @@ function HandOverSheet({ place, book, onClose }: { place: BarInfo; book: boolean
     return (
         <Sheet title={"Hand over " + place.name} onClose={onClose}>
             <p className="muted small">
-                Set this {book ? "recipe book" : "place"} up for someone else, like the owner of the bar? Send them a hand-over link. When they open it
+                Set this {book ? "recipe book" : "location"} up for someone else, like the owner of the bar? Send them a hand-over link. When they open it
                 and sign up, they become the owner of {place.name}, and you stay on as a manager. Invoice copies go to them from then on.
             </p>
             {link ? (

@@ -12,7 +12,7 @@
 //                                pick a unit or keep "count", then Done
 //                     "check"    a close name or a product's name: make sure it's right (costing places)
 //                     "new"      a new ingredient, made when saved (costing places)
-//                 recipes the place already has start un-ticked
+//                 recipes the location already has start un-ticked
 //                 a "Just recipes" place sees no ingredient matching, prices or glassware
 //     4. SAVE     the pictures are kept (Supabase Storage), then the ticked recipes
 //                 (prep recipes first, so cocktails can use them)

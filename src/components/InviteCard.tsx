@@ -24,6 +24,7 @@ import { useSession } from "../cloud/session";
 import { inviteLinkFor, inviteText, replaceInviteLink, showCode, textLink, type InviteLink } from "../cloud/team";
 import type { Role } from "../cloud/sync";
 import { useRecipesOnly } from "../data/place";
+import ConfirmRole from "./ConfirmRole";
 
 export default function InviteCard({ compact = false }: { compact?: boolean }) {
     const session = useSession();
@@ -31,6 +32,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     const isOwner = session.bar?.role === "owner";
     const recipesOnly = useRecipesOnly();
     const [chosen, setRole] = useState<Role>("staff");
+    const [askManager, setAskManager] = useState(false);     // a second tap before a manager link shows
     const role: Role = recipesOnly ? "manager" : chosen;
     const [link, setLink] = useState<InviteLink | null>(null);
     const [qr, setQr] = useState("");
@@ -117,19 +119,23 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     }
 
     return (
-        <div className={"invite-card" + (compact ? " compact" : "")}>
+        <div className={"invite-card" + (compact ? " compact" : "") + (role === "manager" && !recipesOnly ? " manager-link" : "")}>
+            {askManager && (
+                <ConfirmRole who={null} role="manager" place={session.bar?.name ?? "this location"}
+                    onConfirm={() => { setRole("manager"); setAskManager(false); }} onCancel={() => setAskManager(false)} />
+            )}
             {isOwner && !recipesOnly && (
                 <div className="invite-roles" role="radiogroup" aria-label="They join as">
                     <button role="radio" aria-checked={role === "staff"} className={role === "staff" ? "active" : ""} onClick={() => setRole("staff")}>Staff</button>
-                    <button role="radio" aria-checked={role === "manager"} className={role === "manager" ? "active" : ""} onClick={() => setRole("manager")}>Manager</button>
+                    <button role="radio" aria-checked={role === "manager"} className={role === "manager" ? "active" : ""} onClick={() => role !== "manager" && setAskManager(true)}>Manager</button>
                 </div>
             )}
             <p className="muted small invite-about">
                 {recipesOnly
                     ? "They make an account and they're in. They can add recipes and change their own; for anyone else's, they make their own version."
                     : role === "staff"
-                    ? "They make an account and they're in as staff: recipes and specs, counts and the waste log. Never costs."
-                    : "They make an account and they're in as a manager: everything but the owners."}
+                    ? "They make an account and they're in as staff: recipes and specs, training, the prep list and logging waste. Never costs."
+                    : "Manager link: whoever opens it joins as a manager, with costs, invoices, orders and sales."}
             </p>
             <div className="invite-actions">
                 <button type="button" className="invite-action" disabled={!qr} onClick={() => setFull(true)}>
