@@ -21,6 +21,8 @@
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
 
+import { openBilling, usePlan } from "../cloud/plan";
+import { daysUntil } from "../data/plans";
 import { placeBrand } from "../data/brand";
 import SetupTip from "../components/SetupTip";
 import TonightCrew from "../components/TonightCrew";
@@ -237,6 +239,7 @@ function BusinessHome() {
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
             <PlaceCard name={session.bar?.name ?? "Your place"} role={session.bar?.role ?? "owner"} kind="Bar"
                 note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />
+            <PlanNote placeId={placeId} />
             <PreshiftCard />
             <TonightCrew />
             <div className="count-tiles">
@@ -579,7 +582,7 @@ const ROLE_NAMES: Record<string, string> = { owner: "Owner", manager: "Manager",
 function PlaceCard({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
     const data = useDb();
     const where = placeAddress(data);
-    const logo = placeBrand(data).logo;
+    const logo = placeBrand(data, usePlan().isPro).logo;
     const [mapLoaded, setMapLoaded] = useState(false);
     const hasMap = mapsEnabled && where.lat !== null && where.lng !== null;
     // Two lines: as typed, or split after the street ("123 Main St, Chattanooga, TN" -> street / the rest)
@@ -655,4 +658,53 @@ function HolidayReminder({ placeId }: { placeId: string }) {
             )}
         </section>
     );
+}
+
+
+// ===== Agave Pro on Home (owners only; quiet unless something needs them) =====
+//     trial, more than a week left   nothing here (it's in Settings > Plan)
+//     trial, a week or less          "Your Pro trial ends in 5 days"  Keep Pro
+//     card didn't go through         "Your last payment didn't go through"  Update card
+//     trial over, never paid         once: "Your Pro trial ended. Everything you made is still here."
+function PlanNote({ placeId }: { placeId: string }) {
+    const plan = usePlan();
+    const session = useSession();
+    const navigate = useNavigate();
+    const key = "agave.trialEndedSeen." + placeId;
+    const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
+    if (session.bar?.role !== "owner") return null;
+    const left = daysUntil(plan.trialEndsAt);
+
+    if (plan.status === "past_due") {
+        return (
+            <section className="card trial-card warn">
+                <h2>Your last payment didn't go through</h2>
+                <p className="muted">Update your card to keep Agave Pro. Stripe will try again in a few days.</p>
+                <div className="button-row"><button onClick={() => void openBilling()}>Update card</button></div>
+            </section>
+        );
+    }
+    if (plan.status === "trialing" && plan.isPro && left <= 7) {
+        return (
+            <section className="card trial-card">
+                <h2>Your Pro trial ends in {left} {left === 1 ? "day" : "days"}</h2>
+                <p className="muted">Keep invoice scanning, Toast and Square sales, and what's missing. No charge until the trial ends.</p>
+                <div className="button-row"><button onClick={() => navigate("/upgrade")}>Keep Pro</button></div>
+            </section>
+        );
+    }
+    if (plan.status === "trialing" && !plan.isPro && !dismissed) {
+        const hide = () => { try { localStorage.setItem(key, "1"); } catch { /* fine */ } setDismissed(true); };
+        return (
+            <section className="card trial-card">
+                <h2>Your Pro trial ended</h2>
+                <p className="muted">Everything you made is still here, and Free keeps working. The Pro tools wait until you start Pro.</p>
+                <div className="button-row">
+                    <button onClick={() => navigate("/upgrade")}>See Agave Pro</button>
+                    <button className="secondary" onClick={hide}>Not now</button>
+                </div>
+            </section>
+        );
+    }
+    return null;
 }

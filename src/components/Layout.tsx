@@ -17,6 +17,7 @@
 // Staff can't copy or print house recipes: selecting text, copying and printing are
 // blocked for them (a screenshot can't be stopped, but leaving the bar ends access).
 
+import { usePlan } from "../cloud/plan";
 import { Avatar } from "./SettingsList";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -246,7 +247,7 @@ export default function Layout() {
     useEffect(() => setSheet(null), [location.pathname]);
 
     // The place's own color and logo (data/brand.ts): on while it's open, off when it isn't
-    const brand = placeBrand(data);
+    const brand = placeBrand(data, usePlan().isPro);
     useEffect(() => {
         applyBrand(brand.color);
         return () => applyBrand("agave");

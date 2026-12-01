@@ -5,3 +5,8 @@ project_id = "bar-tool"
 # can't sign in to Supabase, so the function checks sign-ins itself instead.
 [functions.square]
 verify_jwt = false
+
+# Stripe calls this one, and Stripe can't sign in to Supabase: the function checks Stripe's
+# signature on every call instead (supabase/functions/stripe-webhook)
+[functions.stripe-webhook]
+verify_jwt = false

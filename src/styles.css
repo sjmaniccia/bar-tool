@@ -2265,3 +2265,82 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .brand-logo-preview img { max-width: 88px; max-height: 48px; object-fit: contain; }
 .brand-sheet { display: grid; gap: 18px; }
 .brand-sheet h3 { margin: 0 0 8px; font-size: 1rem; }
+
+/* ===== Agave Pro (pages/Upgrade.tsx, components/Pro.tsx) =====
+   One memorable thing, the bar tab; everything around it stays quiet and left-aligned */
+.upgrade-page { display: grid; gap: 18px; align-content: start; }
+.upgrade-status { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.upgrade-status.warn { color: var(--danger); font-weight: 600; }
+.upgrade-title { margin: -8px 0 0; font-size: 2.4rem; letter-spacing: -0.02em; line-height: 1.05; }
+.upgrade-lede { margin: -6px 0 4px; font-size: 1.1rem; max-width: 34ch; }
+
+.interval-switch { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; justify-self: start; }
+.interval-switch label { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 8px 16px; border-radius: 9px; cursor: pointer; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.interval-switch label.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.interval-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.interval-switch label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.interval-save { font-size: 0.78rem; font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; }
+
+/* The tab: a printed ticket, with a torn bottom edge */
+.bill { color: var(--text); position: relative; background: var(--surface); border: 1px solid var(--border); border-bottom: 0; border-radius: 14px 14px 0 0; padding: 22px 22px 18px; font-variant-numeric: tabular-nums; }
+.tab-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 2px solid var(--text); }
+.tab-place { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; }
+.tab-date { color: var(--muted); font-size: 0.85rem; }
+.tab-line { display: flex; align-items: baseline; gap: 8px; }
+.tab-fill { flex: 1; border-bottom: 2px dotted var(--input-border); transform: translateY(-4px); min-width: 16px; }
+.tab-plan { font-weight: 600; font-size: 1.05rem; }
+.tab-plan strong { font-size: 1.9rem; letter-spacing: -0.02em; line-height: 1; }
+.tab-plan small { font-size: 0.9rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.tab-note { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; text-align: right; }
+.tab-items { list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 2px dashed var(--border); display: grid; gap: 2px; }
+.tab-item { display: grid; grid-template-columns: 22px 1fr 18px; gap: 12px; align-items: start; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; }
+.tab-item.picked { background: var(--accent-soft); padding: 10px 8px; margin-bottom: 4px; }
+.tab-item-icon { color: var(--muted); padding-top: 1px; }
+.tab-item.picked .tab-item-icon { color: var(--accent-soft-text); }
+.tab-item-text { display: grid; gap: 1px; }
+.tab-item-title { font-weight: 600; }
+.tab-item-sub { color: var(--muted); font-size: 0.88rem; line-height: 1.35; }
+.tab-item-check { color: var(--accent); padding-top: 2px; }
+.tab-totals { margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--border); display: grid; gap: 8px; }
+.tab-total { margin-top: 6px; padding-top: 12px; border-top: 2px solid var(--text); font-weight: 600; font-size: 1.05rem; }
+.tab-total strong { font-size: 1.3rem; }
+.tab-edge { position: absolute; left: -1px; right: -1px; bottom: -10px; height: 10px;
+    background: linear-gradient(-45deg, transparent 7px, var(--surface) 0) 0 0 / 14px 10px repeat-x,
+                linear-gradient(45deg, transparent 7px, var(--surface) 0) 0 0 / 14px 10px repeat-x;
+    filter: drop-shadow(0 1px 0 var(--border)); }
+
+.upgrade-action { display: grid; gap: 8px; margin-top: 12px; }
+.upgrade-action p { margin: 0; }
+.upgrade-cta { width: 100%; padding: 15px; font-size: 1.05rem; border-radius: 12px; }
+
+.upgrade-free h2, .upgrade-faq h2 { font-size: 1.05rem; margin: 10px 0 8px; }
+.upgrade-free ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.upgrade-free li { display: flex; gap: 8px; align-items: center; color: var(--muted); }
+.upgrade-free li svg { color: var(--accent); flex-shrink: 0; }
+.upgrade-faq details { border-top: 1px solid var(--border); padding: 12px 0; }
+.upgrade-faq details:last-child { border-bottom: 1px solid var(--border); }
+.upgrade-faq summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.upgrade-faq summary::-webkit-details-marker { display: none; }
+.upgrade-faq summary::after { content: "+"; color: var(--muted); font-size: 1.2rem; line-height: 1; transition: transform 0.15s; }
+.upgrade-faq details[open] summary::after { transform: rotate(45deg); }
+.upgrade-faq details p { margin: 8px 0 0; color: var(--muted); }
+
+/* Locked: a calm explanation of the tool, not a warning */
+.pro-locked { display: grid; justify-items: start; gap: 10px; padding-top: 28px; }
+.pro-locked h1 { margin: 2px 0 0; }
+.pro-locked-icon { width: 60px; height: 60px; border-radius: 16px; background: var(--accent-soft); color: var(--accent-soft-text); display: inline-flex; align-items: center; justify-content: center; }
+.pro-locked-lede { font-size: 1.1rem; margin: 0 0 8px; max-width: 34ch; }
+.pro-locked-cta { padding: 13px 22px; border-radius: 12px; }
+.pro-tag { display: inline-block; font-size: 0.78rem; font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); padding: 3px 9px; border-radius: 6px; text-decoration: none; white-space: nowrap; }
+.pro-tag.link:hover { background: var(--accent); color: var(--on-accent); }
+.pro-inline { display: flex; align-items: center; gap: 12px; }
+.pro-inline-icon { width: 38px; height: 38px; border-radius: 10px; background: var(--surface-2); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pro-inline-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+
+/* Trial reminders on Home */
+.trial-card { display: grid; gap: 10px; border-color: var(--accent); }
+.trial-card h2 { margin: 0; font-size: 1.1rem; }
+.trial-card p { margin: 0; }
+.trial-card .button-row { margin-top: 4px; }
+.trial-card.warn { border-color: var(--danger); }
+.place-card-plan { color: var(--accent-soft-text); font-size: 0.85rem; font-weight: 500; }

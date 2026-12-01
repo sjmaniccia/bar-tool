@@ -18,6 +18,8 @@
 //                  restore link emailed (cloud/placeLife.ts, supabase/place-delete.sql)
 //     My recipes has neither: it's yours until you delete your account.
 
+import { usePlan, type Plan } from "../cloud/plan";
+import { daysUntil } from "../data/plans";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { switchBar, useSession, type BarInfo } from "../cloud/session";
@@ -30,7 +32,7 @@ import { setShowEverything, useSetupPrefs } from "../data/setup";
 import Sheet from "../components/Sheet";
 import { toast } from "../feedback";
 import { clearExamples, hasExamples } from "../data/examples";
-import { BRAND_COLORS, BRANDING_ON, placeBrand, setPlaceBrand } from "../data/brand";
+import { BRAND_COLORS, savedBrand, setPlaceBrand } from "../data/brand";
 import { removePhoto, saveLogo } from "../cloud/photos";
 import { Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
 import NotFound from "./NotFound";
@@ -46,6 +48,7 @@ export default function PlaceSettings() {
     const prefs = useSetupPrefs(barId ?? "local");
     const [sheet, setSheet] = useState<Open>("");
     const [people, setPeople] = useState<number | null>(null);
+    const plan = usePlan();                     // the open place's plan (cloud/plan.ts)
     const place = session.bars.find((b) => b.id === barId);
 
     useEffect(() => {
@@ -99,6 +102,7 @@ export default function PlaceSettings() {
             {open && !place.personal && (
                 runs ? (
                     <Group caption="This place">
+                        {planLabel(plan) && <Row icon={ICONS.star} title="Plan" value={planLabel(plan)} to="/upgrade" />}
                         <Row icon={ICONS.pin} title="Details and address" value={details?.address ? shortAddress(details.address) : "Add"} onClick={() => setSheet("details")} />
                         <Row icon={ICONS.people} title={book ? "People" : "Team"} value={people ?? undefined} to="/team" />
                         {!book && <Row icon={ICONS.plug} title="POS and sales" to="/sales" />}
@@ -107,7 +111,8 @@ export default function PlaceSettings() {
                                 <input type="checkbox" className="switch" checked={prefs.showAll} onChange={(e) => setShowEverything(e.target.checked)} aria-label="Show everything" />
                             </Row>
                         )}
-                        {BRANDING_ON && <Row icon={ICONS.palette} title="Color and logo" value={<BrandPreview />} onClick={() => setSheet("brand")} />}
+                        <Row icon={ICONS.palette} title="Color and logo" value={plan.isPro ? <BrandPreview /> : <span className="pro-tag">Pro</span>}
+                            onClick={() => plan.isPro ? setSheet("brand") : navigate("/upgrade?from=brand")} />
                         <Row icon={ICONS.export} title="Backup and export" to="/data" />
                         {hasExamples(db) && <Row icon={ICONS.trash} title="Remove examples" sub="The made-up Gimlet, its preps, products, distributor and invoice." onClick={removeExamples} />}
                     </Group>
@@ -139,7 +144,7 @@ export default function PlaceSettings() {
             )}
 
             {sheet === "details" && open && <DetailsSheet onClose={close} />}
-            {sheet === "brand" && open && BRANDING_ON && <BrandSheet placeId={place.id} onClose={close} />}
+            {sheet === "brand" && open && plan.isPro && <BrandSheet placeId={place.id} onClose={close} />}
             {sheet === "rename" && <RenameSheet place={place} onClose={close} />}
             {sheet === "handover" && <HandOverSheet place={place} book={book} onClose={close} />}
             {sheet === "leave" && <LeaveSheet place={place} onClose={close} />}
@@ -153,7 +158,7 @@ export default function PlaceSettings() {
 //     and on printed spec cards
 
 function BrandPreview() {
-    const brand = placeBrand(useDb());
+    const brand = savedBrand(useDb());
     const color = BRAND_COLORS.find((c) => c.id === brand.color)!;
     return (
         <>
@@ -165,7 +170,7 @@ function BrandPreview() {
 
 function BrandSheet({ placeId, onClose }: { placeId: string; onClose: () => void }) {
     const db = useDb();
-    const brand = placeBrand(db);
+    const brand = savedBrand(db);
     const session = useSession();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -222,6 +227,15 @@ function BrandSheet({ placeId, onClose }: { placeId: string; onClose: () => void
             </div>
         </Sheet>
     );
+}
+
+// The Plan row's value: "Pro trial, 23 days left", "Pro, yearly", "Free"…  ("" = no row: the demo)
+function planLabel(plan: Plan): string {
+    if (plan.status === "trialing") return plan.isPro ? "Pro trial, " + daysUntil(plan.trialEndsAt) + " days left" : "Free";
+    if (plan.status === "active") return plan.cancelAtPeriodEnd ? "Pro, ending soon" : "Pro, " + (plan.interval === "year" ? "yearly" : "monthly");
+    if (plan.status === "past_due") return "Payment didn't go through";
+    if (plan.status === "canceled") return "Free";
+    return "";
 }
 
 // "123 Market St, Chattanooga, TN 37402, USA" -> "123 Market St"

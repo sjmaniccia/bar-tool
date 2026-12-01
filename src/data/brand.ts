@@ -10,9 +10,8 @@
 
 import type { Database } from "./types";
 
-// FIXME: a paid feature. Off until the paywall is built; then turn it on for paying places only
-//        (placeBrand checks this, so the header, Home, specs and the Settings row all stay Agave's)
-export const BRANDING_ON = false;
+// Agave Pro (data/plans.ts): a place on Free shows Agave's own look; what it chose stays saved
+//     for the day it starts Pro (callers pass usePlan().isPro)
 import { commit, db } from "./storage";
 
 export interface BrandColor {
@@ -56,9 +55,9 @@ export interface PlaceBrand {
     logo: string;       // the logo's address, "" = none (the Agave mark shows)
 }
 
-// What shows: the saved look, or Agave's own while branding is off
-export function placeBrand(data: Database = db): PlaceBrand {
-    return BRANDING_ON ? savedBrand(data) : { color: "agave", logo: "" };
+// What shows: the saved look on Pro, or Agave's own on Free
+export function placeBrand(data: Database = db, pro = false): PlaceBrand {
+    return pro ? savedBrand(data) : { color: "agave", logo: "" };
 }
 
 // What's saved on the place, whether or not it's showing

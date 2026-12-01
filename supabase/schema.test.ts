@@ -76,6 +76,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./email-list.sql", import.meta.url), "utf8"));         // safe to run twice
     await db.exec(readFileSync(new URL("./place-delete.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./place-delete.sql", import.meta.url), "utf8"));       // safe to run twice
+    await db.exec(readFileSync(new URL("./billing.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./billing.sql", import.meta.url), "utf8"));            // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -786,5 +788,58 @@ describe("deleting a place, with 30 days to restore it", () => {
     test("My recipes can't be deleted on its own", async () => {
         const book = (await as(STAFF, "select public.my_personal_books() as id")).rows[0].id as string;
         await expect(as(STAFF, "select public.delete_place($1)", [book])).rejects.toThrow(/My recipes/);
+    });
+});
+
+describe("Free and Pro", () => {
+    let place = "";
+    const plan = (who: string, target: string) => as(who, "select * from public.my_plan($1)", [target]).then((r) => r.rows[0]);
+
+    test("a place made before billing gets a 30-day trial too", async () => {
+        const mine = await plan(OWNER, barId);
+        expect(mine.status).toBe("trialing");
+        expect(mine.is_pro).toBe(true);
+    });
+
+    test("a new place starts with 30 days of Pro, no card", async () => {
+        place = (await as(OWNER, "select public.create_bar('Pro Test') as id")).rows[0].id as string;
+        const mine = await plan(OWNER, place);
+        expect(mine.status).toBe("trialing");
+        expect(mine.is_pro).toBe(true);
+        expect(mine.has_billing).toBe(false);
+        const days = (new Date(mine.trial_ends_at as string).getTime() - Date.now()) / 86400000;
+        expect(Math.round(days)).toBe(30);
+    });
+
+    test("only people in the place can see its plan", async () => {
+        const stranger = await as(STRANGER, "select * from public.my_plan($1)", [place]);
+        expect(stranger.rows).toEqual([]);
+    });
+
+    test("the app can't read the table or change a plan", async () => {
+        await expect(as(OWNER, "select * from public.bar_plans")).rejects.toThrow();
+        await expect(as(OWNER, "update public.bar_plans set status = 'active' where bar_id = $1", [place])).rejects.toThrow();
+        await expect(as(OWNER, "select public.bar_is_pro($1)", [place])).rejects.toThrow();
+    });
+
+    test("when the trial runs out it's Free, and nothing is deleted", async () => {
+        await db.query("update public.bar_plans set trial_ends_at = now() - interval '1 day' where bar_id = $1", [place]);
+        expect((await plan(OWNER, place)).is_pro).toBe(false);
+        expect((await db.query<{ p: boolean }>("select public.bar_is_pro($1) as p", [place])).rows[0].p).toBe(false);
+    });
+
+    test("paying is Pro; a payment being retried stays Pro; cancelled is Free", async () => {
+        await db.query("update public.bar_plans set status = 'active', stripe_customer_id = 'cus_1' where bar_id = $1", [place]);
+        expect((await plan(OWNER, place)).is_pro).toBe(true);
+        expect((await plan(OWNER, place)).has_billing).toBe(true);
+        await db.query("update public.bar_plans set status = 'past_due' where bar_id = $1", [place]);
+        expect((await plan(OWNER, place)).is_pro).toBe(true);
+        await db.query("update public.bar_plans set status = 'canceled' where bar_id = $1", [place]);
+        expect((await plan(OWNER, place)).is_pro).toBe(false);
+    });
+
+    test("a place with no plan row yet counts as Pro on the server (nothing breaks mid-setup)", async () => {
+        await db.query("delete from public.bar_plans where bar_id = $1", [place]);
+        expect((await db.query<{ p: boolean }>("select public.bar_is_pro($1) as p", [place])).rows[0].p).toBe(true);
     });
 });

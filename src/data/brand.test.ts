@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { db, emptyData, replaceAll } from "./storage";
-import { BRAND_COLORS, BRANDING_ON, brandCss, placeBrand, savedBrand, setPlaceBrand } from "./brand";
+import { BRAND_COLORS, brandCss, placeBrand, savedBrand, setPlaceBrand } from "./brand";
 
 // Relative luminance and contrast, the WCAG way, to check every preset stays readable
 function luminance(hex: string): number {
@@ -17,7 +17,7 @@ describe("a place's color and logo", () => {
     beforeEach(() => replaceAll(emptyData()));
 
     test("a new place is Agave green with no logo", () => {
-        expect(placeBrand(db)).toEqual({ color: "agave", logo: "" });
+        expect(placeBrand(db, true)).toEqual({ color: "agave", logo: "" });
         expect(brandCss("agave")).toBe("");
     });
 
@@ -32,9 +32,10 @@ describe("a place's color and logo", () => {
         expect(savedBrand(db).color).toBe("agave");
     });
 
-    test("while branding is off (until the paywall), everyone sees Agave's own look", () => {
+    test("on Free everyone sees Agave's own look; on Pro, the place's (and it's kept either way)", () => {
         setPlaceBrand({ color: "copper", logo: "https://example.com/logo.png" });
-        if (!BRANDING_ON) expect(placeBrand(db)).toEqual({ color: "agave", logo: "" });
+        expect(placeBrand(db, false)).toEqual({ color: "agave", logo: "" });
+        expect(placeBrand(db, true)).toEqual({ color: "copper", logo: "https://example.com/logo.png" });
     });
 
     test("every color keeps buttons, links and tinted text readable, light and dark", () => {

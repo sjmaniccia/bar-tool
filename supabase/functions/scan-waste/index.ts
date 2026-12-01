@@ -9,7 +9,7 @@
 //             so it doesn't need its own; no SQL to run)
 // Nothing is saved here: the app shows the lines for review first.
 
-import { allowed, askClaude, claimScan, CORS, json, readImages } from "../_shared/scan-server.ts";
+import { allowed, askClaude, claimScan, CORS, json, readImages, admin, proOnly } from "../_shared/scan-server.ts";
 import { cleanWaste, WASTE_INSTRUCTIONS, WASTE_TOOL } from "../_shared/waste-scan.ts";
 
 Deno.serve(async (req) => {
@@ -19,6 +19,10 @@ Deno.serve(async (req) => {
         const body = await req.json();
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
         const userId = await allowed(req, body.barId, "waste logs", ["owner", "manager", "staff"]);
+        if (!(userId instanceof Response)) {
+            const locked = await proOnly(admin(), body.barId);     // Agave Pro (billing.sql)
+            if (locked) return locked;
+        }
         if (userId instanceof Response) return userId;
         const images = readImages(body, 4);
         if (images instanceof Response) return images;

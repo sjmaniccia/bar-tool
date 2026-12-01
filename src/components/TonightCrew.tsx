@@ -4,6 +4,7 @@
 // Shows nothing at all until 7shifts is connected (Team page), so Home stays uncluttered.
 // Asked for once every few minutes at most (the schedule rarely changes mid-shift).
 
+import { usePlan } from "../cloud/plan";
 import { useEffect, useState } from "react";
 import { useSession } from "../cloud/session";
 import { crewOn, timeLabel, type CrewMember } from "../cloud/schedule";
@@ -14,7 +15,8 @@ let cache: { key: string; at: number; crew: CrewMember[] | null } | null = null;
 
 export default function TonightCrew() {
     const session = useSession();
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const pro = usePlan().isPro;         // 7shifts is Agave Pro (data/plans.ts)
+    const barId = session.mode === "ready" && pro ? session.bar?.id ?? null : null;
     const day = businessDay();
     const key = barId + "|" + day;
     const [crew, setCrew] = useState<CrewMember[] | null>(cache?.key === key ? cache.crew : null);

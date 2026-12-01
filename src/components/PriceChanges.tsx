@@ -4,6 +4,7 @@
 //         Daiquiri  12% → 14%                          try $13
 // Rises first look like a problem (red); drops are good news (green).
 
+import { usePlan } from "../cloud/plan";
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatMoney, formatPercent } from "../data/utils";
@@ -11,7 +12,8 @@ import type { PriceChange } from "../data/alerts";
 
 export default function PriceChanges({ changes, limit = 4, days = 30 }: { changes: PriceChange[]; limit?: number; days?: number }) {
     const [all, setAll] = useState(false);
-    if (changes.length === 0) return null;
+    const pro = usePlan().isPro;         // price alerts are Agave Pro (data/plans.ts)
+    if (changes.length === 0 || !pro) return null;
     const shown = all ? changes : changes.slice(0, limit);
     return (
         <>

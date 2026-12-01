@@ -59,6 +59,8 @@ import Classics from "./pages/Classics";
 import PrintRecipes from "./pages/PrintRecipes";
 import Team from "./pages/Team";
 import Account, { AccountSection } from "./pages/Account";
+import Upgrade from "./pages/Upgrade";
+import { ProPage } from "./components/Pro";
 import PlaceSettings from "./pages/PlaceSettings";
 import RestorePlace from "./pages/RestorePlace";
 import Feedback from "./pages/Feedback";
@@ -118,8 +120,8 @@ const router = createHashRouter([
             { path: "recipes/:recipeId", element: <RecipeDetail /> },
             { path: "recipes/:recipeId/cook", element: <CookView /> },      // full screen, for making it
             { path: "prep", element: <PrepList /> },
-            { path: "menu-engineering", element: <MenuEngineering /> },
-            { path: "all-places", element: <Places /> },
+            { path: "menu-engineering", element: <ProPage feature="menu"><MenuEngineering /></ProPage> },
+            { path: "all-places", element: <ProPage feature="places"><Places /></ProPage> },
             { path: "pitch", element: <Pitch /> },              // "Bring Agave to work": an invite for your manager            // all your locations side by side   // :recipeId is filled from the address
             { path: "products", element: <ProductsList /> },
             { path: "products/:productId", element: <ProductDetail /> },
@@ -132,24 +134,25 @@ const router = createHashRouter([
             { path: "orders", element: <OrdersList /> },
             { path: "orders/:orderId", element: <OrderDetail /> },
             { path: "invoices", element: <InvoicesList /> },
-            { path: "invoices/scan", element: <ScanInvoice /> },
+            { path: "invoices/scan", element: <ProPage feature="invoices"><ScanInvoice /></ProPage> },
             { path: "invoices/:invoiceId", element: <InvoiceDetail /> },
             { path: "menus", element: <MenusList /> },
             { path: "menus/:menuId", element: <MenuDetail /> },
             { path: "menus/:menuId/specs", element: <SpecBook /> },
-            { path: "sales", element: <SalesList /> },
+            { path: "sales", element: <ProPage feature="sales"><SalesList /></ProPage> },
             { path: "events", element: <EventsList /> },
             { path: "events/:eventId", element: <EventDetail /> },
-            { path: "week", element: <Week /> },
-            { path: "sales/:importId", element: <SalesDetail /> },
-            { path: "reports", element: <VarianceReport /> },
+            { path: "week", element: <ProPage feature="weekly"><Week /></ProPage> },
+            { path: "sales/:importId", element: <ProPage feature="sales"><SalesDetail /></ProPage> },
+            { path: "reports", element: <ProPage feature="missing"><VarianceReport /></ProPage> },
             { path: "waste", element: <WasteLog /> },
-            { path: "waste/scan", element: <ScanWaste /> },
+            { path: "waste/scan", element: <ProPage feature="waste"><ScanWaste /></ProPage> },
             { path: "data", element: <DataPage /> },
             { path: "training", element: <Training /> },
             { path: "classics", element: <Classics /> },
             { path: "specs", element: <Navigate to="/menus" replace /> },     // old address: spec sheets are now on each menu and recipe
             { path: "team", element: <Team /> },
+            { path: "upgrade", element: <Upgrade /> },                  // Agave Pro: the tab, trial, billing
             { path: "account", element: <Account /> },
             { path: "account/place/:barId", element: <PlaceSettings /> },    // one place: details, team, leave, delete
             { path: "account/:section", element: <AccountSection /> },       // profile, emails, sounds, appearance, help, delete

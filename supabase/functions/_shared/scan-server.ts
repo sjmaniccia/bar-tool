@@ -49,6 +49,14 @@ export async function allowed(req: Request, barId: string, what: string, roles =
     return data.user.id;
 }
 
+// Agave Pro only (billing.sql): null = go ahead, or the refusal to send back
+//     IF billing isn't set up on this project yet -> go ahead (nothing breaks mid-setup)
+export async function proOnly(db: SupabaseClient, barId: string): Promise<Response | null> {
+    const { data, error } = await db.rpc("bar_is_pro", { target: barId });
+    if (error || data !== false) return null;
+    return json({ error: "This is part of Agave Pro. The owner can turn it on in Settings > Plan.", pro: true }, 402);
+}
+
 export interface Image {
     mediaType: string;
     data: string;

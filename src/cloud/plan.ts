@@ -1,0 +1,102 @@
+// ===== plan.ts =====
+// The open place's plan: on a trial, Pro, behind on a payment, or Free (supabase/billing.sql).
+//
+//     LOAD      when a place opens, and again whenever the app comes back to the front or the
+//               in-app browser closes (that's where Stripe checkout happens on an iPhone)
+//     DEMO      no account (or no server) -> everything unlocked, so the demo shows it all
+//     NOT SET   billing.sql not run yet -> unlocked too (nothing breaks mid-setup)
+//     startCheckout(interval)  owners: Stripe's checkout page;  openBilling()  Stripe's billing page
+
+import { useEffect, useSyncExternalStore } from "react";
+import { Browser } from "@capacitor/browser";
+import { supabase } from "./client";
+import { currentSession, useSession } from "./session";
+import { isNative, openInSafari } from "../native";
+
+export type PlanStatus = "demo" | "unknown" | "trialing" | "active" | "past_due" | "canceled";
+
+export interface Plan {
+    barId: string | null;
+    loaded: boolean;
+    status: PlanStatus;
+    isPro: boolean;
+    trialEndsAt: Date | null;
+    periodEnd: Date | null;
+    interval: "month" | "year" | null;
+    cancelAtPeriodEnd: boolean;
+    hasBilling: boolean;
+}
+
+const UNLOCKED: Plan = { barId: null, loaded: true, status: "demo", isPro: true, trialEndsAt: null, periodEnd: null, interval: null, cancelAtPeriodEnd: false, hasBilling: false };
+
+let plan: Plan = UNLOCKED;
+const listeners = new Set<() => void>();
+function set(next: Plan) {
+    plan = next;
+    for (const l of listeners) l();
+}
+
+export async function loadPlan(barId: string | null) {
+    if (!supabase || barId === null || currentSession().mode !== "ready") return set({ ...UNLOCKED, barId });
+    if (plan.barId !== barId) set({ ...UNLOCKED, barId, loaded: false, status: "unknown" });
+    const { data, error } = await supabase.rpc("my_plan", { target: barId });
+    if (currentSession().bar?.id !== barId) return;          // they switched places meanwhile
+    const row = (data as { status: string; is_pro: boolean; trial_ends_at: string | null; period_end: string | null; billing_interval: string | null; cancel_at_period_end: boolean; has_billing: boolean }[] | null)?.[0];
+    if (error || !row) return set({ ...UNLOCKED, barId, status: "unknown" });
+    set({
+        barId,
+        loaded: true,
+        status: row.status as PlanStatus,
+        isPro: row.is_pro,
+        trialEndsAt: row.trial_ends_at ? new Date(row.trial_ends_at) : null,
+        periodEnd: row.period_end ? new Date(row.period_end) : null,
+        interval: row.billing_interval === "year" ? "year" : row.billing_interval === "month" ? "month" : null,
+        cancelAtPeriodEnd: row.cancel_at_period_end,
+        hasBilling: row.has_billing
+    });
+}
+
+function reload() {
+    void loadPlan(currentSession().bar?.id ?? null);
+}
+
+let watching = false;
+function watch() {
+    if (watching || typeof document === "undefined") return;
+    watching = true;
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reload(); });
+    if (isNative) void Browser.addListener("browserFinished", () => reload());
+}
+
+// The open place's plan, kept current
+export function usePlan(): Plan {
+    const session = useSession();
+    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    useEffect(() => {
+        watch();
+        void loadPlan(barId);
+    }, [barId, session.mode]);
+    return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => plan);
+}
+
+// Ask the billing function for a Stripe page, then open it (in-app browser on an iPhone)
+async function openStripe(body: Record<string, unknown>): Promise<string | null> {
+    const barId = currentSession().bar?.id;
+    if (!supabase || !barId) return "Sign in first.";
+    const { data, error } = await supabase.functions.invoke("billing", { body: { barId, ...body } });
+    const url = (data as { url?: string } | null)?.url;
+    if (error || !url) {
+        let message = "Couldn't open checkout. Try again in a minute.";
+        try {
+            const reply = await (error as { context?: Response })?.context?.json();
+            if (reply?.error) message = reply.error;
+        } catch { /* keep the general message */ }
+        return message;
+    }
+    if (isNative) await openInSafari(url);
+    else location.href = url;
+    return null;
+}
+
+export const startCheckout = (interval: "month" | "year") => openStripe({ action: "checkout", interval });
+export const openBilling = () => openStripe({ action: "portal" });

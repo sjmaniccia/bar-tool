@@ -10,6 +10,7 @@
 // A "Just recipes" place: picture, name, serves, the ingredient lines (pencil to edit),
 // notes and directions. No costs, yield/labor or training.
 
+import { usePlan } from "../cloud/plan";
 import type { Recipe, RecipeLine } from "../data/types";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -46,7 +47,8 @@ export default function RecipeDetail() {
     const staff = useSession().bar?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
-    const [more, setMore] = useState(false);          // the ⋯ sheet: who sees it, duplicate, send, delete
+    const [more, setMore] = useState(false);
+    const plan = usePlan();                           // sending to other places is Agave Pro          // the ⋯ sheet: who sees it, duplicate, send, delete
 
     const recipe = findById(db.recipes, recipeId ?? null);
     if (recipe === null || (staff && !staffCanSee(recipe))) {
@@ -152,7 +154,7 @@ export default function RecipeDetail() {
                     {!recipe.archived && <WhoSees recipe={recipe} />}
                     <div className="more-actions">
                         <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>Duplicate</button>
-                        {otherPlaces.length > 0 && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>Send to another place</button>}
+                        {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>Send to another place</button>}
                         <button className="danger" onClick={() => { setMore(false); remove(); }}>Delete</button>
                     </div>
                 </Sheet>

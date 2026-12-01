@@ -2,6 +2,7 @@
 // Invoices from vendors. Approving one records its prices, so recipe costs follow real invoices.
 // Approved ones export as bills for QuickBooks or Xero (components/AccountingExport.tsx).
 
+import { ProInline } from "../components/Pro";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -49,7 +50,7 @@ export default function InvoicesList() {
                     )}
                 </div>
             </div>
-            {exporting && <AccountingExport onClose={() => setExporting(false)} />}
+            {exporting && <ProInline feature="accounting"><AccountingExport onClose={() => setExporting(false)} /></ProInline>}
 
             <section className="card table-card">
                 {invoices.length === 0 ? (

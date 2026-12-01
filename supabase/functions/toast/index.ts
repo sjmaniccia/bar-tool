@@ -15,6 +15,7 @@
 // Every call checks the caller's sign-in and role (owner or manager).
 // No secrets of Agave's own: each bar brings its own Toast keys.
 
+import { proOnly } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { isGuid, salesByDay, toastDate, toastHost, type ToastOrder } from "../_shared/toast-orders.ts";
 
@@ -196,8 +197,8 @@ Deno.serve(async (req) => {
     try {
         const body = await req.json();
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
-        if (body.action === "connect") return await connect(db, req, body);
-        if (body.action === "sync") return await sync(db, req, body);
+        if (body.action === "connect") return (await proOnly(db, String(body.barId ?? ""))) ?? await connect(db, req, body);     // Agave Pro
+        if (body.action === "sync") return (await proOnly(db, String(body.barId ?? ""))) ?? await sync(db, req, body);     // Agave Pro
         if (body.action === "disconnect") return await disconnect(db, req, body);
         return json({ error: "Unknown action." }, 400);
     } catch (e) {

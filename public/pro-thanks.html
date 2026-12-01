@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Agave Pro</title>
+    <meta name="robots" content="noindex">
+    <!-- Where Stripe sends people after checkout or the billing page (supabase/functions/billing).
+         A plain page, because in the iPhone app checkout opens in Safari, where Agave isn't signed in.
+         ?canceled=1 = they backed out; ?from=billing = they were changing their plan -->
+    <style>
+        /* Same font as the app, served from this site (no outside requests) */
+        @font-face { font-family: "DM Sans"; font-weight: 400; font-display: swap; src: url(fonts/dm-sans-latin-400-normal.woff2) format("woff2"); }
+        @font-face { font-family: "DM Sans"; font-weight: 600 700; font-display: swap; src: url(fonts/dm-sans-latin-700-normal.woff2) format("woff2"); }
+        :root { color-scheme: light dark; --bg: #fafaf8; --card: #fff; --text: #1c1c1a; --muted: #6b6b66; --accent: #2f6b4f; --soft: #e8f1ec; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #121413; --card: #1a1d1b; --text: #eceeec; --muted: #9a9e9b; --accent: #6fbf95; --soft: #1f3329; } }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+               font: 17px/1.5 "DM Sans", -apple-system, "Segoe UI", system-ui, sans-serif; padding: 24px; box-sizing: border-box; }
+        main { max-width: 420px; width: 100%; background: var(--card); border-radius: 20px; padding: 36px 28px; text-align: center; box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+        .mark { width: 64px; height: 64px; border-radius: 50%; background: var(--soft); color: var(--accent); display: inline-grid; place-items: center; margin-bottom: 14px; }
+        h1 { font-size: 1.6rem; margin: 0 0 8px; }
+        p { color: var(--muted); margin: 0 0 22px; }
+        a.button { display: block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 14px; border-radius: 12px; }
+        @media (prefers-color-scheme: dark) { a.button { color: #0e1a14; } }
+        .small { font-size: .85rem; margin: 14px 0 0; }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="mark" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path id="icon" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </div>
+        <h1 id="title">You're on Agave Pro</h1>
+        <p id="text">Thanks for supporting Agave. Every Pro tool is unlocked for your whole team, starting now.</p>
+        <a class="button" id="back" href="./">Back to Agave</a>
+        <p class="small" id="note">In the iPhone app? Close this page with Done, top left.</p>
+    </main>
+    <script>
+        var q = new URLSearchParams(location.search);
+        if (q.get("canceled")) {
+            document.getElementById("title").textContent = "No changes made";
+            document.getElementById("text").textContent = "You weren't charged. Pro is here whenever you want it.";
+            document.getElementById("icon").setAttribute("d", "M7 12h10");
+        } else if (q.get("from") === "billing") {
+            document.getElementById("title").textContent = "All set";
+            document.getElementById("text").textContent = "Any changes to your plan show up in Agave within a minute.";
+        }
+    </script>
+</body>
+</html>

@@ -10,7 +10,7 @@
 // Nothing is saved here: the app shows the result for review first.
 // FIXME: keep the photos in Supabase Storage so an approved invoice can show its original.
 
-import { allowed, askClaude, claimScan, CORS, json, readImages } from "../_shared/scan-server.ts";
+import { allowed, askClaude, claimScan, CORS, json, readImages, admin, proOnly } from "../_shared/scan-server.ts";
 import { cleanScan, INSTRUCTIONS, INVOICE_TOOL } from "../_shared/invoice-scan.ts";
 
 const MAX_PAGES = 4;
@@ -22,6 +22,10 @@ Deno.serve(async (req) => {
         const body = await req.json();
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
         const userId = await allowed(req, body.barId, "invoices");
+        if (!(userId instanceof Response)) {
+            const locked = await proOnly(admin(), body.barId);     // Agave Pro (billing.sql)
+            if (locked) return locked;
+        }
         if (userId instanceof Response) return userId;
         const images = readImages(body, MAX_PAGES);
         if (images instanceof Response) return images;

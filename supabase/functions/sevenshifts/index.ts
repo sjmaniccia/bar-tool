@@ -15,6 +15,7 @@
 //
 // Every call checks the caller's sign-in. Connecting and disconnecting: owners and managers only.
 
+import { proOnly } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { businessWindow, crewOf, type Person, type Role, type Shift } from "../_shared/sevenshifts.ts";
 
@@ -153,8 +154,8 @@ Deno.serve(async (req) => {
     try {
         const body = await req.json();
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
-        if (body.action === "connect") return await connect(db, req, body);
-        if (body.action === "crew") return await crew(db, req, body);
+        if (body.action === "connect") return (await proOnly(db, String(body.barId ?? ""))) ?? await connect(db, req, body);     // Agave Pro
+        if (body.action === "crew") return (await proOnly(db, String(body.barId ?? ""))) ?? await crew(db, req, body);     // Agave Pro
         if (body.action === "disconnect") return await disconnect(db, req, body);
         return json({ error: "Unknown action." }, 400);
     } catch (error) {

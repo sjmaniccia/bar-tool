@@ -3,6 +3,7 @@
 // No costs, so it can go behind the bar. Used on a recipe's own page (staff),
 // a menu's specs, and printing picked recipes. Each prints on its own half page.
 
+import { usePlan } from "../cloud/plan";
 import { Link } from "react-router";
 import { placeBrand } from "../data/brand";
 import { amountText } from "../data/lineText";
@@ -17,7 +18,7 @@ import type { Recipe } from "../data/types";
 export default function SpecCard({ recipe, hideName = false, linkPreps = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean }) {
     const db = useDb();
     const allergens = recipeAllergens(recipe.id, db).list;
-    const logo = placeBrand(db).logo;       // the place's logo, on printed specs
+    const logo = placeBrand(db, usePlan().isPro).logo;       // the place's logo, on printed specs
     const pairs = (recipe.pairsWith ?? []).map((id) => findById(db.recipes, id)).filter((r) => r !== null && !r.archived).map((r) => r!.name);
     return (
         <article className="card spec">
