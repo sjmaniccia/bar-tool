@@ -31,7 +31,7 @@ export default function AboutYou({ start, onSaved, saveLabel = "Save", askJob = 
             <label className="form-field"><span>Phone <span className="muted">(optional)</span></span>
                 <input value={profile.phone} type="tel" autoComplete="tel" placeholder="(423) 555-0142"
                     onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
-                <span className="muted small field-help">Your managers can text you invites, or a way back in if you're ever locked out.</span>
+                <span className="muted small field-help">For invites, and getting back in.</span>
             </label>
             {askJob && <div className="form-field">
                 <span>What do you do?</span>

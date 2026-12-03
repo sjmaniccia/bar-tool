@@ -12,10 +12,14 @@ import { appJoinUrl, peekInviteLink } from "../cloud/team";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
 import AboutYou from "../components/AboutYou";
+import AddressInput, { NOWHERE, onTheMap, type Where } from "../components/AddressInput";
+import HeaderBox, { HeaderMap } from "../components/HeaderBox";
+import { setPlaceDetails } from "../data/place";
 
 // The card every screen sits in
 //     a one-time notice (like "that link didn't work") shows at the top until dismissed
-function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+// tagline: the one line about Agave under the card, only on the sign-in screens (not once they're in)
+function AuthCard({ title, subtitle, children, tagline = false }: { title: string; subtitle?: string; children: ReactNode; tagline?: boolean }) {
     const { notice } = useSession();
     return (
         <div className="auth-page">
@@ -31,7 +35,7 @@ function AuthCard({ title, subtitle, children }: { title: string; subtitle?: str
                 {subtitle && <p className="muted">{subtitle}</p>}
                 {children}
             </div>
-            <p className="auth-foot muted small">Recipe costing, inventory and ordering for bars, kitchens and breweries.</p>
+            {tagline && <p className="auth-foot muted small">Recipe costing, inventory and ordering for bars, kitchens and breweries.</p>}
         </div>
     );
 }
@@ -110,7 +114,7 @@ export function SignInScreen() {
 
     const titles: Record<Tab, string> = { in: "Sign in", up: "Create your account", forgot: "Reset your password" };
     return (
-        <AuthCard title={titles[tab]} subtitle={tab === "forgot" ? "We'll email you a link to set a new one." : undefined}>
+        <AuthCard tagline title={titles[tab]} subtitle={tab === "forgot" ? "We'll email you a link to set a new one." : undefined}>
             {joining && joining !== "bad" && (
                 <div className="auth-joining" role="status">
                     {joining.role === "owner"
@@ -207,57 +211,95 @@ export function NewPasswordScreen() {
 //     used here (first location) and on "Start a new location" (another one)
 //     Always a bar, restaurant or brewery: family recipe books were retired (Nov 2026),
 //     and someone's own recipes live in My recipes. Old recipe books still open and work.
-export function PlaceSetupForm({ onCancel, onDone, first = false }: { onCancel?: () => void; onDone?: () => void; first?: boolean }) {
+// Two short screens, so a new location never opens on an empty map:
+//     1  What's your location called?          -> Next
+//     2  Where is it?  (address, Google suggests) -> Set it up   (or Skip for now)
+//        once it's found, a preview of the location's header box with its map
+// Only the person setting a location up sees these; someone joining one gives just their name and number.
+// onTitle: the screen's title follows the step ("Set up your location", "Where is The Copper Still?")
+export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
+    onCancel?: () => void; onDone?: () => void; onTitle?: (title: string) => void; first?: boolean;
+}) {
+    const session = useSession();
     const deviceHasData = hasDeviceData() && first;    // only offered for a first location
     const [name, setName] = useState("");
     const [start, setStart] = useState<StartWith>(deviceHasData ? "device" : "example");
+    const [where, setWhere] = useState<Where>(NOWHERE);
+    const [step, setStep] = useState<"name" | "where">("name");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
-    async function submit(event: FormEvent) {
+
+    function go(next: "name" | "where") {
+        setStep(next);
+        setError("");
+        onTitle?.(next === "where" ? "Where is " + name.trim() + "?" : "Set up your location");
+    }
+
+    function named(event: FormEvent) {
         event.preventDefault();
         if (name.trim() === "") return setError("Give your location a name.");
+        go("where");
+    }
+
+    // Make it, then put the address on it (the new location's own data is open by then)
+    async function setUp(withAddress: boolean) {
         setBusy(true);
+        const found = withAddress ? await onTheMap(where) : NOWHERE;
         const result = await createBar(name, start);
         if (result) {
             setError(result);
             setBusy(false);
-        } else {
-            onDone?.();
+            return;
         }
+        if (found.address !== "") setPlaceDetails({ ownerName: session.name, ownerEmail: session.email, ...found });
+        onDone?.();
+    }
+
+    if (step === "where") {
+        return (
+            <form className="auth-form" onSubmit={(e) => { e.preventDefault(); void setUp(true); }}>
+                <AddressInput value={where} onChange={setWhere} autoFocus />
+                {where.lat !== null && where.lng !== null && (
+                    <HeaderBox title={name.trim()} lines={[{ icon: "pin", text: where.address.split(",").slice(0, 2).join(",") }]}
+                        art={<HeaderMap lat={where.lat} lng={where.lng} />} />
+                )}
+                {error && <p className="error" role="alert">{error}</p>}
+                <div className="button-row">
+                    <button type="submit" disabled={busy || where.address.trim() === ""}>{busy ? "Setting up…" : "Set it up"}</button>
+                    <button type="button" className="secondary" disabled={busy} onClick={() => go("name")}>Back</button>
+                </div>
+                <button type="button" className="link-button small" disabled={busy} onClick={() => void setUp(false)}>Skip for now</button>
+            </form>
+        );
     }
 
     // No "start blank": every new location opens with one worked example (data/examples.ts), and
     // anyone who doesn't need it removes it in one tap. Only someone who already made recipes
     // on this device before signing up gets a choice: theirs, or the example.
     return (
-        <form className="auth-form" onSubmit={submit}>
+        <form className="auth-form" onSubmit={named}>
             <label className="form-field">
                 <span>What's your location called?</span>
-                <input required maxLength={100} value={name} placeholder="Shady's Corner" onChange={(e) => setName(e.target.value)} />
+                <input required maxLength={100} value={name} placeholder="Shady's Corner" autoFocus onChange={(e) => setName(e.target.value)} />
             </label>
             {deviceHasData ? (
                 <fieldset className="start-options">
                     <legend>Start with</legend>
                     {[
-                        { value: "device" as const, label: "What I set up on this device", note: "Bring along the recipes and products you made before signing up." },
-                        { value: "example" as const, label: "One example drink", note: "A Gimlet, start to finish, marked (Example). Remove it in one tap." }
+                        { value: "device" as const, label: "What I made on this device" },
+                        { value: "example" as const, label: "One example drink" }
                     ].map((o) => (
                         <label key={o.value} className={"start-option" + (start === o.value ? " chosen" : "")}>
                             <input type="radio" name="start" value={o.value} checked={start === o.value} onChange={() => setStart(o.value)} />
-                            <span><strong>{o.label}</strong><span className="muted small">{o.note}</span></span>
+                            <span><strong>{o.label}</strong></span>
                         </label>
                     ))}
                 </fieldset>
-            ) : (
-                <p className="muted small example-promise">
-                    You'll start with one drink, start to finish: a Gimlet, its simple syrup, the distributor and an invoice,
-                    each marked (Example). Already know what you're doing? Remove them in one tap.
-                </p>
-            )}
+            ) : null}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="button-row">
-                <button type="submit" disabled={busy}>{busy ? "Setting up…" : "Set it up"}</button>
-                {onCancel && <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Back</button>}
+                <button type="submit">Next</button>
+                {onCancel && <button type="button" className="secondary" onClick={onCancel}>Back</button>}
             </div>
         </form>
     );
@@ -274,10 +316,11 @@ type StartStep = "ask" | "join" | "setup";
 export function BarSetupScreen() {
     const session = useSession();
     const [step, setStep] = useState<StartStep>("ask");
+    const [setupTitle, setSetupTitle] = useState("Set up your location");
     const back = <button className="link-button small start-back" onClick={() => setStep("ask")}>‹ Back</button>;
     if (step === "join") {
         return (
-            <AuthCard title="Join your team" subtitle="Type the code from your manager, or paste the link they sent you.">
+            <AuthCard title="Join your team" subtitle="Type or paste the code your manager sent.">
                 <JoinCard />
                 {back}
             </AuthCard>
@@ -285,8 +328,8 @@ export function BarSetupScreen() {
     }
     if (step === "setup") {
         return (
-            <AuthCard title="Set up your location">
-                <PlaceSetupForm first onCancel={() => setStep("ask")} />
+            <AuthCard title={setupTitle}>
+                <PlaceSetupForm first onCancel={() => setStep("ask")} onTitle={setSetupTitle} />
             </AuthCard>
         );
     }
@@ -456,7 +499,7 @@ export function JoinAskScreen() {
 
 // Several places on this account: which one to open
 export function PickPlaceScreen() {
-    const { bars, email } = useSession();
+    const { bars } = useSession();
     const [opening, setOpening] = useState<string | null>(null);
 
     async function open(id: string) {
@@ -472,7 +515,7 @@ export function PickPlaceScreen() {
         </span>
     );
     return (
-        <AuthCard title="Which location?" subtitle={"Signed in as " + email + ". You can switch any time from the Agave menu."}>
+        <AuthCard title="Which location?" subtitle="Switch any time from the Agave menu.">
             <ul className="pick-places">
                 {places.map((bar) => (
                     <li key={bar.id}>
@@ -508,7 +551,7 @@ export function PickPlaceScreen() {
 export function ProfileScreen() {
     const { profile, email } = useSession();
     return (
-        <AuthCard title="Welcome to Agave" subtitle="What should your team call you?">
+        <AuthCard title="Welcome to Agave">
             <AboutYou start={profile} saveLabel="Continue" onSaved={profileSaved} askJob={false} />
             <p className="muted small auth-signed-in">Signed in as {email}.</p>
         </AuthCard>

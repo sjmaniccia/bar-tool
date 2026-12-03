@@ -183,7 +183,7 @@ function AskMyName() {
     return (
         <section className="card step-card">
             <h2 className="step-title">What should everyone call you?</h2>
-            <p className="step-body">It goes on the recipes you add ("Added by Mom") and your versions of others' recipes.</p>
+            <p className="step-body">It goes on the recipes you add.</p>
             <form className="button-row" onSubmit={save}>
                 <input value={name} maxLength={60} placeholder="Mom, Sarah, Uncle Joe" aria-label="Your name" onChange={(e) => setName(e.target.value)} />
                 <button type="submit" disabled={name.trim() === ""}>Save</button>
@@ -243,7 +243,6 @@ function BusinessHome() {
             <div className="page home">
                 <SetupDots steps={steps} now={step?.id ?? null} />
                 <RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} big />
-                <InviteLink />
             </div>
         );
     }
@@ -269,7 +268,7 @@ function BusinessHome() {
             {step?.id === "team" && (
                 <StepCard minutes="1 minute" onLater={() => later("team")}>
                     <h2 className="step-title">Get your {db.recipes.length} {db.recipes.length === 1 ? "recipe" : "recipes"} on everyone's phone</h2>
-                    <p className="step-body">Staff can look up recipes and specs, take quick quizzes, do the prep list and log what they waste. They never see costs or prices.</p>
+                    <p className="step-body">Specs, prep and quizzes on their phones. Never your costs.</p>
                     <InviteCard compact />
                 </StepCard>
             )}
@@ -277,7 +276,7 @@ function BusinessHome() {
             {step?.id === "sales" && (
                 <StepCard minutes="2 minutes" onLater={() => later("sales")}>
                     <h2 className="step-title">Which recipes make you the most money?</h2>
-                    <p className="step-body">Connect your register. Agave pulls in what sold each day and puts it next to what each recipe costs: your real cost %, best sellers, and the ones losing you money.</p>
+                    <p className="step-body">Connect your register to see what each drink really makes you.</p>
                     <div className="step-actions two">
                         <Link className="button" to="/sales">Connect Toast or Square</Link>
                         <Link className="button secondary-link" to="/sales">Upload a sales report</Link>
@@ -287,7 +286,7 @@ function BusinessHome() {
             {step?.id === "count" && (
                 <StepCard minutes="about 30 minutes, once" onLater={() => later("count")}>
                     <h2 className="step-title">Know what's on the shelf</h2>
-                    <p className="step-body">Walk your storage areas with your phone and count. Tap a bottle for open ones, or scan barcodes. Agave shows what it's all worth, and after the next count, what went missing.</p>
+                    <p className="step-body">Walk your shelves with your phone. Agave adds it up.</p>
                     <div className="step-actions"><Link className="button" to="/counts">Start a count</Link></div>
                 </StepCard>
             )}
@@ -339,10 +338,10 @@ function StepCard({ minutes, onLater, children }: { minutes: string; onLater: ()
 function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: boolean; book?: "mine" | "shared" }) {
     const title = book === "mine" ? "Your recipes, wherever you work." : "Let's get your recipes in.";
     const body = book === "mine"
-        ? "The specs you created, the ones you'd take to the next job. Only you can see them, and they stay yours when you change jobs."
+        ? "Only you see them, and they stay yours when you change jobs."
         : book === "shared"
-            ? "Notebooks, spec sheets, prep cards. Keep them all in one place, on everyone's phone."
-            : "Everything in Agave builds from your recipes: costs, training, counts and orders. Start with what you already have.";
+            ? "Notebooks, spec sheets, prep cards, all in one place."
+            : "Everything builds from them. Start with what you have.";
     return (
         <div className={"recipes-step" + (big ? " big" : "")}>
             {big ? <h1>{title}</h1> : <h2 className="step-title">Let's get your recipes in</h2>}
@@ -355,29 +354,23 @@ function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: bo
                             <span className="start-way-badge">Fastest</span>
                         </span>
                         <strong>{book ? "Scan your notebook" : "Scan your recipe book"}</strong>
-                        <span>Photograph the pages{book ? " or spec sheets" : ""}. Agave types them in for you, about a minute a page.</span>
+                        <span>Photograph the pages. About a minute each.</span>
                     </Link>
                 ) : null}
                 {book !== "shared" && (
                     <Link to="/classics" className="start-way">
                         <span className="start-way-icon"><Ic d="M5 4h14l-7 8z M12 12v7 M8 20h8" /></span>
-                        <span><strong>Start from the classics</strong><span>Pick the ones you make, then make them yours</span></span>
+                        <span><strong>Start from the classics</strong><span>Pick the ones you make</span></span>
                     </Link>
                 )}
                 <button className="start-way" onClick={onNew}>
                     <span className="start-way-icon"><Ic d="M12 5v14 M5 12h14" /></span>
-                    <span><strong>Type one in</strong><span>Your signature, to try it out</span></span>
+                    <span><strong>Type one in</strong><span>Start from scratch</span></span>
                 </button>
             </div>
             {!book && <Link to="/data" className="small start-import">Have a spreadsheet? Import it</Link>}
         </div>
     );
-}
-
-function InviteLink() {
-    const session = useSession();
-    if (session.mode !== "ready" || session.bar?.role === "staff") return null;
-    return <p className="muted small home-invite-note">Want the team in from the start? Use the invite button at the top.</p>;
 }
 
 // The ingredient used in the most recipes, to make the payoff concrete
@@ -401,7 +394,7 @@ function CostsStep({ db, onLater }: { db: Database; onLater: () => void }) {
     return (
         <StepCard minutes="3 minutes" onLater={onLater}>
             <h2 className="step-title">Want to know what each recipe costs you?</h2>
-            <p className="step-body">Scan one invoice. Agave reads the prices and matches them to the ingredients in your recipes, so you never do the math by hand.</p>
+            <p className="step-body">Scan one invoice. Agave matches the prices to your recipes.</p>
             {busiest && (
                 <div className="cost-preview" aria-hidden="true">
                     <span className="cost-preview-line">{busiest.name.toUpperCase()}<br />1 CS · $__.__</span>

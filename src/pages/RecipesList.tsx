@@ -427,7 +427,7 @@ function ExamplesNote() {
         <p className="muted small examples-note">
             {theirs
                 ? <>Done with the examples? <button className="link-button" onClick={remove}>Remove them</button></>
-                : <>The (Example) recipes are made up: open the Gimlet to see how its cost adds up. Know your way around? <button className="link-button" onClick={remove}>Remove them</button></>}
+                : <>Open the Gimlet to see how a cost adds up. <button className="link-button" onClick={remove}>Remove the examples</button></>}
         </p>
     );
 }

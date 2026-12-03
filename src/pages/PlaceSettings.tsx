@@ -26,7 +26,8 @@ import { switchBar, useSession, type BarInfo } from "../cloud/session";
 import { makeHandoffLink, renameBar, listMembers } from "../cloud/team";
 import { deletePlace, leavePlace } from "../cloud/placeLife";
 import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
-import { findOnMap, mapsEnabled, suggestAddresses, type Suggestion } from "../cloud/maps";
+import { mapsEnabled } from "../cloud/maps";
+import AddressInput, { onTheMap } from "../components/AddressInput";
 import { useDb } from "../data/storage";
 import { setShowEverything, useSetupPrefs } from "../data/setup";
 import Sheet from "../components/Sheet";
@@ -265,38 +266,13 @@ function DetailsSheet({ onClose }: { onClose: () => void }) {
         ownerName: saved.ownerName || (owner ? session.name : ""),
         ownerEmail: saved.ownerEmail || (owner ? session.email : "")
     });
-    const [typing, setTyping] = useState(false);
-    const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [busy, setBusy] = useState(false);
     const change = (part: Partial<PlaceDetails>) => setForm({ ...form, ...part });
-
-    // WHILE typing the address: ask Google, a moment after the last key
-    useEffect(() => {
-        if (!typing || form.lat !== null) return;
-        const typed = form.address;
-        const timer = setTimeout(() => void suggestAddresses(typed).then(setSuggestions), 250);
-        return () => clearTimeout(timer);
-    }, [form.address, form.lat, typing]);
-
-    async function pick(s: Suggestion) {
-        setSuggestions([]);
-        setTyping(false);
-        const found = await s.pick();
-        if (found) change({ address: found.address, lat: found.spot.lat, lng: found.spot.lng });
-        else change({ address: s.text });
-    }
 
     async function save(event: React.FormEvent) {
         event.preventDefault();
         setBusy(true);
-        setSuggestions([]);
-        // Typed without picking a suggestion: find it now (it saves either way)
-        let details = form;
-        if (details.address.trim() !== "" && details.lat === null) {
-            const spot = await findOnMap(details.address);
-            details = { ...details, lat: spot?.lat ?? null, lng: spot?.lng ?? null };
-        }
-        if (details.address.trim() === "") details = { ...details, lat: null, lng: null };
+        const details = { ...form, ...await onTheMap(form) };
         setPlaceDetails(details);
         setBusy(false);
         toast("Saved", { sub: details.address && details.lat === null && mapsEnabled ? "Google couldn't find that address on the map." : undefined, sound: "tick" });
@@ -310,22 +286,7 @@ function DetailsSheet({ onClose }: { onClose: () => void }) {
                     <input value={form.ownerName} maxLength={80} autoComplete="name" onChange={(e) => change({ ownerName: e.target.value })} /></label>
                 <label className="form-field"><span>Owner's email</span>
                     <input type="email" value={form.ownerEmail} maxLength={120} autoComplete="email" onChange={(e) => change({ ownerEmail: e.target.value })} /></label>
-                <label className="form-field address-field"><span>Address</span>
-                    <input value={form.address} maxLength={200} autoComplete="off" placeholder={mapsEnabled ? "Start typing, then pick it" : "123 Main St, Chattanooga, TN 37402"}
-                        onChange={(e) => { setTyping(true); change({ address: e.target.value, lat: null, lng: null }); }} />
-                    {suggestions.length > 0 && (
-                        <ul className="address-suggestions" role="listbox">
-                            {suggestions.map((s) => (
-                                <li key={s.text}><button type="button" role="option" aria-selected={false} onClick={() => void pick(s)}>
-                                    <SvgIcon d={ICONS.pin} size={16} />
-                                    <span>{s.text}</span>
-                                </button></li>
-                            ))}
-                            <li className="powered muted small">Suggestions from Google</li>
-                        </ul>
-                    )}
-                    {form.lat !== null && form.address && <span className="muted small found-note">✓ On the map</span>}
-                </label>
+                <AddressInput value={form} onChange={(where) => change(where)} />
                 <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
             </form>
         </Sheet>
