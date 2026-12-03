@@ -7,6 +7,7 @@
 
 import { clearExamples, hasExamples, isExample } from "../data/examples";
 import { useState } from "react";
+import HeaderBox, { HeaderMenuType, type SpecCard } from "../components/HeaderBox";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { summarize, type RecipeSummary } from "../data/costing";
@@ -24,8 +25,8 @@ import { CART_ICON, Icon } from "./Groceries";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { MenuPeek } from "./MenusList";
 import type { Recipe } from "../data/types";
+import { TYPE_TINTS } from "../data/tints";
 
-const TINTS: Record<Recipe["type"], string> = { Cocktail: "#f3ead8", Dish: "#efe6da", Beer: "#f3f1dc", Prep: "#e6efe9" };
 
 type SortKey = "name" | "type" | "cost" | "ingredientRatio" | "profit";
 
@@ -60,7 +61,6 @@ export default function RecipesList() {
     const db = useDb();
     const navigate = useNavigate();
     const [search, setSearch] = useState("");
-    const [searching, setSearching] = useState(false);
     const [sort, setSortKey] = useState<SortKey>("name");
     const recipesOnly = useRecipesOnly();
     const names = useMemberNames();
@@ -140,23 +140,29 @@ export default function RecipesList() {
         navigate("/recipes/" + id + "?edit=1");
     }
 
+    // For the header box: three of the drinks (not the preps) set big behind the title, and how many there are
+    const specCards: SpecCard[] = [...rows].sort((a, b) => Number(a.recipe.type === "Prep") - Number(b.recipe.type === "Prep")).slice(0, 3)
+        .map(({ recipe }) => ({ name: recipe.name.replace(/\s*\(Example\)$/, "") }));
+    const served = db.recipes.filter((r) => !r.archived && r.type !== "Prep").length;
+    const countLine = served === 1 ? "1 recipe" : served + " recipes";
+
     return (
         <div className="page tile-page">
-            {/* One row: the title (or the search box), then icons. Words only where they're needed. */}
-            <div className="page-header icon-header">
-                {searching || search !== "" ? (
-                    <label className="search-box">
-                        <Icon d={SEARCH_ICON} size={18} />
-                        <input type="search" aria-label="Search recipes" placeholder="Name or ingredient" autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
-                            onBlur={() => search === "" && setSearching(false)} />
-                    </label>
-                ) : (
-                    <h1>{personal ? "My recipes" : "Recipes"}</h1>
-                )}
+            {/* The header box: the name, how many, a short note on what the page is for, your drinks' names behind */}
+            <HeaderBox heading compact title={personal ? "My recipes" : "Recipes"} art={<HeaderMenuType cards={specCards} />}
+                lines={[{ icon: "glass", text: countLine }]}
+                note={personal ? "Only you see these, wherever you work."
+                    : staff ? "The house specs. Tap one for the build."
+                    : recipesOnly ? "Tap one to cook it."
+                    : "Costed to the penny."} />
+
+            {/* Under it: search, then the icons */}
+            <div className="list-tools">
+                <label className="search-box">
+                    <Icon d={SEARCH_ICON} size={18} />
+                    <input type="search" aria-label="Search recipes" placeholder="Search recipes" value={search} onChange={(e) => setSearch(e.target.value)} />
+                </label>
                 <div className="icon-bar">
-                    {searching || search !== ""
-                        ? <button className="icon-circle" aria-label="Close search" title="Close search" onClick={() => { setSearch(""); setSearching(false); }}>×</button>
-                        : <button className="icon-circle" aria-label="Search" title="Search" onClick={() => setSearching(true)}><Icon d={SEARCH_ICON} size={18} /></button>}
                     {!recipesOnly && !staff && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
                         archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
                     {db.recipes.length > 0 && !staff && (
@@ -168,7 +174,6 @@ export default function RecipesList() {
                 </div>
             </div>
             {!staff && !picked && <ExamplesNote />}
-            {personal && !picked && <p className="muted small notebook-note">Only you see these. They're yours, wherever you work.</p>}
             {staff && session.mode === "ready" && <MineCard />}
             {picked && <p className="muted small pick-hint">Tap recipes to pick them.</p>}
             {showArchived && <p className="muted small pick-hint">Showing archived recipes too. <button className="link-button" onClick={() => setShowArchived(false)}>Hide them</button></p>}
@@ -207,7 +212,7 @@ export default function RecipesList() {
                     {rows.map(({ recipe, summary }) => {
                         const over = summary?.ingredientRatio != null && summary.ingredientRatio > summary.targetCost + 0.05;
                         return (
-                            <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined} tint={TINTS[recipe.type]} to={"/recipes/" + recipe.id}
+                            <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined} tint={TYPE_TINTS[recipe.type]} to={"/recipes/" + recipe.id}
                                 picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)}
                                 badge={recipe.archived ? "archived" : recipe.staffCanSee === false && !staff ? "managers" : summary !== null && summary.missing.length > 0 ? "no price" : undefined}
                                 meta={search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id)

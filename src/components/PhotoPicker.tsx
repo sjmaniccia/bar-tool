@@ -36,7 +36,7 @@ export default function PhotoPicker({ files, onChange, onReject, max, disabled =
                     disabled={disabled || files.length >= max}
                     onChange={(e) => { add(e.target.files); e.target.value = ""; }}
                 />
-                <span className="scan-drop-icon" aria-hidden="true">📷</span>
+                <span className="scan-drop-icon" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3" /></svg></span>
                 <strong>{files.length === 0 ? "Take or choose photos" : files.length >= max ? "That's the most at once" : "Add more"}</strong>
                 <span className="muted small">Up to {max} {max === 1 ? "photo" : "photos"}</span>
             </label>

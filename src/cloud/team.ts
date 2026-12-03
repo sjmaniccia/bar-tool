@@ -12,6 +12,7 @@ export interface Member {
     email: string;
     name: string;           // what they call themselves ("Mom"), "" = not set (recipes-only.sql)
     role: Role;
+    gm: boolean;            // a manager who's the GM (gm.sql)
     joinedAt: string;
 }
 
@@ -25,7 +26,7 @@ export interface Invite {
 export async function listMembers(barId: string): Promise<Member[]> {
     const { data, error } = await supabase!.from("members").select("*").eq("bar_id", barId).order("joined_at");
     if (error) throw error;
-    return data.map((m) => ({ userId: m.user_id, email: m.email, name: m.display_name ?? "", role: m.role, joinedAt: m.joined_at }));
+    return data.map((m) => ({ userId: m.user_id, email: m.email, name: m.display_name ?? "", role: m.role, gm: m.gm === true, joinedAt: m.joined_at }));
 }
 
 // The name others see on recipes I add ("Added by Mom"), in every location I'm in
@@ -69,6 +70,14 @@ export async function cancelInvite(inviteId: string): Promise<string | null> {
 export async function setRole(barId: string, userId: string, role: Role): Promise<string | null> {
     const { error } = await supabase!.rpc("set_member_role", { target_bar: barId, target_user: userId, new_role: role });
     if (!error) await refreshBars();
+    return error ? error.message : null;
+}
+
+// Make someone the GM, or take it back (owners only; gm.sql). They become a manager if they weren't.
+export async function setGm(barId: string, userId: string, on: boolean): Promise<string | null> {
+    const { error } = await supabase!.rpc("set_gm", { target_bar: barId, target_user: userId, is_gm: on });
+    if (!error) await refreshBars();
+    if (error && /function/.test(error.message)) return "The GM level isn't set up yet: run supabase/gm.sql.";
     return error ? error.message : null;
 }
 

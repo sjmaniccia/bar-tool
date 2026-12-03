@@ -11,7 +11,7 @@
 // The date is today unless they change it; a note is there if they want one.
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { cloudEnabled } from "../cloud/client";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
@@ -116,7 +116,9 @@ function QuickLog({ staff }: { staff: boolean }) {
     const usual = usualItems(db, items, today());
     const [typed, setTyped] = useState("");
     const [active, setActive] = useState(0);
-    const [picked, setPicked] = useState<WasteItem | null>(null);
+    // Picked already when it came from Call it ("spilled tito's")
+    const handed = (useLocation().state as { pick?: WasteItem } | null)?.pick ?? null;
+    const [picked, setPicked] = useState<WasteItem | null>(handed);
     const [amount, setAmount] = useState("1");
     const [reason, setReason] = useState<WasteReason | null>(null);
     const [note, setNote] = useState<string | null>(null);         // null: "+ Add a note" not opened

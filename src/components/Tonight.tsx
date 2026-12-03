@@ -66,8 +66,9 @@ export function PreshiftCard() {
     return (
         <section className="card preshift-card" aria-label="Pre-shift notes">
             <div className="preshift-kicker">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-                PRE-SHIFT · TONIGHT
+                <span className="preshift-pin"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg></span>
+                <strong>Pre-shift</strong>
+                <span className="muted">{notes.length === 1 ? "1 note" : notes.length > 1 ? notes.length + " notes" : "tonight"}</span>
             </div>
             {manager && (
                 <form className="preshift-form" onSubmit={post}>
@@ -112,7 +113,8 @@ function NoteRow({ note, manager }: { note: PreshiftNote; manager: boolean }) {
     const poster = names.get(note.createdBy);
 
     return (
-        <div className="preshift-note">
+        // Not heard yet (staff): it moves a little until they tap Heard!
+        <div className={"preshift-note" + (!manager && !mine ? " unheard" : "")}>
             <p className="preshift-text">{note.text}</p>
             <div className="preshift-foot">
                 <span className="preshift-meta muted small">{poster ? first(poster) + ", " : ""}{clock(note.createdAt)}</span>

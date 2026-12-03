@@ -10,11 +10,12 @@ import { createInvoice, invoiceTotal } from "../data/purchasing";
 import { findById, formatDate, formatMoney } from "../data/utils";
 import Status from "../components/Status";
 import AccountingExport from "../components/AccountingExport";
+import VendorPick, { onlyVendor } from "../components/VendorPick";
 
 export default function InvoicesList() {
     const db = useDb();
     const navigate = useNavigate();
-    const [vendorId, setVendorId] = useState("");
+    const [picking, setPicking] = useState(false);     // "Who's it from?" open under the header
     const [exporting, setExporting] = useState(false);
     const invoices = [...db.invoices].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
     const waiting = invoices.filter((i) => i.status !== "approved");
@@ -26,15 +27,20 @@ export default function InvoicesList() {
                     <h1>Invoices</h1>
                     <p className="muted">Check deliveries against the invoice, then approve to update your prices.</p>
                 </div>
-                <div className="add-line">
-                    <Link className="button" to="/invoices/scan">📷 Scan invoice</Link>
-                    <select value={vendorId} aria-label="Vendor for new invoice" onChange={(e) => setVendorId(e.target.value)}>
-                        <option value="">Choose a vendor…</option>
-                        {db.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
-                    </select>
-                    <button className="secondary" disabled={vendorId === ""} onClick={() => navigate("/invoices/" + createInvoice(vendorId))}>+ Type one in</button>
+                {/* Scanning is the main way in; typing one in asks who it's from first */}
+                <div className="button-row">
+                    <Link className="button" to="/invoices/scan">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3" /></svg>
+                        {" "}Scan invoice
+                    </Link>
+                    <button className="secondary" onClick={() => {
+                        const only = onlyVendor(db.vendors);
+                        if (only) navigate("/invoices/" + createInvoice(only));
+                        else setPicking(!picking);
+                    }}>Type one in</button>
                 </div>
             </div>
+            {picking && <VendorPick question="Who's the invoice from?" onPick={(id) => navigate("/invoices/" + createInvoice(id))} onCancel={() => setPicking(false)} />}
 
             <div className="stat-row">
                 <div className="stat">

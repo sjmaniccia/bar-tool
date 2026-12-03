@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useSession } from "../cloud/session";
 import { staffCanSee, visibleMenus } from "../data/visibility";
 import { FamilyMenusList } from "./FamilyMenus";
+import { TINTS } from "../data/tints";
 
 export default function MenusList() {
     return useRecipesOnly() ? <FamilyMenusList /> : <BarMenusList />;
@@ -74,13 +75,12 @@ function BarMenusList() {
 }
 
 // A small tinted square with the menu's first letter, so each menu is easy to spot
-const PEEK_TINTS = ["#efe6da", "#e6efe9", "#f3ead8", "#e9e6f0", "#f0e3e3", "#e3ecf0"];
 export function MenuPeek({ name }: { name: string }) {
     // SET tint FROM the name, so a menu keeps the same color
     let sum = 0;
     for (const ch of name) sum += ch.charCodeAt(0);
     return (
-        <span className="menu-peek" aria-hidden="true" style={{ background: PEEK_TINTS[sum % PEEK_TINTS.length] }}>
+        <span className="menu-peek" aria-hidden="true" style={{ background: TINTS[sum % TINTS.length] }}>
             {name.trim().charAt(0).toUpperCase() || "·"}
         </span>
     );

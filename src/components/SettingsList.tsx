@@ -81,8 +81,10 @@ export function Row({ icon, title, sub, value, to, onClick, tone, choice, childr
 
 export const ROLE_LABEL: Record<Role, string> = { owner: "Owner", manager: "Manager", staff: "Staff" };
 
-export function RoleTag({ role }: { role: Role }) {
-    return <span className={"role-tag " + role}>{ROLE_LABEL[role]}</span>;
+// A GM is a manager with gm on (gm.sql): tagged "GM", in the owner's purple family
+export function RoleTag({ role, gm = false }: { role: Role; gm?: boolean }) {
+    const isGm = role === "manager" && gm;
+    return <span className={"role-tag " + (isGm ? "gm" : role)}>{isGm ? "GM" : ROLE_LABEL[role]}</span>;
 }
 
 export function Avatar({ url, name, email = "", size = 44 }: { url: string; name: string; email?: string; size?: number }) {

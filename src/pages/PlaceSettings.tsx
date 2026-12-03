@@ -35,6 +35,7 @@ import { clearExamples, hasExamples } from "../data/examples";
 import { BRAND_COLORS, savedBrand, setPlaceBrand } from "../data/brand";
 import { removePhoto, saveLogo } from "../cloud/photos";
 import { Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
+import { MANAGER_TITLES, managerTitle, setManagerTitle, type ManagerTitle } from "../cloud/roles";
 import NotFound from "./NotFound";
 
 type Open = "" | "details" | "rename" | "handover" | "leave" | "delete" | "brand";
@@ -89,7 +90,7 @@ export default function PlaceSettings() {
                     )}
                 </h1>
                 <p className="muted">
-                    {place.personal ? "Just you. It stays yours wherever you work." : <><RoleTag role={place.role} />{people !== null && " · " + people + (people === 1 ? " person" : " people")}{open && " · Open now"}</>}
+                    {place.personal ? "Just you. It stays yours wherever you work." : <><RoleTag role={place.role} gm={place.gm} />{people !== null && " · " + people + (people === 1 ? " person" : " people")}{open && " · Open now"}</>}
                 </p>
             </div>
 
@@ -105,6 +106,15 @@ export default function PlaceSettings() {
                         {planLabel(plan) && <Row icon={ICONS.star} title="Plan" value={planLabel(plan)} to="/upgrade" />}
                         <Row icon={ICONS.pin} title="Details and address" value={details?.address ? shortAddress(details.address) : "Add"} onClick={() => setSheet("details")} />
                         <Row icon={ICONS.people} title={book ? "People" : "Team"} value={people ?? undefined} to="/team" />
+                        {!book && owner && (
+                            // "Manager" or "Shift lead": what this location calls the level below the GM (cloud/roles.ts)
+                            <Row icon={ICONS.user} title="What managers are called" sub="On invites, the Team page and role tags.">
+                                <select className="row-select" value={managerTitle(db)} aria-label="What managers are called"
+                                    onChange={(e) => setManagerTitle(e.target.value as ManagerTitle)}>
+                                    {MANAGER_TITLES.map((t) => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                            </Row>
+                        )}
                         {!book && <Row icon={ICONS.plug} title="POS and sales" to="/sales" />}
                         {!book && (
                             <Row icon={ICONS.eye} title="Show everything" sub="Every section, even ones not set up yet.">

@@ -10,6 +10,7 @@
 //     no-bar         signed in but not in a bar yet: create one or wait for an invite
 //     ready          signed in with a bar open and syncing
 
+import { forgetPush } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
 import { useSyncExternalStore } from "react";
@@ -28,6 +29,7 @@ export interface BarInfo {
     id: string;
     name: string;
     role: Role;
+    gm: boolean;            // a manager who's the GM here (gm.sql; cloud/roles.ts)
     recipeBook: boolean;    // a "Just recipes" place: called a recipe book (recipes-only.sql)
     personal: boolean;      // my own "My recipes" book: only me, and it stays mine (my-recipes.sql)
 }
@@ -286,7 +288,8 @@ export async function pickBar(barId: string) {
 
 // The bars I belong to, with my role in each
 async function loadBars(): Promise<BarInfo[]> {
-    const { data, error } = await supabase!.from("members").select("role, bars(id, name)").eq("user_id", session.userId);
+    // "*" so it still works before gm.sql adds the gm column
+    const { data, error } = await supabase!.from("members").select("*, bars(id, name)").eq("user_id", session.userId);
     if (error) throw error;
     // Which are recipe books (an empty list if recipes-only.sql isn't in yet)
     const books = await supabase!.rpc("my_recipe_books");
@@ -294,8 +297,8 @@ async function loadBars(): Promise<BarInfo[]> {
     // Which one is my own "My recipes" (an empty list if my-recipes.sql isn't in yet)
     const mine = await supabase!.rpc("my_personal_books");
     const mineIds = new Set<string>(mine.error ? [] : (mine.data as string[]));
-    return (data as unknown as { role: Role; bars: { id: string; name: string } }[])
-        .map((m) => ({ id: m.bars.id, name: m.bars.name, role: m.role, recipeBook: bookIds.has(m.bars.id), personal: mineIds.has(m.bars.id) }))
+    return (data as unknown as { role: Role; gm?: boolean; bars: { id: string; name: string } }[])
+        .map((m) => ({ id: m.bars.id, name: m.bars.name, role: m.role, gm: m.gm === true, recipeBook: bookIds.has(m.bars.id), personal: mineIds.has(m.bars.id) }))
         .sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name));
 }
 
@@ -627,6 +630,7 @@ export async function setNewPassword(password: string): Promise<string | null> {
 
 // Sign out and wipe this bar's copy from the device (bar tablets are shared)
 export async function signOut() {
+    await forgetPush().catch(() => {});     // this phone stops getting my price alerts (cloud/push.ts)
     await supabase!.auth.signOut();
     signedOutLocally();
 }

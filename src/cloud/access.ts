@@ -13,7 +13,7 @@ import type { Role } from "./sync";
 
 // Page addresses staff can open (":" parts match anything)
 //     plus their own account things: feedback, account, starting a location of their own
-const STAFF_PAGES = ["/", "/waste", "/training", "/classics",
+const STAFF_PAGES = ["/", "/tonight", "/waste", "/training", "/classics",
     "/recipes", "/recipes/:id", "/recipes/:id/cook", "/prep", "/menus", "/menus/:id/specs",
     "/feedback", "/account", "/account/:section", "/account/place/:id", "/restore/:code", "/places/new", "/pitch"];
 

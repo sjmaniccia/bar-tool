@@ -12,6 +12,7 @@ import { db } from "../../data/storage";
 import { getOrCreateIngredient, findIngredientByName, updateRecipe } from "../../data/actions";
 import { recipeUsesIngredient } from "../../data/costing";
 import { setPairs } from "../../data/selling";
+import { usePriceChanged } from "../../cloud/roles";
 
 const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
 
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function EditDetails({ recipe, onDone, recipesOnly = false }: Props) {
+    const priceChanged = usePriceChanged();   // a manager changing it: the GM and owner hear (price-alerts.sql)
     // The form keeps its own copy while typing, and saves it all at once
     const makes = findById(db.ingredients, recipe.producesIngredientId);
     const [form, setForm] = useState({
@@ -65,6 +67,7 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
         }
 
         if (!recipesOnly) setPairs(recipe.id, pairs);     // both ways: saved with the rest below
+        priceChanged(recipe.menuPrice, menuPrice);
         updateRecipe(recipe.id, {
             type: form.type as RecipeType,
             yieldAmount,

@@ -36,6 +36,8 @@ import Toasts from "./Toasts";
 import { SpecStamper } from "./TrainingParts";
 import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
+import CallIt from "./CallIt";
+import { SMALL_TEAM, useTeam } from "./useTeam";
 
 type SectionId = "home" | "recipes" | "stock" | "numbers" | "staff-recipes" | "staff-training" | "staff-counts" | "staff-waste";
 
@@ -262,6 +264,7 @@ export default function Layout() {
     const personal = usePersonalBook();
     const [sheet, setSheet] = useState<"actions" | "invite" | null>(null);
     const [navOpen, setNavOpen] = useState(false);      // the logo's menu of every page
+    const [calling, setCalling] = useState(false);      // the round button opened Call it
 
     // WHEN the page changes, close any open sheet
     useEffect(() => setSheet(null), [location.pathname]);
@@ -319,10 +322,10 @@ export default function Layout() {
     const sections = multi ? unlockedSections : unlockedSections.map((s) => s.id === "numbers" ? { ...s, pages: s.pages.filter((p) => p.to !== "/all-places") } : s);
     // Family places: the owner invites (everyone joins able to add recipes)
     const canInvite = session.mode === "ready" && !staff && !personal && (!recipesOnly || role === "owner");
+    const team = useTeam(session.bar?.id ?? null, canInvite, location.pathname);
+    // While the team is small, the Invite button says so (an icon alone is easy to miss)
+    const inviteLoud = team.joined !== null && team.joined < SMALL_TEAM;
 
-    // Phone tab bar: the sections with the + in the middle
-    const half = Math.ceil(sections.length / 2);
-    const tabs: (Section | "plus")[] = [...sections.slice(0, half), "plus", ...sections.slice(half)];
 
     return (
         <div className={"app" + (staff ? " house-locked" : "") + (personal ? " personal-book" : "")}>
@@ -340,9 +343,15 @@ export default function Layout() {
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
                     {canInvite && (
-                        <button className="icon-circle" aria-label={recipesOnly ? "Invite people" : "Invite your team"} title={recipesOnly ? "Invite people" : "Invite your team"} onClick={() => setSheet("invite")}>
-                            <Icon d={ICONS.invite} size={20} />
-                        </button>
+                        inviteLoud ? (
+                            <button className="invite-pill" onClick={() => setSheet("invite")}>
+                                <Icon d={ICONS.invite} size={18} />Invite
+                            </button>
+                        ) : (
+                            <button className="icon-circle" aria-label={recipesOnly ? "Invite people" : "Invite your team"} title={recipesOnly ? "Invite people" : "Invite your team"} onClick={() => setSheet("invite")}>
+                                <Icon d={ICONS.invite} size={20} />
+                            </button>
+                        )
                     )}
                     <ProfileMenu session={session} recipesOnly={recipesOnly} />
                 </div>
@@ -383,16 +392,20 @@ export default function Layout() {
                 {canOpen(location.pathname, role) ? <Outlet /> : <NotAllowed />}
             </main>
 
-            <nav className="tabbar no-print" aria-label="Main">
-                {tabs.map((tab) => tab === "plus" ? (
-                    <button key="plus" className="tab-plus" aria-label="Add, scan or count" onClick={() => setSheet("actions")}>
-                        <Icon d={ICONS.plus} size={28} />
-                    </button>
-                ) : (
-                    <NavLink key={tab.id} to={tab.to} end={tab.id === "home"} className={"tab-link" + (current?.id === tab.id ? " active" : "")}>
-                        <Icon d={tab.icon} />{tab.label}
-                    </NavLink>
-                ))}
+            {/* Phones: what's new above the tabs, the tabs floating, and the round button that opens Call it (CallIt.tsx) */}
+            <CallIt staff={staff} onAdd={() => setSheet("actions")} onInvite={canInvite ? () => setSheet("invite") : undefined} team={team}
+                opened={calling} onClosed={() => setCalling(false)} />
+            <nav className="tabbar floating no-print" aria-label="Main">
+                <div className="tab-capsule">
+                    {sections.map((tab) => (
+                        <NavLink key={tab.id} to={tab.to} end={tab.id === "home"} className={"tab-link" + (current?.id === tab.id ? " active" : "")}>
+                            <Icon d={tab.icon} />{tab.label}
+                        </NavLink>
+                    ))}
+                </div>
+                <button className="tab-add" aria-label="Call it: find a recipe, 86 something, add or scan" onClick={() => setCalling(true)}>
+                    <Icon d="M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14 M16 16l4.5 4.5" size={26} />
+                </button>
             </nav>
 
             <Toasts />
@@ -430,7 +443,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
         ]
         : staff
         ? [
-            { title: "86 something", sub: "It ran out", icon: "M5 5l14 14 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", run: () => go("/?eightySix=1") },
+            { title: "86 something", sub: "It ran out", icon: "M5 5l14 14 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", run: () => go("/tonight?eightySix=1") },
             spillTile,
             { title: "Practice specs", sub: "A quick quiz", icon: ICONS.training, run: () => go("/training") },
             feedbackTile

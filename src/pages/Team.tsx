@@ -17,7 +17,8 @@ import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { refreshBars, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
-import { cancelInvite, invite, listInvites, listMembers, nameOf, removeMember, ROLE_NOTES, setRole, teamPhones, textLink, wayBackText, type Invite, type Member } from "../cloud/team";
+import { cancelInvite, invite, listInvites, listMembers, nameOf, removeMember, setGm, setRole, teamPhones, textLink, wayBackText, type Invite, type Member } from "../cloud/team";
+import { canRun, levelLabel, levelNote, levelOf, useManagerTitle, type Level } from "../cloud/roles";
 import { isNative, WEB_ADDRESS } from "../native";
 import { toast } from "../feedback";
 import type { Role } from "../cloud/sync";
@@ -30,7 +31,8 @@ export default function Team() {
     const [members, setMembers] = useState<Member[]>([]);
     const [phones, setPhones] = useState<Map<string, string>>(new Map());
     // A change that gives more than staff access waits for "Yes" (components/ConfirmRole.tsx)
-    const [promote, setPromote] = useState<{ member: Member | null; role: Role; go: () => void; who?: string } | null>(null);
+    const [promote, setPromote] = useState<{ member: Member | null; level: Level; go: () => void; who?: string } | null>(null);
+    const title = useManagerTitle();
     const [invites, setInvites] = useState<Invite[]>([]);
     const [error, setError] = useState("");
     const [email, setEmail] = useState("");
@@ -54,14 +56,37 @@ export default function Team() {
 
     if (!bar) return null;
     const isOwner = bar.role === "owner";
+    const runs = canRun(bar);           // owner or GM (gm.sql)
+    const myLevel = levelOf(bar.role, bar.gm);
     const canInvite = recipesOnly ? isOwner : bar.role !== "staff";
     const roleName: Record<Role, string> = recipesOnly
         ? { owner: "Owner", manager: "Can add recipes", staff: "Staff" }
-        : { owner: "Owner", manager: "Manager", staff: "Staff" };
+        : { owner: "Owner", manager: title, staff: "Staff" };
     const roleNotes: Record<Role, string> = recipesOnly
         ? { owner: "Everything: changes anyone's recipes, and who's in it", manager: "Adds recipes and changes their own. For anyone else's, makes their own version.", staff: "Shared recipes and menus, no costs" }
-        : ROLE_NOTES;
+        : { owner: levelNote("owner", title), manager: levelNote("manager", title), staff: levelNote("staff", title) };
     const shownRoles: Role[] = recipesOnly ? ["owner", "manager"] : ["owner", "manager", "staff"];
+    const shownLevels: Level[] = ["owner", "gm", "manager", "staff"];
+
+    // Moving someone: anything above staff waits for "Yes" (ConfirmRole); GM is its own switch (set_gm)
+    function changeLevel(m: Member, next: Level) {
+        const now = levelOf(m.role, m.gm);
+        if (next === now) return;
+        const go = next === "gm" ? () => void run(setGm(bar!.id, m.userId, true))
+            : now === "gm" && next === "manager" ? () => void run(setGm(bar!.id, m.userId, false))
+            : () => void run(setRole(bar!.id, m.userId, next));
+        if (next === "staff" || (now === "gm" && next === "manager")) go();
+        else setPromote({ member: m, level: next, go });
+    }
+
+    // Owners remove anyone; the GM removes managers and staff; managers remove staff (gm.sql)
+    function mayRemove(m: Member): boolean {
+        const level = levelOf(m.role, m.gm);
+        if (recipesOnly) return isOwner;
+        if (isOwner) return true;
+        if (myLevel === "gm") return level === "manager" || level === "staff";
+        return myLevel === "manager" && level === "staff";
+    }
 
     // "Text a way back in": Messages, to their number, saying where to go and which account
     // they used. It never signs them in by itself (see wayBackText). No number on file:
@@ -106,14 +131,14 @@ export default function Team() {
     async function sendInvite(event: FormEvent) {
         event.preventDefault();
         const go = async () => { if ((await run(invite(bar!.id, email, recipesOnly ? "manager" : role))) === null) setEmail(""); };
-        if (!recipesOnly && role === "manager") setPromote({ member: null, role, go: () => void go(), who: email.trim() });
+        if (!recipesOnly && role === "manager") setPromote({ member: null, level: "manager", go: () => void go(), who: email.trim() });
         else await go();
     }
 
     return (
         <div className="page">
             {promote && (
-                <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} role={promote.role} place={bar.name}
+                <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={bar.name}
                     onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
             )}
             <div className="page-header">
@@ -168,26 +193,34 @@ export default function Team() {
                                     )}
                                 </span>
                                 <span className="person-role">
-                                    {isOwner ? (
-                                        <select aria-label={"Role for " + nameOf(m)} value={m.role}
-                                            onChange={(e) => {
-                                                const next = e.target.value as Role;
-                                                const go = () => void run(setRole(bar.id, m.userId, next));
-                                                if (next === "staff" || next === m.role) go();
-                                                else setPromote({ member: m, role: next, go });
-                                            }}>
-                                            {(recipesOnly ? shownRoles : ["owner", "manager", "staff"] as Role[]).map((r) => (
-                                                <option key={r} value={r}>{roleName[r]}</option>
-                                            ))}
-                                        </select>
-                                    ) : <span className="tag">{roleName[m.role]}</span>}
+                                    {recipesOnly ? (
+                                        isOwner ? (
+                                            <select aria-label={"Role for " + nameOf(m)} value={m.role}
+                                                onChange={(e) => void run(setRole(bar.id, m.userId, e.target.value as Role))}>
+                                                {shownRoles.map((r) => <option key={r} value={r}>{roleName[r]}</option>)}
+                                            </select>
+                                        ) : <span className="tag">{roleName[m.role]}</span>
+                                    ) : (() => {
+                                        // Who can move whom (gm.sql): an owner moves anyone to anything; the GM
+                                        // moves managers and staff between those two; everyone else just sees the tag
+                                        const level = levelOf(m.role, m.gm);
+                                        const choices: Level[] = isOwner ? ["owner", "gm", "manager", "staff"]
+                                            : myLevel === "gm" && !me && (level === "manager" || level === "staff") ? ["manager", "staff"] : [];
+                                        if (choices.length === 0) return <span className={"tag level-" + level}>{levelLabel(level, title)}</span>;
+                                        return (
+                                            <select aria-label={"Role for " + nameOf(m)} value={level}
+                                                onChange={(e) => changeLevel(m, e.target.value as Level)}>
+                                                {choices.map((l) => <option key={l} value={l}>{levelLabel(l, title)}</option>)}
+                                            </select>
+                                        );
+                                    })()}
                                     {me ? (
                                         <button className="link-button small" onClick={() => {
                                             if (confirm("Leave " + bar.name + "? You'll need a new invite to come back.")) {
                                                 void run(removeMember(bar.id, m.userId)).then((r) => r === null && location.reload());
                                             }
                                         }}>Leave</button>
-                                    ) : isOwner && (
+                                    ) : mayRemove(m) && (
                                         <button className="link-button small danger-link" onClick={() => confirm("Remove " + nameOf(m) + " from " + bar.name + "?") && void run(removeMember(bar.id, m.userId))}>
                                             Remove
                                         </button>
@@ -198,9 +231,9 @@ export default function Team() {
                     })}
                 </ul>
                 <dl className="role-notes card-pad">
-                    {shownRoles.map((r) => (
-                        <div key={r}><dt>{roleName[r]}</dt><dd className="muted">{roleNotes[r]}</dd></div>
-                    ))}
+                    {recipesOnly
+                        ? shownRoles.map((r) => <div key={r}><dt>{roleName[r]}</dt><dd className="muted">{roleNotes[r]}</dd></div>)
+                        : shownLevels.map((l) => <div key={l}><dt>{levelLabel(l, title)}</dt><dd className="muted">{levelNote(l, title)}</dd></div>)}
                 </dl>
             </section>
 
@@ -223,7 +256,7 @@ export default function Team() {
                             {recipesOnly ? <span className="muted">{roleName.manager}</span> : (
                                 <select value={role} onChange={(e) => setNewRole(e.target.value as Role)}>
                                     <option value="staff">Staff</option>
-                                    {isOwner && <option value="manager">Manager</option>}
+                                    {runs && <option value="manager">{title}</option>}
                                 </select>
                             )}
                         </label>

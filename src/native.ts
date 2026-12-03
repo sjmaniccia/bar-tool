@@ -71,3 +71,10 @@ export function tap(kind: "light" | "success") {
         : Haptics.impact({ style: ImpactStyle.Light });
     void done.catch(() => {});
 }
+
+// Directions to an address in Apple Maps: the app on an iPhone, the website anywhere else
+export function openDirections(address: string) {
+    const to = encodeURIComponent(address.replace(/\n/g, ", "));
+    if (isNative) window.location.href = "maps://?daddr=" + to;
+    else window.open("https://maps.apple.com/?daddr=" + to, "_blank", "noopener");
+}

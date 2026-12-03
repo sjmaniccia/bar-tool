@@ -26,9 +26,7 @@ interface Tip {
 }
 
 const TIPS: Record<HomeKind, Tip[]> = {
-    staff: [
-        { id: "mine", title: "Start My recipes", text: "Your own creations, kept just for you, wherever you work.", to: "my-recipes" }
-    ],
+    staff: [],                                   // My recipes has its own card at the bottom of staff Home
     book: [
         { id: "recipes", title: "Add your first recipe", text: "Snap a spec sheet or a page of your notebook and Agave types it in.", to: "/recipes", done: (d) => d.recipes.length > 0 },
         { id: "family", title: "Invite your crew", text: "Send a link so they can add their recipes too.", to: "/team", shared: true }

@@ -41,6 +41,7 @@ import OrdersList from "./pages/OrdersList";
 import OrderDetail from "./pages/OrderDetail";
 import ScanInvoice from "./pages/ScanInvoice";
 import Home from "./pages/Home";
+import Tonight from "./pages/Tonight";
 import ScanRecipes from "./pages/ScanRecipes";
 import InvoicesList from "./pages/InvoicesList";
 import InvoiceDetail from "./pages/InvoiceDetail";
@@ -69,11 +70,13 @@ import ScanWaste from "./pages/ScanWaste";
 import { GroceryListPage, GroceryLists, NewGroceryList } from "./pages/Groceries";
 import { startSession } from "./cloud/session";
 import NotFound from "./pages/NotFound";
-// The font is bundled with the app (no outside requests): DM Sans for everything
+// The fonts are bundled with the app (no outside requests): DM Sans for everything,
+// IM Fell English for the recipe names set big behind the Recipes title
 import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 import "@fontsource/dm-sans/600.css";
 import "@fontsource/dm-sans/700.css";
+import "@fontsource/im-fell-english/400-italic.css";   // the old menu-board type (Recipes header box)
 import "@fontsource/roboto/500.css";      // the Google button's font (its branding rules)
 import "@fontsource/caveat/600.css";      // handwriting, for "My recipes"
 import "@fontsource/caveat/700.css";
@@ -113,6 +116,7 @@ const router = createHashRouter([
         element: <Gate />,                   // sign-in screens, or the sidebar + header around every page
         children: [
             { index: true, element: <Home /> },   // the next setup step, or what needs you today
+            { path: "tonight", element: <Tonight /> },          // pre-shift notes, the 86 list, who's on
             { path: "dashboard", element: <Dashboard /> },
             { path: "recipes", element: <RecipesList /> },
             { path: "recipes/scan", element: <ScanRecipes /> },

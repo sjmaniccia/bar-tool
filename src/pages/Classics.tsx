@@ -14,11 +14,12 @@ import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import Sheet from "../components/Sheet";
 
 const STYLE_TINTS: Record<string, string> = {
-    "Spirit-forward": "#efe2cf", "Sour": "#f3efcf", "Highball": "#dfeceb", "Tiki": "#f6e1d3",
-    "Sparkling": "#eef0e0", "Brunch & after dinner": "#ece3ea"
+    "Spirit-forward": TINTS[1], "Sour": TINTS[2], "Highball": TINTS[6], "Tiki": TINTS[5],
+    "Sparkling": TINTS[3], "Brunch & after dinner": TINTS[4]
 };
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
+import { TINTS } from "../data/tints";
 
 export default function Classics() {
     useDb();   // redraw after adding, so "In your recipes" updates

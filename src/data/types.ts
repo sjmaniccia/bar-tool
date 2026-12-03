@@ -249,6 +249,7 @@ export interface PlaceSettings {
     lng?: number | null;
     brandColor?: string;        // the location's color (data/brand.ts BRAND_COLORS id); missing = Agave green
     logo?: string;              // the location's logo: a web address, or a small picture in the demo
+    managerTitle?: "Manager" | "Shift lead";    // what this location calls its managers (cloud/roles.ts)
 }
 
 // Where things are kept: "Back bar", "Walk-in"

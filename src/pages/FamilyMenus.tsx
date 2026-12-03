@@ -21,6 +21,7 @@ import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
 import { CART_ICON, Icon } from "./Groceries";
 import { MenuPeek } from "./MenusList";
+import { TYPE_TINTS } from "../data/tints";
 
 // ===== All menus =====
 
@@ -130,7 +131,7 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                                 <Link to={"/recipes/" + recipe.id} className="menu-line-name">
                                     {recipe.photo
                                         ? <img className="menu-line-thumb" src={recipe.photo} alt="" loading="lazy" />
-                                        : <span className="menu-line-thumb" style={{ background: "#efe6da" }} aria-hidden="true">{recipe.name.charAt(0)}</span>}
+                                        : <span className="menu-line-thumb" style={{ background: TYPE_TINTS.Dish }} aria-hidden="true">{recipe.name.charAt(0)}</span>}
                                     <strong>{recipe.name}</strong>
                                 </Link>
                                 {broughtBy && <span className="menu-line-nums muted">{broughtBy}</span>}

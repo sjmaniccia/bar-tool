@@ -16,7 +16,7 @@
 //     SQUARE_APP_SECRET  the Square application secret for that environment
 //     APP_URLS           where Agave runs, comma-separated (only these can be returned to)
 
-import { proOnly } from "../_shared/scan-server.ts";
+import { proOnly, gmOnly } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { salesByDay, type SquareOrder } from "../_shared/square-orders.ts";
 
@@ -221,9 +221,9 @@ Deno.serve(async (req) => {
         if (req.method === "GET") return await callback(db, url);
         const body = await req.json();
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
-        if (body.action === "connect") return (await proOnly(db, String(body.barId ?? ""))) ?? await connect(db, req, body);     // Agave Pro
+        if (body.action === "connect") return (await gmOnly(db, req, String(body.barId ?? ""), "Square")) ?? (await proOnly(db, String(body.barId ?? ""))) ?? await connect(db, req, body);     // Agave Pro
         if (body.action === "sync") return (await proOnly(db, String(body.barId ?? ""))) ?? await sync(db, req, body);     // Agave Pro
-        if (body.action === "disconnect") return await disconnect(db, req, body);
+        if (body.action === "disconnect") return (await gmOnly(db, req, String(body.barId ?? ""), "Square")) ?? await disconnect(db, req, body);
         return json({ error: "Unknown action." }, 400);
     } catch (e) {
         console.error(e);

@@ -6,23 +6,19 @@
 //     SpotIt            a known drink with a near-twin, one line wrong: tap it
 //     TeamTraining      managers: everyone's progress on a menu, who's ready for sign-off,
 //                       spec changes and who's heard them, what the team keeps missing
-//     YourTraining      the card on a staff member's Home: spec changes to hear,
-//                       progress by menu, and the practice button
 //     SpecStamper       on managers' devices, keeps each recipe's spec stamp current
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { useMemberNames } from "../cloud/names";
 import { cardsFor, type Card } from "../data/training";
 import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import {
-    cardOf, currentSpec, drinkFamily, partsOf, recallMissed, spotQuestion, shouldSpot, hearSpec, mostMissed, needsRelearn, practiceLabel, practiceQueue,
+    cardOf, currentSpec, drinkFamily, partsOf, recallMissed, spotQuestion, shouldSpot, mostMissed, practiceQueue,
     progressOn, readyForSignOff, recentChanges, recordResult, signOff, signOffOf, specChanges, stampSpecs, undoSignOff,
     type RecallParts, type SpotQuestion
 } from "../data/practice";
-import { findById } from "../data/utils";
 import { toast, celebrate } from "../feedback";
 import { useRecipesOnly } from "../data/place";
 import type { Database } from "../data/types";
@@ -141,7 +137,7 @@ function Recall({ card, onDone }: { card: Card; onDone: (missed: string) => void
     if (!flipped) {
         return (
             <button className="recall-front" onClick={() => setFlipped(true)}>
-                <span className="build-kicker muted">FROM MEMORY</span>
+                <span className="build-kicker muted">From memory</span>
                 <span className="recall-name">{card.name}</span>
                 <span className="recall-hint muted">Say the build: what goes in, how much, the glass and the garnish. In your head or out loud.</span>
                 <span className="recall-tap">Tap to check</span>
@@ -317,56 +313,5 @@ export function TeamTraining() {
                 </section>
             )}
         </div>
-    );
-}
-
-
-// ===== Staff Home: your training =====
-
-export function YourTraining() {
-    const db = useDb();
-    const myId = useSession().userId;
-    const all = studyCards(db, null, true);
-    const menus = visibleMenus(db).slice(0, 3);
-    const queue = practiceQueue(all);
-    const relearn = all
-        .map((c) => ({ card: c, recipe: findById(db.recipes, c.id)!, mine: cardOf(c.id, undefined, db) }))
-        .filter((x) => x.recipe && needsRelearn(x.mine, x.recipe, db));
-
-    if (all.length === 0) return null;
-
-    return (
-        <section className="card your-training" aria-label="Your training">
-            {relearn.map(({ card, recipe, mine }) => (
-                <div key={card.id} className="relearn-row">
-                    <span>
-                        <span className="relearn-kicker">SPEC CHANGE</span>
-                        <strong>{card.name}</strong>
-                        <span className="muted small"> {specChanges(mine!.learnedSpec, currentSpec(recipe, db)).slice(0, 2).join(" · ")}</span>
-                    </span>
-                    <button className="heard-small" onClick={() => hearSpec(card.id)}>Heard!</button>
-                </div>
-            ))}
-            <div className="your-training-head">
-                <h2>Your training</h2>
-                <Link to="/training" className="small">See all</Link>
-            </div>
-            {menus.map((menu) => {
-                const ids = studyCards(db, menu.id, true).map((c) => c.id);
-                if (ids.length === 0) return null;
-                const p = progressOn(ids, undefined, db);
-                const off = signOffOf(myId, menu.id, db);
-                return (
-                    <div key={menu.id} className="your-menu">
-                        <div className="your-menu-line small">
-                            <span>{menu.name}</span>
-                            {off ? <span className="team-signed">✓ Signed off</span> : <span className="muted">{p.learned} of {p.total}</span>}
-                        </div>
-                        <Bar learned={off ? p.total : p.learned} total={p.total} />
-                    </div>
-                );
-            })}
-            {queue.length > 0 && <Link to="/training?practice=1" className="practice-button">{practiceLabel(queue.length)}</Link>}
-        </section>
     );
 }

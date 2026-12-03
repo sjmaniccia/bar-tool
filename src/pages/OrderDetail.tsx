@@ -17,6 +17,8 @@ import AmountInput from "../components/AmountInput";
 import TextInput from "../components/TextInput";
 import Status from "../components/Status";
 import { toast } from "../feedback";
+import { useSession } from "../cloud/session";
+import { canRun } from "../cloud/roles";
 
 // "Island White Rum 1000 ml bottle"
 function itemName(unit: PurchaseUnit): string {
@@ -29,6 +31,9 @@ export default function OrderDetail() {
     const navigate = useNavigate();
     const { orderId } = useParams();
     const order = findById(db.orders, orderId ?? null);
+    // Sending goes through the GM or an owner (gm.sql); a manager builds the draft for them
+    const session = useSession();
+    const sends = session.mode !== "ready" || canRun(session.bar);
     const [adding, setAdding] = useState("");
 
     if (order === null) {
@@ -88,7 +93,7 @@ export default function OrderDetail() {
                     </div>
                 </div>
                 <div className="button-row">
-                    {draft && <button onClick={() => { setOrderStatus(order.id, "sent"); toast("Order marked sent", { sound: "whoosh", action: { label: "Undo", run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>Mark sent</button>}
+                    {draft && sends && <button onClick={() => { setOrderStatus(order.id, "sent"); toast("Order marked sent", { sound: "whoosh", action: { label: "Undo", run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>Mark sent</button>}
                     {order.status === "sent" && <button onClick={receive}>Receive delivery</button>}
                     {order.status === "sent" && <button className="secondary" onClick={() => setOrderStatus(order.id, "draft")}>Back to draft</button>}
                     <button className="danger" onClick={remove}>Delete</button>
@@ -149,12 +154,15 @@ export default function OrderDetail() {
                 </section>
                 <section className="card">
                     <h2>Send to the rep</h2>
+                    {!sends && draft && (
+                        <p className="muted small order-gm-note">The GM or an owner sends orders. This draft is waiting for them in Orders, so add what you need and leave it here.</p>
+                    )}
                     <pre className="order-text">{text}</pre>
-                    <div className="button-row">
+                    {sends && <div className="button-row">
                         <button className="secondary" onClick={() => navigator.clipboard?.writeText(text)}>Copy</button>
                         {vendor?.repEmail && <a className="button secondary-link" href={"mailto:" + vendor.repEmail + "?subject=" + encodeURIComponent("Order") + "&body=" + encodeURIComponent(text)}>Email {vendor.repName || "rep"}</a>}
                         {vendor?.repPhone && <a className="button secondary-link" href={"sms:" + vendor.repPhone + "?&body=" + encodeURIComponent(text)}>Text {vendor.repName || "rep"}</a>}
-                    </div>
+                    </div>}
                 </section>
             </div>
         </div>

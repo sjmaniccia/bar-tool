@@ -81,6 +81,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./team-codes.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./team-codes.sql", import.meta.url), "utf8"));         // safe to run twice
     await db.exec(readFileSync(new URL("./staff-waste.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./gm.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./gm.sql", import.meta.url), "utf8"));                 // safe to run twice
+    await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));        // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -911,5 +915,105 @@ describe("the waste log: staff add, managers change", () => {
         await as(OWNER, upsert, [barId, "w1", '{"quantity":2}', true]);
         const row = await db.query("select deleted from public.records where kind = 'wasteEntries' and id = 'w1'");
         expect(row.rows[0].deleted).toBe(true);
+    });
+});
+
+
+describe("the GM", () => {
+    const BOSS = "00000000-0000-0000-0000-0000000a6001";      // owner
+    const GM = "00000000-0000-0000-0000-0000000a6002";
+    const LEAD = "00000000-0000-0000-0000-0000000a6003";      // a manager (shift lead)
+    const BACK = "00000000-0000-0000-0000-0000000a6004";      // staff
+    const LEAD2 = "00000000-0000-0000-0000-0000000a6005";
+    let place = "";
+    const upsert = "insert into public.records (bar_id, kind, id, data) values ($1, $2, $3, $4::jsonb) "
+        + "on conflict (bar_id, kind, id) do update set data = excluded.data";
+    const join = async (who: string, role: "manager" | "staff") => {
+        const code = (await as(BOSS, "select public.make_invite_link($1, $2) as code", [place, role])).rows[0].code as string;
+        await as(who, "select public.join_with_link($1)", [code]);
+    };
+
+    test("an owner makes someone the GM; nobody else can", async () => {
+        await db.exec(`insert into auth.users values ('${BOSS}', 'boss@gm.com', now()), ('${GM}', 'gm@gm.com', now()),
+            ('${LEAD}', 'lead@gm.com', now()), ('${BACK}', 'back@gm.com', now()), ('${LEAD2}', 'lead2@gm.com', now())`);
+        place = (await as(BOSS, "select public.create_bar('The Copper Still') as id")).rows[0].id as string;
+        await join(GM, "staff");
+        await join(LEAD, "manager");
+        await join(BACK, "staff");
+        await expect(as(LEAD, "select public.set_gm($1, $2, true)", [place, GM])).rejects.toThrow(/Only an owner/);
+        await as(BOSS, "select public.set_gm($1, $2, true)", [place, GM]);
+        const row = await db.query("select role, gm from public.members where bar_id = $1 and user_id = $2", [place, GM]);
+        expect(row.rows[0]).toEqual({ role: "manager", gm: true });
+        expect((await as(GM, "select public.can_run($1) as ok", [place])).rows[0].ok).toBe(true);
+        expect((await as(LEAD, "select public.can_run($1) as ok", [place])).rows[0].ok).toBe(false);
+    });
+
+    test("the GM invites managers; a manager only invites staff", async () => {
+        await as(GM, "select public.make_invite_link($1, 'manager')", [place]);
+        await expect(as(LEAD, "select public.make_invite_link($1, 'manager')", [place])).rejects.toThrow(/can't make/);
+        await as(LEAD, "select public.make_invite_link($1, 'staff')", [place]);
+        await as(GM, "insert into public.invites (bar_id, email, role) values ($1, 'newlead@gm.com', 'manager')", [place]);
+        await expect(as(LEAD, "insert into public.invites (bar_id, email, role) values ($1, 'x@gm.com', 'manager')", [place])).rejects.toThrow();
+    });
+
+    test("the GM moves managers and staff, but never an owner or another GM", async () => {
+        await as(GM, "select public.set_member_role($1, $2, 'manager')", [place, BACK]);
+        await as(GM, "select public.set_member_role($1, $2, 'staff')", [place, BACK]);
+        await expect(as(GM, "select public.set_member_role($1, $2, 'owner')", [place, BACK])).rejects.toThrow(/Only an owner/);
+        await expect(as(GM, "select public.set_member_role($1, $2, 'staff')", [place, BOSS])).rejects.toThrow(/Only an owner/);
+        await expect(as(LEAD, "select public.set_member_role($1, $2, 'manager')", [place, BACK])).rejects.toThrow(/Only an owner or the GM/);
+    });
+
+    test("removing: managers remove staff, the GM removes managers, only an owner removes the GM", async () => {
+        await join(LEAD2, "manager");
+        await expect(as(LEAD, "select public.remove_member($1, $2)", [place, LEAD2])).rejects.toThrow(/only remove staff/);
+        await as(GM, "select public.remove_member($1, $2)", [place, LEAD2]);
+        await expect(as(LEAD, "select public.remove_member($1, $2)", [place, GM])).rejects.toThrow();
+        await as(LEAD, "select public.remove_member($1, $2)", [place, BACK]);
+        await join(BACK, "staff");
+        const left = await db.query("select user_id from public.members where bar_id = $1 order by user_id", [place]);
+        expect(left.rows.map((r) => r.user_id)).toEqual([BOSS, GM, LEAD, BACK].sort());
+    });
+
+    test("a manager drafts an order but can't send it; the GM sends it", async () => {
+        await as(LEAD, upsert, [place, "orders", "o1", '{"status":"draft","vendorId":"v1"}']);
+        await as(LEAD, upsert, [place, "orders", "o1", '{"status":"draft","vendorId":"v1","note":"extra limes"}']);
+        await expect(as(LEAD, upsert, [place, "orders", "o1", '{"status":"sent","vendorId":"v1"}'])).rejects.toThrow(/GM or an owner can send/);
+        await expect(as(LEAD, upsert, [place, "orders", "o2", '{"status":"sent","vendorId":"v1"}'])).rejects.toThrow(/GM or an owner can send/);
+        await as(GM, upsert, [place, "orders", "o1", '{"status":"sent","vendorId":"v1"}']);
+        await as(LEAD, upsert, [place, "orders", "o1", '{"status":"received","vendorId":"v1"}']);       // receiving is fine
+    });
+
+    test("a manager changes a menu price, and the owner and GM get an alert; their own changes don't", async () => {
+        await as(LEAD, upsert, [place, "recipes", "r1", '{"name":"Gimlet","menuPrice":12}']);       // new: no alert
+        await as(LEAD, upsert, [place, "recipes", "r1", '{"name":"Gimlet","menuPrice":12}']);       // same price: no alert
+        await as(LEAD, upsert, [place, "recipes", "r1", '{"name":"Gimlet","menuPrice":13}']);
+        await as(GM, upsert, [place, "recipes", "r1", '{"name":"Gimlet","menuPrice":14}']);
+        await as(BOSS, upsert, [place, "recipes", "r1", '{"name":"Gimlet","menuPrice":15}']);
+        const seen = await as(GM, "select recipe_name, old_price, new_price, by_user from public.alerts where bar_id = $1", [place]);
+        expect(seen.rows).toEqual([{ recipe_name: "Gimlet", old_price: "12", new_price: "13", by_user: LEAD }]);
+        expect((await as(BOSS, "select count(*)::int as n from public.alerts where bar_id = $1", [place])).rows[0].n).toBe(1);
+        expect((await as(LEAD, "select count(*)::int as n from public.alerts where bar_id = $1", [place])).rows[0].n).toBe(0);
+        await expect(as(LEAD, "insert into public.alerts (bar_id, recipe_id) values ($1, 'x')", [place])).rejects.toThrow();
+    });
+
+    test("a phone saves its notification token for whoever's signed in", async () => {
+        await as(GM, "select public.save_push_token($1)", ["a".repeat(64)]);
+        await expect(as(GM, "select public.save_push_token('short')")).rejects.toThrow(/notification token/);
+        await expect(as(GM, "select * from public.push_tokens")).rejects.toThrow();
+        await as(BOSS, "select public.save_push_token($1)", ["a".repeat(64)]);       // the phone changed hands
+        const row = await db.query("select user_id from public.push_tokens");
+        expect(row.rows).toEqual([{ user_id: BOSS }]);
+        await as(BOSS, "select public.forget_push_token($1)", ["a".repeat(64)]);
+        expect((await db.query("select count(*)::int as n from public.push_tokens")).rows[0].n).toBe(0);
+    });
+
+    test("taking GM away, or moving them to staff, makes them a plain member again", async () => {
+        await as(BOSS, "select public.set_gm($1, $2, false)", [place, GM]);
+        expect((await as(GM, "select public.can_run($1) as ok", [place])).rows[0].ok).toBe(false);
+        await as(BOSS, "select public.set_gm($1, $2, true)", [place, GM]);
+        await as(BOSS, "select public.set_member_role($1, $2, 'staff')", [place, GM]);
+        const row = await db.query("select role, gm from public.members where bar_id = $1 and user_id = $2", [place, GM]);
+        expect(row.rows[0]).toEqual({ role: "staff", gm: false });
     });
 });

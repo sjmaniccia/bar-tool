@@ -69,7 +69,7 @@ export default function SellPractice({ cards, canEdit, onRestart }: { cards: Sel
             <div className="flash-progress muted small">{done} of {cards.length} done · {queue.length} to go</div>
             {!flipped ? (
                 <button className="recall-front" onClick={() => setFlipped(true)}>
-                    <span className="build-kicker muted">SELL IT</span>
+                    <span className="build-kicker muted">Sell it</span>
                     <span className="recall-name">{card.name}</span>
                     {card.price !== null && <span className="muted">{formatMoney(card.price)}</span>}
                     <span className="recall-hint muted">{ASK[card.type]} Say what you'd tell them, out loud{parts.length > 1 ? ", and what you'd suggest with it" : ""}.</span>

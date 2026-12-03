@@ -480,7 +480,7 @@ export function PickPlaceScreen() {
                             {icon(bar.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5")}
                             <span className="pick-text">
                                 <strong>{bar.name}</strong>
-                                <span className="muted small">{bar.recipeBook ? "Recipe book" : bar.role === "owner" ? "Owner" : bar.role === "manager" ? "Manager" : "Staff"}</span>
+                                <span className="muted small">{bar.recipeBook ? "Recipe book" : bar.role === "owner" ? "Owner" : bar.gm ? "GM" : bar.role === "manager" ? "Manager" : "Staff"}</span>
                             </span>
                             <span className="pick-go" aria-hidden="true">{opening === bar.id ? "…" : "›"}</span>
                         </button>

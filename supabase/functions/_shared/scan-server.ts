@@ -160,3 +160,16 @@ export async function askClaude(images: Image[], tool: Tool, instructions: strin
     if (!call) return json({ error: "Claude didn't return the " + what + ". Try again." }, 502);
     return { input: call.input, cutOff: answer.stop_reason === "max_tokens" };
 }
+
+// Connecting or disconnecting Toast, Square or 7shifts is for an owner or the GM (gm.sql), not every
+// manager. -> null to go ahead, or the refusal to send back. Before gm.sql (no gm column), any
+// manager still can, as before. Sign-in itself is checked by each function.
+export async function gmOnly(db: SupabaseClient, req: Request, barId: string, what: string): Promise<Response | null> {
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+    const { data } = await db.auth.getUser(token);
+    if (!data.user) return null;
+    const { data: member } = await db.from("members").select("*").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
+    if (!member || member.role === "owner") return null;
+    if (member.role === "manager" && (member.gm === true || member.gm === undefined)) return null;
+    return json({ error: "Only an owner or the GM can connect or disconnect " + what + "." }, 403);
+}

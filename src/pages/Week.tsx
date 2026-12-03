@@ -40,7 +40,7 @@ export default function Week() {
 
             {week.holiday && (
                 <section className="card plan-prompt">
-                    <p className="plan-kicker">PLAN AHEAD</p>
+                    <p className="plan-kicker">Plan ahead</p>
                     <h2>{week.holiday.holiday.name} is {whenLabel(week.holiday.daysAway)}</h2>
                     <p className="small">{week.holiday.holiday.idea}</p>
                     <div className="button-row">

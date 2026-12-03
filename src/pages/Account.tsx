@@ -115,7 +115,7 @@ function AccountHome() {
                     const sub = [open ? "Open now" : "", b.recipeBook ? "Recipe book" : ""].filter(Boolean).join(" · ");
                     return (
                         <Row key={b.id} icon={b.recipeBook ? ICONS.book : ICONS.place} title={b.name}
-                            sub={sub || undefined} value={<RoleTag role={b.role} />} to={"/account/place/" + b.id} />
+                            sub={sub || undefined} value={<RoleTag role={b.role} gm={b.gm} />} to={"/account/place/" + b.id} />
                     );
                 })}
                 <Row icon={ICONS.plus} title={session.bars.some((b) => !b.personal) ? "Add a location" : "Join a team or open a location"} to="/places/new" tone="accent" />

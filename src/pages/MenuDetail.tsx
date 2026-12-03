@@ -15,6 +15,7 @@ import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
 import { useRecipesOnly } from "../data/place";
 import { FamilyMenuDetail } from "./FamilyMenus";
+import { TYPE_TINTS } from "../data/tints";
 
 export default function MenuDetail() {
     const db = useDb();
@@ -81,7 +82,7 @@ export default function MenuDetail() {
                                 <Link to={"/recipes/" + recipe.id} className="menu-line-name">
                                     {recipe.photo
                                         ? <img className="menu-line-thumb" src={recipe.photo} alt="" loading="lazy" />
-                                        : <span className="menu-line-thumb" style={{ background: TINTS[recipe.type] }} aria-hidden="true">{recipe.name.charAt(0)}</span>}
+                                        : <span className="menu-line-thumb" style={{ background: TYPE_TINTS[recipe.type] }} aria-hidden="true">{recipe.name.charAt(0)}</span>}
                                     <strong>{recipe.name}</strong>
                                 </Link>
                                 <span className="menu-line-nums">
@@ -131,7 +132,6 @@ export default function MenuDetail() {
     );
 }
 
-const TINTS: Record<string, string> = { Cocktail: "#f3ead8", Dish: "#efe6da", Beer: "#f3f1dc", Prep: "#e6efe9" };
 
 function Icon({ d, size = 20 }: { d: string; size?: number }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;

@@ -6,7 +6,7 @@
 //                  back and what you know waits (components/TrainingParts.tsx, data/practice.ts)
 //     SELLING      servers: say how you'd sell each drink or dish, flip, tick what you covered
 //                  (description, allergens, a pairing); missed ones come back (data/selling.ts)
-//     FLASHCARDS   tap to flip, then "Got it" or "Again" (missed cards come back at the end)
+//     FLASHCARDS   tap to flip, then "Heard!" or "Again" (missed cards come back at the end)
 //     QUIZ         10 multiple-choice questions, score at the end, review what was missed
 //     TEAM         managers: everyone's progress, sign-offs, spec changes, most missed
 //
@@ -118,7 +118,7 @@ export default function Training() {
 
 // ===== Flashcards =====
 
-// The deck is a queue: "Got it" drops the card, "Again" moves it to the back
+// The deck is a queue: "Heard!" drops the card, "Again" moves it to the back
 function Flashcards({ cards, onRestart }: { cards: Card[]; onRestart: () => void }) {
     const [queue, setQueue] = useState(() => shuffle(cards));
     const [flipped, setFlipped] = useState(false);
@@ -163,7 +163,7 @@ function Flashcards({ cards, onRestart }: { cards: Card[]; onRestart: () => void
             {flipped && (
                 <div className="button-row flash-buttons">
                     <button className="secondary" onClick={() => next(false)}>Again</button>
-                    <button onClick={() => next(true)}>Got it</button>
+                    <button onClick={() => next(true)}>Heard!</button>
                 </div>
             )}
         </div>

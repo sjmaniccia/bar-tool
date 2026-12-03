@@ -11,18 +11,21 @@ import { buyName } from "../data/library";
 import { formatOf, productOf } from "../data/costing";
 import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
 import Status from "../components/Status";
+import VendorPick, { onlyVendor } from "../components/VendorPick";
 
 export default function OrdersList() {
     const db = useDb();
     const navigate = useNavigate();
-    const [vendorId, setVendorId] = useState("");
+    const [picking, setPicking] = useState(false);     // "Which vendor?" open under the header
     const orders = [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const suggested = suggestions();
     const latest = latestClosedCount();
 
+    // New order: straight on with one vendor, otherwise ask which
     function newOrder() {
-        if (vendorId === "") return;
-        navigate("/orders/" + createOrder(vendorId));
+        const only = onlyVendor(db.vendors);
+        if (only) navigate("/orders/" + createOrder(only));
+        else setPicking(!picking);
     }
 
     function createSuggested() {
@@ -37,14 +40,9 @@ export default function OrdersList() {
                     <h1>Orders</h1>
                     <p className="muted">Build orders from your pars, send them, then receive them into an invoice.</p>
                 </div>
-                <div className="add-line">
-                    <select value={vendorId} aria-label="Vendor for new order" onChange={(e) => setVendorId(e.target.value)}>
-                        <option value="">Choose a vendor…</option>
-                        {db.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
-                    </select>
-                    <button onClick={newOrder} disabled={vendorId === ""}>+ New order</button>
-                </div>
+                <button onClick={newOrder}>+ New order</button>
             </div>
+            {picking && <VendorPick question="Who's the order for?" onPick={(id) => navigate("/orders/" + createOrder(id))} onCancel={() => setPicking(false)} />}
 
             <section className="card">
                 <div className="card-header">

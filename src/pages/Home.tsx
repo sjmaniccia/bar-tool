@@ -25,17 +25,16 @@ import { openBilling, usePlan } from "../cloud/plan";
 import { daysUntil } from "../data/plans";
 import { placeBrand } from "../data/brand";
 import SetupTip from "../components/SetupTip";
-import TonightCrew from "../components/TonightCrew";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
-import { useSession } from "../cloud/session";
+import { openMyRecipes, useSession } from "../cloud/session";
+import { openDirections } from "../native";
+import HeaderBox, { HeaderMap } from "../components/HeaderBox";
 import { cloudEnabled } from "../cloud/client";
 import { listMembers, nameOf, setMyName } from "../cloud/team";
 import { createRecipe } from "../data/actions";
 import { summarize } from "../data/costing";
-import { recipesOverTarget } from "../data/alerts";
-import { invoiceTotal } from "../data/purchasing";
 import { formatMoney, formatPercent } from "../data/utils";
 import {
     bringBack, lastDoneCount, nextStep, putOff, saveDoneCount, setupSteps, useSetupPrefs,
@@ -43,17 +42,12 @@ import {
 } from "../data/setup";
 import { celebrate, toast } from "../feedback";
 import InviteCard from "../components/InviteCard";
-import type { Database, Recipe } from "../data/types";
+import type { Database } from "../data/types";
 import { placeAddress, useRecipesOnly } from "../data/place";
 import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
-import { EightySixCard, PreshiftCard } from "../components/Tonight";
-import { YourTraining } from "../components/TrainingParts";
-import { hiddenHolidays, upcomingHolidays, whenLabel } from "../data/holidays";
-import IgnoreHoliday from "../components/IgnoreHoliday";
-import { eventFor } from "../data/events";
-import { businessDay } from "../data/tonight";
-import { MineCard } from "./RecipesList";
+import { eightySixed, todaysNotes } from "../data/tonight";
+import { TYPE_TINTS } from "../data/tints";
 
 const STEP_NAMES: Record<StepId, string> = {
     recipes: "Recipes in",
@@ -80,41 +74,62 @@ export default function Home() {
 
 // ===== Staff =====
 
-const SHORTCUTS = [
-    { to: "/recipes", label: "Recipes", icon: "M5 4h14l-7 8z M12 12v7 M8 20h8" },
-    { to: "/menus", label: "Menus", icon: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4" },
-    { to: "/training", label: "Training", icon: "M4 6h16v10H4z M8 20h8 M12 16v4" },
-    { to: "/waste", label: "Spilled", icon: "M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z" }
-];
-// Shown once a manager has set prep pars (kitchens and prep cooks)
-const PREP_SHORTCUT = { to: "/prep", label: "Prep", icon: "M9 4h6v3H9z M6 6h12v15H6z M9 12l2 2 4-4 M9 18h6" };
+// Hello, the location, then big buttons. Everything that's news (notes, 86s, reminders)
+// is on the strip above the tabs (components/Notices.tsx); tonight's detail is on /tonight.
+
+const TILE = {
+    tonight: "M12 3a6 6 0 1 0 9 9a8 8 0 1 1-9-9z",
+    prep: "M9 4h6v3H9z M6 6h12v15H6z M9 12l2 2 4-4 M9 18h6",
+    menus: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4",
+    mine: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+    team: "M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 5a3 3 0 0 1 0 6 M18 14c2 .6 3 2.6 3 5",
+    recipes: "M5 4h14l-7 8z M12 12v7 M8 20h8",
+    products: "M9 3h6v4l2 3v11H7V10l2-3z M7 14h10",
+    orders: "M2 7h11v9H2z M13 10h4l3 3v3h-7 M6 19a1.5 1.5 0 1 0 0-.01 M17 19a1.5 1.5 0 1 0 0-.01"
+};
+
+function HomeTile({ to, icon, label, sub, onClick }: { to?: string; icon: string; label: string; sub?: string; onClick?: () => void }) {
+    const inside = (
+        <>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {icon.split(" M").map((part, i) => <path key={i} d={(i === 0 ? "" : "M") + part} />)}
+            </svg>
+            <strong>{label}</strong>
+            {sub && <span>{sub}</span>}
+        </>
+    );
+    return onClick
+        ? <button className="home-tile" onClick={onClick}>{inside}</button>
+        : <Link to={to ?? "/"} className="home-tile">{inside}</Link>;
+}
+
+// "1 note · 2 86'd", or "All quiet"
+function tonightSub(db: Database): string {
+    const notes = todaysNotes(db).length;
+    const out = eightySixed(db).length;
+    const parts = [notes > 0 ? notes + (notes === 1 ? " note" : " notes") : "", out > 0 ? out + " 86'd" : ""].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : "All quiet";
+}
 
 function StaffHome() {
     const session = useSession();
-    const [params] = useSearchParams();
     const db = useDb();
     const hasPrep = db.recipes.some((r) => (r.prepPar ?? 0) > 0 && !r.archived);
-    const shortcuts = hasPrep ? [SHORTCUTS[0], PREP_SHORTCUT, ...SHORTCUTS.slice(1)] : SHORTCUTS;
     return (
-        <div className="page home staff-home">
+        <div className="page home clean-home">
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <PlaceCard name={session.bar?.name ?? "Your location"} role="staff" kind="Bar" />
-            <SetupTip kind="staff" />
-            <PreshiftCard />
-            <TonightCrew />
-            <nav className="staff-shortcuts" aria-label="Shortcuts" style={{ "--n": shortcuts.length } as React.CSSProperties}>
-                {shortcuts.map((s) => (
-                    <Link key={s.to} to={s.to} className="staff-shortcut">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={s.icon} /></svg>
-                        <span>{s.label}</span>
-                    </Link>
-                ))}
+            <PlaceCard name={session.bar?.name ?? "Your location"} role="staff" kind="Bar" hero />
+            <nav className="home-tiles" aria-label="Shortcuts">
+                <HomeTile to="/tonight" icon={TILE.tonight} label="Tonight" sub={tonightSub(db)} />
+                {hasPrep && <HomeTile to="/prep" icon={TILE.prep} label="Prep" sub="What to make" />}
+                <HomeTile to="/menus" icon={TILE.menus} label="Menus" sub="What we pour" />
+                {session.mode === "ready" && (
+                    <button className="home-tile mine-tile" onClick={() => void openMyRecipes()}>
+                        <span className="handwritten">My recipes</span>
+                        <span>Just yours, wherever you work</span>
+                    </button>
+                )}
             </nav>
-            {/* Spec changes to hear, progress by menu, and today's practice */}
-            <YourTraining />
-            {/* The + menu's "86 something" lands here with ?eightySix=1 */}
-            <EightySixCard startOpen={params.get("eightySix") === "1"} />
-            {session.mode === "ready" && <MineCard />}
         </div>
     );
 }
@@ -235,25 +250,20 @@ function BusinessHome() {
 
     return (
         <div className="page home">
-            {/* The dashboard: hello, the location (with its map), the pre-shift note, the tiles (all in view
-                without scrolling on a phone), then the 86 list and a tip */}
+            {/* Hello, the location as a header box (with its map), then big buttons. Notes, 86s, price changes,
+                reminders and paperwork are on the notices strip above the tabs (components/Notices.tsx) */}
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <PlaceCard name={session.bar?.name ?? "Your location"} role={session.bar?.role ?? "owner"} kind="Bar"
-                note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : todayDate()} />
+            <PlaceCard name={session.bar?.name ?? "Your location"} role={session.bar?.role ?? "owner"} kind="Bar" hero
+                note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : undefined} />
             <PlanNote placeId={placeId} />
-            <PreshiftCard />
-            <TonightCrew />
-            <div className="count-tiles">
-                <CountTile label="Team" n={teamSize ?? 1} to="/team" />
-                <CountTile label="Recipes" n={db.recipes.filter((r) => !r.archived).length} to="/recipes" />
-                <CountTile label="Menus" n={db.menus.filter((m) => !m.archived).length} to="/menus" />
-                <CountTile label="Products" n={db.products.length} to="/products" />
-                <CountTile label="Vendors" n={db.vendors.length} to="/vendors" />
-                <CountTile label="Orders" n={db.orders.length} to="/orders" />
-            </div>
-            <HolidayReminder placeId={placeId} />
-            <EightySixCard startOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("eightySix") === "1"} />
-            <TipCard placeId={placeId} tips={BAR_TIPS} />
+            <nav className="home-tiles six" aria-label="Shortcuts">
+                <HomeTile to="/tonight" icon={TILE.tonight} label="Tonight" sub={tonightSub(db)} />
+                <HomeTile to="/team" icon={TILE.team} label="Team" sub={teamSize === 1 ? "Just you" : (teamSize ?? 1) + " people"} />
+                <HomeTile to="/recipes" icon={TILE.recipes} label="Recipes" sub={String(db.recipes.filter((r) => !r.archived).length)} />
+                <HomeTile to="/menus" icon={TILE.menus} label="Menus" sub={String(db.menus.filter((m) => !m.archived).length)} />
+                <HomeTile to="/products" icon={TILE.products} label="Products" sub={String(db.products.length)} />
+                <HomeTile to="/orders" icon={TILE.orders} label="Orders" sub={String(db.orders.length)} />
+            </nav>
 
             {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} /></StepCard>}
             {step?.id === "team" && (
@@ -283,8 +293,6 @@ function BusinessHome() {
             )}
 
             {/* Only when something needs doing: no "all caught up" filler */}
-            {!step && todayItems(db).length > 0 && <h2 className="section-label home-today-label">{todayTitle(db)}</h2>}
-            {!step && <Today db={db} />}
 
             {putOffSteps.length > 0 && (
                 <section className="card home-later">
@@ -317,7 +325,7 @@ function SetupDots({ steps, now }: { steps: { id: StepId; done: boolean }[]; now
 function StepCard({ minutes, onLater, children }: { minutes: string; onLater: () => void; children: ReactNode }) {
     return (
         <section className="card step-card">
-            <div className="step-kicker">NEXT STEP · {minutes.toUpperCase()}</div>
+            <div className="step-kicker">Next step · {minutes}</div>
             {children}
             <button className="link-button step-later" onClick={onLater}>Later</button>
         </section>
@@ -344,7 +352,7 @@ function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: bo
                     <Link to="/recipes/scan" className="start-way primary">
                         <span className="start-way-top">
                             <span className="start-way-icon"><Ic d="M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7" /></span>
-                            <span className="start-way-badge">FASTEST</span>
+                            <span className="start-way-badge">Fastest</span>
                         </span>
                         <strong>{book ? "Scan your notebook" : "Scan your recipe book"}</strong>
                         <span>Photograph the pages{book ? " or spec sheets" : ""}. Agave types them in for you, about a minute a page.</span>
@@ -412,75 +420,9 @@ function CostsStep({ db, onLater }: { db: Database; onLater: () => void }) {
 }
 
 
-// ===== Today (once set up) =====
-
-function todayDate(): string {
-    return new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-}
-
-interface TodayItem {
-    key: string;
-    title: string;
-    sub: string;
-    to: string;
-    tone: "good" | "warn";
-    icon: string;
-}
-
-function todayItems(db: Database): TodayItem[] {
-    const items: TodayItem[] = [];
-    const waiting = db.invoices.filter((i) => i.status !== "approved");
-    if (waiting.length > 0) {
-        const total = waiting.reduce((s, i) => s + invoiceTotal(i.id), 0);
-        items.push({
-            key: "invoices", tone: "good", to: waiting.length === 1 ? "/invoices/" + waiting[0].id : "/invoices",
-            title: waiting.length === 1 ? "Approve the " + (db.vendors.find((v) => v.id === waiting[0].vendorId)?.companyName ?? "") + " invoice" : "Approve " + waiting.length + " invoices",
-            sub: formatMoney(total) + " · prices update when you approve",
-            icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6"
-        });
-    }
-    const open = db.stockCounts.filter((c) => c.status === "open");
-    for (const count of open.slice(0, 1)) {
-        const lines = db.countLines.filter((l) => l.countId === count.id).length;
-        items.push({ key: "count", tone: "good", to: "/counts/" + count.id, title: "Finish " + count.name, sub: lines + " counted so far", icon: "M9 3h6v4l2 3v11H7V10l2-3z M7 14h10" });
-    }
-    for (const recipe of recipesOverTarget().slice(0, 2)) {
-        const s = summarize(recipe);
-        items.push({
-            key: "over-" + recipe.id, tone: "warn", to: "/recipes/" + recipe.id,
-            title: recipe.name + " is at " + formatPercent(s.ingredientRatio ?? 0),
-            sub: formatMoney(Math.ceil(s.suggestedPrice)) + " would bring it to about " + formatPercent(s.ingredientCost / Math.ceil(s.suggestedPrice)),
-            icon: "M4 17l6-6 4 4 6-6 M15 9h5v5"
-        });
-    }
-    return items;
-}
-
-function todayTitle(db: Database): string {
-    const n = todayItems(db).length;
-    return n === 1 ? "1 thing today" : n + " things today";
-}
-
-function Today({ db }: { db: Database }) {
-    const items = todayItems(db);
-    if (items.length === 0) return null;
-    return (
-        <div className="today">
-            {items.map((item) => (
-                <Link key={item.key} to={item.to} className="card today-item">
-                    <span className={"today-icon " + item.tone}><Ic d={item.icon} /></span>
-                    <span className="today-text"><strong>{item.title}</strong><span>{item.sub}</span></span>
-                    <Ic d="M9 5l7 7-7 7" />
-                </Link>
-            ))}
-        </div>
-    );
-}
-
 
 // ===== Recipes =====
 
-const TINTS: Record<Recipe["type"], string> = { Cocktail: "#f3ead8", Dish: "#efe6da", Beer: "#f3f1dc", Prep: "#e6efe9" };
 
 //     noCosts -> no cost chips (Just recipes); all -> every recipe, A to Z, not just 6
 function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCosts?: boolean; all?: boolean }) {
@@ -495,7 +437,7 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
     return (
         <section className="home-recipes">
             <div className="home-recipes-head">
-                <span className="section-label">{noCosts ? "RECIPES" : "YOUR RECIPES"} · {db.recipes.length}</span>
+                <span className="section-label">{noCosts ? "Recipes" : "Your recipes"} · {db.recipes.length}</span>
                 <Link to="/recipes">See all</Link>
             </div>
             <div className="recipe-tiles">
@@ -510,7 +452,7 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
                     const over = pct !== null && pct > (recipe.type === "Dish" || recipe.type === "Prep" ? 0.35 : 0.25);
                     return (
                         <Link key={recipe.id} to={"/recipes/" + recipe.id} className="recipe-tile">
-                            <span className="recipe-tile-art" style={{ background: TINTS[recipe.type] }}>
+                            <span className="recipe-tile-art" style={{ background: TYPE_TINTS[recipe.type] }}>
                                 {recipe.photo ? <img src={recipe.photo} alt="" />
                                     : noCosts ? <span className="tile-initial" aria-hidden="true">{recipe.name.trim().charAt(0).toUpperCase()}</span> : null}
                             </span>
@@ -546,13 +488,6 @@ function firstName(name: string, email: string): string {
 }
 
 interface Tip { id: string; title: string; body: string; to: string; action: string }
-
-const BAR_TIPS: Tip[] = [
-    { id: "scan-recipes", title: "Did you know Agave can read your spec sheets?", body: "Take a photo of a spec sheet or a recipe binder page, and it types every recipe in for you.", to: "/recipes/scan", action: "Scan recipes" },
-    { id: "scan-invoice", title: "Snap your invoices", body: "Photograph each delivery's invoice. Agave reads it, adds the products, and keeps your costs current.", to: "/invoices/scan", action: "Scan an invoice" },
-    { id: "count-any-day", title: "Count any day", body: "A count works any day, before you open or after you close. Two counts show what went missing.", to: "/counts", action: "Start a count" },
-    { id: "scan-waste", title: "Paper waste log?", body: "Keep using it. Take a photo at the end of the night and Agave logs every line.", to: "/waste/scan", action: "Scan the waste log" }
-];
 
 // My recipes
 const MINE_TIPS: Tip[] = [
@@ -595,20 +530,50 @@ const ROLE_NAMES: Record<string, string> = { owner: "Owner", manager: "Manager",
 // The place itself: its name, your role, what kind of location, where it is; tap to manage it
 //     With an address found on the map: a faint, cream-colored map of the streets around it
 //     fades in behind the card, with a small dot where the location is.
-function PlaceCard({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
+// hero: the big version at the top of the short Home, the map filling it behind the name.
+//     Staff tap it for directions; owners and managers for the location's settings.
+function PlaceCard({ name, role, kind, note, hero = false }: { name: string; role: string; kind: string; note?: string; hero?: boolean }) {
+    if (hero) return <PlaceHeader name={name} role={role} note={note} />;
+    return <PlaceCardSmall name={name} role={role} kind={kind} note={note} />;
+}
+
+// The location as the header box at the top of the short Home: the map behind it.
+//     Staff tap it for directions; owners and managers for the location's settings.
+function PlaceHeader({ name, role, note }: { name: string; role: string; note?: string }) {
+    const data = useDb();
+    const where = placeAddress(data);
+    const logo = placeBrand(data, usePlan().isPro).logo;
+    const directions = role === "staff" && where.address !== "";
+    const lines = addressLines(where.address);
+    return (
+        <HeaderBox title={name} logo={logo}
+            art={mapsEnabled && where.lat !== null && where.lng !== null ? <HeaderMap lat={where.lat} lng={where.lng} /> : undefined}
+            lines={lines.length > 0 ? [{ icon: "pin", text: lines }] : role === "owner" ? [{ text: "+ Add your address" }] : []}
+            note={note} pill={directions ? "Directions" : role === "staff" ? undefined : "Settings"}
+            onClick={directions ? () => openDirections(where.address) : undefined}
+            to={directions ? undefined : role === "staff" ? "/tonight" : "/account"} />
+    );
+}
+
+// Two lines: as typed, or split after the street ("123 Main St, Chattanooga, TN" -> street / the rest)
+function addressLines(raw: string): string[] {
+    const address = raw.replace(/,\s*(USA|United States)$/i, "");      // the country goes without saying
+    const typed = address.split("\n").map((l) => l.trim()).filter(Boolean);
+    return typed.length > 1 ? typed : address.includes(",")
+        ? [address.slice(0, address.indexOf(",")).trim(), address.slice(address.indexOf(",") + 1).trim()]
+        : typed;
+}
+
+// The smaller location card (the longer Home)
+function PlaceCardSmall({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
     const data = useDb();
     const where = placeAddress(data);
     const logo = placeBrand(data, usePlan().isPro).logo;
     const [mapLoaded, setMapLoaded] = useState(false);
     const hasMap = mapsEnabled && where.lat !== null && where.lng !== null;
-    // Two lines: as typed, or split after the street ("123 Main St, Chattanooga, TN" -> street / the rest)
-    const address = where.address.replace(/,\s*(USA|United States)$/i, "");      // the country goes without saying
-    const typed = address.split("\n").map((l) => l.trim()).filter(Boolean);
-    const lines = typed.length > 1 ? typed : address.includes(",")
-        ? [address.slice(0, address.indexOf(",")).trim(), address.slice(address.indexOf(",") + 1).trim()]
-        : typed;
-    return (
-        <Link to="/account" className={"card place-card" + (hasMap ? " with-map" : "")}>
+    const lines = addressLines(where.address);
+    const inside = (
+        <>
             {hasMap && (
                 <>
                     <span className={"place-map" + (mapLoaded ? " loaded" : "")} aria-hidden="true">
@@ -626,55 +591,23 @@ function PlaceCard({ name, role, kind, note }: { name: string; role: string; kin
                 </span>
             ) : role === "owner" ? <span className="muted small place-card-note">+ Add your address</span> : null}
             {note && <span className="muted small place-card-note">{note}</span>}
-        </Link>
+        </>
     );
+    return <Link to="/account" className={"card place-card" + (hasMap ? " with-map" : "")}>{inside}</Link>;
 }
 
 // A big number with what it counts; tap to go there
-function CountTile({ label, n, to }: { label: string; n: number; to: string }) {
+// invite: the Team tile while it's just you says how to change that
+function CountTile({ label, n, to, invite = false }: { label: string; n: number; to: string; invite?: boolean }) {
     return (
         <Link to={to} className="count-tile">
             <span>{label}</span>
             <strong>{n}</strong>
+            {invite && <span className="tile-invite">+ Invite</span>}
         </Link>
     );
 }
 
-
-// ===== Holiday reminder (owners and managers) =====
-// The next holiday in its planning window with no event yet: plan it, or skip it this year.
-// Plus a way into "Your week", the owner's wrap-up.
-function HolidayReminder({ placeId }: { placeId: string }) {
-    const db = useDb();
-    const navigate = useNavigate();
-    const [hide, setHide] = useState(() => hiddenHolidays(placeId));
-    const next = upcomingHolidays(businessDay(), 70, hide).find((u) => u.inWindow && !eventFor(u.key, db));
-    const [asking, setAsking] = useState(false);
-    return (
-        <section className="card holiday-card">
-            {next ? (
-                <>
-                    <div className="holiday-card-top">
-                        <span className="plan-kicker">COMING UP · {whenLabel(next.daysAway).toUpperCase()}</span>
-                        <button className="link-button small muted" onClick={() => setAsking(true)}>Ignore</button>
-                    </div>
-                    <strong>{next.holiday.name}</strong>
-                    <span className="muted small">{next.holiday.idea}</span>
-                    {asking && <IgnoreHoliday upcoming={next} placeId={placeId} onClose={(changed) => { setAsking(false); if (changed) setHide(hiddenHolidays(placeId)); }} />}
-                    <div className="holiday-card-actions">
-                        <button className="small-button" onClick={() => navigate("/events?holiday=" + next.key)}>Plan it</button>
-                        <Link to="/week" className="small">Your week →</Link>
-                    </div>
-                </>
-            ) : (
-                <div className="holiday-card-actions">
-                    <span className="small muted">Nothing to plan right now.</span>
-                    <Link to="/week" className="small">Your week →</Link>
-                </div>
-            )}
-        </section>
-    );
-}
 
 
 // ===== Agave Pro on Home (owners only; quiet unless something needs them) =====
@@ -724,3 +657,4 @@ function PlanNote({ placeId }: { placeId: string }) {
     }
     return null;
 }
+
