@@ -12,6 +12,7 @@ import { closedCounts, varianceReport, type VarianceReport as Report } from "../
 import { formatLabel, unitWord } from "../data/inventory";
 import { download, toCsv } from "../data/csv";
 import { findById, formatAmount, formatDate, formatMoney, formatPercent } from "../data/utils";
+import { ArtNumbers } from "../components/HeaderArt";
 
 // A product is flagged when more than 5% of what was used is unaccounted for (and it's worth more than $5)
 const FLAG_SHARE = 0.05;
@@ -26,10 +27,11 @@ export default function VarianceReport() {
     if (counts.length < 2) {
         return (
             <div className="page">
-                <div className="page-header"><h1>Variance</h1></div>
+                <div className="page-header with-art">
+                    <ArtNumbers /><h1>Variance</h1></div>
                 <section className="card">
                     <h2>Two finished counts needed</h2>
-                    <p>Variance compares what you sold with what you used between two counts. Finish a <Link to="/counts">stock count</Link>,
+                    <p>Variance compares what you sold with what you used between two counts. Finish a <Link to="/inventory">stock count</Link>,
                         then another one at the end of the week, and import the week's <Link to="/sales">sales</Link>.</p>
                 </section>
             </div>

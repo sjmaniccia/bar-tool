@@ -21,6 +21,7 @@ import { containsLine } from "../data/allergens";
 import { findById, formatMoney, formatPercent } from "../data/utils";
 import { PrintButton } from "../components/SpecCard";
 import type { EventPlan } from "../data/types";
+import { EventsArt } from "../components/SectionArt";
 
 // Make the event for a holiday (once), with its idea in the notes
 export function planHoliday(key: string): string {
@@ -70,7 +71,8 @@ export function EventsList() {
 
     return (
         <div className="page events-page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <EventsArt />
                 <div>
                     <h1>Event calendar</h1>
                     <p className="muted">Your events and the days worth planning for, in order. Plan one and it's worked out: drinks, what to order, what to charge.</p>

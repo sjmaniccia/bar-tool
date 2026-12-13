@@ -1,20 +1,44 @@
 // ===== Tonight.tsx =====
 // Everything about tonight's shift on one page, so Home can stay short:
 //     the pre-shift notes (managers post them here), what's 86'd, and who's on.
-// At the top, a header box like Home's location one: the calendar behind the date, today circled.
-// The notices strip and Home's Tonight tile both lead here.
+// At the top, a header box with this week across it (HeaderWeek): today filled green, a dot
+// on days with an event, a holiday or notes. Tap a day to see what's on it.
+// The notices strip and Home's Tonight box both lead here.
 
-import { useSearchParams } from "react-router";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { EightySixCard, PreshiftCard } from "../components/Tonight";
 import TonightCrew from "../components/TonightCrew";
-import HeaderBox, { HeaderCalendar } from "../components/HeaderBox";
+import HeaderBox, { HeaderWeek } from "../components/HeaderBox";
+import { useDb } from "../data/storage";
+import { useSession } from "../cloud/session";
+import { weekDays } from "../data/glance";
+import { businessDay, todaysNotes } from "../data/tonight";
 
 export default function Tonight() {
     const [params] = useSearchParams();
+    const db = useDb();
+    const staff = useSession().bar?.role === "staff";
+    const today = businessDay();
+    const days = weekDays(db, today, todaysNotes(db).length);
+    const [picked, setPicked] = useState(today);
+    const day = days.find((d) => d.date === picked) ?? days.find((d) => d.today)!;
+    const dayName = new Date(day.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long" });
     return (
         <div className="page tonight-page">
-            <HeaderBox heading title="Tonight" art={<HeaderCalendar />}
-                lines={[{ icon: "calendar", text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }]} />
+            <HeaderBox heading title="Tonight"
+                lines={[{ icon: "calendar", text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }]}
+                week={
+                    <>
+                        <HeaderWeek days={days} picked={picked} onPick={setPicked} />
+                        {/* The picked day, in a line: what's on it, and (managers) where to plan it */}
+                        <span className="header-week-what" aria-live="polite">
+                            <strong>{day.today ? "Today" : dayName}</strong>
+                            {" · "}{day.what.length > 0 ? day.what.join(", ") : "Nothing planned"}
+                            {!staff && !day.today && <>{" · "}<Link to="/events">Plan an event</Link></>}
+                        </span>
+                    </>
+                } />
             <PreshiftCard />
             {/* The + menu's "86 something" lands here with ?eightySix=1 */}
             <EightySixCard startOpen={params.get("eightySix") === "1"} />

@@ -12,10 +12,12 @@
 //     └────────────────────────────────────────┘
 //
 //     <HeaderBox title="Tonight" lines={[{ icon: "calendar", text: "Wednesday, December 2" }]} art={<HeaderCalendar />} />
+//     <HeaderBox title="Tonight" lines={...} week={<HeaderWeek days={weekDays(db)} />} />    the week strip under the words
 
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { mapPicture } from "../cloud/maps";
+import type { WeekDay } from "../data/glance";
 
 const ICONS = {
     pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
@@ -28,13 +30,14 @@ export interface HeaderLine {
     text: ReactNode | string[];       // a list goes one under the other (a street, then the city)
 }
 
-export default function HeaderBox({ title, logo, lines = [], note, pill, art, to, onClick, heading = false, compact = false }: {
+export default function HeaderBox({ title, logo, lines = [], note, pill, art, week, to, onClick, heading = false, compact = false }: {
     title: ReactNode;
     logo?: string | null;
     lines?: HeaderLine[];
     note?: ReactNode;                 // small, under the lines ("Setting up · step 2 of 5")
     pill?: string;                    // what a tap does ("Directions")
     art?: ReactNode;                  // faint behind, on the right
+    week?: ReactNode;                 // the week strip, full width under the words (HeaderWeek); the box grows to fit
     to?: string;                      // tap goes here...
     onClick?: () => void;             // ...or does this (neither: just a box)
     heading?: boolean;                // the page's own title (an h1), not a card on Home
@@ -58,9 +61,10 @@ export default function HeaderBox({ title, logo, lines = [], note, pill, art, to
             ))}
             {note && <span className="header-box-note">{note}</span>}
             {pill && <span className="header-box-pill">{pill}</span>}
+            {week}
         </>
     );
-    const classes = "header-box" + (compact ? " compact" : "");
+    const classes = "header-box" + (compact ? " compact" : "") + (week ? " with-week" : "");
     if (onClick) return <button className={classes} onClick={onClick}>{inside}</button>;
     if (to) return <Link to={to} className={classes}>{inside}</Link>;
     return <header className={classes}>{inside}</header>;
@@ -73,6 +77,32 @@ export function HeaderMap({ lat, lng }: { lat: number; lng: number }) {
         <span className={"header-map" + (loaded ? " loaded" : "")}>
             <img src={mapPicture(lat, lng, 640, 340)} alt="" loading="lazy" onLoad={() => setLoaded(true)} />
             {loaded && <span className="header-map-dot" />}
+        </span>
+    );
+}
+
+// This week, Sunday to Saturday: today filled green, a dot under days with something on them.
+//     onPick: the days are buttons (the Tonight page); without it they're just a picture (Home,
+//     where the whole box is one tap to Tonight)
+export function HeaderWeek({ days, picked, onPick }: { days: WeekDay[]; picked?: string; onPick?: (date: string) => void }) {
+    return (
+        <span className="header-week" role={onPick ? undefined : "img"}
+            aria-label={onPick ? undefined : "This week: " + days.filter((d) => d.what.length > 0).map((d) => d.letter + " " + d.day + ", " + d.what.join(", ")).join("; ")}>
+            {days.map((d) => {
+                const classes = "header-week-day" + (d.today ? " today" : "") + (d.past ? " past" : "") + (picked === d.date ? " picked" : "");
+                const inside = (
+                    <>
+                        <span className="header-week-letter">{d.letter}</span>
+                        <span className="header-week-num">{d.day}</span>
+                        <span className={"header-week-dot" + (d.what.length > 0 ? " on" : "")} />
+                    </>
+                );
+                return onPick
+                    ? <button key={d.date} type="button" className={classes} aria-pressed={picked === d.date}
+                        aria-label={new Date(d.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + (d.what.length ? ": " + d.what.join(", ") : "")}
+                        onClick={() => onPick(d.date)}>{inside}</button>
+                    : <span key={d.date} className={classes}>{inside}</span>;
+            })}
         </span>
     );
 }
@@ -96,21 +126,6 @@ export function HeaderCalendar() {
                     ].join(" ").trim()}>{day.getDate()}</span>
                 )))}
             </span>
-        </span>
-    );
-}
-
-// The menu board: this location's own recipe names set big in old italic type, stacked and
-// fading off to the left, like a hand-painted menu over the bar. No recipes yet: three classics.
-export interface SpecCard {
-    name: string;
-}
-
-export function HeaderMenuType({ cards }: { cards: SpecCard[] }) {
-    const names = cards.length > 0 ? cards.map((c) => c.name) : ["Daiquiri", "Negroni", "Gimlet"];
-    return (
-        <span className="art-menutype">
-            {names.slice(0, 3).map((n, i) => <span key={i} className={"art-menutype-name n" + i}>{n}</span>)}
         </span>
     );
 }

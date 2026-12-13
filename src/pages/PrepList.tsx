@@ -17,6 +17,7 @@ import { canEdit } from "../cloud/access";
 import { useSession } from "../cloud/session";
 import AmountInput from "../components/AmountInput";
 import { staffCanSee } from "../data/visibility";
+import { PrepArt } from "../components/SectionArt";
 
 export default function PrepList() {
     useDb();    // redraw when recipes change, or another device checks something off
@@ -33,7 +34,8 @@ export default function PrepList() {
 
     return (
         <div className="page prep-page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <PrepArt />
                 <div>
                     <h1>Prep list</h1>
                     <p className="muted small">{dayLabel}

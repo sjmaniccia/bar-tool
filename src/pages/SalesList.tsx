@@ -14,6 +14,7 @@ import { deleteSalesImport, importSales, isIgnored, type ParsedSale } from "../d
 import { formatDate, formatMoney, today } from "../data/utils";
 import SquareCard from "../components/SquareCard";
 import ToastCard from "../components/ToastCard";
+import { ArtSales } from "../components/HeaderArt";
 
 interface Draft {
     fileName: string;
@@ -77,7 +78,8 @@ export default function SalesList() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtSales />
                 <div>
                     <h1>Sales</h1>
                     <p className="muted">Import what your POS sold. It's what turns counts into "sold vs used" on the <Link to="/reports">Variance</Link> report.</p>

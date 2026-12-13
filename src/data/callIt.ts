@@ -5,7 +5,7 @@
 //     callIt(db, "pap", staff)          -> the Paper Plane spec, then products and pages that match
 //     callIt(db, "86 oys", staff)       -> 86 Oysters (best matches first, then exactly what was typed)
 //     callIt(db, "spilled tito", staff) -> log waste: Tito's, 1 L bottle ...
-//     callIt(db, "count", staff)        -> the Counts page
+//     callIt(db, "count", staff)        -> the Inventory page
 //
 // It only matches words against this location's own recipes, products, vendors and pages,
 // so it's instant, works offline and costs nothing per use (no AI).
@@ -25,7 +25,7 @@ export const MAX_HITS = 6;
 
 // Pages, by the words people use for them (staff only get the ones they can open)
 const PAGES: { to: string; name: string; sub: string; words: string[]; staff: boolean }[] = [
-    { to: "/counts", name: "Count", sub: "Counts", words: ["count", "inventory", "stock"], staff: false },
+    { to: "/inventory", name: "Count", sub: "Inventory", words: ["count", "inventory", "stock"], staff: false },
     { to: "/orders", name: "Order", sub: "Orders", words: ["order", "reorder", "buy"], staff: false },
     { to: "/invoices/scan", name: "Scan an invoice", sub: "A delivery came in", words: ["invoice", "delivery", "receive", "scan"], staff: false },
     { to: "/waste", name: "Waste log", sub: "Spills, comps, breakage", words: ["waste", "spill", "comp", "broke"], staff: true },

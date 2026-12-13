@@ -1,11 +1,16 @@
 // ===== Notices.tsx =====
-// The strip above the tabs on a phone: what you haven't seen yet, one at a time, moving on by itself.
+// The banner above the tabs on a phone: what you haven't dealt with yet, one at a time.
 //
-//     [📌  Patio opens at 5. Push the Gimlet.            [Heard!] ]   ● ○ ○ ○
+//     [📌  Patio opens at 5. Push the Gimlet.            [Heard!] ]
 //          Pre-shift · Spencer
 //
-// Tap one to go where it's about. Its button deals with it right there ("Heard!", "Invite", "Plan it"),
-// and then it's gone for you. Nothing unseen: no strip at all.
+// It fades in when a page opens, stays a few seconds, and fades out, so it never sits on the screen.
+// Each page shows the one you've seen least this visit, so they take turns.
+//     TAP          go where it's about (and it rests for the rest of this visit)
+//     SWIPE RIGHT  skip it: the next one slides in, and the skipped one rests for 30 minutes
+//                  (it doesn't count as heard)
+//     ITS BUTTON   deals with it right there ("Heard!", "Invite", "Plan it")
+// Nothing to show: no banner at all.
 //
 // What can show, most urgent first:
 //     everyone          pre-shift notes · what's 86'd · a spec that changed · today's practice (staff)
@@ -16,11 +21,10 @@
 // Pre-shift notes, 86s and spec changes use Heard! (data/tonight.ts, data/practice.ts), so managers
 // still see "3 of 5 heard". The rest are remembered on this phone.
 //
-// Moving on: every 5 seconds, paused while a finger is on it and for a while after a swipe.
-// With Reduce Motion on, it stays put and you swipe.
+// A finger on it keeps it up. With Reduce Motion on it fades without sliding.
 
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { canRun } from "../cloud/roles";
@@ -32,6 +36,7 @@ import { recipesOverTarget } from "../data/alerts";
 import { summarize } from "../data/costing";
 import { hiddenHolidays, upcomingHolidays, whenLabel } from "../data/holidays";
 import { eventFor } from "../data/events";
+import { isRecipesOnly } from "../data/place";
 import { findById, formatMoney, formatPercent } from "../data/utils";
 import { useMemberNames } from "../cloud/names";
 
@@ -181,7 +186,7 @@ export function useNotices({ staff, onInvite, team }: {
             sub: "Prices update when you do", open: () => navigate(waiting.length === 1 ? "/invoices/" + waiting[0].id : "/invoices")
         });
         const counting = db.stockCounts.find((c) => c.status === "open");
-        if (counting) list.push({ id: "count", icon: ICON.count, tone: "plain", title: "Finish " + counting.name, sub: "Pick up where you left off", open: () => navigate("/counts/" + counting.id) });
+        if (counting) list.push({ id: "count", icon: ICON.count, tone: "plain", title: "Finish " + counting.name, sub: "Pick up where you left off", open: () => navigate("/inventory/" + counting.id) });
 
         // Costs running high
         for (const recipe of recipesOverTarget().slice(0, 2)) {
@@ -195,7 +200,8 @@ export function useNotices({ staff, onInvite, team }: {
         }
 
         // A holiday coming up with nothing planned
-        const next = upcomingHolidays(today, 70, hiddenHolidays(barId || "local")).find((u) => u.inWindow && !eventFor(u.key, db));
+        // (a recipe book has no location, so no events to plan)
+        const next = isRecipesOnly(db) ? undefined : upcomingHolidays(today, 70, hiddenHolidays(barId || "local")).find((u) => u.inWindow && !eventFor(u.key, db));
         if (next && fresh("holiday-" + next.key)) list.push({
             id: "holiday-" + next.key, icon: ICON.holiday, tone: "plain", title: next.holiday.name + " " + whenLabel(next.daysAway).toLowerCase(),
             sub: next.holiday.idea, action: { label: "Plan it", run: () => { dealt("holiday-" + next.key); navigate("/events?holiday=" + next.key); } },
@@ -209,67 +215,131 @@ function money(n: number | null): string {
     return n === null ? "no price" : formatMoney(n);
 }
 
-// ===== The strip =====
+// ===== The banner =====
 
-const EVERY_MS = 5000;
-const AFTER_TOUCH_MS = 12000;
+const SHOW_MS = 6000;           // up this long after a page opens
+const SWIPE_SKIPS = 0.35;       // past this share of its width, a right swipe skips it
+const REST_MS = 30 * 60 * 1000; // a skipped one stays away this long
+
+// Skipped ones and when they can come back, kept on this phone so a reload doesn't undo a skip
+const SKIP_KEY = "agave.notices.skipped";
+function skippedUntil(): Record<string, number> {
+    try { return JSON.parse(localStorage.getItem(SKIP_KEY) ?? "{}") as Record<string, number>; } catch { return {}; }
+}
+function skip(id: string) {
+    const now = Date.now();
+    const all = Object.fromEntries(Object.entries(skippedUntil()).filter(([, until]) => until > now));     // drop the old ones
+    all[id] = now + REST_MS;
+    try { localStorage.setItem(SKIP_KEY, JSON.stringify(all)); } catch { /* it comes back sooner */ }
+}
+function resting(id: string): boolean {
+    return (skippedUntil()[id] ?? 0) > Date.now();
+}
+
+// How many times each one has shown this visit (not saved: a fresh visit starts over)
+const shownThisVisit = new Map<string, number>();
+const restThisVisit = new Set<string>();       // tapped: it's been looked at
 
 export function NoticeStrip({ notices }: { notices: Notice[] }) {
-    const track = useRef<HTMLDivElement>(null);
-    const [at, setAt] = useState(0);
-    const quietUntil = useRef(0);
-    const count = notices.length;
+    const location = useLocation();
+    const [current, setCurrent] = useState<Notice | null>(null);
+    const [up, setUp] = useState(false);
+    const [drag, setDrag] = useState(0);
+    const [leaving, setLeaving] = useState(false);
+    const start = useRef<{ x: number; y: number; id: number } | null>(null);
+    const moved = useRef(false);
+    const timer = useRef<number | undefined>(undefined);
+    const held = useRef(false);
+    const latest = useRef(notices);
+    latest.current = notices;
 
-    // Keep the dot in step with a swipe
-    function scrolled() {
-        const el = track.current;
-        if (!el || el.clientWidth === 0) return;
-        setAt(Math.round(el.scrollLeft / el.clientWidth));
+    // Leave in a few seconds (not while a finger is on it)
+    const leaveLater = useCallback(() => {
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => { if (!held.current) setUp(false); }, SHOW_MS);
+    }, []);
+
+    // Pick the one shown least this visit (ties: the most urgent), and bring it in
+    const showNext = useCallback(() => {
+        const choices = latest.current.filter((n) => !restThisVisit.has(n.id) && !resting(n.id));
+        if (choices.length === 0) { setUp(false); return; }
+        const pick = choices.reduce((best, n) => ((shownThisVisit.get(n.id) ?? 0) < (shownThisVisit.get(best.id) ?? 0) ? n : best), choices[0]);
+        shownThisVisit.set(pick.id, (shownThisVisit.get(pick.id) ?? 0) + 1);
+        setCurrent(pick);
+        setDrag(0);
+        setLeaving(false);
+        setUp(true);
+        leaveLater();
+    }, [leaveLater]);
+
+    // Each page that opens: a short beat, then fade in
+    useEffect(() => {
+        setUp(false);
+        const t = window.setTimeout(showNext, 450);
+        return () => window.clearTimeout(t);
+    }, [location.pathname, showNext]);
+    useEffect(() => () => window.clearTimeout(timer.current), []);
+
+    // The one up there was dealt with somewhere else (Heard! on the Tonight page): fade it out
+    const stillThere = current ? notices.some((n) => n.id === current.id) : false;
+    useEffect(() => { if (current && !stillThere) setUp(false); }, [current, stillThere]);
+
+    if (!current) return null;
+    const n = notices.find((x) => x.id === current.id) ?? current;
+
+    // Swipe right to skip. Following the finger only to the right; a short swipe springs back.
+    function down(e: React.PointerEvent) {
+        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        moved.current = false;
+        held.current = true;
+    }
+    function move(e: React.PointerEvent) {
+        if (!start.current || start.current.id !== e.pointerId) return;
+        const dx = e.clientX - start.current.x;
+        const dy = e.clientY - start.current.y;
+        if (!moved.current && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+            moved.current = true;
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        }
+        if (moved.current) setDrag(Math.max(0, dx));
+    }
+    function up_(e: React.PointerEvent) {
+        held.current = false;
+        const width = (e.currentTarget as HTMLElement).offsetWidth || 1;
+        if (moved.current && drag > width * SWIPE_SKIPS) {
+            // Off to the right, then the next one comes in
+            setLeaving(true);
+            setDrag(width + 40);
+            window.setTimeout(() => {
+                skip(n.id);
+                showNext();
+            }, 220);
+        } else {
+            setDrag(0);
+            leaveLater();
+        }
+        start.current = null;
+    }
+    // Don't count the end of a swipe as a tap
+    function guard(e: React.MouseEvent) {
+        if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; }
     }
 
-    // Move on by itself (not with Reduce Motion, not while someone's touching it)
-    useEffect(() => {
-        if (count < 2) return;
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-        const timer = setInterval(() => {
-            const el = track.current;
-            if (!el || Date.now() < quietUntil.current) return;
-            const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % count;
-            el.scrollTo({ left: next * el.clientWidth, behavior: next === 0 ? "auto" : "smooth" });
-        }, EVERY_MS);
-        return () => clearInterval(timer);
-    }, [count]);
-
-    // A newer one came in at the front: start from it
-    const first = notices[0]?.id ?? "";
-    useEffect(() => { track.current?.scrollTo({ left: 0 }); setAt(0); }, [first]);
-
-    // One went away: stay in range
-    useEffect(() => {
-        if (at >= count && count > 0) track.current?.scrollTo({ left: (count - 1) * (track.current?.clientWidth ?? 0) });
-    }, [at, count]);
-
-    if (count === 0) return null;
-    const hold = () => { quietUntil.current = Date.now() + AFTER_TOUCH_MS; };
-
+    const style = drag > 0 ? { transform: "translateX(" + drag + "px)", opacity: Math.max(0.2, 1 - drag / 320), transition: leaving ? undefined : "none" } : undefined;
     return (
-        <div className="notices" aria-label="What's new" aria-roledescription="carousel">
-            <div ref={track} className="notices-track" onScroll={scrolled} onPointerDown={hold} onTouchStart={hold}>
-                {notices.map((n, i) => (
-                    <div key={n.id} className={"notice " + n.tone} role="group" aria-label={(i + 1) + " of " + count}>
-                        <button className="notice-open" onClick={n.open}>
-                            <span className="notice-icon"><NoticeIcon d={n.icon} /></span>
-                            <span className="notice-text"><strong>{n.title}</strong><span>{n.sub}</span></span>
-                        </button>
-                        {n.action && <button className="notice-action" onClick={() => { hold(); n.action!.run(); }}>{n.action.label}</button>}
-                    </div>
-                ))}
+        <div className={"notices" + (up ? " up" : "")} aria-live="polite" aria-hidden={!up}
+            onTransitionEnd={() => { if (!up && !leaving) setCurrent((c) => (c && !latest.current.some((x) => x.id === c.id) ? null : c)); }}>
+            <div className={"notice " + n.tone} role="group" aria-label={n.title} style={style}
+                onPointerDown={down} onPointerMove={move} onPointerUp={up_} onPointerCancel={up_} onClickCapture={guard}>
+                <button className="notice-open" tabIndex={up ? 0 : -1} onClick={() => { restThisVisit.add(n.id); setUp(false); n.open(); }}>
+                    <span className="notice-icon"><NoticeIcon d={n.icon} /></span>
+                    <span className="notice-text"><strong>{n.title}</strong><span>{n.sub}</span></span>
+                </button>
+                {n.action && (
+                    <button className="notice-action" tabIndex={up ? 0 : -1}
+                        onClick={() => { n.action!.run(); restThisVisit.add(n.id); setUp(false); }}>{n.action.label}</button>
+                )}
             </div>
-            {count > 1 && (
-                <div className="notices-dots" aria-hidden="true">
-                    {notices.map((n, i) => <span key={n.id} className={i === Math.min(at, count - 1) ? "on" : ""} />)}
-                </div>
-            )}
         </div>
     );
 }

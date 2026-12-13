@@ -19,7 +19,7 @@ import { useSession } from "../cloud/session";
 import TextInput from "../components/TextInput";
 import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
-import { CART_ICON, Icon } from "./Groceries";
+import { Icon } from "../components/LineIcon";
 import { MenuPeek } from "./MenusList";
 import { TYPE_TINTS } from "../data/tints";
 
@@ -101,9 +101,6 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
         <div className="page menu-page">
             <div className="family-top">
                 <Link to="/menus" className="back">← Menus</Link>
-                {items.length > 0 && (
-                    <Link className="icon-button plain" to={"/groceries/new?menu=" + menu.id} aria-label="Grocery list" title="Grocery list"><Icon d={CART_ICON} /></Link>
-                )}
             </div>
             <div>
                 <EditableTitle value={menu.name} label="Menu name" readOnly={!runsIt} onSave={(name) => updateMenu(menu.id, { name })} />

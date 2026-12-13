@@ -22,6 +22,7 @@ import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question } from "../data/training";
 import { sellCards } from "../data/selling";
 import SellPractice from "../components/SellPractice";
+import { ArtFlashCards } from "../components/HeaderArt";
 
 type Mode = "practice" | "selling" | "cards" | "quiz" | "team";
 
@@ -58,7 +59,8 @@ export default function Training() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtFlashCards />
                 <div>
                     <h1>Training</h1>
                     <p className="muted">Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.</p>

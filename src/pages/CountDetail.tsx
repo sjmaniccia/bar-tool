@@ -10,7 +10,7 @@
 //     CAMERA         same thing with the phone camera, where the browser supports it
 
 import { Fragment, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
     caseSize, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
@@ -39,7 +39,8 @@ export default function CountDetail() {
     const [search, setSearch] = useState("");
     const [family, setFamily] = useState("");
     const [pickerFor, setPickerFor] = useState<string | null>(null);   // which row's bottle picker is open
-    const [scanning, setScanning] = useState(false);
+    const [params] = useSearchParams();
+    const [scanning, setScanning] = useState(params.get("scan") === "1");     // the Scan page's Barcode card opens the scanner
     const [scanNote, setScanNote] = useState<{ text: string; ok: boolean } | null>(null);
     const [flashId, setFlashId] = useState<string | null>(null);       // the row just scanned, highlighted
     const [finishing, setFinishing] = useState(false);
@@ -48,7 +49,7 @@ export default function CountDetail() {
         return (
             <div className="page">
                 <h1>Count not found</h1>
-                <Link to="/counts">← Stock counts</Link>
+                <Link to="/inventory">← Inventory</Link>
             </div>
         );
     }
@@ -93,12 +94,12 @@ export default function CountDetail() {
     function remove() {
         if (!confirm("Delete this count?")) return;
         deleteCount(count!.id);
-        navigate("/counts");
+        navigate("/inventory");
     }
 
     return (
         <div className="page">
-            <Link to="/counts" className="back">← Stock counts</Link>
+            <Link to="/inventory" className="back">← Inventory</Link>
             <div className="page-header">
                 <div>
                     <h1>{count.name}</h1>

@@ -1,14 +1,14 @@
 // ===== RecipesList.tsx =====
 // All recipes: a grid of tiles, or a table with costs. Search, sort, scan and new are icons up top.
 // A "Just recipes" place: a plain list instead (picture, name, serves), A to Z, no costs.
-//     Cart icon -> tick recipes -> "Grocery list" makes one list from them (Groceries.tsx)
 // Shown as a grid of small tiles (3 across on a phone, cost % on each); bars can switch to
 // the detailed table with the list icon.
 
 import { clearExamples, hasExamples, isExample } from "../data/examples";
 import { useState } from "react";
-import HeaderBox, { HeaderMenuType, type SpecCard } from "../components/HeaderBox";
-import { Link, useNavigate } from "react-router";
+import HeaderBox from "../components/HeaderBox";
+import { ArtRecipes } from "../components/HeaderArt";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { summarize, type RecipeSummary } from "../data/costing";
 import { createRecipe, deleteRecipe, linesUsingRecipe, updateRecipe } from "../data/actions";
@@ -21,7 +21,7 @@ import Sheet from "../components/Sheet";
 import { findById, formatFraction, formatMoney, formatPercent } from "../data/utils";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { useMemberNames } from "../cloud/names";
-import { CART_ICON, Icon } from "./Groceries";
+import { Icon } from "../components/LineIcon";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { MenuPeek } from "./MenusList";
 import type { Recipe } from "../data/types";
@@ -61,6 +61,7 @@ export default function RecipesList() {
     const db = useDb();
     const navigate = useNavigate();
     const [search, setSearch] = useState("");
+    const [searching, setSearching] = useState(false);
     const [sort, setSortKey] = useState<SortKey>("name");
     const recipesOnly = useRecipesOnly();
     const names = useMemberNames();
@@ -115,7 +116,11 @@ export default function RecipesList() {
 
     // Each recipe with its summary, filtered by the search box
     //     by name OR what's in it ("lime" finds a Daiquiri); staff only see what's shared with them
+    // ?type=Cocktail: just one kind (the Recipes front page's "See all")
+    const [params] = useSearchParams();
+    const onlyType = params.get("type");
     const rows = visibleRecipes(db, staff, showArchived)
+        .filter((recipe) => !onlyType || recipe.type === onlyType)
         .map((recipe) => ({ recipe, match: searchMatch(db, recipe, search) }))
         .filter((row) => row.match !== null)
         .map(({ recipe, match }) => ({ recipe, match: match ?? "", summary: recipesOnly || staff ? null : safeSummary(recipe) }));
@@ -140,16 +145,14 @@ export default function RecipesList() {
         navigate("/recipes/" + id + "?edit=1");
     }
 
-    // For the header box: three of the drinks (not the preps) set big behind the title, and how many there are
-    const specCards: SpecCard[] = [...rows].sort((a, b) => Number(a.recipe.type === "Prep") - Number(b.recipe.type === "Prep")).slice(0, 3)
-        .map(({ recipe }) => ({ name: recipe.name.replace(/\s*\(Example\)$/, "") }));
+    // For the header box: how many drinks and dishes there are
     const served = db.recipes.filter((r) => !r.archived && r.type !== "Prep").length;
     const countLine = served === 1 ? "1 recipe" : served + " recipes";
 
     return (
         <div className="page tile-page">
             {/* The header box: the name, how many, a short note on what the page is for, your drinks' names behind */}
-            <HeaderBox heading compact title={personal ? "My recipes" : "Recipes"} art={<HeaderMenuType cards={specCards} />}
+            <HeaderBox heading compact title={personal ? "My recipes" : "Recipes"} art={<ArtRecipes />}
                 lines={[{ icon: "glass", text: countLine }]}
                 note={personal ? "Only you see these, wherever you work."
                     : staff ? "The house specs. Tap one for the build."
@@ -158,10 +161,19 @@ export default function RecipesList() {
 
             {/* Under it: search, then the icons */}
             <div className="list-tools">
-                <label className="search-box">
-                    <Icon d={SEARCH_ICON} size={18} />
-                    <input type="search" aria-label="Search recipes" placeholder="Search recipes" value={search} onChange={(e) => setSearch(e.target.value)} />
-                </label>
+                {/* Just the magnifying glass until it's tapped; then the box, and it folds back when empty */}
+                {searching || search ? (
+                    <label className="search-box">
+                        <Icon d={SEARCH_ICON} size={18} />
+                        <input type="search" aria-label="Search recipes" autoFocus value={search}
+                            onChange={(e) => setSearch(e.target.value)} onBlur={() => { if (!search) setSearching(false); }} />
+                    </label>
+                ) : (
+                    <button className="icon-circle" aria-label="Search recipes" title="Search" onClick={() => setSearching(true)}>
+                        <Icon d={SEARCH_ICON} size={18} />
+                    </button>
+                )}
+                {!(searching || search) && <span className="list-tools-gap" />}
                 <div className="icon-bar">
                     {!recipesOnly && !staff && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
                         archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
@@ -264,17 +276,13 @@ export default function RecipesList() {
                     </table>
                 </div>
             )}
-            {/* Picked: print, grocery list (recipe books), add to a menu, archive, delete. Staff don't pick (house recipes don't leave the app). */}
+            {/* Picked: print, add to a menu, archive, delete. Staff don't pick (house recipes don't leave the app). */}
             {picked && (
                 <div className="pick-bar">
                     <span>{picked.size} picked</span>
                     <span className="pick-actions labeled">
                         <Link className={"icon-circle" + (picked.size === 0 ? " disabled" : "")} aria-disabled={picked.size === 0} aria-label="Print" title="Print"
                             to={picked.size === 0 ? "#" : "/recipes/print?ids=" + [...picked].join(",")}><Icon d={PRINT_ICON} size={18} /><span className="icon-label">Print</span></Link>
-                        {recipesOnly && (
-                            <Link className={"icon-circle" + (picked.size === 0 ? " disabled" : "")} aria-disabled={picked.size === 0} aria-label="Grocery list" title="Grocery list"
-                                to={picked.size === 0 ? "#" : "/groceries/new?recipes=" + [...picked].join(",")}><Icon d={CART_ICON} size={18} /><span className="icon-label">Groceries</span></Link>
-                        )}
                         {!staff && (
                             <button className="icon-circle" disabled={picked.size === 0} aria-label="Add to a menu" title="Add to a menu" onClick={() => setMenuSheet(true)}>
                                 <Icon d={MENU_ICON} size={18} /><span className="icon-label">Menu</span>

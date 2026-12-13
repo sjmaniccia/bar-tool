@@ -8,7 +8,7 @@
 // all turn that into a tappable link. Nothing else on that line, so nothing gets glued onto it.
 
 export const POINTS: { title: string; text: string }[] = [
-    { title: "Pour cost you can trust", text: "Counts, sales and invoices in one place. See what's missing, by the bottle, every week." },
+    { title: "Pour cost you can trust", text: "Inventory, sales and invoices in one place. See what's missing, by the bottle, every week." },
     { title: "Specs everyone actually knows", text: "Staff practice the house specs on their phones. Change a spec and everyone relearns it." },
     { title: "Prep without the binder", text: "A daily prep list from pars, and recipes full screen at any batch size." },
     { title: "Tonight, handled", text: "Pre-shift notes staff tap Heard! on, the 86 list, and who's on tonight." },

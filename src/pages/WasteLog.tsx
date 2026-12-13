@@ -21,6 +21,7 @@ import { findById, formatAmount, formatDate, formatMoney, parseAmount, today } f
 import { matchParts, searchItems, usualItems, wasteItems, type WasteItem } from "../data/wasteSearch";
 import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
+import { ArtSpill } from "../components/HeaderArt";
 
 const REASONS: { value: WasteReason; label: string }[] = [
     { value: "spill", label: "Spill" },
@@ -47,7 +48,8 @@ export default function WasteLog() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtSpill />
                 <div>
                     <h1>Waste log</h1>
                     <p className="muted">{staff

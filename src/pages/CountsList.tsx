@@ -11,6 +11,7 @@ import { formatMoney, today } from "../data/utils";
 import TextInput from "../components/TextInput";
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
+import { ArtInventory } from "../components/HeaderArt";
 
 export default function CountsList() {
     const db = useDb();
@@ -23,15 +24,16 @@ export default function CountsList() {
 
     function startCount() {
         // IF a count is already going, keep going on it (one count at a time keeps the numbers clean)
-        if (open.length > 0) return navigate("/counts/" + open[0].id);
-        navigate("/counts/" + createCount("Count"));
+        if (open.length > 0) return navigate("/inventory/" + open[0].id);
+        navigate("/inventory/" + createCount("Count"));
     }
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtInventory />
                 <div>
-                    <h1>Counts</h1>
+                    <h1>Inventory</h1>
                     <p className="muted">A count is a snapshot of every bottle on the shelf. Count everything, any day, before you open or after you close.</p>
                 </div>
                 <button className="icon-circle new-circle" aria-label={open.length ? "Continue the count" : "Start a count"} title={open.length ? "Continue the count" : "Start a count"} onClick={startCount}>+</button>
@@ -39,7 +41,7 @@ export default function CountsList() {
 
             {/* The count in progress, front and center */}
             {open.map((count) => (
-                <Link key={count.id} to={"/counts/" + count.id} className="card count-going">
+                <Link key={count.id} to={"/inventory/" + count.id} className="card count-going">
                     <span className="count-going-dot" aria-hidden="true" />
                     <span className="menu-list-name">
                         <strong>{count.name} in progress</strong>
@@ -65,7 +67,7 @@ export default function CountsList() {
                         const totals = countTotals(count.id);
                         return (
                             <li key={count.id} className="menu-line">
-                                <Link to={"/counts/" + count.id} className="menu-line-row menu-list-row">
+                                <Link to={"/inventory/" + count.id} className="menu-line-row menu-list-row">
                                     <DayTile day={count.countedAt} />
                                     <span className="menu-list-name">
                                         <strong>{shortDay(count.countedAt)}</strong>

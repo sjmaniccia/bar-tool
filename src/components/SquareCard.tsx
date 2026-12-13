@@ -1,7 +1,7 @@
 // ===== SquareCard.tsx =====
 // The Square connection on the Sales page.
 //     Not signed in    -> "sign in to connect" (the demo can't hold keys)
-//     Not connected    -> Connect Square (owners and managers)
+//     Not connected    -> Connect Square (owner or GM; managers are told who does it)
 //     Connected        -> who it's connected to, when it last synced, Sync now, Disconnect
 //
 //     WHEN Square sends the owner back (#/sales?square=connected) -> say so and sync
@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSession } from "../cloud/session";
+import { canRun } from "../cloud/roles";
 import { connectSquare, disconnectSquare, squareStatus, syncDue, syncSquare, type PosStatus } from "../cloud/pos";
 import { formatDate } from "../data/utils";
 
@@ -22,6 +23,7 @@ const RETURN_MESSAGES: Record<string, string> = {
 
 export default function SquareCard() {
     const session = useSession();
+    const runs = canRun(session.bar);      // owner or GM: connecting and disconnecting (gm.sql)
     const bar = session.bar;
     const [params] = useSearchParams();
     const navigate = useNavigate();
@@ -107,7 +109,7 @@ export default function SquareCard() {
                         Connect your Square account and each day's sales come in by themselves, matched to your recipes.
                         Agave can only read sales and your item list; it can't change anything in Square.
                     </p>
-                    <div className="button-row"><button disabled={busy} onClick={connect}>Connect Square</button></div>
+                    {runs ? <div className="button-row"><button disabled={busy} onClick={connect}>Connect Square</button></div> : <p className="muted small">Your owner or GM connects this.</p>}
                 </>
             )}
             {status && (
@@ -122,7 +124,7 @@ export default function SquareCard() {
                     {status.lastError && <p className="error small">Last sync failed: {status.lastError}</p>}
                     <div className="button-row">
                         <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync now"}</button>
-                        <button className="secondary" disabled={busy} onClick={disconnect}>Disconnect</button>
+                        {runs && <button className="secondary" disabled={busy} onClick={disconnect}>Disconnect</button>}
                     </div>
                 </>
             )}

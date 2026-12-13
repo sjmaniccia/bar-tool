@@ -4,6 +4,7 @@
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { createVendor, unitsFromVendor } from "../data/library";
+import { ArtTruck } from "../components/HeaderArt";
 
 export default function VendorsList() {
     const db = useDb();
@@ -12,7 +13,8 @@ export default function VendorsList() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtTruck />
                 <div>
                     <h1>Vendors</h1>
                     <p className="muted">Distributors and suppliers, their reps, and when they deliver.</p>

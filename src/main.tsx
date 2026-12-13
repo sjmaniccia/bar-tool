@@ -23,9 +23,10 @@ import PrepList from "./pages/PrepList";
 import MenuEngineering from "./pages/MenuEngineering";
 import Places from "./pages/Places";
 import Pitch from "./pages/Pitch";
-import { createHashRouter, Navigate } from "react-router";
+import { createHashRouter, Navigate, useLocation, useParams } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import Gate from "./components/Gate";
+import { NeedsPlace } from "./components/NeedsPlace";
 import Dashboard from "./pages/Dashboard";
 import RecipesList from "./pages/RecipesList";
 import RecipeDetail from "./pages/RecipeDetail";
@@ -41,6 +42,8 @@ import OrdersList from "./pages/OrdersList";
 import OrderDetail from "./pages/OrderDetail";
 import ScanInvoice from "./pages/ScanInvoice";
 import Home from "./pages/Home";
+import Scan from "./pages/Scan";
+import Hub from "./pages/Hub";
 import Tonight from "./pages/Tonight";
 import ScanRecipes from "./pages/ScanRecipes";
 import InvoicesList from "./pages/InvoicesList";
@@ -67,7 +70,6 @@ import RestorePlace from "./pages/RestorePlace";
 import Feedback from "./pages/Feedback";
 import NewPlace from "./pages/NewPlace";
 import ScanWaste from "./pages/ScanWaste";
-import { GroceryListPage, GroceryLists, NewGroceryList } from "./pages/Groceries";
 import { startSession } from "./cloud/session";
 import NotFound from "./pages/NotFound";
 // The fonts are bundled with the app (no outside requests): DM Sans for everything,
@@ -110,52 +112,65 @@ try {
     // storage blocked: no thank-you, nothing else breaks
 }
 
+// An old /counts/:countId link: the same count at its new address, keeping ?scan=1 and the like
+function OldCount() {
+    const { countId } = useParams();
+    const { search } = useLocation();
+    return <Navigate to={"/inventory/" + countId + search} replace />;
+}
+
 const router = createHashRouter([
     {
         path: "/",
         element: <Gate />,                   // sign-in screens, or the sidebar + header around every page
         children: [
             { index: true, element: <Home /> },   // the next setup step, or what needs you today
-            { path: "tonight", element: <Tonight /> },          // pre-shift notes, the 86 list, who's on
-            { path: "dashboard", element: <Dashboard /> },
+            // Pages that belong to a location: a recipe book gets "join a location" instead (NeedsPlace)
+            { path: "tonight", element: <NeedsPlace><Tonight /></NeedsPlace> },     // pre-shift notes, the 86 list, who's on
+            { path: "scan", element: <Scan /> },                // "What are you scanning?" (the top bar's Scan button)
+            { path: "hub/:section", element: <Hub /> },         // Recipes, Stock, Numbers: every page as a card (Stock and Numbers need a location)
+            { path: "dashboard", element: <NeedsPlace><Dashboard /></NeedsPlace> },
             { path: "recipes", element: <RecipesList /> },
             { path: "recipes/scan", element: <ScanRecipes /> },
             { path: "recipes/print", element: <PrintRecipes /> },
             { path: "recipes/:recipeId", element: <RecipeDetail /> },
             { path: "recipes/:recipeId/cook", element: <CookView /> },      // full screen, for making it
-            { path: "prep", element: <PrepList /> },
-            { path: "menu-engineering", element: <ProPage feature="menu"><MenuEngineering /></ProPage> },
-            { path: "all-places", element: <ProPage feature="places"><Places /></ProPage> },
+            { path: "prep", element: <NeedsPlace><PrepList /></NeedsPlace> },
+            { path: "menu-engineering", element: <NeedsPlace><ProPage feature="menu"><MenuEngineering /></ProPage></NeedsPlace> },
+            { path: "all-places", element: <NeedsPlace><ProPage feature="places"><Places /></ProPage></NeedsPlace> },
             { path: "pitch", element: <Pitch /> },              // "Bring Agave to work": an invite for your manager            // all your locations side by side   // :recipeId is filled from the address
-            { path: "products", element: <ProductsList /> },
-            { path: "products/:productId", element: <ProductDetail /> },
+            { path: "products", element: <NeedsPlace><ProductsList /></NeedsPlace> },
+            { path: "products/:productId", element: <NeedsPlace><ProductDetail /></NeedsPlace> },
             { path: "ingredients", element: <IngredientsList /> },
             { path: "ingredients/:ingredientId", element: <IngredientDetail /> },
-            { path: "vendors", element: <VendorsList /> },
-            { path: "vendors/:vendorId", element: <VendorDetail /> },
-            { path: "counts", element: <CountsList /> },
-            { path: "counts/:countId", element: <CountDetail /> },
-            { path: "orders", element: <OrdersList /> },
-            { path: "orders/:orderId", element: <OrderDetail /> },
-            { path: "invoices", element: <InvoicesList /> },
-            { path: "invoices/scan", element: <ProPage feature="invoices"><ScanInvoice /></ProPage> },
-            { path: "invoices/:invoiceId", element: <InvoiceDetail /> },
+            { path: "vendors", element: <NeedsPlace><VendorsList /></NeedsPlace> },
+            { path: "vendors/:vendorId", element: <NeedsPlace><VendorDetail /></NeedsPlace> },
+            { path: "inventory", element: <NeedsPlace><CountsList /></NeedsPlace> },
+            { path: "inventory/:countId", element: <NeedsPlace><CountDetail /></NeedsPlace> },
+            // The old addresses, for saved links and older notifications
+            { path: "counts", element: <Navigate to="/inventory" replace /> },
+            { path: "counts/:countId", element: <OldCount /> },
+            { path: "orders", element: <NeedsPlace><OrdersList /></NeedsPlace> },
+            { path: "orders/:orderId", element: <NeedsPlace><OrderDetail /></NeedsPlace> },
+            { path: "invoices", element: <NeedsPlace><InvoicesList /></NeedsPlace> },
+            { path: "invoices/scan", element: <NeedsPlace><ProPage feature="invoices"><ScanInvoice /></ProPage></NeedsPlace> },
+            { path: "invoices/:invoiceId", element: <NeedsPlace><InvoiceDetail /></NeedsPlace> },
             { path: "menus", element: <MenusList /> },
             { path: "menus/:menuId", element: <MenuDetail /> },
             { path: "menus/:menuId/specs", element: <SpecBook /> },
-            { path: "sales", element: <ProPage feature="sales"><SalesList /></ProPage> },
-            { path: "events", element: <EventsList /> },
-            { path: "events/:eventId", element: <EventDetail /> },
-            { path: "week", element: <ProPage feature="weekly"><Week /></ProPage> },
-            { path: "sales/:importId", element: <ProPage feature="sales"><SalesDetail /></ProPage> },
-            { path: "reports", element: <ProPage feature="missing"><VarianceReport /></ProPage> },
-            { path: "waste", element: <WasteLog /> },
-            { path: "waste/scan", element: <ProPage feature="waste"><ScanWaste /></ProPage> },
+            { path: "sales", element: <NeedsPlace><ProPage feature="sales"><SalesList /></ProPage></NeedsPlace> },
+            { path: "events", element: <NeedsPlace><EventsList /></NeedsPlace> },
+            { path: "events/:eventId", element: <NeedsPlace><EventDetail /></NeedsPlace> },
+            { path: "week", element: <NeedsPlace><ProPage feature="weekly"><Week /></ProPage></NeedsPlace> },
+            { path: "sales/:importId", element: <NeedsPlace><ProPage feature="sales"><SalesDetail /></ProPage></NeedsPlace> },
+            { path: "reports", element: <NeedsPlace><ProPage feature="missing"><VarianceReport /></ProPage></NeedsPlace> },
+            { path: "waste", element: <NeedsPlace><WasteLog /></NeedsPlace> },
+            { path: "waste/scan", element: <NeedsPlace><ProPage feature="waste"><ScanWaste /></ProPage></NeedsPlace> },
             { path: "data", element: <DataPage /> },
-            { path: "training", element: <Training /> },
+            { path: "training", element: <NeedsPlace><Training /></NeedsPlace> },
             { path: "classics", element: <Classics /> },
             { path: "specs", element: <Navigate to="/menus" replace /> },     // old address: spec sheets are now on each menu and recipe
-            { path: "team", element: <Team /> },
+            { path: "team", element: <NeedsPlace><Team /></NeedsPlace> },
             { path: "upgrade", element: <Upgrade /> },                  // Agave Pro: the tab, trial, billing
             { path: "account", element: <Account /> },
             { path: "account/place/:barId", element: <PlaceSettings /> },    // one location: details, team, leave, delete
@@ -163,9 +178,6 @@ const router = createHashRouter([
             { path: "restore/:code", element: <RestorePlace /> },            // the link in the "sorry to see you go" email
             { path: "feedback", element: <Feedback /> },
             { path: "places/new", element: <NewPlace /> },
-            { path: "groceries", element: <GroceryLists /> },
-            { path: "groceries/new", element: <NewGroceryList /> },
-            { path: "groceries/:id", element: <GroceryListPage /> },
             { path: "*", element: <NotFound /> }
         ]
     }

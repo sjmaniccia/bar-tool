@@ -36,8 +36,6 @@ export function emptyData(): Database {
         invoiceCharges: [],
         wasteEntries: [],
         placeSettings: [],
-        groceryLists: [],
-        groceryItems: [],
         preshiftNotes: [],
         eightySix: [],
         heard: [],

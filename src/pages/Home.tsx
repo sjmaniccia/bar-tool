@@ -1,20 +1,20 @@
 // ===== Home.tsx =====
 // The first screen. It grows with the location:
 //
-//     TOP          hello, and the location card (name, role, address, a faint map)
+//     TOP          the Tonight box: tonight in a line, this week across it (today green, dots on
+//                  days with something on); one tap to Tonight
+//     MANAGERS     "Before open": the count, orders to send, prep, invoices (only what's waiting)
+//     OWNERS, GMs  "Needs you": invoices, the count, orders, invites nobody took
 //     NOT SET UP   one next step at a time (data/setup.ts), each saying what you get before
 //                  asking for the work, with a "Later" so nobody gets stuck:
 //                      1 get your recipes in      2 get your team on them
 //                      3 what each recipe costs   4 which recipes make money   5 count once
-//     SET UP       "Today": what needs you (invoices to approve, a count to finish,
-//                  recipes over their cost target); nothing at all when nothing does
 //     No recipes here: they're a tap away on Recipes (the Home stays short).
 //
 // When a step gets done, the next time Home opens it celebrates (a chime and a pop-up).
 //
-// STAFF get their own Home: tonight's pre-shift notes and 86 list on top (data/tonight.ts),
-// then shortcuts to what they use on shift, and a link to My recipes (staff only). No costs, no counts.
-// Managers see the same notes and 86 list at the top of theirs, where they post them.
+// STAFF get their own Home: the Tonight box, the recipes they open most (data/opened.ts),
+// then Prep, Menus and My recipes. No costs, no counts.
 //
 // A "Just recipes" place (data/place.ts) gets a simpler Home:
 //     no recipes yet   "Let's get your family's recipes in": scan or type one
@@ -26,11 +26,16 @@ import { daysUntil } from "../data/plans";
 import { placeBrand } from "../data/brand";
 import SetupTip from "../components/SetupTip";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { openMyRecipes, useSession } from "../cloud/session";
-import { openDirections } from "../native";
-import HeaderBox, { HeaderMap } from "../components/HeaderBox";
+import HeaderBox, { HeaderWeek } from "../components/HeaderBox";
+import { PAGE_ICONS } from "../components/Layout";
+import { useTeam } from "../components/useTeam";
+import { canRun } from "../cloud/roles";
+import { invoicesWaiting, lastClosedCount, openCount, ordersToSend, prepLeft, weekDays } from "../data/glance";
+import { mostOpened } from "../data/opened";
+import { staffCanSee } from "../data/visibility";
 import { cloudEnabled } from "../cloud/client";
 import { listMembers, nameOf, setMyName } from "../cloud/team";
 import { createRecipe } from "../data/actions";
@@ -42,11 +47,11 @@ import {
 } from "../data/setup";
 import { celebrate, toast } from "../feedback";
 import InviteCard from "../components/InviteCard";
-import type { Database } from "../data/types";
+import type { Database, Recipe } from "../data/types";
 import { placeAddress, useRecipesOnly } from "../data/place";
 import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
-import { eightySixed, todaysNotes } from "../data/tonight";
+import { businessDay, eightySixed, todaysNotes } from "../data/tonight";
 import { TYPE_TINTS } from "../data/tints";
 
 const STEP_NAMES: Record<StepId, string> = {
@@ -103,25 +108,55 @@ function HomeTile({ to, icon, label, sub, onClick }: { to?: string; icon: string
         : <Link to={to ?? "/"} className="home-tile">{inside}</Link>;
 }
 
-// "1 note · 2 86'd", or "All quiet"
+// "2 pre-shift notes · Gimlet 86'd", or "All quiet"
 function tonightSub(db: Database): string {
     const notes = todaysNotes(db).length;
-    const out = eightySixed(db).length;
-    const parts = [notes > 0 ? notes + (notes === 1 ? " note" : " notes") : "", out > 0 ? out + " 86'd" : ""].filter(Boolean);
+    const out = eightySixed(db);
+    const outText = out.length === 0 ? "" : out.length <= 2 ? out.map((e) => e.name).join(" and ") + " 86'd" : out.length + " things 86'd";
+    const parts = [notes > 0 ? notes + (notes === 1 ? " pre-shift note" : " pre-shift notes") : "", outText].filter(Boolean);
     return parts.length > 0 ? parts.join(" · ") : "All quiet";
+}
+
+// The Tonight box at the top of Home: tonight in a line, this week across it. One tap to Tonight.
+function TonightBox() {
+    const db = useDb();
+    return (
+        <HeaderBox title="Tonight" to="/tonight" lines={[{ text: tonightSub(db) }]}
+            week={<HeaderWeek days={weekDays(db, businessDay(), todaysNotes(db).length)} />} />
+    );
+}
+
+// The recipes this person opens most (data/opened.ts), as chips; until there are a few,
+// the ones on the menu
+function OpenedMost({ staff }: { staff: boolean }) {
+    const db = useDb();
+    const placeId = useSession().bar?.id ?? "local";
+    const usable = (r: Recipe | undefined): r is Recipe => r !== undefined && !r.archived && (!staff || staffCanSee(r));
+    const opened = mostOpened(placeId).map((id) => db.recipes.find((r) => r.id === id)).filter(usable);
+    const onMenu = new Set(db.menuItems.map((m) => m.recipeId));
+    const shown = opened.length >= 2 ? opened
+        : db.recipes.filter((r) => usable(r) && r.type !== "Prep" && onMenu.has(r.id)).slice(0, 4);
+    if (shown.length === 0) return null;
+    return (
+        <section className="home-chips" aria-label={opened.length >= 2 ? "Opened most" : "On the menu"}>
+            <span className="section-label">{opened.length >= 2 ? "Opened most" : "On the menu"}</span>
+            <div className="spec-chips">
+                {shown.map((r) => <Link key={r.id} to={"/recipes/" + r.id} className="spec-chip">{r.name}</Link>)}
+            </div>
+        </section>
+    );
 }
 
 function StaffHome() {
     const session = useSession();
     const db = useDb();
-    const hasPrep = db.recipes.some((r) => (r.prepPar ?? 0) > 0 && !r.archived);
+    const prep = prepLeft(db);
     return (
         <div className="page home clean-home">
-            <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <PlaceCard name={session.bar?.name ?? "Your location"} role="staff" kind="Bar" hero />
+            <TonightBox />
+            <OpenedMost staff />
             <nav className="home-tiles" aria-label="Shortcuts">
-                <HomeTile to="/tonight" icon={TILE.tonight} label="Tonight" sub={tonightSub(db)} />
-                {hasPrep && <HomeTile to="/prep" icon={TILE.prep} label="Prep" sub="What to make" />}
+                {prep.total > 0 && <HomeTile to="/prep" icon={TILE.prep} label="Prep" sub={prep.left > 0 ? prep.left + " to make" : "All made"} />}
                 <HomeTile to="/menus" icon={TILE.menus} label="Menus" sub="What we pour" />
                 {session.mode === "ready" && (
                     <button className="home-tile mine-tile" onClick={() => void openMyRecipes()}>
@@ -131,6 +166,72 @@ function StaffHome() {
                 )}
             </nav>
         </div>
+    );
+}
+
+// ===== What needs doing =====
+// Managers: "Before open" (the count, orders to send, prep, invoices).
+// Owners and the GM: "Needs you" (invoices, the count, orders, invites nobody took).
+// Only what's actually waiting: nothing here means nothing needs anyone.
+
+interface Row { to: string; icon: string; title: string; sub: string; warn?: boolean }
+
+function daysSince(day: string, today = businessDay()): number {
+    return Math.round((Date.parse(today) - Date.parse(day)) / 86400000);
+}
+
+function needsRows(db: Database, owner: boolean, waiting: number | null): Row[] {
+    const rows: Row[] = [];
+    const open = openCount(db);
+    const last = lastClosedCount(db);
+    const count: Row | null = open
+        ? { to: "/inventory/" + open.id, icon: PAGE_ICONS["/inventory"], title: "Finish the count", sub: "Pick up where you left off", warn: true }
+        : last && daysSince(last.countedAt) >= 7
+            ? { to: "/inventory", icon: PAGE_ICONS["/inventory"], title: "A count is due", sub: "Last one was " + daysSince(last.countedAt) + " days ago" }
+            : null;
+    const orders = ordersToSend(db);
+    const order: Row | null = orders.orders.length === 0 ? null : {
+        to: orders.orders.length === 1 ? "/orders/" + orders.orders[0].id : "/orders", icon: PAGE_ICONS["/orders"],
+        title: orders.orders.length === 1 ? (orders.vendors[0] ?? "An") + " order is ready" : orders.orders.length + " orders are ready",
+        sub: "Send it when you're ready"
+    };
+    const inv = invoicesWaiting(db);
+    const invoices: Row | null = inv.invoices.length === 0 ? null : {
+        to: "/invoices", icon: PAGE_ICONS["/invoices"], warn: true,
+        title: inv.invoices.length === 1 ? "1 invoice to approve" : inv.invoices.length + " invoices to approve",
+        sub: inv.vendors.slice(0, 3).join(", ") || "Check the prices, then approve"
+    };
+    const prep = prepLeft(db);
+    const prepRow: Row | null = prep.total === 0 ? null : {
+        to: "/prep", icon: PAGE_ICONS["/prep"],
+        title: prep.left === 0 ? "Prep is done" : "Prep: " + (prep.total - prep.left) + " of " + prep.total + " done",
+        sub: prep.left === 0 ? "Everything's made" : prep.next.join(", ") + (prep.left > prep.next.length ? "…" : "")
+    };
+    const invites: Row | null = waiting && waiting > 0 ? {
+        to: "/team", icon: TILE.team,
+        title: waiting === 1 ? "1 person hasn't joined" : waiting + " people haven't joined",
+        sub: "Send their invite again"
+    } : null;
+    if (owner) rows.push(...[invoices, count, order, invites].filter((r): r is Row => r !== null));
+    else rows.push(...[count, order, prepRow, invoices].filter((r): r is Row => r !== null));
+    return rows;
+}
+
+function NeedsList({ label, rows }: { label: string; rows: Row[] }) {
+    if (rows.length === 0) return null;
+    return (
+        <section className="needs-list" aria-label={label}>
+            <span className="section-label">{label}</span>
+            {rows.map((r) => (
+                <Link key={r.title} to={r.to} className={"needs-row" + (r.warn ? " warn" : "")}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={r.icon} /></svg>
+                    <span>
+                        <strong>{r.title}</strong>
+                        <span>{r.sub}</span>
+                    </span>
+                </Link>
+            ))}
+        </section>
     );
 }
 
@@ -162,7 +263,6 @@ function FamilyHome() {
             <div className="count-tiles">
                 <CountTile label="Recipes" n={db.recipes.length} to="/recipes" />
                 <CountTile label="Menus" n={db.menus.length} to="/menus" />
-                {!personal && <CountTile label="Grocery lists" n={db.groceryLists.length} to="/groceries" />}
             </div>
             <RecipeStrip db={db} noCosts all />
         </div>
@@ -201,6 +301,9 @@ function BusinessHome() {
     const navigate = useNavigate();
     const placeId = session.bar?.id ?? "local";
     const prefs = useSetupPrefs(placeId);
+    const owner = canRun(session.bar);          // owner or GM: "Needs you"
+    const location = useLocation();
+    const team = useTeam(session.bar?.id ?? null, session.mode === "ready", location.pathname);
 
     // How many people are on the team (accounts only); undefined while loading
     const [teamSize, setTeamSize] = useState<number | null | undefined>(session.mode === "ready" ? undefined : null);
@@ -249,20 +352,11 @@ function BusinessHome() {
 
     return (
         <div className="page home">
-            {/* Hello, the location as a header box (with its map), then big buttons. Notes, 86s, price changes,
-                reminders and paperwork are on the notices strip above the tabs (components/Notices.tsx) */}
-            <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <PlaceCard name={session.bar?.name ?? "Your location"} role={session.bar?.role ?? "owner"} kind="Bar" hero
-                note={step ? "Setting up · step " + (doneCount + 1) + " of " + steps.length : undefined} />
+            {/* Tonight and this week, then only what's waiting on someone. Notes, 86s, price changes and
+                reminders are also on the notices strip above the tabs (components/Notices.tsx) */}
+            <TonightBox />
             <PlanNote placeId={placeId} />
-            <nav className="home-tiles six" aria-label="Shortcuts">
-                <HomeTile to="/tonight" icon={TILE.tonight} label="Tonight" sub={tonightSub(db)} />
-                <HomeTile to="/team" icon={TILE.team} label="Team" sub={teamSize === 1 ? "Just you" : (teamSize ?? 1) + " people"} />
-                <HomeTile to="/recipes" icon={TILE.recipes} label="Recipes" sub={String(db.recipes.filter((r) => !r.archived).length)} />
-                <HomeTile to="/menus" icon={TILE.menus} label="Menus" sub={String(db.menus.filter((m) => !m.archived).length)} />
-                <HomeTile to="/products" icon={TILE.products} label="Products" sub={String(db.products.length)} />
-                <HomeTile to="/orders" icon={TILE.orders} label="Orders" sub={String(db.orders.length)} />
-            </nav>
+            <NeedsList label={owner ? "Needs you" : "Before open"} rows={needsRows(db, owner, team.waiting)} />
 
             {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} /></StepCard>}
             {step?.id === "team" && (
@@ -287,7 +381,7 @@ function BusinessHome() {
                 <StepCard minutes="about 30 minutes, once" onLater={() => later("count")}>
                     <h2 className="step-title">Know what's on the shelf</h2>
                     <p className="step-body">Walk your shelves with your phone. Agave adds it up.</p>
-                    <div className="step-actions"><Link className="button" to="/counts">Start a count</Link></div>
+                    <div className="step-actions"><Link className="button" to="/inventory">Start a count</Link></div>
                 </StepCard>
             )}
 
@@ -490,8 +584,7 @@ const MINE_TIPS: Tip[] = [
 
 // An old shared recipe book
 const BOOK_TIPS: Tip[] = [
-    MINE_TIPS[0],
-    { id: "groceries", title: "Prepping for an event?", body: "Pick the recipes you're making and Agave adds up one shopping list for all of them.", to: "/recipes", action: "Pick recipes" }
+    MINE_TIPS[0]
 ];
 
 // One tip at a time; × hides it for good on this device and the next one shows
@@ -523,29 +616,8 @@ const ROLE_NAMES: Record<string, string> = { owner: "Owner", manager: "Manager",
 // The place itself: its name, your role, what kind of location, where it is; tap to manage it
 //     With an address found on the map: a faint, cream-colored map of the streets around it
 //     fades in behind the card, with a small dot where the location is.
-// hero: the big version at the top of the short Home, the map filling it behind the name.
-//     Staff tap it for directions; owners and managers for the location's settings.
-function PlaceCard({ name, role, kind, note, hero = false }: { name: string; role: string; kind: string; note?: string; hero?: boolean }) {
-    if (hero) return <PlaceHeader name={name} role={role} note={note} />;
+function PlaceCard({ name, role, kind, note }: { name: string; role: string; kind: string; note?: string }) {
     return <PlaceCardSmall name={name} role={role} kind={kind} note={note} />;
-}
-
-// The location as the header box at the top of the short Home: the map behind it.
-//     Staff tap it for directions; owners and managers for the location's settings.
-function PlaceHeader({ name, role, note }: { name: string; role: string; note?: string }) {
-    const data = useDb();
-    const where = placeAddress(data);
-    const logo = placeBrand(data, usePlan().isPro).logo;
-    const directions = role === "staff" && where.address !== "";
-    const lines = addressLines(where.address);
-    return (
-        <HeaderBox title={name} logo={logo}
-            art={mapsEnabled && where.lat !== null && where.lng !== null ? <HeaderMap lat={where.lat} lng={where.lng} /> : undefined}
-            lines={lines.length > 0 ? [{ icon: "pin", text: lines }] : role === "owner" ? [{ text: "+ Add your address" }] : []}
-            note={note} pill={directions ? "Directions" : role === "staff" ? undefined : "Settings"}
-            onClick={directions ? () => openDirections(where.address) : undefined}
-            to={directions ? undefined : role === "staff" ? "/tonight" : "/account"} />
-    );
 }
 
 // Two lines: as typed, or split after the street ("123 Main St, Chattanooga, TN" -> street / the rest)

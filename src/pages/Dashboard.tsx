@@ -15,6 +15,7 @@ import { latestShortages, priceChanges, recipesOverTarget } from "../data/alerts
 import { today } from "../data/utils";
 import PriceChanges from "../components/PriceChanges";
 import { formatLabel, unitWord } from "../data/inventory";
+import { ArtNumbers } from "../components/HeaderArt";
 
 export default function Dashboard() {
     const db = useDb();   // redraws whenever data changes
@@ -44,7 +45,7 @@ export default function Dashboard() {
                 + formatMoney(waitingInvoices.reduce((s, i) => s + invoiceTotal(i.id), 0)) + ")",
             action: "Approve"
         },
-        openCounts.length > 0 && { to: "/counts/" + openCounts[0].id, text: openCounts.length + (openCounts.length === 1 ? " count is" : " counts are") + " still open", action: "Finish" },
+        openCounts.length > 0 && { to: "/inventory/" + openCounts[0].id, text: openCounts.length + (openCounts.length === 1 ? " count is" : " counts are") + " still open", action: "Finish" },
         missing.length > 0 && { to: "/recipes", text: missing.length + (missing.length === 1 ? " recipe is" : " recipes are") + " missing prices", action: "Fix" },
         overTarget.length > 0 && {
             to: "/recipes/" + overTarget[0].id,
@@ -97,7 +98,7 @@ export default function Dashboard() {
             bad: false
         },
         {
-            label: "On the shelf", to: "/counts",
+            label: "On the shelf", to: "/inventory",
             value: latest ? formatMoney(countTotals(latest.id).value) : "—",
             note: latest ? "counted " + shortDay(latest.countedAt) : "no finished count yet",
             bad: false
@@ -117,7 +118,8 @@ export default function Dashboard() {
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtNumbers />
                 <h1>Numbers</h1>
             </div>
 
@@ -167,7 +169,7 @@ export default function Dashboard() {
                         <li>Add your <Link to="/vendors">vendors</Link> and <Link to="/products">products</Link>, with what you pay.</li>
                         <li>Write <Link to="/recipes">recipes</Link>. Ingredients can be added before any products exist.</li>
                         <li>Pick house choices and compare sources on <Link to="/ingredients">Ingredients</Link>.</li>
-                        <li>Set pars on products, then do a <Link to="/counts">stock count</Link> to get order suggestions.</li>
+                        <li>Set pars on products, then do a <Link to="/inventory">stock count</Link> to get order suggestions.</li>
                         <li>Approve <Link to="/invoices">invoices</Link> as deliveries arrive, and your costs stay current.</li>
                     </ol>
                     <button className="secondary" onClick={loadSample}>Load sample data</button>

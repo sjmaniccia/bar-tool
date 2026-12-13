@@ -36,7 +36,7 @@ import { clearExamples, hasExamples } from "../data/examples";
 import { BRAND_COLORS, savedBrand, setPlaceBrand } from "../data/brand";
 import { removePhoto, saveLogo } from "../cloud/photos";
 import { Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
-import { MANAGER_TITLES, managerTitle, setManagerTitle, type ManagerTitle } from "../cloud/roles";
+import { canRun, MANAGER_TITLES, managerTitle, setManagerTitle, type ManagerTitle } from "../cloud/roles";
 import NotFound from "./NotFound";
 
 type Open = "" | "details" | "rename" | "handover" | "leave" | "delete" | "brand";
@@ -107,7 +107,7 @@ export default function PlaceSettings() {
                         {planLabel(plan) && <Row icon={ICONS.star} title="Plan" value={planLabel(plan)} to="/upgrade" />}
                         <Row icon={ICONS.pin} title="Details and address" value={details?.address ? shortAddress(details.address) : "Add"} onClick={() => setSheet("details")} />
                         <Row icon={ICONS.people} title={book ? "People" : "Team"} value={people ?? undefined} to="/team" />
-                        {!book && owner && (
+                        {!book && canRun(place) && (
                             // "Manager" or "Shift lead": what this location calls the level below the GM (cloud/roles.ts)
                             <Row icon={ICONS.user} title="What managers are called" sub="On invites, the Team page and role tags.">
                                 <select className="row-select" value={managerTitle(db)} aria-label="What managers are called"

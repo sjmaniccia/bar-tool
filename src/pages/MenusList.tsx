@@ -11,6 +11,7 @@ import { useSession } from "../cloud/session";
 import { staffCanSee, visibleMenus } from "../data/visibility";
 import { FamilyMenusList } from "./FamilyMenus";
 import { TINTS } from "../data/tints";
+import { ArtMenuPages } from "../components/HeaderArt";
 
 export default function MenusList() {
     return useRecipesOnly() ? <FamilyMenusList /> : <BarMenusList />;
@@ -27,7 +28,8 @@ function BarMenusList() {
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtMenuPages />
                 <div>
                     <h1>Menus</h1>
                     <p className="muted">Group recipes into menus to see their margins together and print their specs for staff.</p>

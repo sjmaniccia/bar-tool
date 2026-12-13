@@ -1,10 +1,15 @@
 // ===== Layout.tsx =====
 // The frame around every page.
 //
-//     PHONE     a tab bar at the bottom: Home · Recipes · (+) · Stock · Numbers
-//               the current section's pages as pills at the top (All recipes, Menus...)
+//     PHONE     four tabs at the bottom, by role, and the round search button (Call it):
+//                   staff     Home · Tonight · Recipes · Training
+//                   manager   Home · Recipes · Stock · Team
+//                   owner/GM  Home · Recipes · Stock · Numbers (the GM runs the place like an owner: cloud/roles.ts)
+//               Recipes, Stock and Numbers open their hub (pages/Hub.tsx): every page in the
+//               section as a card with a live number. Inside a section, its pages are pills at the top.
 //     COMPUTER  the same sections down the left, with their pages under them
-//     TOP BAR   the location's name, saved/offline, Invite (always one tap away), the profile menu
+//     TOP BAR   the location's name, saved/offline, Scan (managers and owners), Invite, the profile menu
+//               Scan opens "What are you scanning?" (pages/Scan.tsx): invoice, recipe, waste log, barcode
 //
 // Sections show up as the location sets up (data/setup.ts): a new location sees only Home and
 // Recipes. "Show everything" in the profile menu turns them all on.
@@ -38,6 +43,8 @@ import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
 import CallIt from "./CallIt";
 import { SMALL_TEAM, useTeam } from "./useTeam";
+import BoldIcon, { type BoldName } from "./BoldIcon";
+import { canRun } from "../cloud/roles";
 
 type SectionId = "home" | "recipes" | "stock" | "numbers" | "staff-recipes" | "staff-training" | "staff-counts" | "staff-waste";
 
@@ -74,19 +81,19 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/training", label: "Training" },
             { to: "/classics", label: "Classics" }
         ],
-        match: ["/recipes", "/menus", "/prep", "/events", "/ingredients", "/training", "/classics"]
+        match: ["/hub/recipes", "/recipes", "/menus", "/prep", "/events", "/ingredients", "/training", "/classics"]
     },
     {
-        id: "stock", label: "Stock", to: "/counts", icon: ICONS.stock,
+        id: "stock", label: "Stock", to: "/inventory", icon: ICONS.stock,
         pages: [
-            { to: "/counts", label: "Counts" },
+            { to: "/inventory", label: "Inventory" },
             { to: "/products", label: "Products" },
             { to: "/orders", label: "Orders" },
             { to: "/invoices", label: "Invoices" },
             { to: "/vendors", label: "Vendors" },
             { to: "/waste", label: "Waste" }
         ],
-        match: ["/counts", "/products", "/orders", "/invoices", "/vendors", "/waste"]
+        match: ["/hub/stock", "/inventory", "/products", "/orders", "/invoices", "/vendors", "/waste"]
     },
     {
         id: "numbers", label: "Numbers", to: "/dashboard", icon: ICONS.numbers,
@@ -98,11 +105,11 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/reports", label: "Variance" },
             { to: "/sales", label: "Sales" }
         ],
-        match: ["/dashboard", "/week", "/menu-engineering", "/all-places", "/reports", "/sales"]
+        match: ["/hub/numbers", "/dashboard", "/week", "/menu-engineering", "/all-places", "/reports", "/sales"]
     }
 ];
 
-// My recipes: someone's own book, no grocery lists; the classics to start from
+// My recipes: someone's own book; the classics to start from
 const MINE_SECTIONS: Section[] = [
     MANAGER_SECTIONS[0],
     {
@@ -117,8 +124,8 @@ const FAMILY_SECTIONS: Section[] = [
     MANAGER_SECTIONS[0],
     {
         id: "recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
-        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/groceries", label: "Groceries" }],
-        match: ["/recipes", "/menus", "/groceries"]
+        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }],
+        match: ["/recipes", "/menus"]
     }
 ];
 
@@ -130,14 +137,13 @@ const STAFF_SECTIONS: Section[] = [
 ];
 
 // Icons for each page in the logo's menu (a page without one uses its section's)
-const PAGE_ICONS: Record<string, string> = {
+export const PAGE_ICONS: Record<string, string> = {
     "/recipes": ICONS.recipes,
     "/menus": "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4",
     "/ingredients": "M7 3h10 M9 3v5l-4 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L15 8V3 M7 14h10",
     "/training": ICONS.training,
     "/classics": "M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z M20 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z",
-    "/groceries": "M3 4h2l2.4 11h10.2L20 7H6.2 M9 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01",
-    "/counts": "M8 4h8v3H8z M6 5H5v16h14V5h-1 M9 12l2 2 4-4",
+    "/inventory": "M8 4h8v3H8z M6 5H5v16h14V5h-1 M9 12l2 2 4-4",
     "/products": ICONS.stock,
     "/orders": "M3 4h2l2.4 11h10.2L20 7H6.2 M9 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01",
     "/invoices": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3",
@@ -149,12 +155,13 @@ const PAGE_ICONS: Record<string, string> = {
     "/prep": "M9 4h6v3H9z M6 6h12v15H6z M9 12l2 2 4-4 M9 18h6",
     "/menu-engineering": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
     "/all-places": "M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z M12 9a1.5 1.5 0 1 0 0 .01",
-    "/week": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5"
+    "/week": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5",
+    "/events": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M12 13v4 M10 15h4"
 };
 
 // The logo's menu: every page, grouped by section, with icons (like a sidebar)
 //     Home on top · one group per section (tap the heading to fold it) · Settings at the bottom
-function NavMenu({ sections, home, onClose }: { sections: Section[]; home: string | null; onClose: () => void }) {
+function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]; home: string | null; extras?: { to: string; label: string; icon: string }[]; onClose: () => void }) {
     const location = useLocation();
     const session = useSession();
     const navigate = useNavigate();
@@ -192,7 +199,19 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
             <div className="nav-backdrop" onClick={onClose} />
             <nav className="nav-menu" aria-label="All pages">
                 <div className="nav-scroll">
-                    {/* Your locations, then Your recipes: two different things, kept apart */}
+                    {home && <div className="nav-home">{item(home, "Home", ICONS.home)}{extras.map((e) => item(e.to, e.label, e.icon))}</div>}
+                    {sections.filter((s) => s.id !== "home").map((section) => section.pages.length === 0 ? (
+                        <div key={section.id} className="nav-group">{item(section.to, section.label, section.icon)}</div>
+                    ) : (
+                        <div key={section.id} className="nav-group">
+                            <button className="nav-head" aria-expanded={!folded.has(section.id)} onClick={() => fold(section.id)}>
+                                <span>{section.label}</span>
+                                <span className={"nav-chevron" + (folded.has(section.id) ? " folded" : "")} aria-hidden="true">⌃</span>
+                            </button>
+                            {!folded.has(section.id) && section.pages.map((page) => item(page.to, page.label, PAGE_ICONS[page.to] ?? section.icon))}
+                        </div>
+                    ))}
+                    {/* At the bottom: your other locations, then your own recipes (kept apart from this place's pages) */}
                     {session.mode === "ready" && (
                         <div className="nav-places">
                             {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? "Your locations" : "Your other locations"}</span>}
@@ -219,18 +238,6 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
                             )}
                         </div>
                     )}
-                    {home && <div className="nav-home">{item(home, "Home", ICONS.home)}</div>}
-                    {sections.filter((s) => s.id !== "home").map((section) => section.pages.length === 0 ? (
-                        <div key={section.id} className="nav-group">{item(section.to, section.label, section.icon)}</div>
-                    ) : (
-                        <div key={section.id} className="nav-group">
-                            <button className="nav-head" aria-expanded={!folded.has(section.id)} onClick={() => fold(section.id)}>
-                                <span>{section.label}</span>
-                                <span className={"nav-chevron" + (folded.has(section.id) ? " folded" : "")} aria-hidden="true">⌃</span>
-                            </button>
-                            {!folded.has(section.id) && section.pages.map((page) => item(page.to, page.label, PAGE_ICONS[page.to] ?? section.icon))}
-                        </div>
-                    ))}
                 </div>
                 <div className="nav-foot">
                     {item("/account", "Settings", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z")}
@@ -238,6 +245,40 @@ function NavMenu({ sections, home, onClose }: { sections: Section[]; home: strin
             </nav>
         </>
     );
+}
+
+// ===== Phone tabs =====
+// Four per role (the round search button is the fifth thing down there)
+interface Tab { id: string; label: string; to: string; icon: BoldName; match: string[] }
+
+function phoneTabs(sections: Section[], runs: boolean, staff: boolean, bookOnly: boolean): Tab[] {
+    const home: Tab = { id: "home", label: "Home", to: "/", icon: "home", match: [] };
+    // Staff: what they use on a shift, each one tap
+    if (staff) {
+        return [
+            home,
+            { id: "tonight", label: "Tonight", to: "/tonight", icon: "tonight", match: ["/tonight"] },
+            { id: "recipes", label: "Recipes", to: "/hub/recipes", icon: "recipes", match: ["/hub/recipes", "/recipes", "/menus", "/prep", "/classics"] },
+            { id: "training", label: "Training", to: "/training", icon: "training", match: ["/training"] }
+        ];
+    }
+    // A recipe book: Home and its recipes
+    if (bookOnly) return sections.map((s) => ({ id: s.id, label: s.label, to: s.to, icon: s.id === "home" ? "home" : "recipes", match: s.match }));
+    // Managers and owners: each section tab opens its hub
+    const hub = (id: SectionId, icon: BoldName): Tab | null => {
+        const s = sections.find((x) => x.id === id);
+        return s ? { id, label: s.label, to: "/hub/" + id, icon, match: s.match } : null;
+    };
+    // A manager's fourth tab is Team; the owner's and GM's is Numbers (Team is in the logo's menu)
+    const fourth = !runs
+        ? { id: "team", label: "Team", to: "/team", icon: "team" as BoldName, match: ["/team"] }
+        : hub("numbers", "numbers");
+    return [home, hub("recipes", "recipes"), hub("stock", "stock"), fourth].filter((t): t is Tab => t !== null);
+}
+
+function tabOf(path: string, tabs: Tab[]): Tab | null {
+    if (path === "/") return tabs[0] ?? null;
+    return tabs.find((t) => t.match.some((m) => path === m || path.startsWith(m + "/"))) ?? null;
 }
 
 function sectionOf(path: string, sections: Section[]): Section | null {
@@ -325,10 +366,20 @@ export default function Layout() {
     const team = useTeam(session.bar?.id ?? null, canInvite, location.pathname);
     // While the team is small, the Invite button says so (an icon alone is easy to miss)
     const inviteLoud = team.joined !== null && team.joined < SMALL_TEAM;
+    const tabs = phoneTabs(sections, canRun(session.bar), staff, personal || recipesOnly);
+    const currentTab = tabOf(location.pathname, tabs);
+    // Scan: managers and owners; a recipe book only scans recipes, so it goes straight there
+    const scanTo = staff ? null : personal || recipesOnly ? "/recipes/scan" : "/scan";
+    const onHub = location.pathname.startsWith("/hub/");
+    // The logo's menu also has Tonight, and Team (no longer a tab for owners)
+    const menuExtras = personal || recipesOnly ? [] : [
+        { to: "/tonight", label: "Tonight", icon: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" },
+        ...(staff ? [] : [{ to: "/team", label: "Team", icon: MENU_ICONS.people }])
+    ];
 
 
     return (
-        <div className={"app" + (staff ? " house-locked" : "") + (personal ? " personal-book" : "")}>
+        <div className={"app" + (staff ? " house-locked" : "") + (personal ? " personal-book" : "") + (location.pathname === "/scan" ? " task-page" : "")}>
             {staff && <p className="print-blocked">House recipes stay with the bar, so they can't be printed from a staff account.</p>}
             <header className="topbar no-print">
                 {/* The logo opens a menu of every page */}
@@ -338,18 +389,24 @@ export default function Layout() {
                         : <><BrandMark />Agave</>}
                     <span className="brand-caret" aria-hidden="true">⌄</span>
                 </button>
-                {navOpen && <NavMenu sections={sections} home="/" onClose={() => setNavOpen(false)} />}
+                {navOpen && <NavMenu sections={sections} home="/" extras={menuExtras} onClose={() => setNavOpen(false)} />}
                 {session.mode === "ready" && <BarName session={session} />}
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
+                    {/* Scan first, filled green: the main thing to do from here */}
+                    {scanTo && (
+                        <Link to={scanTo} className="icon-circle scan-button" aria-label="Scan something in" title="Scan something in">
+                            <BoldIcon name="scan" size={22} />
+                        </Link>
+                    )}
                     {canInvite && (
                         inviteLoud ? (
                             <button className="invite-pill" onClick={() => setSheet("invite")}>
-                                <Icon d={ICONS.invite} size={18} />Invite
+                                <BoldIcon name="invite" size={18} />Invite
                             </button>
                         ) : (
                             <button className="icon-circle" aria-label={recipesOnly ? "Invite people" : "Invite your team"} title={recipesOnly ? "Invite people" : "Invite your team"} onClick={() => setSheet("invite")}>
-                                <Icon d={ICONS.invite} size={20} />
+                                <BoldIcon name="invite" size={20} />
                             </button>
                         )
                     )}
@@ -384,7 +441,7 @@ export default function Layout() {
                     <p className="sync-message error no-print" role="alert">{session.sync.message}</p>
                 )}
                 {/* On phones: the current section's pages, as pills */}
-                {current && current.pages.length > 1 && (
+                {current && current.pages.length > 1 && !onHub && (
                     <nav className="section-pills no-print" aria-label={current.label + " pages"}>
                         {current.pages.map((p) => <NavLink key={p.to} to={p.to} className="pill">{p.label}</NavLink>)}
                     </nav>
@@ -397,14 +454,14 @@ export default function Layout() {
                 opened={calling} onClosed={() => setCalling(false)} />
             <nav className="tabbar floating no-print" aria-label="Main">
                 <div className="tab-capsule">
-                    {sections.map((tab) => (
-                        <NavLink key={tab.id} to={tab.to} end={tab.id === "home"} className={"tab-link" + (current?.id === tab.id ? " active" : "")}>
-                            <Icon d={tab.icon} />{tab.label}
+                    {tabs.map((tab) => (
+                        <NavLink key={tab.id} to={tab.to} end={tab.id === "home"} className={"tab-link" + (currentTab?.id === tab.id ? " active" : "")}>
+                            <BoldIcon name={tab.icon} />{tab.label}
                         </NavLink>
                     ))}
                 </div>
                 <button className="tab-add" aria-label="Call it: find a recipe, 86 something, add or scan" onClick={() => setCalling(true)}>
-                    <Icon d="M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14 M16 16l4.5 4.5" size={26} />
+                    <BoldIcon name="search" size={25} />
                 </button>
             </nav>
 
@@ -449,7 +506,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
             feedbackTile
         ]
         : [
-            { title: "Count", sub: "Pick up where you left off", icon: ICONS.stock, run: () => go("/counts") },
+            { title: "Count", sub: "Pick up where you left off", icon: ICONS.stock, run: () => go("/inventory") },
             canInvite ? shareTile : spillTile,
             scanTile,
             newTile,

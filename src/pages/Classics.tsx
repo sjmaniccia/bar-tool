@@ -45,7 +45,7 @@ export default function Classics() {
     return (
         <div className="page tile-page">
             <Link to="/training" className="back">← Training</Link>
-            <div className="page-header">
+            <div className="page-header plain">
                 <div>
                     <h1>Classics library</h1>
                     <p className="muted">{CLASSICS.length} classic specs. Add one and it's costed with your products, ready to make your own.</p>

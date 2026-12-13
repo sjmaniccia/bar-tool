@@ -1346,29 +1346,6 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .recipe-photo:not(:hover) .recipe-photo-actions { opacity: 0.9; }
 .recipe-title:not(.with-picture) .photo-icon { width: 28px; height: 28px; } .recipe-title:not(.with-picture) .recipe-photo-actions { right: 4px; bottom: 4px; gap: 4px; }
 
-/* Grocery lists */
-.grocery-page { gap: 14px; }
-.grocery-section h2 { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 4px; }
-.grocery-section ul { list-style: none; margin: 0; padding: 0; }
-.grocery-item + .grocery-item { border-top: 1px solid var(--border); }
-.grocery-row { display: flex; align-items: center; gap: 8px; }
-.grocery-check { flex: 1; display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; cursor: pointer; min-width: 0; }
-.grocery-check input { width: 22px; height: 22px; margin-top: 1px; flex: 0 0 auto; accent-color: var(--accent); }
-.grocery-check > span { display: grid; gap: 1px; min-width: 0; }
-.grocery-text { font-size: var(--fs-base); }
-.grocery-item.checked .grocery-text { text-decoration: line-through; color: var(--muted); }
-.in-cart { opacity: 0.85; }
-.grocery-add { display: flex; gap: 8px; padding: 12px; }
-.grocery-add input { flex: 1; }
-.grocery-foot { display: grid; gap: 10px; margin-top: 6px; max-width: 480px; }
-.grocery-new { display: grid; gap: 14px; }
-.grocery-pick { list-style: none; margin: 0; padding: 0; }
-.grocery-pick label, .recipe-pick { display: flex; align-items: center; gap: 12px; padding: 9px 0; cursor: pointer; }
-.recipe-pick { padding: 10px 16px; }
-.grocery-pick li + li { border-top: 1px solid var(--border); }
-.grocery-pick input, .recipe-pick input { width: 20px; height: 20px; accent-color: var(--accent); }
-.grocery-pick span:nth-child(2) { flex: 1; }
-.grocery-options { display: grid; gap: 14px; }
 .pick-bar { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
 .button.disabled { opacity: 0.5; pointer-events: none; }
 .button svg, button svg { vertical-align: -3px; }
@@ -1415,7 +1392,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 /* Plain buttons keep their own look on hover (the global button:hover paints them green) */
 .invite-action:hover:not(:disabled) { background: var(--surface); color: var(--text); }
 .pencil:hover, .icon-button.plain:hover, .place-item:hover, .serves-button:hover,
-.account-menu .menu-item:hover, .grocery-check:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); }
+.account-menu .menu-item:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); }
 .pencil:hover, .icon-button.plain:hover { color: var(--text); }
 .photo-icon:hover { background: #fff; color: var(--on-photo); }
 .count-check:hover { filter: brightness(0.97); }
@@ -2590,11 +2567,13 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
     .callit:not(.open) { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 
-/* ===== The notices strip (components/Notices.tsx): one at a time, same glass as the tabs ===== */
-.notices { display: grid; gap: 6px; pointer-events: auto; }
-.notices-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: var(--radius-xl); }
-.notices-track::-webkit-scrollbar { display: none; }
-.notice { scroll-snap-align: start; flex: 0 0 100%; display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 8px 8px 8px 10px; border-radius: var(--radius-xl); border: 1px solid var(--border);
+/* ===== The notices banner (components/Notices.tsx): one at a time, same glass as the tabs.
+   Fades in when a page opens, out a few seconds later; while it's out, it isn't there to tap. ===== */
+.callit:not(.open) { background: none; pointer-events: none; }
+.notices { display: grid; pointer-events: none; opacity: 0; transform: translateY(14px); transition: opacity 0.35s ease, transform 0.35s ease; }
+.notices.up { pointer-events: auto; opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .notices { transform: none; } }
+.notice { touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform 0.22s ease, opacity 0.22s ease; display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 8px 8px 8px 10px; border-radius: var(--radius-xl); border: 1px solid var(--border);
     background: color-mix(in srgb, var(--surface) 95%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); }
 .notices { filter: drop-shadow(0 8px 20px rgba(28,28,26,0.12)); }
 .notice-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 0; text-align: left; color: var(--text); font-weight: 400; min-height: 0; }
@@ -2607,10 +2586,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .notice-text strong { font-size: var(--fs-body); font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .notice-text span { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notice-action { flex-shrink: 0; height: 40px; min-height: 0; padding: 0 16px; border-radius: var(--radius-pill); font-size: var(--fs-body); }
-.notices-dots { display: flex; justify-content: center; gap: 5px; }
-.notices-dots span { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: width 0.2s, background 0.2s; }
-.notices-dots span.on { width: 16px; border-radius: var(--radius-xs); background: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .notices-dots span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .notice { transition: opacity 0.22s ease; } }
 @media (width <= 800px) {
     .callit:not(.open) .notices { pointer-events: auto; }
     .app:has(.notices) .tabbar.floating::before { height: calc(200px + env(safe-area-inset-bottom)); }
@@ -2759,7 +2735,7 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .pill.active { background: var(--accent-soft); color: var(--accent-soft-text); border-color: transparent; }
 
 /* Labels: sentence case */
-.menu-label, .grocery-section h2, .section-label, .pop-title, .nav-head, .date-pill-week, .setup-tip-kicker, .account-group-title, .settings-caption {
+.menu-label, .section-label, .pop-title, .nav-head, .date-pill-week, .setup-tip-kicker, .account-group-title, .settings-caption {
     text-transform: none; letter-spacing: 0; }
 .section-label, .settings-caption, .account-group-title { font-size: var(--fs-md); font-weight: 600; }
 .account-group-title { color: var(--text); }
@@ -2795,3 +2771,240 @@ h1.settings-heading::after { content: ""; position: absolute; right: -18px; top:
 /* A header box with no map, calendar or names to draw (a location with no address yet): the agave, like page headers */
 .header-box:not(:has(.header-box-art))::after { content: ""; position: absolute; right: -18px; top: -14px; width: 150px; height: 140px; pointer-events: none;
     background: var(--header-box-muted); opacity: 0.13; -webkit-mask: var(--agave-mark) center / contain no-repeat; mask: var(--agave-mark) center / contain no-repeat; }
+
+/* The week strip (HeaderWeek): seven days under the words, today filled green, a dot where something's on */
+.header-box.with-week { height: auto; align-content: start; }
+.header-week { justify-self: stretch; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 12px; }
+.header-week-day { display: grid; justify-items: center; gap: 3px; padding: 0; background: none; border: 0; font: inherit; color: var(--header-box-text); }
+.header-week-letter { font-size: var(--fs-xs); font-weight: 600; color: var(--header-box-muted); }
+.header-week-num { width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 50%; font-size: var(--fs-base); font-weight: 600; }
+.header-week-day.past .header-week-num { color: var(--header-box-muted); font-weight: 500; }
+.header-week-day.today .header-week-num { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.header-week-day.picked:not(.today) .header-week-num { box-shadow: inset 0 0 0 2px var(--accent); }
+button.header-week-day { cursor: pointer; }
+.header-week-dot { width: 5px; height: 5px; border-radius: 50%; }
+.header-week-dot.on { background: var(--mint); }
+.header-week-what { justify-self: stretch; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--header-box-border); font-size: var(--fs-sm); color: var(--header-box-text); }
+.header-week-what strong { color: var(--header-box-title); }
+
+/* Scan, in the top bar: filled green, left of Invite (components/BoldIcon.tsx draws the camera with a plus) */
+.icon-circle.scan-button, .icon-circle.scan-button:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.icon-circle.scan-button:hover { background: var(--accent-hover); }
+
+/* "What are you scanning?" (pages/Scan.tsx) */
+.scan-chooser { position: relative; }
+.scan-close { margin: 0 0 12px; }
+.scan-question { font-family: var(--serif); font-size: var(--fs-xl); margin: 6px 2px 12px; }
+.scan-kinds { display: grid; gap: 10px; }
+.scan-kind { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.scan-kind:hover { background: var(--hover); }
+.scan-kind-words { display: grid; gap: 3px; }
+.scan-kind-words strong { font-size: var(--fs-lg); font-weight: 600; }
+.scan-kind-words span { font-size: var(--fs-md); color: var(--muted); line-height: 1.35; }
+/* The little drawings of each kind of paper */
+.scan-paper { position: relative; flex: none; display: grid; align-content: start; gap: 6px; width: 54px; height: 66px; padding: 9px 7px; border-radius: var(--radius-xs); background: var(--cream); border: 1px solid var(--cream-line); transform: rotate(-3deg); overflow: hidden; color: var(--cream-ink); }
+.scan-paper.recipe { transform: rotate(2deg); }
+.scan-paper.barcode { transform: none; place-items: center; align-content: center; }
+.scan-paper.barcode svg { width: 38px; height: 30px; color: var(--text); }
+.scan-paper-line { display: block; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--cream-ink) 45%, transparent); }
+.scan-paper-line:nth-child(2n) { width: 75%; }
+.scan-paper.invoice .scan-paper-line:first-child { width: 60%; height: 3px; background: var(--accent); }
+.scan-paper.waste .scan-paper-line:first-child { width: 70%; height: 3px; background: var(--warn); }
+.scan-paper.waste .scan-paper-line { width: 100%; }
+.scan-paper-hand { font-family: "Bradley Hand", "Segoe Print", "Segoe Script", cursive; font-size: 8px; line-height: 1.5; color: var(--cream-ink); }
+
+/* Section hubs (pages/Hub.tsx): every page in the section as a card, with a live number */
+.hub-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 900px) { .hub-cards { grid-template-columns: repeat(3, 1fr); } }
+.hub-card { display: grid; align-content: start; gap: 3px; min-height: 112px; padding: 14px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.hub-card:hover { background: var(--hover); }
+.hub-card svg { color: var(--accent); margin-bottom: 6px; }
+.hub-card strong { font-size: var(--fs-lg); font-weight: 600; }
+.hub-card-sub { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; }
+.hub-card-big { margin-top: auto; padding-top: 6px; font-family: var(--serif); font-size: var(--fs-2xl); font-weight: 700; line-height: 1.1; color: var(--accent); }
+.hub-card.warn .hub-card-big { color: var(--warn-ink); }
+
+/* Home: the recipes opened most, as chips */
+.home-chips { display: grid; gap: 8px; margin: 4px 0 14px; }
+.spec-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.spec-chip { padding: 7px 14px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; font-family: var(--serif); font-style: italic; font-size: var(--fs-body); }
+.spec-chip:hover { background: var(--hover); border-color: var(--input-border); }
+
+/* Home: "Before open" / "Needs you" */
+.needs-list { display: grid; gap: 8px; margin: 4px 0 14px; }
+.needs-row { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.needs-row:hover { background: var(--hover); }
+.needs-row svg { flex: none; color: var(--accent); }
+.needs-row > span { display: grid; gap: 2px; }
+.needs-row strong { font-size: var(--fs-lg); font-weight: 600; }
+.needs-row > span > span { font-size: var(--fs-md); color: var(--muted); }
+.needs-row.warn svg { color: var(--warn-ink); }
+.header-box.with-week::after { display: none; }      /* the week is the picture: no agave behind it */
+/* A task with its own way out (the Scan page): no tabs or notices underneath */
+.app.task-page .tabbar, .app.task-page .notices { display: none; }
+
+/* A big faint shape behind a header box's words, where the agave would be (HeaderGlyph) */
+/* Settings art (FIXME: keep the picked one): a key ring, a stamp */
+.art-keys { position: absolute; right: -6px; top: -4px; width: 250px; height: 175px; color: var(--header-box-muted);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 45%); mask-image: linear-gradient(to right, transparent 0%, #000 45%); }
+.art-keys-ring { fill: none; stroke: currentColor; stroke-width: 4; opacity: 0.45; }
+.art-keys-key { fill: currentColor; opacity: 0.38; }
+.art-keys-string { stroke: currentColor; stroke-width: 1.5; opacity: 0.45; }
+.art-keys-tag { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; opacity: 0.75; }
+.art-keys-hole { fill: var(--header-box-bg); stroke: currentColor; stroke-width: 1; opacity: 0.8; }
+.art-keys-text { font-family: "Caveat", cursive; font-weight: 700; font-size: 16px; fill: var(--header-box-title); opacity: 0.6; }
+.art-stamp { position: absolute; right: -18px; top: -16px; width: 175px; height: 175px; transform: rotate(-14deg); color: var(--header-box-title); opacity: 0.2; }
+.art-stamp-ring { fill: none; stroke: currentColor; stroke-width: 2; }
+.art-stamp-ring.thick { stroke-width: 5; }
+.art-stamp-dot { fill: currentColor; }
+.art-stamp-around { font-family: var(--serif); font-weight: 700; font-size: 15px; letter-spacing: 0.08em; fill: currentColor; }
+.art-stamp-around.small { font-size: 11px; font-weight: 600; }
+.art-stamp-mono { font-family: var(--book-font); font-style: italic; font-size: 44px; fill: currentColor; }
+/* FIXME: section header art samples (components/HeaderArt.tsx) */
+.art { position: absolute; right: -4px; top: 0; width: 240px; height: 170px; color: var(--header-box-muted);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 50%); mask-image: linear-gradient(to right, transparent 0%, #000 50%); }
+.art-tape-strip { fill: color-mix(in srgb, #e9dcb8 var(--tape-mix, 70%), var(--header-box-bg)); stroke: color-mix(in srgb, var(--header-box-muted) 40%, transparent); stroke-width: 0.8; opacity: 0.9; }
+.art-scatter, .art-tape { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 60%); mask-image: linear-gradient(to right, transparent 8%, #000 60%); }
+.art-tape-text, .art-tape-count { font-family: "Caveat", cursive; font-weight: 700; font-size: 20px; fill: var(--header-box-title); opacity: 0.75; }
+.art-tape-count { fill: var(--warn-ink); opacity: 0.7; }
+.art-bottles-bottle { fill: currentColor; opacity: 0.3; }
+.art-bottles-shelf { fill: currentColor; opacity: 0.3; }
+.art-bottles-label { fill: var(--header-box-bg); opacity: 0.9; }
+.art-bottles-text { font-family: var(--book-font); font-style: italic; font-size: 9px; fill: var(--header-box-title); opacity: 0.7; }
+.art-tickets-ticket { fill: color-mix(in srgb, var(--accent) 14%, var(--surface)); stroke: currentColor; stroke-width: 0.8; opacity: 0.9; }
+.art-tickets { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 60%); mask-image: linear-gradient(to right, transparent 8%, #000 60%); }
+.art-tickets-ticket.t1 { fill: color-mix(in srgb, var(--mint) 22%, var(--surface)); }
+.art-tickets-ticket.t2 { fill: var(--surface); }
+.art-tickets-perf { stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 2 3; opacity: 0.5; }
+.art-tickets-name { font-family: var(--serif); font-weight: 700; font-size: 13px; fill: var(--header-box-title); opacity: 0.7; }
+.art-tickets-date { font-size: 9px; font-weight: 600; fill: var(--header-box-muted); }
+.art-tickets-day { font-family: var(--serif); font-weight: 700; font-size: 13px; fill: var(--header-box-title); opacity: 0.7; }
+.list-tools-gap { flex: 1; }     /* pushes the tools right when search is just its icon */
+.nav-places { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); border-bottom: 0; margin-bottom: 0; }     /* now at the bottom of the menu */
+
+/* The Recipes front page (pages/RecipesHome.tsx): shelves of recipes that scroll sideways */
+.shelf { display: grid; gap: 8px; margin: 2px 0 16px; }
+.shelf-head { display: flex; align-items: baseline; justify-content: space-between; }
+.shelf-head .section-label { margin: 0; }
+.shelf-count { font-weight: 500; }
+.shelf-all { font-size: var(--fs-sm); font-weight: 600; color: var(--link); text-decoration: none; }
+.shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 118px; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
+.shelf-row::-webkit-scrollbar { display: none; }
+.shelf-row > * { scroll-snap-align: start; }
+.recipes-more { display: grid; gap: 8px; margin: 4px 0 16px; }
+.pill-link { padding: 7px 14px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-soft-text); text-decoration: none; font-size: var(--fs-md); font-weight: 600; }
+.pill-link:hover { background: color-mix(in srgb, var(--accent-soft) 80%, var(--accent)); }
+.art-keys-ladder, .art-keys-brush { fill: currentColor; opacity: 0.34; }
+.art-keys-ferrule { opacity: 0.6; }
+.art-keys-bristles { fill: var(--accent); opacity: 0.55; }
+/* Dark mode: the tape is paper, not a light */
+:root[data-theme="dark"] .art-tape { --tape-mix: 28%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .art-tape { --tape-mix: 28%; } }
+
+/* Section art, the scatter kind (components/HeaderArt.tsx Scatter): same size and fade as the prep tape */
+.art-scatter { -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 60%); mask-image: linear-gradient(to right, transparent 8%, #000 60%); }
+/* Training: flash cards */
+.art-flash-card { fill: var(--surface); stroke: currentColor; stroke-width: 0.8; opacity: 0.9; }
+.art-flash-card.back { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.art-flash-name { font-family: var(--book-font); font-style: italic; font-size: 22px; fill: var(--header-box-title); opacity: 0.7; }
+.art-flash-rule { stroke: currentColor; stroke-width: 0.8; opacity: 0.35; }
+.art-flash-build { font-family: "Caveat", cursive; font-weight: 700; font-size: 15px; fill: var(--header-box-title); opacity: 0.65; }
+/* Events: the date page */
+.art-eventday { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 10%, #000 55%); mask-image: linear-gradient(to right, transparent 10%, #000 55%); }
+.art-day-page { fill: var(--surface); stroke: currentColor; stroke-width: 0.8; }
+.art-day-top { fill: var(--accent); opacity: 0.7; }
+.art-day-ring { fill: var(--header-box-bg); stroke: currentColor; stroke-width: 0.8; }
+.art-day-month { font-size: 11px; font-weight: 700; fill: var(--surface); }
+.art-day-num { font-family: var(--serif); font-weight: 700; font-size: 46px; fill: var(--header-box-title); opacity: 0.8; }
+.art-day-name { font-family: "Caveat", cursive; font-weight: 700; font-size: 14px; fill: var(--header-box-title); opacity: 0.7; }
+/* Invoices: one big invoice, close up */
+.art-invoice { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 15%, #000 55%); mask-image: linear-gradient(to right, transparent 15%, #000 55%); }
+.art-inv-paper { fill: var(--surface); stroke: currentColor; stroke-width: 0.8; }
+.art-inv-vendor { font-family: var(--serif); font-weight: 700; font-size: 17px; fill: var(--header-box-title); opacity: 0.8; }
+.art-inv-label { font-size: 9px; font-weight: 600; fill: var(--header-box-muted); }
+.art-inv-head { font-size: 8px; font-weight: 700; fill: var(--header-box-muted); }
+.art-inv-cell { font-size: 9.5px; fill: var(--header-box-text); opacity: 0.6; font-variant-numeric: tabular-nums; }
+.art-inv-rule { stroke: currentColor; stroke-width: 0.6; opacity: 0.35; }
+.art-inv-rule.strong { stroke-width: 1.4; opacity: 0.6; }
+.art-inv-stamp { stroke: var(--accent); fill: var(--accent); opacity: 0.5; }
+.art-inv-stamp text { stroke: none; font-family: var(--serif); font-weight: 700; font-size: 10px; }
+/* Team: initials */
+.art-faces { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 10%, #000 50%); mask-image: linear-gradient(to right, transparent 10%, #000 50%); }
+.art-faces-ring { fill: var(--header-box-bg); }
+.art-faces-face { fill: currentColor; opacity: 0.22; }
+.art-faces-face.t1 { fill: var(--accent); opacity: 0.2; }
+.art-faces-face.t2 { fill: var(--mint); opacity: 0.32; }
+.art-faces-initials { font-family: var(--serif); font-weight: 700; fill: var(--header-box-title); opacity: 0.55; }
+.art-faces-name { font-family: "Caveat", cursive; font-weight: 700; font-size: 18px; fill: var(--header-box-title); opacity: 0.5; }
+/* Settings: gears */
+.art-gears { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 12%, #000 50%); mask-image: linear-gradient(to right, transparent 12%, #000 50%); }
+.art-gear { fill: currentColor; opacity: 0.3; }
+.art-gear.g1 { fill: var(--accent); opacity: 0.32; }
+.art-gear.g2 { opacity: 0.22; }
+/* Products: the back bar, and the fruit in front */
+.art-backbar { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 18%, #000 50%, #000 66%, transparent 100%); mask-image: linear-gradient(to right, transparent 18%, #000 50%, #000 66%, transparent 100%); }     /* fades out at both ends */
+/* The fruit: flat, the bottles' own tone, a thin line of the box's color between pieces */
+.art-fruit-group :is(.art-orange, .art-orange-leaf, .art-lime-rind, .art-lemon, .art-pine, .art-pine-crown) {
+    fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke: var(--header-box-bg); stroke-width: 1.6; }
+.art-lime-flesh { fill: var(--header-box-bg); }
+.art-lime-spokes { stroke: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.art-pine-hatch { stroke: var(--header-box-bg); stroke-width: 1.3; fill: none; }
+.art-bottles-shelf.solid { fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); opacity: 1; }
+.art-front path { fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke: var(--header-box-bg); stroke-width: 1.6; stroke-linejoin: round; }
+.art-front path.art-front-crease { fill: none; stroke: var(--header-box-bg); stroke-width: 1.4; stroke-linecap: round; }
+.art-front path.art-front-line { fill: none; stroke: color-mix(in srgb, currentColor 46%, var(--header-box-bg)); stroke-width: 2.6; stroke-linecap: round; }
+.art-spike { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%); mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%); }
+
+/* Scaled-up art keeps the same line weights as the rest */
+.art-stack path { vector-effect: non-scaling-stroke; }
+
+/* Flat art: circles take the same fill as paths; cut-outs are the box's own color */
+.art-front circle { fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke: var(--header-box-bg); stroke-width: 1.6; }
+.art-front .art-cut { fill: var(--header-box-bg); stroke: none; }
+.art-cut-initials { font-family: var(--serif); font-weight: 700; font-size: 24px; }
+.art-cut-day { font-family: var(--serif); font-weight: 700; font-size: 52px; }
+.art-cut-month { font-family: var(--serif); font-weight: 700; font-size: 13px; }
+.art-cut-name { font-family: var(--book-font); font-style: italic; font-size: 20px; }
+
+/* One softening for every header's art: it greys out toward the left (under the words), the right edge
+   and the top edge of the box, the same amount everywhere. The shelf along the bottom stays. */
+.header-box .art {
+    -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
+    mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+    width: 290px; height: 175px;
+}
+.art-cut-admit { font-family: var(--serif); font-weight: 700; font-size: 14px; letter-spacing: 1.5px; }
+.art-front path.art-perf { stroke-dasharray: 3 4; }
+.art-cut-admit { font-size: 11.5px; letter-spacing: 1.2px; }
+.art-cut-chalk { font-family: "Caveat", cursive; font-weight: 700; font-size: 17px; }
+.art-front path.art-dark { fill: color-mix(in srgb, currentColor 46%, var(--header-box-bg)); }
+.art-cut-chalk { font-size: 14px; }
+.art-cut-board, .art-cut-board-head { font-family: var(--sans, system-ui); font-weight: 700; font-size: 8.5px; letter-spacing: 1px; }
+.art-cut-board-head { font-size: 11px; letter-spacing: 2px; }
+.art-front path.art-gap { fill: none; stroke-dasharray: 5 5; }
+.art-chart path.art-front-line { stroke-width: 2; }
+.art-chart path.art-grid { stroke-width: 1; stroke-dasharray: 2 4; opacity: .7; }
+/* Header art accents: the one green thing in a picture, the same green as the Settings gear */
+.art-front path.art-accent { fill: color-mix(in srgb, var(--accent) 34%, var(--header-box-bg)); }
+.art-front path.art-wine { fill: color-mix(in srgb, #7a2433 55%, var(--header-box-bg)); stroke: none; }
+.art-front circle.art-dot { fill: var(--header-box-bg); stroke: color-mix(in srgb, currentColor 46%, var(--header-box-bg)); stroke-width: 2; }
+.art-chart path.art-front-line { fill: none; }
+.art-cut-card { font-family: var(--book-font); font-style: italic; font-size: 15px; }
+.art-front text.art-money { font-family: var(--sans, system-ui); font-weight: 700; fill: color-mix(in srgb, var(--accent) 60%, var(--header-box-bg)); }
+
+/* A page header with section art: as tall as a header box, the art behind the words with the same
+   fade as the header boxes, and no agave mark (the art is the picture) */
+.page-header.with-art { min-height: var(--header-box-height); }
+.page-header.with-art::after { display: none; }
+.page-header > .art { position: absolute; z-index: 0; right: -4px; top: 0; width: 290px; height: 175px;
+    -webkit-mask-image: linear-gradient(to right, transparent 36%, #000 58%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
+    mask-image: linear-gradient(to right, transparent 36%, #000 58%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* The words stay on the left, clear of the picture (a page's description runs longer than a header box's line) */
+.page-header.with-art > div { max-width: calc(100% - 130px); }
+
+/* A page with no header box at all (Classics: a sampler to start from, not a section of its own) */
+.page-header.plain { min-height: 0; padding: 4px 0 0; background: none; border: none; border-radius: 0; overflow: visible; }
+.page-header.plain::after { display: none; }

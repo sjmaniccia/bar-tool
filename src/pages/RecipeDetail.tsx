@@ -12,7 +12,7 @@
 
 import { usePlan } from "../cloud/plan";
 import type { Recipe, RecipeLine } from "../data/types";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { findById, formatFraction, formatMoney } from "../data/utils";
@@ -36,6 +36,7 @@ import SpecCard, { PrintButton } from "../components/SpecCard";
 import Sheet from "../components/Sheet";
 import { staffCanSee } from "../data/visibility";
 import SendToPlaces, { useOtherPlaces } from "../components/SendToPlaces";
+import { noteOpened } from "../data/opened";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -44,13 +45,17 @@ export default function RecipeDetail() {
     const [searchParams, setSearchParams] = useSearchParams();
     const editing = searchParams.get("edit") === "1";       // #/recipes/<id>?edit=1 opens the form
     const recipesOnly = useRecipesOnly();
-    const staff = useSession().bar?.role === "staff";
+    const session = useSession();
+    const staff = session.bar?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
     const [more, setMore] = useState(false);
     const plan = usePlan();                           // sending to other locations is Agave Pro          // the ⋯ sheet: who sees it, duplicate, send, delete
 
     const recipe = findById(db.recipes, recipeId ?? null);
+    // Count the visit for Home's "Opened most"
+    const placeId = session.bar?.id ?? "local";
+    useEffect(() => { if (recipeId) noteOpened(placeId, recipeId); }, [placeId, recipeId]);
     if (recipe === null || (staff && !staffCanSee(recipe))) {
         return (
             <div className="page">

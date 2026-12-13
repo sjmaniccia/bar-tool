@@ -9,6 +9,7 @@ import { useDb } from "../data/storage";
 import { formatMoney, formatPercent, today } from "../data/utils";
 import { engineeredTypes, menuEngineering, QUADRANTS, type Quadrant } from "../data/menuEngineering";
 import type { RecipeType } from "../data/types";
+import { ArtNumbers } from "../components/HeaderArt";
 
 const ORDER: Quadrant[] = ["puzzle", "star", "dog", "plowhorse"];   // reads as the matrix: earns more on top, sells more on the right
 const TYPE_LABEL: Record<RecipeType, string> = { Cocktail: "Cocktails", Dish: "Food", Beer: "Beer", Prep: "Prep" };
@@ -25,7 +26,8 @@ export default function MenuEngineering() {
 
     return (
         <div className="page menu-page eng-page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtNumbers />
                 <div>
                     <h1>Menu engineering</h1>
                     <p className="muted small">What sold in the last {days} days, and what each item earns per sale.</p>

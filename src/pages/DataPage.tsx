@@ -107,7 +107,7 @@ export default function DataPage() {
                             <p className="muted small">Every product in a closed count with its cost and value, for month-end books.</p>
                         </div>
                         <div className="button-row">
-                            {closed.length === 0 ? <span className="muted small">Close a <Link to="/counts">count</Link> first</span> : (
+                            {closed.length === 0 ? <span className="muted small">Close a <Link to="/inventory">count</Link> first</span> : (
                                 <>
                                     <select aria-label="Count to export" value={countId} onChange={(e) => setCountId(e.target.value)}>
                                         {closed.map((c) => <option key={c.id} value={c.id}>{formatDate(c.countedAt) + (c.name ? " · " + c.name : "")}</option>)}

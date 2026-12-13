@@ -18,6 +18,7 @@ import { useSearchParams } from "react-router";
 import { isNative, openInSafari, WEB_ADDRESS } from "../native";
 import { toast } from "../feedback";
 import { useSession } from "../cloud/session";
+import { canRun } from "../cloud/roles";
 import { connectToast, disconnectPos, posStatus, syncDue, syncPos, type PosStatus } from "../cloud/pos";
 import { formatDate } from "../data/utils";
 
@@ -36,6 +37,7 @@ function onPhone(): boolean {
 
 export default function ToastCard() {
     const session = useSession();
+    const runs = canRun(session.bar);      // owner or GM: connecting and disconnecting (gm.sql)
     const bar = session.bar;
     const [params] = useSearchParams();
     const phone = onPhone();
@@ -134,7 +136,7 @@ export default function ToastCard() {
                         Connect Toast and each day's sales come in by themselves, matched to your recipes.
                         Agave can only read orders and your menu; it can't change anything in Toast.
                     </p>
-                    {phone ? (
+                    {!runs ? <p className="muted small">Your owner or GM connects this.</p> : phone ? (
                         <div className="toast-computer">
                             <p className="toast-computer-title">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z M2 19h20" /></svg>
@@ -190,7 +192,7 @@ export default function ToastCard() {
                     {status.lastError && <p className="error small">Last sync failed: {status.lastError}</p>}
                     <div className="button-row">
                         <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync now"}</button>
-                        <button className="secondary" disabled={busy} onClick={disconnect}>Disconnect</button>
+                        {runs && <button className="secondary" disabled={busy} onClick={disconnect}>Disconnect</button>}
                     </div>
                 </>
             )}

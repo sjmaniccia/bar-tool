@@ -201,8 +201,6 @@ export function sampleData(): Database {
             { id: "w-2", date: "2026-11-14", kind: "recipe", formatId: null, recipeId: "r-daiquiri", quantity: 3, reason: "comp", note: "Birthday table" }
         ],
         placeSettings: [],
-        groceryLists: [],
-        groceryItems: [],
         preshiftNotes: [],
         eightySix: [],
         heard: [],

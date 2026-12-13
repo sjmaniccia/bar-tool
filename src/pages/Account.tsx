@@ -30,6 +30,8 @@ import { reloadNames } from "../cloud/names";
 import { setCelebrations, setHaptics, setSounds, toast, useFeedbackSettings, type Celebrations } from "../feedback";
 import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
 import NotFound from "./NotFound";
+import HeaderBox from "../components/HeaderBox";
+import { ArtGears } from "../components/HeaderArt";
 
 const SUPPORT = "support@getagaveapp.com";
 
@@ -96,7 +98,7 @@ function AccountHome() {
     const appearance = (APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + TEXT_SIZES.find((t) => t.id === textSize)?.label + " text");
     return (
         <div className="page page-narrow settings-page">
-            <h1 className="settings-heading">Settings</h1>
+            <HeaderBox heading title="Settings" lines={[{ text: "You, your locations, and how Agave works for you." }]} art={<ArtGears />} />
 
             <Link to="/account/profile" className="settings-me">
                 <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={56} />
@@ -159,6 +161,8 @@ function AccountHome() {
 }
 
 // No account (the demo): this device's settings and its one location
+
+
 function DeviceSettings() {
     const recipesOnly = useRecipesOnly();
     const prefs = useSetupPrefs("local");
@@ -166,7 +170,7 @@ function DeviceSettings() {
     const appearance = APPEARANCES.find((a) => a.id === savedAppearance())?.label;
     return (
         <div className="page page-narrow settings-page">
-            <h1 className="settings-heading">Settings</h1>
+            <HeaderBox heading title="Settings" lines={[{ text: "How Agave works on this device." }]} art={<ArtGears />} />
             <p className="muted small">You're using Agave without an account, so everything stays on this device.</p>
             <Group caption="This device">
                 <Row icon={ICONS.sound} title="Sounds and celebrations" value={feedback.sounds ? "On" : "Off"} to="/account/sounds" />

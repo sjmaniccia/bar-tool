@@ -10,6 +10,7 @@ import { FAMILIES, createProduct, isSupplyFamily } from "../data/library";
 import { onHand, unitCost, unitWord } from "../data/inventory";
 import { formatName } from "../data/costing";
 import { findById, formatAmount, formatMoney } from "../data/utils";
+import { ArtBackBar } from "../components/HeaderArt";
 
 // Two extra filters: everything that can go in recipes, and everything that can't
 const INGREDIENTS = "__ingredients";
@@ -43,7 +44,8 @@ export default function ProductsList() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtBackBar />
                 <div>
                     <h1>Products</h1>
                     <p className="muted">Everything you buy, how it's packed, and what it costs.</p>

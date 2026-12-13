@@ -12,6 +12,7 @@ import { formatOf, productOf } from "../data/costing";
 import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
 import Status from "../components/Status";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
+import { ArtGap } from "../components/HeaderArt";
 
 export default function OrdersList() {
     const db = useDb();
@@ -35,7 +36,8 @@ export default function OrdersList() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtGap />
                 <div>
                     <h1>Orders</h1>
                     <p className="muted">Build orders from your pars, send them, then receive them into an invoice.</p>
@@ -50,7 +52,7 @@ export default function OrdersList() {
                     {suggested.size > 0 && <button onClick={createSuggested}>Create suggested orders</button>}
                 </div>
                 {latest === null ? (
-                    <p className="muted">Finish a <Link to="/counts">stock count</Link> and set pars on your products to get suggestions.</p>
+                    <p className="muted">Finish a <Link to="/inventory">stock count</Link> and set pars on your products to get suggestions.</p>
                 ) : suggested.size === 0 ? (
                     <p className="muted">Everything is at or above par as of the {formatDate(latest.countedAt)} count.</p>
                 ) : (

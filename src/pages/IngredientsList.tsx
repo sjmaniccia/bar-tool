@@ -9,6 +9,7 @@ import { useDb } from "../data/storage";
 import { createIngredient, ingredientCost, recipesUsingIngredient } from "../data/library";
 import { sourceName, sourcesFor } from "../data/costing";
 import { formatMoney } from "../data/utils";
+import { ArtMortar } from "../components/HeaderArt";
 
 export default function IngredientsList() {
     const db = useDb();
@@ -25,7 +26,8 @@ export default function IngredientsList() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtMortar />
                 <div>
                     <h1>Ingredients</h1>
                     <p className="muted">What recipes ask for, and which product or prep fills it.</p>

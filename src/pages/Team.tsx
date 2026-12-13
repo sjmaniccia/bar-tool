@@ -24,6 +24,7 @@ import { toast } from "../feedback";
 import type { Role } from "../cloud/sync";
 import InviteCard from "../components/InviteCard";
 import ConfirmRole from "../components/ConfirmRole";
+import { TeamArt } from "../components/SectionArt";
 
 export default function Team() {
     const session = useSession();
@@ -141,7 +142,8 @@ export default function Team() {
                 <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={bar.name}
                     onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
             )}
-            <div className="page-header">
+            <div className="page-header with-art">
+                <TeamArt />
                 <div>
                     <h1>{recipesOnly ? "People" : "Team"}</h1>
                     <p className="muted">Everyone {recipesOnly ? "in" : "at"} {bar.name}, and what they can do.</p>

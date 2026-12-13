@@ -7,13 +7,16 @@
 // The locations they're already in stay as they are.
 
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { JoinCard, PlaceSetupForm, StartChoices } from "./AuthScreens";
 import { myRecipesBook, openMyRecipes } from "../cloud/session";
 
 export default function NewPlace() {
     const navigate = useNavigate();
-    const [step, setStep] = useState<"ask" | "join" | "setup">("ask");
+    // ?step=join or ?step=setup skips the question (the "join a location" page links here)
+    const [params] = useSearchParams();
+    const asked = params.get("step");
+    const [step, setStep] = useState<"ask" | "join" | "setup">(asked === "join" || asked === "setup" ? asked : "ask");
     const [setupTitle, setSetupTitle] = useState("Set up a location");
     const head = step === "join"
         ? { title: "Join your team", sub: "Type or paste the code your manager sent." }

@@ -11,6 +11,7 @@ import { findById, formatDate, formatMoney } from "../data/utils";
 import Status from "../components/Status";
 import AccountingExport from "../components/AccountingExport";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
+import { ArtDelivery } from "../components/HeaderArt";
 
 export default function InvoicesList() {
     const db = useDb();
@@ -22,7 +23,8 @@ export default function InvoicesList() {
 
     return (
         <div className="page">
-            <div className="page-header">
+            <div className="page-header with-art">
+                <ArtDelivery />
                 <div>
                     <h1>Invoices</h1>
                     <p className="muted">Check deliveries against the invoice, then approve to update your prices.</p>
