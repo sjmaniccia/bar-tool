@@ -22,7 +22,8 @@ syncing between devices. It takes about 15 minutes and costs nothing.
 Run the file only once. (To start over: Project Settings → General → delete the
 project, and make a new one.)
 
-Then, the same way, each in its own new query, once:
+Then, the same way, each in its own new query, once, **from top to bottom** (some files build on
+ones above them):
 
 | File | What it adds |
 |---|---|
@@ -40,6 +41,18 @@ Then, the same way, each in its own new query, once:
 | `supabase/training.sql` | Training progress (everyone saves only their own) and sign-offs (managers only). After tonight.sql. Safe to run again |
 | `supabase/prep.sql` | The prep list, shared by every device at a place (prep cooks are staff, so staff can save it). Safe to run again |
 | `supabase/email-list.sql` | Email choices per person: weekly wrap-up (on) and brand offers (off until they opt in). Safe to run again |
+| `supabase/social-login.sql` | Names from Apple, Google and Facebook accounts (after recipes-only.sql). Safe to run again |
+| `supabase/avatars.sql` | Profile pictures (a storage bucket, each person changes only their own). Safe to run again |
+| `supabase/team-codes.sql` | Short invite codes like KM7Q-2PXR, and phone numbers managers can see (after team-links.sql). Safe to run again |
+| `supabase/place-delete.sql` | Deleting a location, with 30 days to bring it back (after my-recipes.sql; see "Restore emails" below). Safe to run again |
+| `supabase/billing.sql` | Free and Agave Pro, with a 30-day trial (see SETUP-BILLING.md). Safe to run again |
+| `supabase/schedule.sql` | 7shifts (see SETUP-7SHIFTS.md). Safe to run again |
+| `supabase/staff-waste.sql` | Staff add to the waste log, only managers change or remove entries (after prep.sql). Safe to run again |
+| `supabase/gm.sql` | The GM level, and who can send orders or change the team (after staff-waste.sql). Safe to run again |
+| `supabase/price-alerts.sql` | Tells the owners and GM when a manager changes a menu price (after gm.sql, see SETUP-PUSH.md). Safe to run again |
+
+If you ever run `recipes-only.sql` again, run `social-login.sql` again after it: both set how
+names get filled in, and the last one run wins.
 
 ## 3. Sign-in settings
 
@@ -90,11 +103,13 @@ What protects each bar's data is Row Level Security in `schema.sql`. Never put t
 ## 6. Try it
 
 1. **Create account** with your email, then click the link in the email.
-2. Sign in, name your bar, and pick what to start with. If you used Agave before
-   signing up, "What I set up on this device" brings that data along.
+2. Sign in, name your location, and add its address (or skip it). It opens with one
+   example drink. If you used Agave before signing up, "What I made on this device"
+   brings that data along instead.
 3. **Team** page: invite a second email of yours as Staff. Sign in with it in a
-   private window: it lands on Stock counts and only sees counting, waste,
-   training and spec books.
+   private window: it lands on Home, with Tonight, Recipes and Training beside it.
+   Staff can also use the prep list and add to the waste log, but don't see
+   Inventory, ordering or sales.
 4. Count something on one device and reload the other. Live updates arrive by
    themselves once both are signed in.
 
@@ -113,15 +128,17 @@ What protects each bar's data is Row Level Security in `schema.sql`. Never put t
 Browser (Agave)                         Supabase
   data in memory  ── changes ──▶   records table (one row per app row)
   copy on device  ◀─ live updates ─  Row Level Security: only your bar's rows
-                                     members table: owner / manager / staff
+                                     members table: owner / GM / manager / staff
 ```
 
 - Every change is saved on the device first, so counting in a walk-in with no
   signal works. Changes are sent when the connection comes back.
 - Each row syncs on its own, so two people counting different shelves at once
   don't overwrite each other. If two people change the same row, the last save wins.
-- The database checks roles on every write: staff can only change counts and the
-  waste log, even if someone edits the app's code in their browser.
+- The database checks roles on every write, even if someone edits the app's code in
+  their browser. Staff can save counts, the prep list, the 86 list, their own "Heard!" and
+  their own training, and can add to the waste log (not change or remove entries).
+  The app doesn't show staff the Inventory pages, though the database would accept a count.
 - `supabase/schema.test.ts` runs the schema in a real Postgres (PGlite) and checks
   those rules on every `npm test`.
 
@@ -137,6 +154,18 @@ domain you own, verified in Resend:
 3. Deploy: `npx supabase functions deploy invoice-copy --remote=<project ref> --use-api`
 
 Until `INVOICE_FROM` is set, the function sends nothing and scanning works as usual.
+
+## Restore emails (`place-deleted` function)
+
+When an owner deletes a location, this emails them a link that brings it back within 30 days.
+It uses the same Resend account and verified domain as invoice copies:
+
+1. Supabase > Edge Functions > Secrets: add `EMAIL_FROM` = `Agave <hello@yourdomain.com>`
+   (without it, `INVOICE_FROM` is used)
+2. Deploy: `npx supabase functions deploy place-deleted --remote=<project ref> --use-api`
+
+Without it, deleting still works, and the owner can bring the location back from
+Account > Recently deleted.
 
 
 ## Addresses and the map on Home (optional)
@@ -172,8 +201,8 @@ and email along. Every one of them sends people back to the same Supabase addres
 
 First, in Supabase → **Authentication → URL Configuration → Redirect URLs**, make sure
 both of these are listed: `https://sjmaniccia.github.io/bar-tool/**` and `agave://auth**`.
-Then run `supabase/social-login.sql` in the SQL Editor (it picks up names Google and
-Apple send as "full_name").
+`supabase/social-login.sql` (in the table in step 2) picks up names Google and Apple
+send as "full_name".
 
 Each provider's secret goes only into the Supabase dashboard, never into the app,
 GitHub, or chat.
