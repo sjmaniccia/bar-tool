@@ -7,9 +7,10 @@
 // Faster counting:
 //     OPEN BOTTLES   tap the bottle drawing to add a partial (in tenths)
 //     BARCODES       a scanner types the code into search + Enter -> adds one of that product here
-//     CAMERA         same thing with the phone camera, where the browser supports it
+//     CAMERA         same thing with the phone camera
+//     NEW BARCODE    pick which bottle it is, once; after that it just scans
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
@@ -25,7 +26,9 @@ import TextInput from "../components/TextInput";
 import AmountInput from "../components/AmountInput";
 import Status from "../components/Status";
 import FillPicker from "../components/FillPicker";
-import BarcodeScanner, { cameraScanAvailable } from "../components/BarcodeScanner";
+import BarcodeScanner from "../components/BarcodeScanner";
+import { cameraScanAvailable, warmUpReader } from "../components/barcodeReader";
+import { bottleWithBarcode, linkBarcode, plainBarcode } from "../data/barcodes";
 import { celebrate, toast } from "../feedback";
 
 const SUMMARY = "summary";
@@ -44,6 +47,11 @@ export default function CountDetail() {
     const [scanNote, setScanNote] = useState<{ text: string; ok: boolean } | null>(null);
     const [flashId, setFlashId] = useState<string | null>(null);       // the row just scanned, highlighted
     const [finishing, setFinishing] = useState(false);
+    const [newCode, setNewCode] = useState<string | null>(null);       // a barcode no bottle has yet
+
+    // Get the barcode reader onto this phone now, before the walk-in (no Wi-Fi in there)
+    const counting = count?.status === "open";
+    useEffect(() => { if (counting) warmUpReader(); }, [counting]);
 
     if (count === null) {
         return (
@@ -66,23 +74,29 @@ export default function CountDetail() {
     const formats = db.formats
         .map((format) => ({ format, product: findById(db.products, format.productId) }))
         .filter(({ product }) => product !== null)
-        .filter(({ format, product }) => wanted === "" || product!.name.toLowerCase().includes(wanted) || (format.barcode !== "" && format.barcode === wanted))
+        .filter(({ format, product }) => wanted === "" || product!.name.toLowerCase().includes(wanted) || (format.barcode !== "" && plainBarcode(format.barcode) === plainBarcode(wanted)))
         .filter(({ product }) => family === "" || product!.family === family)
         .sort((a, b) => a.product!.family.localeCompare(b.product!.family) || a.product!.name.localeCompare(b.product!.name));
 
     // A barcode was scanned (by a scanner typing into search, or the camera)
     //     IF the count is finished, or we're on the Summary tab, say so
-    //     IF no format has that barcode, say how to add it
+    //     IF no bottle has that barcode, ask which one it is (and remember)
     //     ELSE add one loose unit of it in this area, and highlight the row
     function scan(code: string) {
         const trimmed = code.trim();
         if (trimmed === "") return;
-        const format = db.formats.find((f) => f.barcode !== "" && f.barcode === trimmed) ?? null;
+        const format = bottleWithBarcode(db, trimmed);
         if (locked) return setScanNote({ text: "This count is finished. Reopen it to keep counting.", ok: false });
         if (tab === SUMMARY) return setScanNote({ text: "Pick an area tab first, then scan.", ok: false });
         if (format === null) {
-            return setScanNote({ text: "No product has barcode " + trimmed + ". Add it to the product's format, then scan again.", ok: false });
+            setScanNote(null);
+            setSearch("");
+            return setNewCode(trimmed);
         }
+        addOne(format);
+    }
+
+    function addOne(format: Format) {
         const line = findCountLine(count!.id, areaId, format.id);
         const units = (line?.units ?? 0) + 1;
         setCount(count!.id, areaId, format.id, line?.cases ?? 0, units);
@@ -139,6 +153,8 @@ export default function CountDetail() {
             </div>
 
             {finishing && <FinishSheet countId={count.id} onClose={() => setFinishing(false)} />}
+            {newCode !== null && <WhichBottle code={newCode} onClose={() => setNewCode(null)}
+                onPick={(format) => { setNewCode(null); if (linkBarcode(format.id, newCode)) addOne(format); }} />}
 
             <div className="toolbar no-print">
                 <input type="search" placeholder="Search or scan a barcode…" value={search} aria-label="Search or scan"
@@ -157,7 +173,7 @@ export default function CountDetail() {
             </div>
 
             {scanNote && <p className={"scan-note no-print " + (scanNote.ok ? "success" : "error")} role="status">{scanNote.text}</p>}
-            {scanning && <BarcodeScanner onScan={scan} onClose={() => setScanning(false)} />}
+            {scanning && !locked && <BarcodeScanner paused={newCode !== null} onScan={scan} onClose={() => setScanning(false)} />}
 
             {formats.length === 0 ? (
                 <section className="card empty">
@@ -316,6 +332,32 @@ function SummaryTable({ formats, totals }: { formats: Format[]; totals: Map<stri
                 </table>
             </div>
         </section>
+    );
+}
+
+
+// A barcode Agave hasn't seen: which bottle is it? Asked once, then that barcode just scans.
+//     Bottles with no barcode yet come first: those are the likely ones
+function WhichBottle({ code, onPick, onClose }: { code: string; onPick: (format: Format) => void; onClose: () => void }) {
+    const db = useDb();
+    const [search, setSearch] = useState("");
+    const words = search.trim().toLowerCase();
+    const choices = db.formats.filter((f) => f.barcode === "" && formatLabel(f).toLowerCase().includes(words))
+        .sort((a, b) => formatLabel(a).localeCompare(formatLabel(b)));
+    const SHOWN = 30;
+    return (
+        <Sheet title="Which bottle is this?" onClose={onClose}>
+            <p className="muted small">Barcode {code} is new. Pick its bottle once, and Agave will know it from then on.</p>
+            <input type="search" placeholder="Search your products…" aria-label="Search your products" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <ul className="pick-list">
+                {choices.slice(0, SHOWN).map((f) => (
+                    <li key={f.id}><button type="button" className="pick-row" onClick={() => onPick(f)}><strong>{formatLabel(f)}</strong></button></li>
+                ))}
+            </ul>
+            {choices.length > SHOWN && <p className="muted small">{choices.length - SHOWN} more. Search to narrow it down.</p>}
+            {choices.length === 0 && <p className="muted small">Nothing here without a barcode matches.</p>}
+            <p className="small">Not in your products? <Link to="/catalog">Find it in the bottle catalog</Link></p>
+        </Sheet>
     );
 }
 

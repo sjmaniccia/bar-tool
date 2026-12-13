@@ -4,8 +4,9 @@
 //     [📌  Patio opens at 5. Push the Gimlet.            [Heard!] ]
 //          Pre-shift · Spencer
 //
-// It fades in when a page opens, stays a few seconds, and fades out, so it never sits on the screen.
-// Each page shows the one you've seen least this visit, so they take turns.
+// Only on Home: everywhere else you're in the middle of something, and the screen is for that.
+// It fades in when Home opens, stays a few seconds, and fades out, so it never sits on the screen.
+// Each time, it's the one you've seen least this visit, so they take turns.
 //     TAP          go where it's about (and it rests for the rest of this visit)
 //     SWIPE RIGHT  skip it: the next one slides in, and the skipped one rests for 30 minutes
 //                  (it doesn't count as heard)

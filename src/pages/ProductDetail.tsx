@@ -12,7 +12,8 @@ import {
     FAMILIES, isSupply, isSupplyFamily, setSupply, addFormat, addPurchaseUnit, buyName, deleteFormat, deleteProduct, deletePurchaseUnit,
     deletePrice, priceHistory, recordPrice, updateFormat, updateIngredient, updateProduct, updatePurchaseUnit
 } from "../data/library";
-import { onHand, unitCost, unitWord } from "../data/inventory";
+import { formatLabel, onHand, unitCost, unitWord } from "../data/inventory";
+import { bottleWithBarcode, linkBarcode } from "../data/barcodes";
 import { currentPrice } from "../data/prices";
 import { formatName } from "../data/costing";
 import { PURCHASE_UNITS } from "../data/units";
@@ -20,6 +21,9 @@ import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
 import type { Format, Product, PurchaseUnit } from "../data/types";
 import TextInput from "../components/TextInput";
 import AmountInput from "../components/AmountInput";
+import BarcodeScanner from "../components/BarcodeScanner";
+import { cameraScanAvailable } from "../components/barcodeReader";
+import { toast } from "../feedback";
 
 export default function ProductDetail() {
     const db = useDb();
@@ -159,10 +163,20 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
     const have = onHand(format.id);
     const word = unitWord(format);
     const update = (changes: Partial<Format>) => updateFormat(format.id, changes);
+    const [scanning, setScanning] = useState(false);
 
     function remove() {
         if (!confirm("Remove the " + formatName(format) + " format and its prices?")) return;
         if (!deleteFormat(format.id)) alert("This format is on an order or invoice, so it's kept for your records.");
+    }
+
+    // Save a typed or scanned barcode. IF another bottle has it, say which, and change nothing
+    function saveBarcode(code: string) {
+        setScanning(false);
+        if (code.trim() === "") return update({ barcode: "" });
+        if (linkBarcode(format.id, code)) return;
+        const other = bottleWithBarcode(database, code);
+        toast("That barcode is taken", { sub: other ? formatLabel(other) + " already has it." : "Try typing it in.", tone: "warn" });
     }
 
     return (
@@ -171,6 +185,7 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
                 <h2>{formatName(format)}</h2>
                 <button className="secondary icon-button" onClick={remove}>Remove format</button>
             </div>
+            {scanning && <BarcodeScanner onScan={saveBarcode} onClose={() => setScanning(false)} hint="Point at the bottle's barcode." />}
 
             <div className="form-grid four">
                 <label className="form-field">
@@ -195,10 +210,11 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
                     <span>Par ({word}s to keep)</span>
                     <AmountInput value={format.par} allowBlank placeholder="None" onSave={(par) => update({ par })} />
                 </label>
-                <label className="form-field">
+                <div className="form-field">
                     <span>Barcode (UPC)</span>
-                    <TextInput value={format.barcode} placeholder="Scan or type it" onSave={(barcode) => update({ barcode: barcode.trim() })} />
-                </label>
+                    <TextInput value={format.barcode} placeholder="Scan or type it" ariaLabel="Barcode" onSave={saveBarcode} />
+                    {cameraScanAvailable() && !scanning && <button type="button" className="link-button" onClick={() => setScanning(true)}>Scan it</button>}
+                </div>
                 <div className="form-field">
                     <span>On hand</span>
                     <strong className={have !== null && format.par !== null && have < format.par ? "warn" : ""}>

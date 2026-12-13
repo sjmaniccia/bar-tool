@@ -9,7 +9,7 @@
 // Before typing it shows shortcuts: Invite your team, Scan or add (the old +), 86 something...
 
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { callIt, type Hit } from "../data/callIt";
 import { matchParts } from "../data/wasteSearch";
@@ -67,7 +67,8 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
         setTimeout(() => box.current?.focus(), 30);
     }, [opened]);
 
-    // What's new, on the strip above the tabs (Notices.tsx)
+    // What's new, on the strip above the tabs (Notices.tsx). Only on Home, so work screens stay clear
+    const onHome = useLocation().pathname === "/";
     const notices = useNotices({ staff, onInvite, team });
 
     const hits = callIt(db, typed, staff);
@@ -151,7 +152,7 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
                             </button>
                         ))}
                     </div>
-                ) : <NoticeStrip notices={notices} />}
+                ) : onHome && <NoticeStrip notices={notices} />}
                 {open && <div className="callit-row">
                     <label className="callit-box">
                         <Icon d={ICON.search} size={20} />

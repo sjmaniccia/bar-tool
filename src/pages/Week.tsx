@@ -1,6 +1,7 @@
 // ===== Week.tsx =====
-// "Your week": the owner's wrap-up in one look (data/wrap.ts). The same thing will go out
-// as the Monday email once Agave has its own email domain.
+// "Your week": the owner's wrap-up in one look (data/wrap.ts).
+// FIXME: send the same thing as a Monday email. Nothing sends it yet (supabase/email-list.sql), so
+// don't promise it on any screen or in the Pro list until it does.
 //
 //     PLAN IT     the next holiday in its planning window, until it has an event or is skipped
 //     SALES       the last 7 days, and the top sellers
@@ -83,7 +84,6 @@ export default function Week() {
                 </section>
             )}
 
-            <p className="muted small">This wrap-up will also arrive by email on Mondays. Choose your emails in <Link to="/account">Settings</Link>.</p>
         </div>
     );
 }

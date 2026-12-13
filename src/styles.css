@@ -41,7 +41,7 @@
     --header-box-icon: var(--accent);
     --header-box-muted: var(--cream-ink);
     --header-box-height: 172px;
-    --header-box-height-compact: 132px;
+    --header-box-height-compact: 92px;     /* work screens: the list or the numbers start near the top */
     --header-box-radius: 22px;
 
     /* ===== The design system: every screen draws from these (see "Agave design system" at the end) ===== */
@@ -1346,7 +1346,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .recipe-photo:not(:hover) .recipe-photo-actions { opacity: 0.9; }
 .recipe-title:not(.with-picture) .photo-icon { width: 28px; height: 28px; } .recipe-title:not(.with-picture) .recipe-photo-actions { right: 4px; bottom: 4px; gap: 4px; }
 
-.pick-bar { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+.pick-bar { position: sticky; z-index: 41; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
 .button.disabled { opacity: 0.5; pointer-events: none; }
 .button svg, button svg { vertical-align: -3px; }
 @media (min-width: 801px) { .pick-bar { bottom: 16px; } }
@@ -2708,7 +2708,7 @@ button.header-box:hover, a.header-box:hover { background: var(--header-box-bg); 
    =================================================================================================== */
 
 /* Every page's own header is a header box too */
-.page-header { position: relative; overflow: hidden; align-items: flex-end; min-height: 128px; margin-bottom: 16px; padding: 18px;
+.page-header { position: relative; overflow: hidden; align-items: flex-end; min-height: var(--header-box-height-compact); margin-bottom: 14px; padding: 14px 18px;
     background: var(--header-box-bg); border: 1px solid var(--header-box-border); border-radius: var(--header-box-radius); }
 .page-header > * { position: relative; z-index: 1; }
 .page-header h1 { font-size: var(--fs-title); color: var(--header-box-title); margin: 0; letter-spacing: normal; }
@@ -2994,17 +2994,40 @@ button.header-week-day { cursor: pointer; }
 .art-cut-card { font-family: var(--book-font); font-style: italic; font-size: 15px; }
 .art-front text.art-money { font-family: var(--sans, system-ui); font-weight: 700; fill: color-mix(in srgb, var(--accent) 60%, var(--header-box-bg)); }
 
-/* A page header with section art: as tall as a header box, the art behind the words with the same
-   fade as the header boxes, and no agave mark (the art is the picture) */
-.page-header.with-art { min-height: var(--header-box-height); }
+/* A page header with section art: short, so the work starts near the top. The art is small and sits
+   behind the words with the same fade as the header boxes. No agave mark (the art is the picture) */
 .page-header.with-art::after { display: none; }
-.page-header > .art { position: absolute; z-index: 0; right: -4px; top: 0; width: 290px; height: 175px;
+.page-header > .art { position: absolute; z-index: 0; right: -4px; top: auto; bottom: 0; width: 166px; height: 100px;
     -webkit-mask-image: linear-gradient(to right, transparent 36%, #000 58%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
     mask-image: linear-gradient(to right, transparent 36%, #000 58%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
 /* The words stay on the left, clear of the picture (a page's description runs longer than a header box's line) */
 .page-header.with-art > div { max-width: calc(100% - 130px); }
+.page-header.with-art > .button-row { max-width: none; }
+.header-box.compact .art { top: auto; bottom: 0; width: 166px; height: 100px; }
 
 /* A page with no header box at all (Classics: a sampler to start from, not a section of its own) */
 .page-header.plain { min-height: 0; padding: 4px 0 0; background: none; border: none; border-radius: 0; overflow: visible; }
 .page-header.plain::after { display: none; }
+
+/* ===== Picking from a long list: the bottle catalog, and "Which bottle is this?" ===== */
+.pick-list { list-style: none; margin: 0; padding: 0; }
+.pick-list.card { padding: 4px 0; }
+.pick-list li + li { border-top: 1px solid var(--border-soft); }
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; text-align: left;
+    background: none; border: none; border-radius: 0; box-shadow: none; color: var(--text); font-weight: 400; white-space: normal; }
+.pick-row:hover { background: var(--hover); color: var(--text); }
+.pick-row.on { background: var(--accent-soft); }
+.pick-row:disabled { opacity: 1; cursor: default; }
+.pick-row:disabled strong { color: var(--muted); }
+.pick-words { display: grid; gap: 2px; min-width: 0; }
+.pick-tick { flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--input-border); font-size: var(--fs-md); line-height: 1; }
+.pick-row.on .pick-tick { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* The kinds slide sideways on a phone instead of wrapping */
+.catalog-kinds { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.catalog-kinds::-webkit-scrollbar { display: none; }
+.catalog-kind { flex: 0 0 auto; padding: 7px 11px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-weight: 500; box-shadow: none; }
+.catalog-kind:hover { background: var(--hover); }
+.catalog-kind.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.catalog-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.catalog-options select { width: auto; max-width: 100%; }

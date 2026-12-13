@@ -90,7 +90,7 @@ export function sourceKey(source: Source): string {
 }
 
 // "1.75 L bottle"
-export function formatName(format: Format): string {
+export function formatName(format: Pick<Format, "unitSize" | "sizeUnit" | "packaging">): string {
     // "1 each each" reads badly: skip the packaging when it repeats the unit
     const packaging = format.packaging && format.packaging !== format.sizeUnit ? " " + format.packaging : "";
     return formatAmount(format.unitSize) + " " + format.sizeUnit + packaging;

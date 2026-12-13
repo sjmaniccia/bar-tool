@@ -48,9 +48,12 @@ export default function ProductsList() {
                 <ArtBackBar />
                 <div>
                     <h1>Products</h1>
-                    <p className="muted">Everything you buy, how it's packed, and what it costs.</p>
+                    <p className="muted">What you buy and what it costs.</p>
                 </div>
-                <button onClick={newProduct}>+ New product</button>
+                <div className="button-row">
+                    <Link className="button" to="/catalog">Add from catalog</Link>
+                    <button className="secondary" onClick={newProduct}>+ New product</button>
+                </div>
             </div>
 
             <div className="toolbar">
@@ -76,7 +79,7 @@ export default function ProductsList() {
             {rows.length === 0 ? (
                 <section className="card empty">
                     {db.products.length === 0
-                        ? <>No products yet. Add one, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
+                        ? <>No products yet. <Link to="/catalog">Tick what you carry in the bottle catalog</Link>, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
                         : "No products match those filters."}
                 </section>
             ) : (

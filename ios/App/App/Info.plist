@@ -67,7 +67,7 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Agave uses the camera to scan invoices and recipe pages.</string>
+	<string>Agave uses the camera to scan invoices, recipe pages and bottle barcodes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Agave reads photos you pick of invoices and recipe pages.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

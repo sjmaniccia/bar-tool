@@ -62,7 +62,6 @@ function AccountHome() {
     const session = useSession();
     const navigate = useNavigate();
     const feedback = useFeedbackSettings();
-    const [weekly, setWeekly] = useState<boolean | null>(null);
     const [deleted, setDeleted] = useState<DeletedPlace[]>([]);
     const [restoring, setRestoring] = useState("");
     const mine = myRecipesBook();
@@ -72,10 +71,6 @@ function AccountHome() {
     }
 
     useEffect(() => {
-        void supabase!.rpc("my_email_prefs").then(({ data }) => {
-            const row = (data as { weekly_wrap: boolean }[] | null)?.[0];
-            setWeekly(row ? row.weekly_wrap : true);
-        });
         void deletedPlaces().then(setDeleted);
     }, [session.bars.length]);
 
@@ -143,7 +138,7 @@ function AccountHome() {
             )}
 
             <Group caption="You">
-                <Row icon={ICONS.mail} title="Emails" value={weekly === null ? "" : weekly ? "Weekly" : "Off"} to="/account/emails" />
+                <Row icon={ICONS.mail} title="Emails" to="/account/emails" />
                 <Row icon={ICONS.sound} title="Sounds and celebrations" value={feedback.sounds ? "On" : "Off"} to="/account/sounds" />
                 <Row icon={ICONS.moon} title="Appearance" value={appearance} to="/account/appearance" />
             </Group>
@@ -371,7 +366,7 @@ function EmailsScreen() {
             <ScreenTop title="Emails" />
             {prefs && (
                 <Group>
-                    <Row title="Weekly wrap-up" sub="Your week every Monday: sales, pour cost, what's missing, and the next holiday to plan.">
+                    <Row title="Weekly wrap-up" sub="Coming soon: your week by email. Nothing goes out yet. Leave it on and you'll get it when it starts.">
                         <input type="checkbox" className="switch" checked={prefs.weekly} onChange={(e) => void save({ ...prefs, weekly: e.target.checked })} aria-label="Weekly wrap-up" />
                     </Row>
                     <Row title="Holiday ideas and offers from drink brands" sub="Now and then, from brands we work with. Off unless you turn it on.">

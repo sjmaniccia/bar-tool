@@ -93,7 +93,7 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/vendors", label: "Vendors" },
             { to: "/waste", label: "Waste" }
         ],
-        match: ["/hub/stock", "/inventory", "/products", "/orders", "/invoices", "/vendors", "/waste"]
+        match: ["/hub/stock", "/inventory", "/products", "/catalog", "/orders", "/invoices", "/vendors", "/waste"]
     },
     {
         id: "numbers", label: "Numbers", to: "/dashboard", icon: ICONS.numbers,

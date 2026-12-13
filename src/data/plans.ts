@@ -24,7 +24,7 @@ export const PRO_FEATURES: FeatureInfo[] = [
     { id: "invoices", title: "Invoice scanning", sub: "Photograph an invoice. Every recipe's cost updates.", icon: "M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z M10 8h4 M10 12h4" },
     { id: "sales", title: "Toast and Square sales", sub: "Last night's sales come in on their own.", icon: "M4 19V9 M10 19V5 M16 19v-7 M22 19H2" },
     { id: "missing", title: "What's missing", sub: "Bottles that left without a sale, in dollars.", icon: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v6 M12 16.5h.01" },
-    { id: "weekly", title: "Your week, every Monday", sub: "Sales, pour cost and losses in your inbox.", icon: "M3.5 6.5h17v11h-17z M3.5 7l8.5 6l8.5-6" },
+    { id: "weekly", title: "Your week on one page", sub: "Sales, pour cost and losses, whenever you look.", icon: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" },
     { id: "alerts", title: "Price alerts", sub: "The day a distributor raises a price, and the drinks it hits.", icon: "M6 15V10a6 6 0 0 1 12 0v5l1.5 2.5h-15z M10 20.5h4" },
     { id: "menu", title: "Menu engineering", sub: "Your stars, and the drinks quietly losing money.", icon: "M12 3l2.6 5.6l6 .7l-4.5 4.1l1.2 6L12 16.4L6.7 19.4l1.2-6L3.4 9.3l6-.7z" },
     { id: "waste", title: "Waste scanning", sub: "Snap the spill sheet instead of typing it.", icon: "M4 8h3l2-2.5h6L17 8h3v11H4z M12 10.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6" },

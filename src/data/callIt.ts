@@ -35,7 +35,8 @@ const PAGES: { to: string; name: string; sub: string; words: string[]; staff: bo
     { to: "/team", name: "Team", sub: "Invite and manage people", words: ["team", "invite", "staff", "people"], staff: false },
     { to: "/dashboard", name: "Numbers", sub: "Pour cost, sales, variance", words: ["numbers", "pour cost", "sales", "variance", "cost"], staff: false },
     { to: "/vendors", name: "Vendors", sub: "Reps and order days", words: ["vendor", "rep", "distributor"], staff: false },
-    { to: "/products", name: "Products", sub: "What you buy", words: ["product", "bottle", "par"], staff: false }
+    { to: "/products", name: "Products", sub: "What you buy", words: ["product", "bottle", "par"], staff: false },
+    { to: "/catalog", name: "Bottle catalog", sub: "Add products from a list", words: ["catalog", "add bottle", "add product"], staff: false }
 ];
 
 // The words that mean "log this as waste": "spilled 2 tito's", "dropped a bottle of aperol"

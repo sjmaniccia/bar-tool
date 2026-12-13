@@ -11,6 +11,7 @@
 //     #/data             Backup, exports, products import
 //     #/training         Flashcards and quizzes from your recipes
 //     #/classics         Classic cocktail library
+//     #/catalog          Bottle catalog: tick what you carry, add it all
 //     #/recipes/print    Picked recipes as spec cards, to print
 //     #/team             Team members, roles and invites (signed in)
 // The # keeps everything on one real page, which GitHub Pages needs.
@@ -30,6 +31,7 @@ import { NeedsPlace } from "./components/NeedsPlace";
 import Dashboard from "./pages/Dashboard";
 import RecipesList from "./pages/RecipesList";
 import RecipeDetail from "./pages/RecipeDetail";
+import Catalog from "./pages/Catalog";
 import ProductsList from "./pages/ProductsList";
 import ProductDetail from "./pages/ProductDetail";
 import IngredientsList from "./pages/IngredientsList";
@@ -140,6 +142,7 @@ const router = createHashRouter([
             { path: "all-places", element: <NeedsPlace><ProPage feature="places"><Places /></ProPage></NeedsPlace> },
             { path: "pitch", element: <Pitch /> },              // "Bring Agave to work": an invite for your manager            // all your locations side by side   // :recipeId is filled from the address
             { path: "products", element: <NeedsPlace><ProductsList /></NeedsPlace> },
+            { path: "catalog", element: <NeedsPlace><Catalog /></NeedsPlace> },     // common bottles, to tick and add
             { path: "products/:productId", element: <NeedsPlace><ProductDetail /></NeedsPlace> },
             { path: "ingredients", element: <IngredientsList /> },
             { path: "ingredients/:ingredientId", element: <IngredientDetail /> },

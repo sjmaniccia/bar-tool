@@ -1,76 +1,103 @@
 // ===== BarcodeScanner.tsx =====
-// Scan a bottle's barcode with the phone or laptop camera.
-//     Uses the browser's built-in BarcodeDetector (Chrome on Android, Edge, Chrome on Mac)
+// Scan a bottle's barcode with the phone or laptop camera (barcodeReader.ts does the reading,
+// on iPhones too).
 //     WHEN a code is seen, hand it to onScan and keep watching for the next bottle
+//     WHILE paused (a question is open on top), keep the camera on but report nothing. Closing and
+//         reopening the camera instead would count the bottle still in view a second time
 //
 // A USB or Bluetooth scanner doesn't need this: it types the code into the
 // search box and presses Enter, like a keyboard.
-//
-// FIXME: Safari on iPhone has no BarcodeDetector yet. Add a fallback (e.g. the
-// @zxing/browser package) so iPhones can scan with the camera too.
 
 import { useEffect, useRef, useState } from "react";
+import { barcodeReader } from "./barcodeReader";
 
-// The browser's detector isn't in TypeScript's built-in types yet, so describe the bit we use
-interface Detector {
-    detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
-}
-type DetectorClass = new (options: { formats: string[] }) => Detector;
+const LOOK_EVERY = 200;     // ms between looks
+const SAME_AGAIN = 2000;    // ms before the same bottle counts as another one
 
-export function cameraScanAvailable(): boolean {
-    return typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
-}
-
-export default function BarcodeScanner({ onScan, onClose }: { onScan: (code: string) => void; onClose: () => void }) {
+export default function BarcodeScanner({ onScan, onClose, hint = "Point at a barcode. Each scan adds one.", paused = false }: {
+    onScan: (code: string) => void; onClose: () => void; hint?: string; paused?: boolean;
+}) {
     const video = useRef<HTMLVideoElement>(null);
+    const box = useRef<HTMLDivElement>(null);
     const [error, setError] = useState("");
     // Keep the latest onScan in a ref, so a redraw doesn't restart the camera
     const scanned = useRef(onScan);
     scanned.current = onScan;
+    const resting = useRef(paused);
+    resting.current = paused;
 
-    // WHEN opened: start the back camera, then check a frame for barcodes 4 times a second
+    // WHEN opened: bring the camera picture onto the screen (on a phone it can open below the fold)
+    useEffect(() => box.current?.scrollIntoView({ block: "center" }), []);
+
+    // WHEN opened: start the back camera, then look for a barcode a few times a second
+    //     (the next look waits for the last one to finish, so a slow phone never falls behind)
     // WHEN closed: stop the camera
     useEffect(() => {
         let stream: MediaStream | null = null;
         let timer = 0;
+        let closed = false;
         let last = "";
         let lastAt = 0;
-        const Barcode = (window as unknown as { BarcodeDetector: DetectorClass }).BarcodeDetector;
-        const detector = new Barcode({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
 
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
-            .then((s) => {
-                stream = s;
-                if (video.current) {
-                    video.current.srcObject = s;
-                    void video.current.play();
+        async function start() {
+            try {
+                // Sharper than the default, so the thin bars show up
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
+                });
+            } catch {
+                if (!closed) setError("Couldn't open the camera. Check that Agave is allowed to use it, or type the barcode instead.");
+                return;
+            }
+            // Closed while the phone was asking permission: turn the camera straight off
+            if (closed) return stopCamera();
+            if (video.current) {
+                video.current.srcObject = stream;
+                void video.current.play().catch(() => { /* closed before it started */ });
+            }
+            try {
+                const read = await barcodeReader();
+                if (!closed) void look(read);
+            } catch {
+                stopCamera();
+                if (!closed) setError("The scanner couldn't load. Connect to the internet once, or type the barcode instead.");
+            }
+        }
+
+        async function look(read: (video: HTMLVideoElement) => Promise<string[]>) {
+            if (video.current && video.current.readyState >= 2 && video.current.videoWidth > 0) {
+                const code = (await read(video.current).catch(() => []))[0];
+                if (closed) return;
+                // The same bottle stays in view for a moment: count it again only once it's been a while
+                //     WHILE paused: only keep track of that same bottle, so a new one still counts afterwards
+                const isNew = code !== last || Date.now() - lastAt > SAME_AGAIN;
+                if (code && isNew && !resting.current) scanned.current(code);
+                if (code && (code === last || !resting.current)) {
+                    last = code;
+                    lastAt = Date.now();
                 }
-                timer = window.setInterval(async () => {
-                    if (!video.current || video.current.readyState < 2) return;
-                    const found = await detector.detect(video.current).catch(() => []);
-                    const code = found[0]?.rawValue;
-                    // The same bottle stays in view for a moment; only count it again after 2 seconds
-                    if (code && (code !== last || Date.now() - lastAt > 2000)) {
-                        last = code;
-                        lastAt = Date.now();
-                        scanned.current(code);
-                    }
-                }, 250);
-            })
-            .catch(() => setError("Couldn't open the camera. Check the browser's camera permission."));
+            }
+            timer = window.setTimeout(() => void look(read), LOOK_EVERY);
+        }
 
-        return () => {
-            window.clearInterval(timer);
+        function stopCamera() {
             stream?.getTracks().forEach((t) => t.stop());
+        }
+
+        void start();
+        return () => {
+            closed = true;
+            window.clearTimeout(timer);
+            stopCamera();
         };
     }, []);
 
     return (
-        <div className="scanner">
-            {error ? <p className="error">{error}</p> : <video ref={video} muted playsInline className="scanner-video" />}
+        <div className="scanner" ref={box}>
+            {error ? <p className="error" role="alert">{error}</p> : <video ref={video} muted playsInline className="scanner-video" />}
             <div className="button-row">
-                <span className="muted small">Point at a barcode. Each scan adds one.</span>
-                <button className="secondary" onClick={onClose}>Stop scanning</button>
+                {!error && <span className="muted small">{hint}</span>}
+                <button type="button" className="secondary" onClick={onClose}>{error ? "Close" : "Stop scanning"}</button>
             </div>
         </div>
     );
