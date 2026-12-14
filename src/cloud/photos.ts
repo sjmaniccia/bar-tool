@@ -7,8 +7,18 @@
 //                            the demo (no account): a small picture kept inside the recipe itself
 //     removePhoto(url)       deletes an uploaded picture (best effort)
 //     saveLogo(...)          a location's logo, as PNG (data/brand.ts)
+//     changeRecipePhoto, changeLogo
+//                            save the new picture, show it, THEN delete the old one
+//
+// Uploading takes a few seconds. IF another location was opened meanwhile, the new picture is
+// thrown away and the old one is left alone.
 
 import { supabase } from "./client";
+import { stillOpen } from "./session";
+import { db } from "../data/storage";
+import { updateRecipe } from "../data/actions";
+import { savedBrand, setPlaceBrand } from "../data/brand";
+import { findById } from "../data/utils";
 import type { PhotoBox } from "../../supabase/functions/_shared/recipe-scan";
 
 const KEEP_SIDE = 1000;      // big enough for a phone screen, small enough to load fast
@@ -73,6 +83,46 @@ export async function removePhoto(url: string) {
     if (!supabase || !url.includes("/recipe-photos/")) return;
     const path = url.split("/recipe-photos/")[1];
     if (path) await supabase.storage.from("recipe-photos").remove([path]);
+}
+
+// Delete a recipe's old picture, unless another recipe still shows it
+export function dropIfUnused(url: string, recipeId: string) {
+    if (url && !db.recipes.some((r) => r.id !== recipeId && r.photo === url)) void removePhoto(url);
+}
+
+// Why a picture wasn't kept. switched = another location is open now, so don't try any more
+export interface NotKept { error: string; switched?: boolean }
+const SWITCHED: NotKept = { error: "Another location was opened before it finished.", switched: true };
+
+// Give a recipe a new picture -> null, or why it wasn't kept
+//     IF the recipe was deleted meanwhile -> throw the new picture away
+export async function changeRecipePhoto(placeId: string | null, recipeId: string, picture: Blob): Promise<NotKept | null> {
+    const kept = await savePhoto(placeId, picture).catch(() => ({ error: "Couldn't reach the server." }));
+    if ("error" in kept) return kept;
+    const open = await stillOpen(placeId);
+    const recipe = open ? findById(db.recipes, recipeId) : null;
+    if (recipe === null) {
+        void removePhoto(kept.url);
+        return open ? { error: "That recipe was deleted." } : SWITCHED;
+    }
+    const old = recipe.photo;
+    updateRecipe(recipeId, { photo: kept.url });
+    dropIfUnused(old, recipeId);
+    return null;
+}
+
+// Give the location a new logo -> null, or why it wasn't kept
+export async function changeLogo(placeId: string | null, file: Blob): Promise<NotKept | null> {
+    const kept = await saveLogo(placeId, file).catch(() => ({ error: "Couldn't reach the server." }));
+    if ("error" in kept) return kept;
+    if (!(await stillOpen(placeId))) {
+        void removePhoto(kept.url);
+        return SWITCHED;
+    }
+    const old = savedBrand(db).logo;
+    setPlaceBrand({ logo: kept.url });
+    if (old) void removePhoto(old);
+    return null;
 }
 
 

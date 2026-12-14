@@ -218,13 +218,17 @@ export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string,
     return recipe.id;
 }
 
-// Save every ticked draft, prep recipes first -> the new recipes' ids
+// The ticked drafts in the order they're saved: prep recipes first
+export function savingOrder(drafts: RecipeDraft[]): RecipeDraft[] {
+    const chosen = drafts.filter((d) => d.include);
+    return [...chosen.filter((d) => d.type === "Prep"), ...chosen.filter((d) => d.type !== "Prep")];
+}
+
+// Save every ticked draft -> the new recipes' ids, in savingOrder
 //     after the preps are saved, other recipes' NEW ingredients with a prep's name
 //     use the ingredient that prep makes ("Honey syrup" in a cocktail -> the honey syrup recipe)
 export function saveRecipeDrafts(drafts: RecipeDraft[]): string[] {
-    const chosen = drafts.filter((d) => d.include);
-    const ordered = [...chosen.filter((d) => d.type === "Prep"), ...chosen.filter((d) => d.type !== "Prep")];
     // "Fresh lemon juice" and "Lemon juice" in different recipes -> one ingredient, "Lemon juice"
     const shortNames = new Map(newIngredientNames(drafts).map((n) => [ingredientKey(n), n]));
-    return ordered.map((d) => saveRecipeDraft(d, shortNames));
+    return savingOrder(drafts).map((d) => saveRecipeDraft(d, shortNames));
 }

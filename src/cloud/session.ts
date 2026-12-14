@@ -456,6 +456,11 @@ export function whenLoaded(placeId: string): Promise<boolean> {
     });
 }
 
+// The same question for something that also works in the demo (placeId null = started in the demo)
+export async function stillOpen(placeId: string | null): Promise<boolean> {
+    return placeId === null ? session.mode === "local" : whenLoaded(placeId);
+}
+
 export type StartWith = "example" | "device" | "empty";     // "empty" is only for My recipes: new locations always get the example
 
 // After I set my name (team.ts setMyName)

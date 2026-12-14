@@ -27,7 +27,7 @@ import Pitch from "./pages/Pitch";
 import { createHashRouter, Navigate, useLocation, useParams } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import Gate from "./components/Gate";
-import { NeedsPlace } from "./components/NeedsPlace";
+import { FreshForPlace, NeedsPlace } from "./components/NeedsPlace";
 import Dashboard from "./pages/Dashboard";
 import RecipesList from "./pages/RecipesList";
 import RecipeDetail from "./pages/RecipeDetail";
@@ -133,7 +133,7 @@ const router = createHashRouter([
             { path: "hub/:section", element: <Hub /> },         // Recipes, Stock, Numbers: every page as a card (Stock and Numbers need a location)
             { path: "dashboard", element: <NeedsPlace><Dashboard /></NeedsPlace> },
             { path: "recipes", element: <RecipesList /> },
-            { path: "recipes/scan", element: <ScanRecipes /> },
+            { path: "recipes/scan", element: <FreshForPlace><ScanRecipes /></FreshForPlace> },
             { path: "recipes/print", element: <PrintRecipes /> },
             { path: "recipes/:recipeId", element: <RecipeDetail /> },
             { path: "recipes/:recipeId/cook", element: <CookView /> },      // full screen, for making it
@@ -156,7 +156,7 @@ const router = createHashRouter([
             { path: "orders", element: <NeedsPlace><OrdersList /></NeedsPlace> },
             { path: "orders/:orderId", element: <NeedsPlace><OrderDetail /></NeedsPlace> },
             { path: "invoices", element: <NeedsPlace><InvoicesList /></NeedsPlace> },
-            { path: "invoices/scan", element: <NeedsPlace><ProPage feature="invoices"><ScanInvoice /></ProPage></NeedsPlace> },
+            { path: "invoices/scan", element: <NeedsPlace><ProPage feature="invoices"><FreshForPlace><ScanInvoice /></FreshForPlace></ProPage></NeedsPlace> },
             { path: "invoices/:invoiceId", element: <NeedsPlace><InvoiceDetail /></NeedsPlace> },
             { path: "menus", element: <MenusList /> },
             { path: "menus/:menuId", element: <MenuDetail /> },
@@ -168,7 +168,7 @@ const router = createHashRouter([
             { path: "sales/:importId", element: <NeedsPlace><ProPage feature="sales"><SalesDetail /></ProPage></NeedsPlace> },
             { path: "reports", element: <NeedsPlace><ProPage feature="missing"><VarianceReport /></ProPage></NeedsPlace> },
             { path: "waste", element: <NeedsPlace><WasteLog /></NeedsPlace> },
-            { path: "waste/scan", element: <NeedsPlace><ProPage feature="waste"><ScanWaste /></ProPage></NeedsPlace> },
+            { path: "waste/scan", element: <NeedsPlace><ProPage feature="waste"><FreshForPlace><ScanWaste /></FreshForPlace></ProPage></NeedsPlace> },
             { path: "data", element: <DataPage /> },
             { path: "training", element: <NeedsPlace><Training /></NeedsPlace> },
             { path: "classics", element: <Classics /> },

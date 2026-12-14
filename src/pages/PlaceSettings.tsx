@@ -22,7 +22,7 @@ import { usePlan, type Plan } from "../cloud/plan";
 import { daysUntil } from "../data/plans";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { switchPlace, useSession, type PlaceInfo } from "../cloud/session";
+import { stillOpen, switchPlace, useSession, type PlaceInfo } from "../cloud/session";
 import { makeHandoffLink, renamePlace, listMembers } from "../cloud/team";
 import { deletePlace, leavePlace } from "../cloud/placeLife";
 import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
@@ -34,7 +34,7 @@ import Sheet from "../components/Sheet";
 import { toast } from "../feedback";
 import { clearExamples, hasExamples } from "../data/examples";
 import { BRAND_COLORS, savedBrand, setPlaceBrand } from "../data/brand";
-import { removePhoto, saveLogo } from "../cloud/photos";
+import { changeLogo, removePhoto } from "../cloud/photos";
 import { Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
 import { canRun, MANAGER_TITLES, managerTitle, setManagerTitle, type ManagerTitle } from "../cloud/roles";
 import NotFound from "./NotFound";
@@ -190,12 +190,13 @@ function BrandSheet({ placeId, onClose }: { placeId: string; onClose: () => void
         if (!file) return;
         setBusy(true);
         setError("");
-        const result = await saveLogo(session.mode === "ready" ? placeId : null, file);
+        const problem = await changeLogo(session.mode === "ready" ? placeId : null, file);
         setBusy(false);
-        if ("error" in result) return setError(result.error);
-        const old = brand.logo;
-        setPlaceBrand({ logo: result.url });
-        if (old) void removePhoto(old);
+        if (problem) {
+            setError(problem.error);
+            if (problem.switched) toast("The logo wasn't saved", { sub: problem.error, tone: "warn" });   // this sheet is gone by now
+            return;
+        }
         toast("Logo added", { sub: "Everyone here sees it now.", sound: "tick" });
     }
 
@@ -273,6 +274,11 @@ function DetailsSheet({ onClose }: { onClose: () => void }) {
         event.preventDefault();
         setBusy(true);
         const details = { ...form, ...await onTheMap(form) };
+        // IF another location was opened during the address lookup, these aren't its details
+        if (!(await stillOpen(session.mode === "ready" ? session.place!.id : null))) {
+            toast("The details weren't saved", { sub: "Another location was opened before it finished.", tone: "warn" });
+            return;
+        }
         setPlaceDetails(details);
         setBusy(false);
         toast("Saved", { sub: details.address && details.lat === null && mapsEnabled ? "Google couldn't find that address on the map." : undefined, sound: "tick" });

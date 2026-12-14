@@ -14,18 +14,18 @@
 //                     "new"      a new ingredient, made when saved (costing places)
 //                 recipes the location already has start un-ticked
 //                 a "Just recipes" place sees no ingredient matching, prices or glassware
-//     4. SAVE     the pictures are kept (Supabase Storage), then the ticked recipes
-//                 (prep recipes first, so cocktails can use them)
+//     4. SAVE     the ticked recipes (prep recipes first, so cocktails can use them),
+//                 then their pictures are kept (Supabase Storage) and added one by one
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { limitReached, MAX_RECIPE_PAGES, scanRecipePage, scanUsage, shrinkPhoto, type ScanUsage } from "../cloud/scan";
-import { cropPhoto, savePhoto } from "../cloud/photos";
+import { changeRecipePhoto, cropPhoto } from "../cloud/photos";
 import { celebrate, playSound, toast } from "../feedback";
 import {
-    buildRecipeDrafts, draftLineName, newIngredientNames, saveRecipeDrafts,
+    buildRecipeDrafts, draftLineName, newIngredientNames, saveRecipeDrafts, savingOrder,
     type IngredientHow, type RecipeDraft, type RecipeDraftLine
 } from "../data/recipeScan";
 import { lineText, unitLabel } from "../data/lineText";
@@ -156,33 +156,28 @@ export default function ScanRecipes() {
             : d)));
     }
 
-    // Keep the pictures first (their addresses go on the recipes), then save the recipes
+    // Save the recipes right away, THEN add their pictures one at a time
+    //     The recipes are safe from the first moment: leaving the page, losing the signal or
+    //     opening another location can only cost a picture (changeRecipePhoto checks each one)
     async function save() {
-        const ready: RecipeDraft[] = [];
+        const ready = savingOrder(drafts);
+        // Until a picture is uploaded, its address only works on this screen, so it isn't saved
+        const ids = saveRecipeDrafts(ready.map((d) => (d.photoBlob ? { ...d, photo: "" } : d)));
+        const pictures = ready.flatMap((d, i) => (d.photoBlob ? [{ id: ids[i], blob: d.photoBlob }] : []));
         let photoProblem = "";
-        const withPhotos = drafts.filter((d) => d.include && d.photoBlob).length;
-        let done = 0;
-        for (const d of drafts) {
-            if (!d.include || !d.photoBlob) {
-                ready.push(d);
-                continue;
-            }
-            setSaving("Saving pictures " + (++done) + " of " + withPhotos + "…");
-            const kept = await savePhoto(session.mode === "ready" ? placeId : null, d.photoBlob);
-            if ("url" in kept) ready.push({ ...d, photo: kept.url, photoBlob: null });
-            else {
-                photoProblem = kept.error;
-                ready.push({ ...d, photo: "", photoBlob: null });
-            }
+        for (let i = 0; i < pictures.length; i++) {
+            setSaving("Saving pictures " + (i + 1) + " of " + pictures.length + "…");
+            const problem = await changeRecipePhoto(placeId, pictures[i].id, pictures[i].blob);
+            if (problem) photoProblem = problem.error;
+            if (problem?.switched) break;
         }
-        const ids = saveRecipeDrafts(ready);
         setSaving("");
         setSaved(ids);
         setDrafts([]);
         setPages([]);
         setFiles([]);
         celebrate("big");
-        toast(ids.length + (ids.length === 1 ? " recipe" : " recipes") + " added", { sub: photoProblem ? "Pictures weren't kept: " + photoProblem : "Your recipe book is going digital." });
+        toast(ids.length + (ids.length === 1 ? " recipe" : " recipes") + " added", { sub: photoProblem ? "Some pictures weren't kept: " + photoProblem : "Your recipe book is going digital." });
     }
 
     function startOver() {

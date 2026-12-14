@@ -4,8 +4,9 @@
 //     IF they're in a location too   -> "This belongs to your location"   [Open Shady's Corner]
 //     ELSE                           -> "You're not part of a location yet" [Join a location]
 //                                       or set one up for their team
+// Also FreshForPlace, for pages that hold unsaved work from one location (the scan pages).
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { pickPlace, useSession } from "../cloud/session";
 import { useRecipesOnly } from "../data/place";
@@ -13,6 +14,11 @@ import { SvgIcon } from "./SettingsList";
 
 // A storefront: awning, door, window
 const PLACE_ICON = "M4 10V20h16V10 M3 10l2-6h14l2 6z M10 20v-5h4v5 M15 13h2";
+
+// Start the page over when another location opens, so a scan read in one can't be saved in the next
+export function FreshForPlace({ children }: { children: ReactNode }) {
+    return <Fragment key={useSession().place?.id ?? ""}>{children}</Fragment>;
+}
 
 export function NeedsPlace({ children }: { children: ReactNode }) {
     const session = useSession();

@@ -8,16 +8,10 @@
 
 import { useState } from "react";
 import { useSession } from "../../cloud/session";
-import { removePhoto, savePhoto, shrinkForRecipe } from "../../cloud/photos";
+import { changeRecipePhoto, dropIfUnused, shrinkForRecipe } from "../../cloud/photos";
 import { updateRecipe } from "../../data/actions";
 import { toast } from "../../feedback";
 import type { Recipe } from "../../data/types";
-import { db } from "../../data/storage";
-
-// Delete the stored picture unless another recipe still shows it
-function dropIfUnused(url: string, recipeId: string) {
-    if (url && !db.recipes.some((r) => r.id !== recipeId && r.photo === url)) void removePhoto(url);
-}
 
 export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
     const session = useSession();
@@ -29,15 +23,9 @@ export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Reci
         if (!file.type.startsWith("image/")) return toast("That isn't a picture", { tone: "warn" });
         setBusy(true);
         try {
-            const kept = await savePhoto(placeId, await shrinkForRecipe(file));
-            if ("error" in kept) {
-                toast("Couldn't keep the picture", { sub: kept.error, tone: "warn" });
-            } else {
-                const old = recipe.photo;
-                updateRecipe(recipe.id, { photo: kept.url });
-                dropIfUnused(old, recipe.id);
-                toast("Picture added", { sound: "tick" });
-            }
+            const problem = await changeRecipePhoto(placeId, recipe.id, await shrinkForRecipe(file));
+            if (problem) toast("Couldn't keep the picture", { sub: problem.error, tone: "warn" });
+            else toast("Picture added", { sound: "tick" });
         } catch {
             toast("Couldn't read that picture", { tone: "warn" });
         }
