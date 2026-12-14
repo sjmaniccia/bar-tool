@@ -14,7 +14,7 @@ import { forgetPush } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
 import { useSyncExternalStore } from "react";
-import type { User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase, supabaseTransport } from "./client";
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
 import { db, deviceData, emptyData, loadData, commit, setSaveHook, showData } from "../data/storage";
@@ -58,6 +58,7 @@ export interface PendingInvite {
 const DEMO_KEY = "agave.demo";
 const PLACE_KEY = "agave.bar";      // the old name stays: phones already have it saved
 const CACHE_PREFIX = "agave.cache.";
+const ACCOUNT_KEY = "agave.account";  // who's signed in and their locations, to open with no signal
 const JOIN_KEY = "agave.join";        // an invite link's code, kept until the person is signed in
 
 let session: Session = {
@@ -121,10 +122,14 @@ export function startSession() {
                 set({ mode: "recovery" });
             }
             else if (auth?.user && recovering) return;
+            // Opened from the saved copy, and now there's a working sign-in: check access, then sync
+            else if (auth?.user && openedOffline && auth.user.id === session.userId) void checkAccess();
             else if (auth?.user && (auth.user.id !== session.userId || session.mode === "loading" || session.mode === "signed-out")) void signedIn(auth.user, event === "SIGNED_IN");
-            else if (!auth?.user && session.mode !== "local") signedOutLocally();
+            else if (!auth?.user && session.mode !== "local") void noSession(event);
         }, 0);
     });
+    // Plainly no connection (the walk-in): don't wait for the sign-in check, open the saved copy now
+    if (typeof navigator !== "undefined" && navigator.onLine === false) openSavedCopy();
     onAppLink((link) => void openedFromAppLink(link));
     // Remove ?code=... from the address once the email link has signed someone in
     //     IF nobody got signed in by it -> the link was opened in a different browser
@@ -135,6 +140,64 @@ export function startSession() {
         });
         setTimeout(() => history.replaceState(null, "", location.pathname + location.hash), 2000);
     }
+}
+
+// Supabase says there's no sign-in. Really signed out, or just no connection?
+//     A sign-in has to be renewed about every hour. With no signal it can't be, and Supabase
+//     reports "no session" even though the person never signed out.
+//     IF it's only the connection -> keep everything on this device and open the saved copy
+//     ELSE (signed out, or the sign-in was ended) -> wipe this device's copies
+async function noSession(event: string) {
+    if (event !== "SIGNED_OUT") {
+        const { data, error } = await supabase!.auth.getSession();
+        if (data.session) return;       // it came back meanwhile: its own event opens the app
+        if (isAuthRetryableFetchError(error)) {
+            cantConnect();
+            return;
+        }
+    }
+    signedOutLocally();
+}
+
+// No connection: carry on with the saved copy
+//     IF there isn't one -> say so on the sign-in screen (nothing is wiped)
+function cantConnect() {
+    if (session.mode === "ready" || recovering || openSavedCopy()) return;
+    set({ mode: "signed-out", notice: "Can't reach Agave right now. Check your connection, then open the app again." });
+}
+
+// TRUE while showing the saved copy without having checked the sign-in (checkAccess clears it)
+let openedOffline = false;
+
+interface SavedAccount {
+    userId: string;
+    email: string;
+    profile: Profile;
+    places: PlaceInfo[];
+}
+
+function savedAccount(): SavedAccount | null {
+    try {
+        return JSON.parse(read(ACCOUNT_KEY) ?? "null") as SavedAccount | null;
+    } catch {
+        return null;
+    }
+}
+
+// Open the last location from this device's copy -> TRUE if there was one
+//     Changes made here wait on the device. Once there's a connection, the server checks
+//     who they are before it takes or sends anything.
+function openSavedCopy(): boolean {
+    const account = savedAccount();
+    if (account === null) return false;
+    const saved = account.places.filter((b) => read(CACHE_PREFIX + b.id) !== null);
+    const place = saved.find((b) => b.id === read(PLACE_KEY)) ?? saved[0];
+    if (!place) return false;
+    openedOffline = true;
+    setMe(account.userId);
+    set({ email: account.email, userId: account.userId, name: account.profile.name, profile: account.profile, places: account.places });
+    void openPlace(place);
+    return true;
 }
 
 // TRUE while a reset link is open and no new password is saved yet:
@@ -153,13 +216,27 @@ let recovering = false;
 //         one          -> open it
 //         several      -> a fresh sign-in ASKS which (mode "pick");
 //                         reopening the app goes back to the last one used on this device
+//     IF the connection drops partway -> open the saved copy instead
 async function signedIn(user: User, fresh = false) {
     if (recovering) return;
+    // Someone else was signed in here before: their copies aren't this person's
+    const before = savedAccount();
+    if (before !== null && before.userId !== user.id) wipeCopies();
+    try {
+        await openAccount(user, fresh);
+    } catch (error) {
+        console.log("Couldn't finish signing in:", error);
+        cantConnect();
+    }
+}
+
+async function openAccount(user: User, fresh: boolean) {
     set({ mode: "loading", email: user.email ?? "", userId: user.id, name: nameFrom(user), invite: null, profile: profileOf(user) });
     askProfile = needsProfile(user);
     setMe(user.id);
     await supabase!.rpc("accept_invites");
     if (recovering) return;
+    const places = await loadPlaces();      // first: with no connection this stops here, so an invite isn't mistaken for a dead one
     const joinCode = read(JOIN_KEY);
     if (joinCode) {
         const link = await peekInviteLink(joinCode);
@@ -167,7 +244,6 @@ async function signedIn(user: User, fresh = false) {
             remove(JOIN_KEY);
             set({ notice: "That invite link doesn't work anymore. Ask for a new one." });
         } else {
-            const places = await loadPlaces();
             const already = places.find((b) => b.name === link.placeName && !b.personal);
             if (already && link.role !== "owner") {
                 // Already in that location: nothing to ask, just open it
@@ -288,6 +364,7 @@ export async function pickPlace(placeId: string) {
 
 // The places I belong to, with my role in each
 async function loadPlaces(): Promise<PlaceInfo[]> {
+    const asking = session.userId;
     // "*" so it still works before gm.sql adds the gm column
     const { data, error } = await supabase!.from("members").select("*, bars(id, name)").eq("user_id", session.userId);
     if (error) throw error;
@@ -297,9 +374,15 @@ async function loadPlaces(): Promise<PlaceInfo[]> {
     // Which one is my own "My recipes" (an empty list if my-recipes.sql isn't in yet)
     const mine = await supabase!.rpc("my_personal_books");
     const mineIds = new Set<string>(mine.error ? [] : (mine.data as string[]));
-    return (data as unknown as { role: Role; gm?: boolean; bars: { id: string; name: string } }[])
+    const places = (data as unknown as { role: Role; gm?: boolean; bars: { id: string; name: string } }[])
         .map((m) => ({ id: m.bars.id, name: m.bars.name, role: m.role, gm: m.gm === true, recipeBook: bookIds.has(m.bars.id), personal: mineIds.has(m.bars.id) }))
         .sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name));
+    // Remember them, so the app can open with no signal (unless they signed out while we waited)
+    if (asking !== "" && session.userId === asking) {
+        const account: SavedAccount = { userId: asking, email: session.email, profile: session.profile, places };
+        write(ACCOUNT_KEY, JSON.stringify(account));
+    }
+    return places;
 }
 
 export async function refreshPlaces() {
@@ -343,6 +426,7 @@ async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
     set({ mode: "ready", place, sync: next.status });
     watchAccess();
     await next.start();
+    if (engine !== next) return;        // another location was opened while this one loaded
     // A new place starting from sample data or this device's data: send it all up
     if (startWith !== null) {
         showData(startWith);
@@ -430,6 +514,7 @@ let accessTimer: ReturnType<typeof setInterval> | null = null;
 
 function watchAccess() {
     if (accessTimer !== null || typeof document === "undefined") return;
+    window.addEventListener("online", () => void checkAccess());
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") void checkAccess();
     });
@@ -464,8 +549,10 @@ export async function checkAccess(): Promise<void> {
         }
         return;
     }
-    // Still in: pick up a changed role (a manager made staff sees less right away)
-    if (open !== null && still !== null && still.role !== open.role) {
+    // Still in: pick up a changed role (a manager made staff sees less right away),
+    // or start live updates after opening with no connection
+    if (open !== null && still !== null && (still.role !== open.role || openedOffline)) {
+        openedOffline = false;
         set({ places });
         await openPlace(still);
         return;
@@ -646,11 +733,18 @@ function signedOutLocally() {
     engine?.stop();
     engine = null;
     setSaveHook(null);
-    for (const key of cacheKeys()) remove(key);       // every location's copy, even ones not listed
-    remove(PLACE_KEY);
+    openedOffline = false;
+    wipeCopies();
     showData(deviceData());
     set({ mode: "signed-out", email: "", userId: "", name: "", places: [], place: null });
     setMe("");
+}
+
+// Forget every location's copy on this device, even ones not listed, and who was signed in
+function wipeCopies() {
+    for (const key of cacheKeys()) remove(key);
+    remove(PLACE_KEY);
+    remove(ACCOUNT_KEY);
 }
 
 // Use the app without an account (data stays in this browser)

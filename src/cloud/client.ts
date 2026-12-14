@@ -16,7 +16,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Change, RemoteRow } from "./records";
-import type { Transport } from "./sync";
+import { refusalFrom, type Transport } from "./sync";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -63,7 +63,7 @@ export const supabaseTransport: Transport = {
                 bar_id: placeId, kind: c.kind, id: c.id, data: c.data, deleted: c.data === null
             }));
             const { error } = await supabase!.from("records").upsert(rows, { onConflict: "bar_id,kind,id" });
-            if (error) throw error;
+            if (error) throw refusalFrom(error) ?? error;
         }
     },
 
