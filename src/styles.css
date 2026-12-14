@@ -1494,6 +1494,9 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .choice-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 14px; }
 .choice, .choice:hover { display: grid; gap: 2px; text-align: left; padding: 12px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface); color: var(--text); }
 .choice.picked, .choice.picked:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.delivered-today { margin: 14px 0 0; padding: 0; border: 0; display: grid; gap: 10px; }
+.delivered-today input { width: 22px; height: 22px; flex: none; margin: 0; }
+.delivered-today legend { padding: 0 0 8px; font-size: var(--fs-body); }
 .skipped { margin-top: 14px; padding: 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
 .skipped-list { margin: 6px 0 0; padding-left: 18px; font-size: var(--fs-body); }
 .sheet-buttons { margin-top: 16px; justify-content: flex-end; }

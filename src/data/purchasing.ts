@@ -12,6 +12,7 @@ import { db, commit } from "./storage";
 import { addPrice, currentEntry, currentPrice } from "./prices";
 import { latestClosedCount, onHand } from "./inventory";
 import { packOf } from "./packSizes";
+import { cameAfter, closeCount, countSinceOrder } from "./deliveries";
 import { dayOf, findById, makeId, now, today } from "./utils";
 import type { Invoice, InvoiceLine, InvoiceStatus, Order, OrderStatus, PurchaseUnit } from "./types";
 
@@ -85,7 +86,7 @@ export interface Suggestion {
 
 // Units of a format that are already coming or came in after the latest count
 //     on order  = lines on draft or sent orders
-//     delivered = invoice lines dated on or after the count (the count didn't see them)
+//     delivered = invoice lines that arrived after the count (the count didn't see them; deliveries.ts)
 // so ordering everything below par makes the suggestions go away
 export function incomingUnits(formatId: string): number {
     const latest = latestClosedCount();
@@ -100,7 +101,7 @@ export function incomingUnits(formatId: string): number {
         const invoice = findById(db.invoices, line.invoiceId);
         const unit = findById(db.purchaseUnits, line.purchaseUnitId);
         if (invoice === null || unit === null || unit.formatId !== formatId) continue;
-        if (latest !== null && invoice.invoiceDate >= latest.countedAt) total += line.quantity * packOf(line);
+        if (latest !== null && cameAfter(invoice, latest)) total += line.quantity * packOf(line);
     }
     return total;
 }
@@ -184,7 +185,7 @@ export function unitsIn(unit: PurchaseUnit, quantity: number): number {
 
 export function createInvoice(vendorId: string, orderId: string | null = null): string {
     const invoice: Invoice = {
-        id: makeId(), vendorId, orderId, number: "", invoiceDate: today(), status: "unreconciled", note: ""
+        id: makeId(), vendorId, orderId, number: "", invoiceDate: today(), status: "unreconciled", note: "", askCount: closeCount(today())
     };
     db.invoices.push(invoice);
     commit();
@@ -192,12 +193,14 @@ export function createInvoice(vendorId: string, orderId: string | null = null): 
 }
 
 // Mark an order received and start its invoice, filled in with the order's lines at today's prices
+//     It arrived today, unless they say it was here for an earlier count (deliveries.ts)
 export function receiveOrder(orderId: string): string | null {
     const order = findById(db.orders, orderId);
     if (order === null) return null;
     order.status = "received";
     const invoice: Invoice = {
-        id: makeId(), vendorId: order.vendorId, orderId, number: "", invoiceDate: today(), status: "unreconciled", note: ""
+        id: makeId(), vendorId: order.vendorId, orderId, number: "", invoiceDate: today(), status: "unreconciled", note: "",
+        arrivedOn: today(), askCount: countSinceOrder(order)
     };
     db.invoices.push(invoice);
     for (const line of db.orderLines.filter((l) => l.orderId === orderId)) {
@@ -210,10 +213,16 @@ export function receiveOrder(orderId: string): string | null {
     return invoice.id;
 }
 
+// Change an invoice that isn't approved yet
+//     IF its date changed and nobody's said when it arrived, check again whether that's clear
 export function updateInvoice(invoiceId: string, changes: Partial<Invoice>) {
     const invoice = findById(db.invoices, invoiceId);
     if (invoice === null || invoice.status === "approved") return;
     Object.assign(invoice, changes);
+    if (changes.invoiceDate !== undefined && invoice.arrivedOn === undefined) {
+        invoice.askCount = closeCount(invoice.invoiceDate);
+        delete invoice.arrived;
+    }
     commit();
 }
 

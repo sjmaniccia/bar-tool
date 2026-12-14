@@ -290,6 +290,10 @@ export interface Invoice {
     invoiceDate: string;
     status: InvoiceStatus;
     note: string;
+    arrivedOn?: string;    // the day it was delivered (data/deliveries.ts; missing = the invoice date)
+    arrived?: "early" | "day" | "late";   // before that morning's count, during the day, or after that night's count (missing = nobody's said)
+    askCount?: string;     // the count it might have come before, until someone says
+    notOrders?: string[];  // sent orders it isn't for, so they aren't asked about again
     exportedAt?: string;   // when it last went out in an accounting export (data/accounting.ts), so it isn't sent twice
 }
 

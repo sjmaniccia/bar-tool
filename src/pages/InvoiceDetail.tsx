@@ -4,6 +4,7 @@
 //     A price that differs from what you had is flagged (up in red, down in green).
 //     Charges are money that isn't a product: delivery, deposits, a subscription, a credit.
 //     Free lines, credits, and prices older than the one you have say so: approving leaves your price alone.
+//     Arrived = the day it was delivered, which decides which side of a count it's on (data/deliveries.ts).
 //     Reconciled = checked against what showed up. Approve = record the new prices and lock it.
 
 import { useState } from "react";
@@ -16,6 +17,7 @@ import {
 } from "../data/purchasing";
 import { buyName, isSupply, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
+import { arrivalDay, setArrived } from "../data/deliveries";
 import { packOf } from "../data/packSizes";
 import { currentPrice } from "../data/prices";
 import { atLeast, findById, formatDate, formatMoney, formatPercent } from "../data/utils";
@@ -23,6 +25,7 @@ import type { PurchaseUnit } from "../data/types";
 import AmountInput from "../components/AmountInput";
 import TextInput from "../components/TextInput";
 import Status from "../components/Status";
+import DeliveryQuestions from "../components/DeliveryQuestions";
 import { costChanges, snapshotCosts, type CostChange } from "../data/alerts";
 import { celebrate, toast } from "../feedback";
 
@@ -57,6 +60,11 @@ export default function InvoiceDetail() {
     // What approving would do: prices that get recorded, and lines with a price older than the one you have
     const changes = locked ? 0 : newPrices(invoice.id).size;
     const older = locked ? 0 : lines.filter((l) => linePrice(l) === "old").length;
+
+    const arrived = (
+        <label className="form-field"><span>Arrived</span>
+            <TextInput type="date" value={arrivalDay(invoice)} required onSave={(day) => setArrived(invoice.id, day)} /></label>
+    );
 
     function approve() {
         const message = changes === 0
@@ -100,6 +108,8 @@ export default function InvoiceDetail() {
                 </div>
             </div>
 
+            <DeliveryQuestions invoice={invoice} />
+
             {locked ? (
                 <section className="card">
                     <p>Approved. Any new prices on it are in your recipe costs.</p>
@@ -119,6 +129,8 @@ export default function InvoiceDetail() {
                         </>
                     )}
                     {impact !== null && impact.length === 0 && <p className="muted small">No recipe costs changed.</p>}
+                    {/* Still editable once approved: it only moves which count the bottles belong to */}
+                    <div className="form-grid">{arrived}</div>
                 </section>
             ) : (
                 <section className="card">
@@ -127,6 +139,7 @@ export default function InvoiceDetail() {
                             <TextInput value={invoice.number} placeholder="From the paper invoice" onSave={(number) => updateInvoice(invoice.id, { number })} /></label>
                         <label className="form-field"><span>Invoice date</span>
                             <TextInput type="date" value={invoice.invoiceDate} required onSave={(invoiceDate) => updateInvoice(invoice.id, { invoiceDate })} /></label>
+                        {arrived}
                         <label className="form-field span-2"><span>Note</span>
                             <TextInput value={invoice.note} placeholder="Shorts, breakage, credits owed…" onSave={(note) => updateInvoice(invoice.id, { note })} /></label>
                     </div>

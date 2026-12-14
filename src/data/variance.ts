@@ -9,13 +9,14 @@
 //     POUR COST         = $ actually used ÷ $ sales
 //
 // Which records count for the period (after the opening count, up to the closing count):
-//     invoices by invoice date, waste by its date, sales reports by their LAST day.
+//     invoices by the day they arrived (deliveries.ts), waste by its date, sales reports by their LAST day.
 //     Counts can be any day: "before opening" or "after closing" decides which side that day's records land on.
 
 import { isSupply } from "./library";
 import { db, commit } from "./storage";
 import { byCountTime, countPoint, countTotals, dayPoint, unitCost } from "./inventory";
 import { packOf } from "./packSizes";
+import { arrivalPoint } from "./deliveries";
 import { addRecipeUsage, batchesFor, emptyUsage, type UsageResult } from "./usage";
 import { findById, makeId, now } from "./utils";
 import type { PosLink, SalesLine, StockCount, WasteEntry } from "./types";
@@ -179,7 +180,10 @@ export interface VarianceReport {
 
 // Is a date inside the period? (after the opening count, up to and including the closing count)
 function inPeriod(date: string, opening: StockCount, closing: StockCount): boolean {
-    const point = dayPoint(date);
+    return pointInPeriod(dayPoint(date), opening, closing);
+}
+
+function pointInPeriod(point: string, opening: StockCount, closing: StockCount): boolean {
     return point > countPoint(opening) && point < countPoint(closing);
 }
 
@@ -198,7 +202,7 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
     const open = countTotals(opening.id);
     const close = countTotals(closing.id);
 
-    // Purchases: invoice lines dated in the period, converted to units
+    // Purchases: invoice lines that arrived in the period, converted to units
     //     supplies (paper, cleaning...) are added up on their own: they aren't cost of goods
     const purchased = new Map<string, number>();
     let purchasesValue = 0;
@@ -206,7 +210,7 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
     for (const line of db.invoiceLines) {
         const invoice = findById(db.invoices, line.invoiceId);
         const unit = findById(db.purchaseUnits, line.purchaseUnitId);
-        if (invoice === null || unit === null || !inPeriod(invoice.invoiceDate, opening, closing)) continue;
+        if (invoice === null || unit === null || !pointInPeriod(arrivalPoint(invoice), opening, closing)) continue;
         if (supplyFormat(unit.formatId)) {
             suppliesValue += line.quantity * line.unitPrice;
             continue;

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { deleteOrder, orderPriced, orderTotal, receiveOrder, setOrderQuantity, setOrderStatus, updateOrder } from "../data/purchasing";
+import { ordersToAskAbout } from "../data/deliveries";
 import { buyName, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { currentPrice } from "../data/prices";
@@ -51,6 +52,8 @@ export default function OrderDetail() {
     const onOrder = new Set(lines.map((l) => l.purchaseUnitId));
     const canAdd = unitsFromVendor(order.vendorId).filter((u) => !onOrder.has(u.id));
     const invoices = db.invoices.filter((i) => i.orderId === order.id);
+    // An invoice already scanned or typed in that could be this order's (receiving would make a second one)
+    const maybe = db.invoices.filter((i) => ordersToAskAbout(i).some((o) => o.id === order.id));
 
     // The order written out for the rep
     const text = [
@@ -99,6 +102,13 @@ export default function OrderDetail() {
                     <button className="danger" onClick={remove}>Delete</button>
                 </div>
             </div>
+
+            {maybe.length > 0 && (
+                <section className="card">
+                    <p>Did this come already? There's an invoice that may be for it: {maybe.map((i) => <Link key={i.id} to={"/invoices/" + i.id}>{i.number ? "#" + i.number : formatDate(i.invoiceDate)} </Link>)}</p>
+                    <p className="muted small">Open it and say yes. That marks this order received without making a second invoice.</p>
+                </section>
+            )}
 
             {invoices.length > 0 && (
                 <section className="card">

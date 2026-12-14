@@ -8,6 +8,7 @@
 
 import { db, commit } from "./storage";
 import { currentPrice } from "./prices";
+import { arrivalPoint } from "./deliveries";
 import { atLeast, findById, makeId } from "./utils";
 import type { CountTime, CountLine, Format, StockCount } from "./types";
 
@@ -183,7 +184,7 @@ export function countPoint(count: StockCount): string {
     return count.countedAt.slice(0, 10) + (count.when === "open" ? "a" : "c");
 }
 
-// Where a sale, delivery or waste entry dated that day sits: "2026-11-15b"
+// Where a sale or waste entry dated that day sits: "2026-11-15b" (deliveries: arrivalPoint in deliveries.ts)
 export function dayPoint(date: string): string {
     return date.slice(0, 10) + "b";
 }
@@ -225,11 +226,14 @@ export function finishCount(countId: string, day: string, when: CountTime) {
 // What wasn't counted, but probably should have been
 //     things on hand at the count before this one, or delivered since it, with no line in this count
 //     (left out, they read as 0: fine if they're really gone, a big "missing" if they were just skipped)
-export function notCounted(countId: string): string[] {
+//     at = when it's being finished, IF that's been picked; a delivery after that isn't expected in it
+//     here = invoices ticked as already on the shelf (not saved yet)
+export function notCounted(countId: string, at?: { countedAt: string; when: CountTime }, here = new Set<string>()): string[] {
     const count = findById(db.stockCounts, countId);
     if (count === null) return [];
+    const point = countPoint({ ...count, ...(at ?? guessIfOpen(count)) });
     const counted = countTotals(countId).units;
-    const before = db.stockCounts.filter((c) => c.status === "closed" && c.id !== countId && countPoint(c) < countPoint({ ...count, ...guessIfOpen(count) }))
+    const before = db.stockCounts.filter((c) => c.status === "closed" && c.id !== countId && countPoint(c) < point)
         .sort(byCountTime).pop() ?? null;
     const expected = new Set<string>();
     if (before !== null) {
@@ -239,7 +243,8 @@ export function notCounted(countId: string): string[] {
         const invoice = findById(db.invoices, line.invoiceId);
         const unit = findById(db.purchaseUnits, line.purchaseUnitId);
         if (invoice === null || unit === null) continue;
-        if (before === null || dayPoint(invoice.invoiceDate) > countPoint(before)) expected.add(unit.formatId);
+        const arrived = arrivalPoint(invoice);
+        if ((arrived < point || here.has(invoice.id)) && (before === null || arrived > countPoint(before))) expected.add(unit.formatId);
     }
     return [...expected].filter((formatId) => !counted.has(formatId) && findById(db.formats, formatId) !== null);
 }

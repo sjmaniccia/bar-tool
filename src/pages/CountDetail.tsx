@@ -17,6 +17,7 @@ import {
     caseSize, countedCase, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
     setCount, shelfValue, unitCost, unitWord, updateCount, switchToTodaysCase
 } from "../data/inventory";
+import { answerArrival, deliveredOn } from "../data/deliveries";
 import { FAMILIES } from "../data/library";
 import { atLeast, findById, formatAmount, formatDate, formatMoney } from "../data/utils";
 import { familyOf } from "../data/units";
@@ -375,10 +376,16 @@ function FinishSheet({ countId, onClose }: { countId: string; onClose: () => voi
     const guess = guessCountTime();
     const [day, setDay] = useState(guess.day);
     const [when, setWhen] = useState<CountTime>(guess.when);
-    const skipped = notCounted(countId).map((id) => findById(db.formats, id)).filter((f) => f !== null);
+    // Before opening, on a day something was delivered: were those bottles on the shelf yet?
+    //     (staff don't get invoices, so a manager is asked on the invoice instead)
+    const delivered = when === "open" ? deliveredOn(day) : [];
+    const [here, setHere] = useState<Set<string>>(() => new Set(db.invoices.filter((i) => i.arrived === "early").map((i) => i.id)));
+    const toggle = (id: string) => setHere((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
+    const skipped = notCounted(countId, { countedAt: day, when }, new Set(delivered.filter((i) => here.has(i.id)).map((i) => i.id))).map((id) => findById(db.formats, id)).filter((f) => f !== null);
 
     function finish() {
         finishCount(countId, day, when);
+        for (const invoice of delivered) answerArrival(invoice.id, countId, here.has(invoice.id));
         celebrate("big");
         toast("Count finished", { sub: "On-hand and inventory value are up to date." });
         onClose();
@@ -400,6 +407,18 @@ function FinishSheet({ countId, onClose }: { countId: string; onClose: () => voi
             {/* After midnight, tonight still belongs to yesterday until 5am */}
             {guess.lateNight && day === guess.day && (
                 <p className="muted small late-night-note">Marked as yesterday ({new Date(day + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}). It's after midnight, so this counts toward last night until 5am.</p>
+            )}
+
+            {delivered.length > 0 && (
+                <fieldset className="delivered-today">
+                    <legend>Delivered that day. Tick what was already on the shelf when you counted.</legend>
+                    {delivered.map((i) => (
+                        <label key={i.id} className="inline-label">
+                            <input type="checkbox" checked={here.has(i.id)} onChange={() => toggle(i.id)} />
+                            {findById(db.vendors, i.vendorId)?.companyName ?? "Delivery"}{i.number && " #" + i.number}
+                        </label>
+                    ))}
+                </fieldset>
             )}
 
             {skipped.length > 0 && (

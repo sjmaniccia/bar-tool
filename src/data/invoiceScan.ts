@@ -28,6 +28,7 @@ import { db, commit } from "./storage";
 import { findById, makeId, now, today } from "./utils";
 import { buyName, createVendor, FAMILIES, guessSupplyFamily, isSupply, setSupply, soundsLikeSupply } from "./library";
 import { formatName } from "./costing";
+import { closeCount } from "./deliveries";
 import { importProductRows, type ProductRow } from "./backup";
 import type { PurchaseUnit } from "./types";
 import type { ScannedInvoice, ScannedLine } from "../../supabase/functions/_shared/invoice-scan";
@@ -393,9 +394,10 @@ export function createInvoiceFromDraft(draft: Draft): string {
     const products = draft.lines.filter((l) => l.use === "product" && l.purchaseUnitId);
     const charges = draft.lines.filter((l) => l.use === "charge");
     const left = draft.lines.filter((l) => !products.includes(l) && !charges.includes(l));
+    const invoiceDate = draft.date || today();
     db.invoices.push({
-        id: invoiceId, vendorId, orderId: null, number: draft.number, invoiceDate: draft.date || new Date().toISOString().slice(0, 10),
-        status: "unreconciled",
+        id: invoiceId, vendorId, orderId: null, number: draft.number, invoiceDate,
+        status: "unreconciled", askCount: closeCount(invoiceDate),
         note: "Scanned from a photo." + (left.length > 0 ? " Not entered: " + left.map((l) => l.scanned.description).join("; ") + "." : "")
     });
     for (const line of products) {
