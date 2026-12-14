@@ -67,7 +67,7 @@ Edge Functions -> Secrets -> add:
 - `STRIPE_PRICE_YEARLY`
 - `STRIPE_WEBHOOK_SECRET`
 
-Deploy: billing, stripe-webhook, scan-invoice, scan-waste, toast, square, sevenshifts.
+Deploy: billing, stripe-webhook, place-deleted, delete-account, scan-invoice, scan-waste, toast, square, sevenshifts.
 
 ## 8. Test
 
@@ -75,8 +75,13 @@ Card `4242 4242 4242 4242`, any future date, any CVC. After paying, Settings ->
 the place -> Plan should say "Pro, yearly". Stripe's webhook page should show
 200s.
 
+**Deleting stops payments.** Test it once: on a paid test location, Settings -> the place ->
+Delete. In Stripe the subscription should say it cancels at the end of the period. Restore the
+place, and that should go away. (`billing`, `place-deleted`, `delete-account` and `stripe-webhook`
+each do a part of this, so deploy all four.)
+
 ## 9. Going live
 
 Switch Stripe to Live mode, repeat steps 2 to 5 there (live has its own prices,
-key and webhook), replace the four secrets, and redeploy billing and
-stripe-webhook.
+key and webhook), replace the four secrets, and redeploy billing, stripe-webhook,
+place-deleted and delete-account.

@@ -437,6 +437,7 @@ function DeleteSheet({ place, people, onClose }: { place: PlaceInfo; people: num
                 {others > 0 && <> The {others} other {others === 1 ? "person" : "people"} in it lose access right away.</>}
             </p>
             <p className="muted small">Changed your mind? You'll have 30 days to restore it, from the email we send you or from Settings. After that it's gone for good.</p>
+            <p className="muted small">On Agave Pro? You won't be charged again. If you restore it before your paid time is up, Pro comes back on.</p>
             <label className="form-field">
                 <span>Type <strong>{place.name}</strong> to confirm</span>
                 <input value={typed} autoComplete="off" autoCapitalize="off" onChange={(e) => setTyped(e.target.value)} />

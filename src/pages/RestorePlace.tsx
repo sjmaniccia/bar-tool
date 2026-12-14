@@ -20,7 +20,7 @@ export default function RestorePlace() {
         started.current = true;      // once, even when React runs effects twice in development
         void restorePlace({ code }).then((result) => {
             if ("error" in result) return setError(result.error);
-            toast("Welcome back", { sub: result.name + " is restored for everyone.", sound: "success" });
+            toast("Welcome back", { sub: result.name + " is restored for everyone." + (result.pro ? " Agave Pro is back on." : ""), sound: "success" });
             navigate("/", { replace: true });
         });
     }, [code, navigate]);

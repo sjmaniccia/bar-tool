@@ -6,6 +6,8 @@
 //             signed by Stripe is refused (this function has no sign-in, so this is the lock)
 //     READ    checkout.session.completed            -> look up the new subscription
 //             customer.subscription.created/updated/deleted
+//     GONE?   the place was deleted but this would still charge them -> cancel it now. Deleting
+//             already stops payments; this is the backup if that ever didn't go through
 //     SAVE    the place's plan: active, past_due (still Pro while Stripe retries), or canceled
 //             (_shared/billing.ts planFromSubscription)
 //
@@ -15,6 +17,7 @@
 import Stripe from "npm:stripe@17";
 import { admin, env } from "../_shared/scan-server.ts";
 import { planFromSubscription, type SubscriptionLike } from "../_shared/billing.ts";
+import { cancelLeftover, type Subscriptions } from "../_shared/stop-billing.ts";
 
 Deno.serve(async (req) => {
     if (req.method !== "POST") return new Response("Use POST.", { status: 405 });
@@ -43,6 +46,13 @@ Deno.serve(async (req) => {
             barId = sub.metadata?.barId ?? "";
         } else {
             return new Response("ignored", { status: 200 });
+        }
+        // GONE? (deleted for good = no row; deleted but restorable = deleted_at)
+        if (barId && sub) {
+            const { data: bar, error: barError } = await admin().from("bars").select("deleted_at").eq("id", barId).maybeSingle();
+            if (barError) throw barError;
+            if (!bar || bar.deleted_at) sub = await cancelLeftover(stripe.subscriptions as unknown as Subscriptions, sub.id);
+            if (!bar) return new Response("that place is gone", { status: 200 });       // nowhere to save a plan
         }
         const update = sub ? planFromSubscription(sub) : null;
         if (!barId || !update) return new Response("nothing to change", { status: 200 });

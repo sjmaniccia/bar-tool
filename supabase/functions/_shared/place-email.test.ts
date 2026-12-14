@@ -25,6 +25,13 @@ describe("deleted place email", () => {
         expect(deletedPlaceEmail({ ...base, people: 1 }).text).toContain("The 1 other person in it lost access too.");
     });
 
+    test("says Pro payments stopped, only when there were any", () => {
+        expect(deletedPlaceEmail(base).text).not.toContain("charged");
+        const mail = deletedPlaceEmail({ ...base, paymentsStopped: true });
+        expect(mail.text).toContain("You won't be charged for Agave Pro again, unless you restore it.");
+        expect(mail.html).toContain("charged for Agave Pro again");
+    });
+
     test("a name with HTML in it shows as text", () => {
         const mail = deletedPlaceEmail({ ...base, placeName: "<b>Bar</b> & Grill" });
         expect(mail.html).toContain("&lt;b&gt;Bar&lt;/b&gt; &amp; Grill");

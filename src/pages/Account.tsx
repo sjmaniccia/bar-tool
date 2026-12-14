@@ -79,7 +79,7 @@ function AccountHome() {
         const result = await restorePlace({ id: place.id });
         setRestoring("");
         if ("error" in result) return toast("Couldn't restore it", { sub: result.error, tone: "warn" });
-        toast("Welcome back", { sub: result.name + " is restored for everyone.", sound: "success" });
+        toast("Welcome back", { sub: result.name + " is restored for everyone." + (result.pro ? " Agave Pro is back on." : ""), sound: "success" });
         setDeleted(deleted.filter((d) => d.id !== place.id));
         navigate("/");
     }
@@ -402,6 +402,7 @@ function HelpScreen() {
 //     ASK    type DELETE to confirm, so it can't happen by a stray tap
 //     DELETE then this device is signed out and back at the sign-in screen
 function DeleteAccountScreen() {
+    const session = useSession();
     const [plan, setPlan] = useState<DeletionPlan | null>(null);
     const [error, setError] = useState("");
     const [typed, setTyped] = useState("");
@@ -410,6 +411,8 @@ function DeleteAccountScreen() {
     useEffect(() => {
         void previewDeletion().then((reply) => ("error" in reply ? setError(reply.error) : setPlan(reply.plan)));
     }, []);
+
+    const coOwned = (plan?.left ?? []).filter((p) => session.places.some((s) => s.id === p.placeId && s.role === "owner"));
 
     async function confirmDelete() {
         setBusy(true);
@@ -436,6 +439,7 @@ function DeleteAccountScreen() {
                                 </li>
                             ))}
                         </ul>
+                        <p className="muted small">If any of them are on Agave Pro, it's cancelled right away and you won't be charged again.</p>
                         <p className="muted small">
                             Want a location to live on without you? Hand it over or make someone else an owner from that location's settings first.
                             Want a copy of its data? Download one from <Link to="/data">Backup and export</Link>.
@@ -444,6 +448,10 @@ function DeleteAccountScreen() {
                 )}
                 {plan && plan.left.length > 0 && (
                     <p className="muted small">You'll leave {plan.left.map((p) => p.placeName).join(", ")}. {plan.left.length === 1 ? "It stays" : "They stay"} as they are for everyone else.</p>
+                )}
+                {/* Another owner stays, so its plan does too, on whoever's card it's on */}
+                {coOwned.length > 0 && (
+                    <p className="warn small">If your card pays for Agave Pro at {coOwned.map((p) => p.placeName).join(", ")}, it keeps paying. Change the card or cancel in that location's plan first.</p>
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
                 <label className="form-field">

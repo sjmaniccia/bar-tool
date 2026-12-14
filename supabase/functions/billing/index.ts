@@ -3,6 +3,8 @@
 //
 //     POST {barId, action: "checkout", interval: "month" | "year"} -> {url}   Stripe's checkout page
 //     POST {barId, action: "portal"}                                -> {url}   Stripe's billing page
+//     POST {barId, action: "stop"}     -> {stopped}   about to delete the location: no more charges
+//     POST {barId, action: "resume"}   -> {resumed}   it was restored (_shared/stop-billing.ts)
 //
 //     CHECK   signed in, and an OWNER of the place (managers and staff can't buy or cancel)
 //     FIND    the place's Stripe customer, or make one (its id is kept in bar_plans, never sent out)
@@ -22,6 +24,7 @@
 import Stripe from "npm:stripe@17";
 import { admin, CORS, env, json } from "../_shared/scan-server.ts";
 import { priceFor, trialEndForCheckout } from "../_shared/billing.ts";
+import { resumePayments, stopPayments, type Subscriptions } from "../_shared/stop-billing.ts";
 
 const WEB_ADDRESS = "https://app.getagaveapp.com/";
 
@@ -42,8 +45,21 @@ Deno.serve(async (req) => {
         const { data: member } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", who.user.id).maybeSingle();
         if (member?.role !== "owner") return json({ error: "Only the owner can change the plan." }, 403);
 
-        const { data: bar } = await db.from("bars").select("name").eq("id", barId).single();
-        const { data: plan } = await db.from("bar_plans").select("*").eq("bar_id", barId).maybeSingle();
+        const { data: bar, error: barError } = await db.from("bars").select("name, deleted_at").eq("id", barId).single();
+        if (barError) throw barError;
+        const { data: plan, error: planError } = await db.from("bar_plans").select("*").eq("bar_id", barId).maybeSingle();
+        if (planError) throw planError;
+
+        // STOP or RESUME with the location being deleted or restored
+        //     never paid (no Stripe customer) -> nothing to do
+        //     resume only once it's really back, so a deleted location can't start charging
+        if (body.action === "stop" || body.action === "resume") {
+            const subs = stripe.subscriptions as unknown as Subscriptions;
+            const payer = plan?.stripe_customer_id as string | null;
+            if (body.action === "stop") return json({ stopped: payer ? await stopPayments(subs, payer) : false });
+            return json({ resumed: payer && !bar.deleted_at ? await resumePayments(subs, payer) : false });
+        }
+        if (bar.deleted_at && body.action === "checkout") return json({ error: "This location was deleted. Restore it first." }, 409);
 
         // FIND or make the Stripe customer
         let customer = plan?.stripe_customer_id as string | null;
