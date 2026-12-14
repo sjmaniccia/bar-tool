@@ -50,10 +50,11 @@ ones above them):
 | `supabase/staff-waste.sql` | Staff add to the waste log, only managers change or remove entries (after prep.sql). Safe to run again |
 | `supabase/gm.sql` | The GM level, and who can send orders or change the team (after staff-waste.sql). Safe to run again |
 | `supabase/price-alerts.sql` | Tells the owners and GM when a manager changes a menu price (after gm.sql, see SETUP-PUSH.md). Safe to run again |
-| `supabase/security.sql` | Only owners see owner links, old invite links stop when someone leaves, staff phones don't get prices or sales, scan caps per person and for all of Agave (last, after price-alerts.sql). Safe to run again |
+| `supabase/security.sql` | Only owners see owner links, old invite links stop when someone leaves, staff phones don't get prices or sales, scan caps per person and for all of Agave (after price-alerts.sql). Safe to run again |
+| `supabase/invites.sql` | Invites work when two locations share a name, or when one was deleted (last, after security.sql). Safe to run again |
 
-If you ever run `recipes-only.sql` again, run `social-login.sql` again after it: both set how
-names get filled in, and the last one run wins.
+If you ever run `recipes-only.sql` again, run `social-login.sql` and then `invites.sql` again
+after it: they each replace something in it, and the last one run wins.
 
 ## 3. Sign-in settings
 

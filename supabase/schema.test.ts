@@ -88,6 +88,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));        // safe to run twice
     await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));           // safe to run twice
+    await db.exec(readFileSync(new URL("./invites.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./invites.sql", import.meta.url), "utf8"));            // safe to run twice
     // Running an older file again doesn't show staff the prices
     await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
     await db.exec(`
@@ -277,7 +279,7 @@ describe("invite links", () => {
 
         // Before signing in: what the link is for, and nothing else
         const peek = await as(null, "select * from public.peek_invite_link($1)", [code]);
-        expect(peek.rows).toEqual([{ bar_name: "Shady's", role: "staff", recipe_book: false }]);
+        expect(peek.rows).toEqual([{ bar_name: "Shady's", role: "staff", recipe_book: false, already_in: null }]);
         await expect(as(null, "select * from public.invite_links")).rejects.toThrow();
         await expect(as(null, "select public.join_with_link($1)", [code])).rejects.toThrow();
 
@@ -348,7 +350,7 @@ describe("Just recipes places have no staff", () => {
         await expect(as(AUNT, "select public.make_invite_link($1, 'staff')", [fam])).rejects.toThrow(/no staff/);
         await expect(as(COOK, "select public.set_member_role($1, $2, 'staff')", [fam, AUNT])).rejects.toThrow(/no staff/);
         const link = (await as(COOK, "select public.make_invite_link($1, 'manager') as code", [fam])).rows[0].code as string;
-        expect((await as(null, "select * from public.peek_invite_link($1)", [link])).rows).toEqual([{ bar_name: "Family", role: "manager", recipe_book: true }]);
+        expect((await as(null, "select * from public.peek_invite_link($1)", [link])).rows).toEqual([{ bar_name: "Family", role: "manager", recipe_book: true, already_in: null }]);
         expect((await as(AUNT, "select * from public.my_recipe_books() as id")).rows).toEqual([{ id: fam }]);
         await as(COUSIN, "select public.accept_invites()");
         const cousin = await as(COOK, "select role from public.members where bar_id = $1 and user_id = $2", [fam, COUSIN]);
@@ -1165,5 +1167,66 @@ describe("security.sql", () => {
             await expect(as(BOSS, "update public.scan_caps set app_daily = 99999")).rejects.toThrow();
             await expect(as(BOSS, "select * from public.claim_scan($1, $2, 1, 'recipe')", [place, BOSS])).rejects.toThrow();
         });
+    });
+});
+
+describe("invites.sql", () => {
+    const ROOF = "00000000-0000-0000-0000-0000000001a1";
+    const JESS = "00000000-0000-0000-0000-0000000001a2";
+    const SAM = "00000000-0000-0000-0000-0000000001a3";       // never confirmed their email
+    let here = "", there = "", closed = "";
+    const links: Record<string, string> = {};
+    const peek = async (who: string | null, bar: string) => (await as(who, "select * from public.peek_invite_link($1)", [links[bar]])).rows;
+    const placesOf = async (who: string) => (await as(who, "select bar_id from public.members where user_id = $1", [who])).rows.map((r) => r.bar_id).sort();
+    const invite = (bar: string, email: string) => as(ROOF, "insert into public.invites (bar_id, email, role) values ($1, $2, 'staff')", [bar, email]);
+
+    beforeAll(async () => {
+        await db.exec(`insert into auth.users values ('${ROOF}', 'roof@bar.com', now()), ('${JESS}', 'jess@bar.com', now()), ('${SAM}', 'sam@bar.com', null)`);
+        const bar = async (name: string) => (await as(ROOF, "select public.create_bar($1) as id", [name])).rows[0].id as string;
+        here = await bar("The Rooftop");
+        there = await bar("The Rooftop");
+        closed = await bar("Closed");
+        for (const id of [here, there, closed]) links[id] = (await as(ROOF, "select public.make_invite_link($1, 'staff') as code", [id])).rows[0].code as string;
+        await as(JESS, "select public.join_with_link($1)", [links[here]]);
+    });
+
+    test("a link says whether I'm in that exact location, even with two of the same name", async () => {
+        expect(await peek(JESS, here)).toEqual([{ bar_name: "The Rooftop", role: "staff", recipe_book: false, already_in: here }]);
+        expect(await peek(JESS, there)).toEqual([{ bar_name: "The Rooftop", role: "staff", recipe_book: false, already_in: null }]);
+    });
+
+    test("before signing in, it says nothing about anyone", async () => {
+        expect((await peek(null, here))[0].already_in).toBeNull();
+        expect((await peek(SAM, here))[0].already_in).toBeNull();
+    });
+
+    test("joining the other one works, and both stay", async () => {
+        await as(JESS, "select public.join_with_link($1)", [links[there]]);
+        expect(await placesOf(JESS)).toEqual([here, there].sort());
+    });
+
+    test("a deleted location: its link stops, and its email invite waits while the others go through", async () => {
+        await db.exec(`delete from public.members where user_id = '${JESS}'`);
+        await invite(here, "jess@bar.com");
+        await invite(closed, "jess@bar.com");
+        await as(ROOF, "select public.delete_place($1)", [closed]);
+        expect(await peek(JESS, closed)).toEqual([]);
+        expect((await as(JESS, "select public.accept_invites() as n")).rows).toEqual([{ n: 1 }]);
+        expect(await placesOf(JESS)).toEqual([here]);
+        expect((await as(JESS, "select public.accept_invites() as n")).rows).toEqual([{ n: 0 }]);
+
+        // Restored: the waiting invite works
+        await db.exec(`update public.bars set deleted_at = null where id = '${closed}'`);
+        expect((await as(JESS, "select public.accept_invites() as n")).rows).toEqual([{ n: 1 }]);
+        expect(await placesOf(JESS)).toEqual([here, closed].sort());
+        expect((await db.query("select 1 from public.invites where email = 'jess@bar.com'")).rows).toEqual([]);
+    });
+
+    test("still only for confirmed emails, only their own, and only signed in", async () => {
+        await invite(here, "sam@bar.com");
+        expect((await as(SAM, "select public.accept_invites() as n")).rows).toEqual([{ n: 0 }]);
+        expect((await as(JESS, "select public.accept_invites() as n")).rows).toEqual([{ n: 0 }]);
+        expect(await placesOf(SAM)).toEqual([]);
+        await expect(as(null, "select public.accept_invites()")).rejects.toThrow(/permission denied/);
     });
 });

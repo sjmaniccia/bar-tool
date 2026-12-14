@@ -488,6 +488,7 @@ export function JoinAskScreen() {
     return (
         <AuthCard title={"Join " + invite.placeName + "?"} subtitle={what}>
             <div className="join-ask">
+                {invite.sameName && <p>You're already in a location with this name. This is a different one.</p>}
                 <button disabled={busy} onClick={() => void join()}>{busy ? "Joining…" : "Join " + invite.placeName}</button>
                 <button className="link-button" disabled={busy} onClick={() => void declineInvite()}>Not now</button>
                 {error && <p className="error small">{error}</p>}

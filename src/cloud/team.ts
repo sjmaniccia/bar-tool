@@ -161,10 +161,19 @@ export async function replaceInviteLink(placeId: string, link: InviteLink): Prom
 }
 
 // What a link is for, before signing in -> {placeName, role}, or null if it doesn't work
-export async function peekInviteLink(code: string): Promise<{ placeName: string; role: Role; recipeBook: boolean } | null> {
+//     alreadyIn = the location's id IF I'm in it, null IF I'm not,
+//                 undefined IF the server can't say yet (invites.sql hasn't been run)
+export interface LinkInfo {
+    placeName: string;
+    role: Role;
+    recipeBook: boolean;
+    alreadyIn?: string | null;
+}
+
+export async function peekInviteLink(code: string): Promise<LinkInfo | null> {
     const { data, error } = await supabase!.rpc("peek_invite_link", { link_code: code });
-    const row = (data as { bar_name: string; role: Role; recipe_book?: boolean }[] | null)?.[0];
-    return error || !row ? null : { placeName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true };
+    const row = (data as { bar_name: string; role: Role; recipe_book?: boolean; already_in?: string | null }[] | null)?.[0];
+    return error || !row ? null : { placeName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true, alreadyIn: row.already_in };
 }
 
 

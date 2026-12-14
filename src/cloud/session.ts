@@ -53,6 +53,7 @@ export interface PendingInvite {
     placeName: string;
     role: Role;
     recipeBook: boolean;
+    sameName: boolean;      // I'm in another location with this name, so say this one is different
 }
 
 const DEMO_KEY = "agave.demo";
@@ -210,6 +211,7 @@ let recovering = false;
 // Signed in (or the app opened already signed in):
 //     1. email invites: join them (someone added this email on their Team page)
 //     2. an invite LINK they opened: ASK "Join Shady's Corner?" first (mode "join-ask")
+//        IF they're already in that exact location -> just open it
 //     3. a new account: "About you" first (mode "profile"), then on to Home
 //     4. which location to open:
 //         none         -> set one up (mode "no-place")
@@ -244,7 +246,8 @@ async function openAccount(user: User, fresh: boolean) {
             remove(JOIN_KEY);
             set({ notice: "That invite link doesn't work anymore. Ask for a new one." });
         } else {
-            const already = places.find((b) => b.name === link.placeName && !b.personal);
+            // By its id, never its name: two locations can share one
+            const already = places.find((b) => b.id === link.alreadyIn);
             if (already && link.role !== "owner") {
                 // Already in that location: nothing to ask, just open it
                 remove(JOIN_KEY);
@@ -252,11 +255,17 @@ async function openAccount(user: User, fresh: boolean) {
                 await afterInvite(() => openPlace(already));
                 return;
             }
-            set({ mode: "join-ask", places, invite: { code: joinCode, ...link } });
+            const sameName = link.alreadyIn === null && places.some((b) => !b.personal && sameWords(b.name, link.placeName));
+            set({ mode: "join-ask", places, invite: { code: joinCode, placeName: link.placeName, role: link.role, recipeBook: link.recipeBook, sameName } });
             return;
         }
     }
     await afterInvite(() => choosePlace(fresh));
+}
+
+// "The Rooftop" and "the rooftop " read the same to a person
+function sameWords(a: string, b: string): boolean {
+    return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 // A new account answers "About you" before going on (once)
