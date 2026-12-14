@@ -25,7 +25,7 @@
 // so a bar's first few scanned invoices build its product library for it.
 
 import { db, commit } from "./storage";
-import { findById, makeId } from "./utils";
+import { findById, makeId, now, today } from "./utils";
 import { buyName, createVendor, FAMILIES, guessSupplyFamily, isSupply, setSupply, soundsLikeSupply } from "./library";
 import { formatName } from "./costing";
 import { importProductRows, type ProductRow } from "./backup";
@@ -309,7 +309,9 @@ export function productName(line: ScannedLine): string {
 // Make a product, size and way-to-buy from a line, through the same code as the
 // spreadsheet import (so it's tested), and return the new purchase unit's id
 //     a supply gets a supply family, so it never becomes an ingredient
-export function createProductFromLine(line: ScannedLine, vendorId: string, supply = false): string | null {
+//     its first price is dated like the invoice (today IF the date is missing or a misread future one),
+//     so scanning an old invoice doesn't make its price look newer than it is
+export function createProductFromLine(line: ScannedLine, vendorId: string, supply: boolean, invoiceDate: string): string | null {
     const vendor = findById(db.vendors, vendorId);
     if (!vendor) return null;
     const pack = packFromText(line.description + " " + line.packSize);
@@ -319,7 +321,7 @@ export function createProductFromLine(line: ScannedLine, vendorId: string, suppl
         buyAs: pack.unitsPer > 1 ? "case" : pack.packaging === "keg" ? "keg" : "single",
         unitsPer: pack.unitsPer, price: line.unitPrice, par: null, barcode: "", status: "new", problem: ""
     };
-    importProductRows([row]);
+    importProductRows([row], invoiceDate !== "" && invoiceDate < today() ? invoiceDate : now());
     const product = db.products.find((p) => p.name.toLowerCase() === row.name.toLowerCase());
     const format = db.formats.find((f) => f.productId === product?.id && f.unitSize === row.size && f.sizeUnit === row.unit);
     const unit = db.purchaseUnits.find((u) => u.formatId === format?.id && u.vendorId === vendorId && u.unitAmount === row.unitsPer);
@@ -369,7 +371,7 @@ export function addUnmatchedAsProducts(draft: Draft): { draft: Draft; added: num
     let added = 0;
     const lines = draft.lines.map((line, i) => {
         if (!unmatchedLines(draft).includes(i)) return line;
-        const unitId = createProductFromLine({ ...line.scanned, unitPrice: line.unitPrice }, vendorId, line.supply);
+        const unitId = createProductFromLine({ ...line.scanned, unitPrice: line.unitPrice }, vendorId, line.supply, draft.date);
         if (!unitId) return line;
         added++;
         return { ...line, purchaseUnitId: unitId, how: "picked" as MatchHow };

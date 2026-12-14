@@ -241,7 +241,7 @@ export default function ScanInvoice() {
         if (value === NEW_PRODUCT) {
             // A new product needs a vendor to buy it from: add the vendor now if it's new
             const vendorId = ensureVendor(d);
-            const unitId = createProductFromLine({ ...d.lines[index].scanned, unitPrice: d.lines[index].unitPrice }, vendorId, d.lines[index].supply);
+            const unitId = createProductFromLine({ ...d.lines[index].scanned, unitPrice: d.lines[index].unitPrice }, vendorId, d.lines[index].supply, d.date);
             setDraft({
                 ...d, vendorId,
                 lines: d.lines.map((l, i) => (i === index ? { ...l, use: "product", purchaseUnitId: unitId, how: "picked" } : l))

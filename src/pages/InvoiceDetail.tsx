@@ -3,14 +3,15 @@
 //     Type each line's quantity and price as printed on the paper invoice.
 //     A price that differs from what you had is flagged (up in red, down in green).
 //     Charges are money that isn't a product: delivery, deposits, a subscription, a credit.
-//     Reconciled = checked against what showed up. Approve = record the prices and lock it.
+//     Free lines, credits, and prices older than the one you have say so: approving leaves your price alone.
+//     Reconciled = checked against what showed up. Approve = record the new prices and lock it.
 
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
     addInvoiceCharge, addInvoiceLine, approveInvoice, deleteInvoice, invoiceChargesTotal, invoiceProductsTotal,
-    invoiceTotal, removeInvoiceCharge, removeInvoiceLine, setInvoiceStatus, updateInvoice, updateInvoiceCharge,
+    invoiceTotal, linePrice, newPrices, removeInvoiceCharge, removeInvoiceLine, setInvoiceStatus, updateInvoice, updateInvoiceCharge,
     updateInvoiceLine
 } from "../data/purchasing";
 import { buyName, isSupply, unitsFromVendor } from "../data/library";
@@ -52,14 +53,16 @@ export default function InvoiceDetail() {
     const charges = db.invoiceCharges.filter((c) => c.invoiceId === invoice.id);
     const locked = invoice.status === "approved";
     const order = findById(db.orders, invoice.orderId);
-    // Lines whose price is different from the current one (these get recorded on approval)
-    const changes = lines.filter((l) => Math.abs(l.unitPrice - currentPrice(l.purchaseUnitId)) >= 0.005).length;
+    // What approving would do: prices that get recorded, and lines with a price older than the one you have
+    const changes = locked ? 0 : newPrices(invoice.id).size;
+    const older = locked ? 0 : lines.filter((l) => linePrice(l) === "old").length;
 
     function approve() {
         const message = changes === 0
-            ? "Approve this invoice? No prices changed."
+            ? "Approve this invoice? No prices will change."
             : "Approve this invoice? " + changes + (changes === 1 ? " price" : " prices") + " will be updated, and recipe costs will follow.";
-        if (!confirm(message)) return;
+        const kept = older === 0 ? "" : " You have a newer price for " + older + (older === 1 ? " item, so that one stays." : " items, so those stay.");
+        if (!confirm(message + kept)) return;
         // Take a snapshot of recipe costs, approve, then show what moved
         const before = snapshotCosts();
         const changed = approveInvoice(invoice!.id);
@@ -98,7 +101,7 @@ export default function InvoiceDetail() {
 
             {locked ? (
                 <section className="card">
-                    <p>Approved. Its prices are now the current prices for these items.</p>
+                    <p>Approved. Any new prices on it are in your recipe costs.</p>
                     {impact !== null && impact.length > 0 && (
                         <>
                             <h3>Recipe costs that moved</h3>
@@ -143,7 +146,7 @@ export default function InvoiceDetail() {
                                     if (unit === null) return null;
                                     const was = currentPrice(unit.id);
                                     const diff = was > 0 ? (line.unitPrice - was) / was : 0;
-                                    const changed = !locked && Math.abs(line.unitPrice - was) >= 0.005;
+                                    const price = locked ? "same" : linePrice(line);
                                     return (
                                         <tr key={line.id}>
                                             <td>
@@ -157,9 +160,11 @@ export default function InvoiceDetail() {
                                                 onSave={(v) => v !== null && updateInvoiceLine(line.id, { unitPrice: v })} />}</td>
                                             <td className="num">
                                                 {was > 0 ? formatMoney(was) : "—"}
-                                                {changed && was > 0 && (
+                                                {price === "new" && was > 0 && (
                                                     <div className={"small " + (diff > 0 ? "warn" : "good")}>{diff > 0 ? "▲ " : "▼ "}{formatPercent(Math.abs(diff))}</div>
                                                 )}
+                                                {price === "old" && <div className="small muted">newer, so it stays</div>}
+                                                {price === "free" && was > 0 && <div className="small muted">stays the same</div>}
                                             </td>
                                             <td className="num">{formatMoney(line.quantity * line.unitPrice)}</td>
                                             {!locked && <td className="num"><button className="danger icon-button" aria-label="Remove" onClick={() => removeInvoiceLine(line.id)}>✕</button></td>}

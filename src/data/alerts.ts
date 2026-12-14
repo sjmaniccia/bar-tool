@@ -168,6 +168,7 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
     const from = daysBefore(today, days);
     const byUnit = new Map<string, typeof db.priceEntries>();
     for (const entry of db.priceEntries) {
+        if (entry.amount <= 0) continue;   // a free case isn't a price
         const list = byUnit.get(entry.purchaseUnitId) ?? [];
         list.push(entry);
         byUnit.set(entry.purchaseUnitId, list);
@@ -180,7 +181,7 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
         const newest = sorted.at(-1)!, previous = sorted.at(-2)!;
         const on = newest.recordedAt.slice(0, 10);
         if (on < from || on > today) continue;
-        if (previous.amount <= 0 || Math.abs(newest.amount - previous.amount) < 0.005) continue;
+        if (Math.abs(newest.amount - previous.amount) < 0.005) continue;
         now ??= soldCosts();
         const then = withPrices(new Map([[unitId, previous.amount]]), soldCosts);
         const recipes: RecipeImpact[] = [];

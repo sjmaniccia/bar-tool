@@ -14,7 +14,7 @@ import {
 } from "../data/library";
 import { formatLabel, onHand, unitCost, unitWord } from "../data/inventory";
 import { bottleWithBarcode, linkBarcode } from "../data/barcodes";
-import { currentPrice } from "../data/prices";
+import { currentEntry, currentPrice } from "../data/prices";
 import { formatName } from "../data/costing";
 import { PURCHASE_UNITS } from "../data/units";
 import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
@@ -274,6 +274,7 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
     const [showHistory, setShowHistory] = useState(false);
     const price = currentPrice(unit.id);
     const history = priceHistory(unit.id);
+    const current = currentEntry(unit.id);
     const update = (changes: Partial<PurchaseUnit>) => updatePurchaseUnit(unit.id, changes);
 
     function remove() {
@@ -318,11 +319,12 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                 <tr className="history-row">
                     <td colSpan={8}>
                         <ul className="history">
-                            {history.map((entry, i) => (
+                            {history.map((entry) => (
                                 <li key={entry.id}>
                                     <span>{formatDate(entry.recordedAt)}</span>
                                     <strong>{formatMoney(entry.amount)}</strong>
-                                    {i === 0 && <span className="tag">current</span>}
+                                    {entry.id === current?.id && <span className="tag">current</span>}
+                                    {entry.amount <= 0 && <span className="muted small">free, not used</span>}
                                     <button className="link-button" onClick={() => deletePrice(entry.id)}>delete</button>
                                 </li>
                             ))}

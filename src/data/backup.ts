@@ -270,7 +270,9 @@ export interface ImportResult {
 //         and the purchase unit (vendor + buy-as + units per)
 //         IF there's a price and it changed, record it
 //         IF there's a par or barcode, set it on the format
-export function importProductRows(rows: ProductRow[]): ImportResult {
+//     pricedOn = the invoice date these came from (a scan): fill in a price only where there's none,
+//         dated that day. Changing a price you already have waits for the invoice to be approved.
+export function importProductRows(rows: ProductRow[], pricedOn: string | null = null): ImportResult {
     const result: ImportResult = { products: 0, formats: 0, units: 0, prices: 0, vendors: 0 };
     for (const row of rows) {
         if (row.status === "error") continue;
@@ -322,8 +324,9 @@ export function importProductRows(rows: ProductRow[]): ImportResult {
             result.units++;
         }
 
-        if (row.price !== null && row.price > 0 && Math.abs(currentPrice(unit.id) - row.price) > 0.001) {
-            addPrice(unit.id, row.price, now());
+        const had = currentPrice(unit.id);
+        if (row.price !== null && row.price > 0 && Math.abs(had - row.price) > 0.001 && (pricedOn === null || had === 0)) {
+            addPrice(unit.id, row.price, pricedOn ?? now());
             result.prices++;
         }
     }

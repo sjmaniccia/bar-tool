@@ -126,8 +126,16 @@ export function formatFraction(amount: number): string {
 
 // Today as "2026-11-19" (local time, for date boxes)
 export function today(): string {
-    const d = new Date();
+    return dayText(new Date());
+}
+
+function dayText(d: Date): string {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+// The local day of a bare date or a full timestamp: "2026-11-19T01:30:00Z" -> "2026-11-18" in Tennessee
+export function dayOf(value: string): string {
+    return value.length === 10 ? value : dayText(new Date(value));
 }
 
 // "2026-11-19" or a full timestamp -> "Nov 19, 2026"

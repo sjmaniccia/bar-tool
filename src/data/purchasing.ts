@@ -6,12 +6,13 @@
 //              what they actually delivered and charged.
 //              Approving records each line's price as the new current price,
 //              so recipe costs update from real invoices.
+//              Free lines, credits, and prices older than the one you have don't change it.
 
 import { db, commit } from "./storage";
-import { currentPrice, addPrice } from "./prices";
+import { addPrice, currentEntry, currentPrice } from "./prices";
 import { latestClosedCount, onHand } from "./inventory";
-import { findById, makeId, now, today } from "./utils";
-import type { Invoice, InvoiceStatus, Order, OrderStatus, PurchaseUnit } from "./types";
+import { dayOf, findById, makeId, now, today } from "./utils";
+import type { Invoice, InvoiceLine, InvoiceStatus, Order, OrderStatus, PurchaseUnit } from "./types";
 
 
 // ===== Orders =====
@@ -294,22 +295,66 @@ export function setInvoiceStatus(invoiceId: string, status: Exclude<InvoiceStatu
     updateInvoice(invoiceId, { status });
 }
 
+// The day we last knew what an item cost ("" = never)
+//     the latest dated approved invoice that charged for it
+//     OR the day its current price was typed, IF that's later
+//         A price that came from an invoice counts as that invoice's date, not the day it was approved:
+//         approving last week's paperwork late doesn't make it newer than this week's delivery
+//     An invoice dated in the future is a typo: it can't block every delivery until then
+function lastPricedOn(purchaseUnitId: string): string {
+    const entry = currentEntry(purchaseUnitId);
+    const entryDay = entry === null ? "" : dayOf(entry.recordedAt);
+    let latest = "";
+    let fromInvoice = false;
+    for (const line of db.invoiceLines) {
+        if (line.purchaseUnitId !== purchaseUnitId || !setsPrice(line)) continue;
+        const invoice = findById(db.invoices, line.invoiceId);
+        if (invoice === null || invoice.invoiceDate > today()) continue;
+        if (entry !== null && Math.abs(line.unitPrice - entry.amount) < 0.005 && invoice.invoiceDate <= entryDay) fromInvoice = true;
+        if (invoice.status === "approved" && invoice.invoiceDate > latest) latest = invoice.invoiceDate;
+    }
+    return !fromInvoice && entryDay > latest ? entryDay : latest;
+}
+
+// Free lines ($0) and credits (a minus) say nothing about what the item costs
+function setsPrice(line: InvoiceLine): boolean {
+    return line.unitPrice > 0 && line.quantity >= 0;
+}
+
+// What approving would do with one line's price
+//     "new"   it becomes the current price        "same"  it already is
+//     "free"  $0 or a credit: the price stays     "old"   we have a newer price: that one stays
+export type LinePrice = "new" | "same" | "free" | "old";
+
+export function linePrice(line: InvoiceLine): LinePrice {
+    if (!setsPrice(line)) return "free";
+    if (Math.abs(line.unitPrice - currentPrice(line.purchaseUnitId)) < 0.005) return "same";
+    const invoice = findById(db.invoices, line.invoiceId);
+    return invoice !== null && invoice.invoiceDate < lastPricedOn(line.purchaseUnitId) ? "old" : "new";
+}
+
+// The prices approving an invoice would record: purchase unit -> price
+//     IF an item is on it twice, the last line wins
+export function newPrices(invoiceId: string): Map<string, number> {
+    const prices = new Map<string, number>();
+    for (const line of db.invoiceLines) {
+        if (line.invoiceId !== invoiceId) continue;
+        const price = linePrice(line);
+        if (price === "new") prices.set(line.purchaseUnitId, line.unitPrice);
+        if (price === "same") prices.delete(line.purchaseUnitId);
+    }
+    return prices;
+}
+
 // Approve an invoice
-//     FOR each line whose price differs from the current price: record it as the new price
-//     Then lock the invoice. Returns how many prices changed.
+//     Record its new prices (see linePrice), then lock it. Returns how many prices changed.
 export function approveInvoice(invoiceId: string): number {
     const invoice = findById(db.invoices, invoiceId);
     if (invoice === null || invoice.status === "approved") return 0;
-    let changed = 0;
+    const prices = newPrices(invoiceId);   // all worked out before any of them changes
     const when = now();
-    for (const line of db.invoiceLines) {
-        if (line.invoiceId !== invoiceId) continue;
-        if (Math.abs(line.unitPrice - currentPrice(line.purchaseUnitId)) >= 0.005) {
-            addPrice(line.purchaseUnitId, line.unitPrice, when);
-            changed++;
-        }
-    }
+    for (const [purchaseUnitId, price] of prices) addPrice(purchaseUnitId, price, when);
     invoice.status = "approved";
     commit();
-    return changed;
+    return prices.size;
 }

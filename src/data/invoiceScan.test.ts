@@ -151,7 +151,7 @@ describe("new products from lines", () => {
     });
 
     test("creates the product, bottle and case, with the price and item code", () => {
-        const unitId = createProductFromLine(line("BLUE CURACAO LIQUEUR 12/1L", { sku: "55120", unitPrice: 96 }), "v-sg")!;
+        const unitId = createProductFromLine(line("BLUE CURACAO LIQUEUR 12/1L", { sku: "55120", unitPrice: 96 }), "v-sg", false, "2026-11-10")!;
         const unit = db.purchaseUnits.find((u) => u.id === unitId)!;
         expect(unit).toMatchObject({ vendorId: "v-sg", unitAmount: 12, sku: "55120" });
         const format = db.formats.find((f) => f.id === unit.formatId)!;
@@ -252,7 +252,7 @@ describe("supplies", () => {
 
     test("a new supply gets a supply family and no ingredient", () => {
         const before = db.ingredients.length;
-        const unitId = createProductFromLine(line("MOP HEAD 24OZ", { unitPrice: 9 }), "v-sg", true);
+        const unitId = createProductFromLine(line("MOP HEAD 24OZ", { unitPrice: 9 }), "v-sg", true, "2026-11-10");
         expect(unitId).not.toBeNull();
         const product = db.products.find((p) => p.name === "Mop Head 24oz")!;
         expect(product.family).toBe("Cleaning & chemicals");
