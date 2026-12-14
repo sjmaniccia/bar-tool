@@ -3044,3 +3044,28 @@ button.header-week-day { cursor: pointer; }
 .catalog-kind.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .catalog-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .catalog-options select { width: auto; max-width: 100%; }
+
+
+/* ===== A drink as a grid (components/recipe/RecipeGrid.tsx) ===== */
+.grid-switch { margin-bottom: 12px; }
+.grid-switch button { padding: 7px 12px; min-height: 40px; min-width: 46px; display: inline-flex; align-items: center; justify-content: center; }
+.grid-switch button.on { color: var(--accent); }
+.grid-none { margin: 0 0 10px; }
+.family-parts { display: contents; }
+.recipe-grid { overflow-x: auto; margin-bottom: 12px; border: 2px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); }
+.recipe-grid table { width: 100%; height: 1px; border-collapse: separate; border-spacing: 0; table-layout: fixed; margin: 0; }
+.recipe-grid th, .recipe-grid td { border: 0; border-left: 1px solid var(--accent); border-top: 1px solid var(--accent); padding: 10px; font-size: var(--fs-body); line-height: 1.35; overflow-wrap: break-word; text-transform: none; letter-spacing: 0; white-space: normal; }
+.recipe-grid tr > :first-child:is(th, .grid-before) { border-left: 0; }
+.recipe-grid tr:first-child > * { border-top: 0; }
+.recipe-grid th { position: sticky; left: 0; z-index: 1; background: var(--surface); color: var(--text); text-align: left; font-weight: 400; vertical-align: middle; }
+.recipe-grid td { text-align: center; vertical-align: middle; background: var(--surface); }
+.recipe-grid .grid-step > div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.recipe-grid.big th, .recipe-grid.big td { font-size: var(--fs-lg); padding: 4px; }
+.grid-tap { width: 100%; min-height: 48px; padding: 8px 6px; background: transparent; color: inherit; border: 0; border-radius: var(--radius-xs); font: inherit; text-align: inherit; white-space: normal; }
+.grid-tap:hover { background: var(--hover); color: inherit; }
+.grid-tap.on { color: var(--muted); text-decoration: line-through; background: var(--surface-2); }
+.recipe-grid .cook-timer { margin: 2px auto 6px; }
+.recipe-grid.tight th, .recipe-grid.tight td { padding: 8px 5px; font-size: var(--fs-md); }
+.recipe-grid.big.tight th, .recipe-grid.big.tight td { padding: 3px 2px; font-size: var(--fs-body); }
+.recipe-grid.tight .cook-timer { padding: 6px 8px; font-size: var(--fs-md); gap: 4px; }
+.recipe-grid td { padding-left: 5px; padding-right: 5px; }

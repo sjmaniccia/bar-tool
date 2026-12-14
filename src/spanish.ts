@@ -281,6 +281,12 @@ export const SPANISH: Record<string, string> = {
     "Full screen": "Pantalla completa",
     "Full screen, for making it": "Pantalla completa, para prepararla",
 
+    // List or grid
+    "Recipe layout": "Cómo se ve la receta",
+    "List": "Lista",
+    "Grid": "Cuadrícula",
+    "This one only comes as a list.": "Esta receta solo sale como lista.",
+
     // Full screen, while making it
     "Makes {amount}": "Rinde {amount}",
     "{n} drink": "{n} trago",

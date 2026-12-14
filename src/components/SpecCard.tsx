@@ -14,15 +14,35 @@ import { linesFor } from "../data/costing";
 import { findById } from "../data/utils";
 import { containsLine, recipeAllergens } from "../data/allergens";
 import type { Recipe } from "../data/types";
+import { recipeGrid } from "../data/grid";
+import { useRecipeStyle } from "../recipeStyle";
+import RecipeGrid, { GridSwitch, stepText } from "./recipe/RecipeGrid";
 import { t } from "../language";
 
 //     hideName   the page already shows it (a manager's recipe page)
+//     canGrid    offer the list / grid switch (a recipe's own page; printing is always the list)
 //     linkPreps  a house prep's line links to its own recipe ("Lime juice ›")
-export default function SpecCard({ recipe, hideName = false, linkPreps = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean }) {
+export default function SpecCard({ recipe, hideName = false, linkPreps = false, canGrid = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean; canGrid?: boolean }) {
     const db = useDb();
     const allergens = recipeAllergens(recipe.id, db).list;
     const logo = placeBrand(db, usePlan().isPro).logo;       // the location's logo, on printed specs
     const pairs = (recipe.pairsWith ?? []).map((id) => findById(db.recipes, id)).filter((r) => r !== null && !r.archived).map((r) => r!.name);
+    const grid = canGrid ? recipeGrid(recipe, db) : null;
+    const asGrid = useRecipeStyle() === "grid" && grid !== null;
+
+    // One ingredient: how much, and what (the same words in the list and the grid)
+    const lines = linesFor(recipe.id).map((line) => {
+        const name = line.ingredientId !== null
+            ? findById(db.ingredients, line.ingredientId)?.name
+            : findById(db.recipes, line.subRecipeId)?.name;
+        const prepId = line.subRecipeId ?? findById(db.ingredients, line.ingredientId)?.houseRecipeId ?? null;
+        const shown = name ? cookWords(recipe, name) : (line.subRecipeId !== null ? t("house prep") : "?");
+        return {
+            id: line.id,
+            amount: <span className="spec-amount">{amountText(line.amount > 0 ? line : { ...line, amount: null })}</span>,
+            what: <span>{linkPreps && prepId ? <Link to={"/recipes/" + prepId} className="prep-link">{shown} <span className="muted small">({t("house prep")} ›)</span></Link> : shown}{line.note ? (line.amount > 0 ? ", " : " ") + cookWords(recipe, line.note) : ""}</span>
+        };
+    });
     return (
         <article className="card spec">
             {logo && <img className="spec-logo print-only" src={logo} alt="" />}
@@ -31,23 +51,21 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false }
                 {recipe.glass && <span><span className="field-label">{t("Glass")}</span> {cookWords(recipe, recipe.glass)}</span>}
                 {recipe.garnish && <span><span className="field-label">{t("Garnish")}</span> {cookWords(recipe, recipe.garnish)}</span>}
             </div>
-            <ul className="spec-build">
-                {linesFor(recipe.id).map((line) => {
-                    const name = line.ingredientId !== null
-                        ? findById(db.ingredients, line.ingredientId)?.name
-                        : findById(db.recipes, line.subRecipeId)?.name;
-                    const prepId = line.subRecipeId ?? findById(db.ingredients, line.ingredientId)?.houseRecipeId ?? null;
-                    const shown = name ? cookWords(recipe, name) : (line.subRecipeId !== null ? t("house prep") : "?");
-                    return (
-                        <li key={line.id}>
-                            <span className="spec-amount">{amountText(line.amount > 0 ? line : { ...line, amount: null })}</span>
-                            <span>{linkPreps && prepId ? <Link to={"/recipes/" + prepId} className="prep-link">{shown} <span className="muted small">({t("house prep")} ›)</span></Link> : shown}{line.note ? (line.amount > 0 ? ", " : " ") + cookWords(recipe, line.note) : ""}</span>
-                        </li>
-                    );
-                })}
+            {canGrid && <GridSwitch grid={grid} drink={recipe.type === "Cocktail"} />}
+            {asGrid && (
+                <div className="no-print">
+                    <RecipeGrid grid={grid} step={(s) => stepText(shownDirections(grid.steps[s]))}
+                        ingredient={(id) => {
+                            const line = lines.find((l) => l.id === id)!;
+                            return <>{line.amount} {line.what}</>;
+                        }} />
+                </div>
+            )}
+            <ul className={"spec-build" + (asGrid ? " print-only" : "")}>
+                {lines.map((line) => <li key={line.id}>{line.amount}{line.what}</li>)}
             </ul>
             {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
-            {recipe.directions && <p className="directions">{shownDirections(cookWords(recipe, recipe.directions))}</p>}
+            {recipe.directions && <p className={"directions" + (asGrid ? " print-only" : "")}>{shownDirections(cookWords(recipe, recipe.directions))}</p>}
             {recipe.description && <p className="muted">{cookWords(recipe, recipe.description)}</p>}
             {recipe.sellLine && <p className="sell-line small"><span className="field-label">{t("Sell it")}</span> {recipe.sellLine}</p>}
             {pairs.length > 0 && <p className="small"><span className="field-label">{t("Goes with")}</span> {pairs.join(", ")}</p>}

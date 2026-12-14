@@ -24,7 +24,8 @@ import CostBreakdown from "../components/recipe/CostBreakdown";
 import IngredientsTable from "../components/recipe/IngredientsTable";
 import AmountInput from "../components/AmountInput";
 import RecipePhoto from "../components/recipe/RecipePhoto";
-import RecipeLines from "../components/recipe/RecipeLines";
+import RecipeLines, { LineWords } from "../components/recipe/RecipeLines";
+import RecipeGrid, { GridSwitch, stepText } from "../components/recipe/RecipeGrid";
 import RecipeTitle from "../components/recipe/RecipeTitle";
 import PencilIcon from "../components/PencilIcon";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
@@ -40,6 +41,8 @@ import { noteOpened } from "../data/opened";
 import { t } from "../language";
 import { cookWords } from "../data/cookWords";
 import { shownDirections } from "../data/measure";
+import { recipeGrid } from "../data/grid";
+import { useRecipeStyle } from "../recipeStyle";
 import { saveRecipeWords } from "../cloud/readWords";
 
 export default function RecipeDetail() {
@@ -77,7 +80,7 @@ export default function RecipeDetail() {
                     <Link to="/recipes" className="back">← {t("Recipes")}</Link>
                     <CookButton recipeId={recipe.id} />
                 </div>
-                <SpecCard recipe={recipe} />
+                <SpecCard recipe={recipe} canGrid />
                 <HouseNote />
             </div>
         );
@@ -188,7 +191,7 @@ export default function RecipeDetail() {
             )}
 
             {/* The recipe itself, the way staff see it; preps link to their own recipe */}
-            {!empty && <SpecCard recipe={recipe} hideName linkPreps />}
+            {!empty && <SpecCard recipe={recipe} hideName linkPreps canGrid />}
 
             {/* Everything else, folded: tap to open (each remembers if you leave it open) */}
             <Disclosure id="ingredients" title="Ingredients and products" value={empty ? "Add some" : lines.length + (lines.length === 1 ? " ingredient" : " ingredients")} defaultOpen={empty}>
@@ -293,6 +296,10 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
     const personal = usePersonalBook();     // My recipes: every recipe is yours, no "Added by"
     const myName = useMyName() || nameOf({ name: "", email: session.email });
 
+    const db = useDb();
+    const grid = recipeGrid(recipe, db);
+    const asGrid = useRecipeStyle() === "grid" && grid !== null;
+
     function myVersion() {
         const id = makeMyVersion(recipe.id, myName);
         if (id) {
@@ -322,10 +329,20 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                 </div>
             </div>
 
+            {/* In the grid there's nothing to edit: switch back to the list for the pencils. Printing is always the list */}
+            <GridSwitch grid={grid} drink={recipe.type === "Cocktail"} />
+            {asGrid && (
+                <section className="card no-print">
+                    <RecipeGrid grid={grid} step={(s) => stepText(shownDirections(grid.steps[s]))}
+                        ingredient={(id) => <LineWords recipe={recipe} line={lines.find((l) => l.id === id)!} />} />
+                </section>
+            )}
+            <div className={asGrid ? "print-only" : "family-parts"}>
             <RecipeLines recipe={recipe} lines={lines} readOnly={!canEdit} />
             <EditableCard title={t("Directions")} value={cookWords(recipe, recipe.directions)} canEdit={canEdit} rows={8}
                 empty={t("Add directions")} placeholder={t("Shake hard with ice. Double strain into a chilled coupe…")}
                 onSave={(typed) => saveRecipeWords(recipe, "directions", typed)} className="directions" />
+            </div>
             {(recipe.description || canEdit) && (
                 <EditableCard title={t("Notes")} value={cookWords(recipe, recipe.description)} canEdit={canEdit} rows={3}
                     empty={t("Add a note: where it's from, tips")} placeholder={t("Where it's from, what you'd tweak, who it's for.")}

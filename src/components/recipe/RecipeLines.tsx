@@ -47,6 +47,11 @@ export default function RecipeLines({ recipe, lines, readOnly = false }: { recip
     );
 }
 
+// A line's words alone, for the grid: "2 cloves garlic, minced"
+export function LineWords({ recipe, line }: { recipe: Recipe; line: RecipeLine }) {
+    return <>{lineText({ amount: line.amount > 0 ? line.amount : null, unit: line.unit, countWord: line.countWord, note: cookWords(recipe, line.note) }, cookWords(recipe, nameOf(line)) || "?")}</>;
+}
+
 // One line: its text and a pencil, or the editor when open
 function LineItem({ recipe, line, open, readOnly, onToggle }: { recipe: Recipe; line: RecipeLine; open: boolean; readOnly: boolean; onToggle: () => void }) {
     const name = nameOf(line);
