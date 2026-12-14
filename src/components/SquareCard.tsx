@@ -65,7 +65,7 @@ export default function SquareCard() {
     }, [place?.id]);
 
     useEffect(() => {
-        if (status && !busy && syncDue()) void sync();
+        if (place && status && !busy && syncDue(place.id)) void sync();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status]);
 

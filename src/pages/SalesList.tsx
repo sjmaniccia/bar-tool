@@ -7,6 +7,7 @@
 // so sales come in by themselves.
 
 import { useState } from "react";
+import { useSession } from "../cloud/session";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { findColumn, parseCsv, parseMoney } from "../data/csv";
@@ -29,6 +30,7 @@ interface Draft {
 
 export default function SalesList() {
     const db = useDb();
+    const placeId = useSession().place?.id ?? "";
     const navigate = useNavigate();
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
@@ -86,8 +88,9 @@ export default function SalesList() {
                 </div>
             </div>
 
-            <ToastCard />
-            <SquareCard />
+            {/* A fresh card for each location, so one never shows another's connection */}
+            <ToastCard key={"toast-" + placeId} />
+            <SquareCard key={"square-" + placeId} />
 
             <section className="card">
                 <h2>Import a sales report</h2>

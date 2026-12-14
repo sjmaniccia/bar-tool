@@ -68,7 +68,7 @@ export default function ToastCard() {
     useEffect(() => { void load(); }, [load]);
 
     useEffect(() => {
-        if (status && !busy && syncDue("toast")) void sync();
+        if (place && status && !busy && syncDue(place.id, "toast")) void sync();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status]);
 

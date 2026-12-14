@@ -13,9 +13,14 @@
 //            the right two counts.
 //            A day imported while it was still going (today) isn't finished, so the
 //            next sync fetches it again and replaces it with the full day.
+//
+//     SWITCHED   a sync belongs to the location it was started for. IF another one is open when
+//                the answer comes back, nothing is saved: those days are fetched again next time
+//                that location's Sales page opens.
 
 import { isNative, WEB_ADDRESS } from "../native";
 import { supabase } from "./client";
+import { whenLoaded } from "./session";
 import { db } from "../data/storage";
 import { deleteSalesImport, importSales } from "../data/variance";
 import { today } from "../data/utils";
@@ -125,20 +130,26 @@ export function posDays(provider: Provider = "square"): ImportedDay[] {
 
 export const squareDays = () => posDays("square");
 
-// Should the page sync by itself? Only if this browser hasn't tried in the last hour
-// (remembering the TRY, not the result, so a day with no sales can't cause a loop)
-const lastTryKey = (provider: Provider) => provider === "square" ? "agave.squareLastTry" : "agave." + provider + "LastTry";
+// Should the page sync by itself? Only if this browser hasn't tried for this location in the
+// last hour (remembering the TRY, not the result, so a day with no sales can't cause a loop)
+const lastTryKey = (placeId: string, provider: Provider) => "agave." + provider + "LastTry." + placeId;
 
-export function syncDue(provider: Provider = "square"): boolean {
+export function syncDue(placeId: string, provider: Provider = "square"): boolean {
     try {
-        return Date.now() - Number(sessionStorage.getItem(lastTryKey(provider)) ?? 0) > 3600000;
+        return Date.now() - Number(sessionStorage.getItem(lastTryKey(placeId, provider)) ?? 0) > 3600000;
     } catch {
         return false;
     }
 }
 
-function rememberTry(provider: Provider) {
-    try { sessionStorage.setItem(lastTryKey(provider), String(Date.now())); } catch { /* private mode: just don't auto-sync */ }
+function rememberTry(placeId: string, provider: Provider) {
+    try { sessionStorage.setItem(lastTryKey(placeId, provider), String(Date.now())); } catch { /* private mode: just don't auto-sync */ }
+}
+
+// Another location was opened before the sales could be saved: let this one sync again right away
+function switchedAway(placeId: string, provider: Provider): string {
+    try { sessionStorage.removeItem(lastTryKey(placeId, provider)); } catch { /* private mode */ }
+    return "Another location was opened, so these sales weren't saved. They'll come in next time you open Sales there.";
 }
 
 export interface SyncResult {
@@ -151,24 +162,27 @@ export interface SyncResult {
 //     FOR each day Square returns:
 //         IF it's already in and finished -> skip it
 //         IF it's in but wasn't finished (imported that same day) -> replace it
-// Only one sync at a time: a second call while one is running gets the same result
-const running = new Map<Provider, Promise<SyncResult | string>>();
+// Only one sync at a time for each location: a second call while one is running gets the same result
+const running = new Map<string, Promise<SyncResult | string>>();
 
 export function syncSquare(placeId: string): Promise<SyncResult | string> {
     return syncPos(placeId, "square");
 }
 
 export function syncPos(placeId: string, provider: Provider): Promise<SyncResult | string> {
-    let now = running.get(provider);
+    const key = provider + "/" + placeId;
+    let now = running.get(key);
     if (!now) {
-        now = runSync(placeId, provider).finally(() => { running.delete(provider); });
-        running.set(provider, now);
+        now = runSync(placeId, provider).finally(() => { running.delete(key); });
+        running.set(key, now);
     }
     return now;
 }
 
 async function runSync(placeId: string, provider: Provider): Promise<SyncResult | string> {
-    rememberTry(provider);
+    rememberTry(placeId, provider);
+    // The days to ask for come from this location's own sales, so wait for them
+    if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
     const PREFIX = prefix(provider);
     const name = NAMES[provider];
     // Toast's days are business days (before 5am it's still last night)
@@ -187,6 +201,8 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
     });
     if (!result.ok) return result.error;
 
+    // That took a few seconds: is this still the location on screen?
+    if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
     const { days, orders } = result.data as { days: { date: string; rows: { itemName: string; quantity: number; revenue: number }[] }[]; orders: number };
     let added = 0;
     for (const day of days) {

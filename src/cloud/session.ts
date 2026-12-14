@@ -439,6 +439,23 @@ export async function switchPlace(placeId: string) {
     if (place && place.id !== session.place?.id) await openPlace(place);
 }
 
+// Wait until a location's data is on screen -> TRUE
+//     IF it isn't open (switched away, signed out) -> FALSE, right away or whenever that happens
+// Ask this again after any wait on the network, just before saving: by then `db` can be
+// another location's data, or this one's can still be on its way.
+export function whenLoaded(placeId: string): Promise<boolean> {
+    return new Promise((resolve) => {
+        function check() {
+            const open = session.mode === "ready" && session.place?.id === placeId;
+            if (open && session.sync.state === "loading") return;      // keep waiting
+            listeners.delete(check);
+            resolve(open);
+        }
+        listeners.add(check);
+        check();
+    });
+}
+
 export type StartWith = "example" | "device" | "empty";     // "empty" is only for My recipes: new locations always get the example
 
 // After I set my name (team.ts setMyName)
