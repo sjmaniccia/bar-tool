@@ -294,6 +294,7 @@ export interface Invoice {
     arrived?: "early" | "day" | "late";   // before that morning's count, during the day, or after that night's count (missing = nobody's said)
     askCount?: string;     // the count it might have come before, until someone says
     notOrders?: string[];  // sent orders it isn't for, so they aren't asked about again
+    notSame?: string[];    // invoices that looked like this one again but aren't (data/doubles.ts)
     exportedAt?: string;   // when it last went out in an accounting export (data/accounting.ts), so it isn't sent twice
 }
 

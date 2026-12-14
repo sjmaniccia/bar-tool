@@ -26,7 +26,8 @@ import {
     lineAmount, rematch, setLineSupply, unitIsSupply, unitLabel, unmatchedLines, vendorDisplayName,
     type Draft, type DraftLine, type MatchHow
 } from "../data/invoiceScan";
-import { formatMoney, makeId } from "../data/utils";
+import { invoiceWithNumber } from "../data/doubles";
+import { formatDate, formatMoney, makeId } from "../data/utils";
 import AmountInput from "../components/AmountInput";
 import TextInput from "../components/TextInput";
 import PhotoPicker from "../components/PhotoPicker";
@@ -154,6 +155,8 @@ export default function ScanInvoice() {
 
     const d = draft;
     const totals = draftTotals(d);
+    // The same paper, already in? (said before saving, so a second copy isn't made by accident)
+    const already = invoiceWithNumber(d.vendorId, d.number, d.date);
 
     // ===== Step 2: confirm vendor and totals =====
     if (step === "confirm") {
@@ -205,6 +208,11 @@ export default function ScanInvoice() {
                             Claude found {d.lines.length} {d.lines.length === 1 ? "line" : "lines"}.
                             {d.total === null && " Type the total from the invoice so Agave can check the lines add up."}
                         </p>
+                        {already && (
+                            <p className="scan-wide warn small" role="alert">
+                                You already have #{already.number} from this vendor, dated {formatDate(already.invoiceDate)}. <Link to={"/invoices/" + already.id}>Open that one</Link> instead, unless this is a different invoice.
+                            </p>
+                        )}
                         {warnings.length > 0 && (
                             <ul className="scan-wide scan-warnings warn small">
                                 {warnings.map((w) => <li key={w}>{w}</li>)}
@@ -280,6 +288,7 @@ export default function ScanInvoice() {
 
     function create() {
         const problems: string[] = [];
+        if (already) problems.push("You already have invoice #" + already.number + " from this vendor.");
         if (unmatched.length > 0) problems.push(unmatched.length + (unmatched.length === 1 ? " line has" : " lines have") + " no product and won't be entered.");
         if (totals.off !== null && Math.abs(totals.off) > 0.05) problems.push("It's " + formatMoney(Math.abs(totals.off)) + (totals.off > 0 ? " over" : " under") + " the invoice total.");
         if (problems.length > 0 && !confirm(problems.join(" ") + " Create the invoice anyway?")) return;

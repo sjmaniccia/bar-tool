@@ -7,8 +7,8 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
-import { deleteOrder, orderPriced, orderTotal, receiveOrder, setOrderQuantity, setOrderStatus, updateOrder } from "../data/purchasing";
-import { ordersToAskAbout } from "../data/deliveries";
+import { deleteOrder, invoiceTotal, orderPriced, orderTotal, receiveOrder, setOrderQuantity, setOrderStatus, updateOrder } from "../data/purchasing";
+import { matchOrder, notTheseOrders, ordersToAskAbout } from "../data/deliveries";
 import { buyName, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { currentPrice } from "../data/prices";
@@ -72,6 +72,19 @@ export default function OrderDetail() {
         setAdding("");
     }
 
+    // A scanned invoice might be this delivery's: say which before anything is made
+    //     Yes -> that's the invoice, no second one.   No -> remember that, and receive as usual
+    function useInvoice(invoiceId: string) {
+        matchOrder(invoiceId, order!.id);
+        toast("Order marked received", { sound: "tick" });
+        navigate("/invoices/" + invoiceId);
+    }
+
+    function receiveAnother() {
+        for (const invoice of maybe) notTheseOrders(invoice.id, [order!.id]);
+        receive();
+    }
+
     function receive() {
         const invoiceId = receiveOrder(order!.id);
         if (invoiceId) navigate("/invoices/" + invoiceId);
@@ -97,7 +110,7 @@ export default function OrderDetail() {
                 </div>
                 <div className="button-row">
                     {draft && sends && <button onClick={() => { setOrderStatus(order.id, "sent"); toast("Order marked sent", { sound: "whoosh", action: { label: "Undo", run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>Mark sent</button>}
-                    {order.status === "sent" && <button onClick={receive}>Receive delivery</button>}
+                    {order.status === "sent" && maybe.length === 0 && <button onClick={receive}>Receive delivery</button>}
                     {order.status === "sent" && <button className="secondary" onClick={() => setOrderStatus(order.id, "draft")}>Back to draft</button>}
                     <button className="danger" onClick={remove}>Delete</button>
                 </div>
@@ -105,8 +118,17 @@ export default function OrderDetail() {
 
             {maybe.length > 0 && (
                 <section className="card">
-                    <p>Did this come already? There's an invoice that may be for it: {maybe.map((i) => <Link key={i.id} to={"/invoices/" + i.id}>{i.number ? "#" + i.number : formatDate(i.invoiceDate)} </Link>)}</p>
-                    <p className="muted small">Open it and say yes. That marks this order received without making a second invoice.</p>
+                    <h2>{maybe.length === 1 ? "Did this order come with this invoice?" : "Did this order come with one of these invoices?"}</h2>
+                    <ul className="plain-list">
+                        {maybe.map((i) => (
+                            <li key={i.id}>
+                                <Link to={"/invoices/" + i.id}>{i.number ? "#" + i.number + ", " : ""}{formatDate(i.invoiceDate)}, {formatMoney(invoiceTotal(i.id))}</Link>
+                                <button onClick={() => useInvoice(i.id)}>Yes, that's it</button>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="muted small">Yes marks this order received with that invoice, so the bottles aren't counted twice.</p>
+                    <button className="secondary" onClick={receiveAnother}>No, receive it separately</button>
                 </section>
             )}
 

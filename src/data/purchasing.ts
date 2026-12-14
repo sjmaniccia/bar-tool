@@ -194,18 +194,23 @@ export function createInvoice(vendorId: string, orderId: string | null = null): 
 
 // Mark an order received and start its invoice, filled in with the order's lines at today's prices
 //     It arrived today, unless they say it was here for an earlier count (deliveries.ts)
+//     Its ids come from the order's, so two phones pressing Receive make the same invoice
+//     IF it was already received -> open that invoice instead of making another
 export function receiveOrder(orderId: string): string | null {
     const order = findById(db.orders, orderId);
     if (order === null) return null;
+    const id = "received-" + orderId;
+    const already = findById(db.invoices, id) ?? (order.status === "received" ? db.invoices.find((i) => i.orderId === orderId) : undefined);
+    if (already) return already.id;
     order.status = "received";
     const invoice: Invoice = {
-        id: makeId(), vendorId: order.vendorId, orderId, number: "", invoiceDate: today(), status: "unreconciled", note: "",
+        id, vendorId: order.vendorId, orderId, number: "", invoiceDate: today(), status: "unreconciled", note: "",
         arrivedOn: today(), askCount: countSinceOrder(order)
     };
     db.invoices.push(invoice);
     for (const line of db.orderLines.filter((l) => l.orderId === orderId)) {
         db.invoiceLines.push({
-            id: makeId(), invoiceId: invoice.id, purchaseUnitId: line.purchaseUnitId,
+            id: "received-" + line.id, invoiceId: invoice.id, purchaseUnitId: line.purchaseUnitId,
             quantity: line.quantity, unitPrice: currentPrice(line.purchaseUnitId)
         });
     }

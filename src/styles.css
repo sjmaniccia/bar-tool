@@ -1503,6 +1503,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .day-tile { flex: 0 0 auto; width: 40px; height: 42px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); display: grid; grid-template-rows: 14px 1fr; overflow: hidden; text-align: center; }
 .day-tile span { background: var(--accent); color: var(--on-accent); font-size: var(--fs-2xs); font-weight: 700; line-height: 14px; letter-spacing: 0.04em; }
 .day-tile strong { font-size: var(--fs-base); line-height: 26px; }
+.same-choice { display: grid; gap: 6px; justify-items: start; margin: 0 0 14px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .late-night-note { margin: -6px 0 0; }
 
 /* Numbers */

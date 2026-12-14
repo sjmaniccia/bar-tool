@@ -1,18 +1,24 @@
 // ===== DeliveryQuestions.tsx =====
 // What only a person knows about a delivery, asked at the top of its invoice (data/deliveries.ts):
+//     "Is this the paper for the delivery you received Nov 17?"   so one delivery isn't two invoices
 //     "Is this for your Nov 16 order?"               so it isn't counted as coming twice
 //     "Was this already here when you counted?"      so it's on the right side of the count
 // Each is asked once, and only IF it isn't clear. Nothing to ask = nothing shown.
 
-import { answerArrival, countToAskAbout, countWords, matchOrder, notTheseOrders, ordersToAskAbout } from "../data/deliveries";
-import { formatDate } from "../data/utils";
+import { Link, useNavigate } from "react-router";
+import { answerArrival, arrivalDay, countToAskAbout, countWords, matchOrder, notTheseOrders, ordersToAskAbout } from "../data/deliveries";
+import { differences, joinInvoices, notDoubles, possibleDoubles, sameNumber, whichStays } from "../data/doubles";
+import { invoiceTotal } from "../data/purchasing";
+import { formatAmount, formatDate, formatMoney } from "../data/utils";
 import type { Invoice } from "../data/types";
 import { toast } from "../feedback";
 
 export default function DeliveryQuestions({ invoice }: { invoice: Invoice }) {
+    const doubles = possibleDoubles(invoice);
     const orders = ordersToAskAbout(invoice);
     const count = countToAskAbout(invoice);
 
+    if (doubles.length > 0) return <SameDelivery invoice={invoice} others={doubles} />;
     if (orders.length > 0) {
         const one = orders.length === 1;
         return (
@@ -43,4 +49,51 @@ export default function DeliveryQuestions({ invoice }: { invoice: Invoice }) {
         );
     }
     return null;
+}
+
+// "Is this the same delivery as that one?" Yes makes them one invoice (data/doubles.ts)
+//     What doesn't match is shown first, so a short delivery isn't missed
+function SameDelivery({ invoice, others }: { invoice: Invoice; others: Invoice[] }) {
+    const navigate = useNavigate();
+    const one = others.length === 1;
+
+    function join(other: Invoice) {
+        const { stays, goes } = whichStays(invoice, other);
+        const approveAgain = goes.status === "approved" && stays.status !== "approved";
+        const joined = joinInvoices(invoice.id, other.id);
+        if (joined === null) return;
+        toast("Now it's one invoice", { sub: approveAgain ? "Approve it to update prices." : undefined, sound: "tick" });
+        if (joined.books) alert(joined.books);
+        navigate("/invoices/" + joined.id, { replace: true });
+    }
+
+    return (
+        <section className="card same-delivery">
+            <h2>{one ? question(invoice, others[0]) : "Is this the same delivery as one of these?"}</h2>
+            <p className="muted small">If it is, they become one invoice, so the bottles aren't counted twice.</p>
+            {others.map((other) => {
+                const { stays } = whichStays(invoice, other);
+                const here = stays.id === invoice.id;
+                const off = differences(invoice, other);
+                return (
+                    <div key={other.id} className="same-choice">
+                        <Link to={"/invoices/" + other.id}>{other.number ? "#" + other.number + ", " : ""}{formatDate(arrivalDay(other))}, {formatMoney(invoiceTotal(other.id))}</Link>
+                        {off.map((d) => (
+                            <div key={d.name} className="warn small">{d.name}: {formatAmount(here ? d.stays : d.goes)} here, {formatAmount(here ? d.goes : d.stays)} on that one</div>
+                        ))}
+                        <div className="muted small">{here ? "This one's" : "That one's"} amounts and prices stay.{off.length > 0 && stays.status !== "approved" && " If something didn't come, change its quantity after."}</div>
+                        <button onClick={() => join(other)}>Yes, same delivery</button>
+                    </div>
+                );
+            })}
+            <button className="secondary" onClick={() => notDoubles(invoice.id, others.map((o) => o.id))}>{one ? "No, they're different" : "None of these"}</button>
+        </section>
+    );
+}
+
+// IF the number is the same -> say so. ELSE ask from whichever side this one is
+function question(invoice: Invoice, other: Invoice): string {
+    if (sameNumber(invoice, other)) return "Is this invoice #" + other.number + " again?";
+    if (other.orderId !== null && !other.number) return "Is this the paper for the delivery you received " + formatDate(arrivalDay(other)) + "?";
+    return "Is " + (other.number ? "invoice #" + other.number : "the invoice from " + formatDate(other.invoiceDate)) + " the paper for this delivery?";
 }

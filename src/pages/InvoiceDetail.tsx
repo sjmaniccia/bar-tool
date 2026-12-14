@@ -18,6 +18,7 @@ import {
 import { buyName, isSupply, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { arrivalDay, setArrived } from "../data/deliveries";
+import { possibleDoubles } from "../data/doubles";
 import { packOf } from "../data/packSizes";
 import { currentPrice } from "../data/prices";
 import { atLeast, findById, formatDate, formatMoney, formatPercent } from "../data/utils";
@@ -61,6 +62,9 @@ export default function InvoiceDetail() {
     const changes = locked ? 0 : newPrices(invoice.id).size;
     const older = locked ? 0 : lines.filter((l) => linePrice(l) === "old").length;
 
+    // It may be another invoice again: answer that first, so a copy can't change prices or reach the books
+    const unsure = !locked && possibleDoubles(invoice).length > 0;
+
     const arrived = (
         <label className="form-field"><span>Arrived</span>
             <TextInput type="date" value={arrivalDay(invoice)} required onSave={(day) => setArrived(invoice.id, day)} /></label>
@@ -103,7 +107,7 @@ export default function InvoiceDetail() {
                 <div className="button-row">
                     {invoice.status === "unreconciled" && <button className="secondary" onClick={() => setInvoiceStatus(invoice.id, "reconciled")}>Mark reconciled</button>}
                     {invoice.status === "reconciled" && <button className="secondary" onClick={() => setInvoiceStatus(invoice.id, "unreconciled")}>Mark unreconciled</button>}
-                    {!locked && <button onClick={approve} disabled={lines.length === 0 && charges.length === 0}>Approve</button>}
+                    {!locked && <button onClick={approve} disabled={unsure || (lines.length === 0 && charges.length === 0)} title={unsure ? "Answer the question below first" : undefined}>Approve</button>}
                     <button className="danger" onClick={remove}>Delete</button>
                 </div>
             </div>

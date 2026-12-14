@@ -134,7 +134,7 @@ export function notTheseOrders(invoiceId: string, orderIds: string[]) {
     commit();
 }
 
-// Invoices with a question waiting, newest first (the Orders page points to them)
+// Invoices with one of these questions waiting, newest first (doubles.ts adds its own for the Orders page)
 export function deliveriesToCheck(): Invoice[] {
     return db.invoices
         .filter((i) => countToAskAbout(i) !== null || ordersToAskAbout(i).length > 0)

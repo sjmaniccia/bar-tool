@@ -7,7 +7,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { createOrder, createSuggestedOrders, orderPriced, orderTotal, suggestions } from "../data/purchasing";
-import { arrivalDay, deliveriesToCheck } from "../data/deliveries";
+import { arrivalDay } from "../data/deliveries";
+import { invoicesToCheck } from "../data/doubles";
 import { latestClosedCount, unitWord } from "../data/inventory";
 import { buyName } from "../data/library";
 import { formatOf, productOf } from "../data/costing";
@@ -23,7 +24,7 @@ export default function OrdersList() {
     const orders = [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const suggested = suggestions();
     const latest = latestClosedCount();
-    const toCheck = deliveriesToCheck();
+    const toCheck = invoicesToCheck();
 
     // New order: straight on with one vendor, otherwise ask which
     function newOrder() {
