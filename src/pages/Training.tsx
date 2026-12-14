@@ -23,6 +23,8 @@ import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question }
 import { sellCards } from "../data/selling";
 import SellPractice from "../components/SellPractice";
 import { ArtFlashCards } from "../components/HeaderArt";
+import Phrase from "../components/Phrase";
+import { dateStyle, t } from "../language";
 
 type Mode = "practice" | "selling" | "cards" | "quiz" | "team";
 
@@ -62,32 +64,32 @@ export default function Training() {
             <div className="page-header with-art">
                 <ArtFlashCards />
                 <div>
-                    <h1>Training</h1>
-                    <p className="muted">Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.</p>
+                    <h1>{t("Training")}</h1>
+                    <p className="muted">{t("Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.")}</p>
                 </div>
-                <Link to="/classics" className="button secondary-link">Classics library</Link>
+                <Link to="/classics" className="button secondary-link">{t("Classics library")}</Link>
             </div>
 
             <div className="training-controls">
                 {mode !== "team" && <label className="form-field">
-                    <span>Study</span>
+                    <span>{t("Study")}</span>
                     <select value={menuId} onChange={(e) => { setMenuId(e.target.value); setRound(round + 1); }}>
-                        <option value="all">{mode === "selling" ? "Everything we sell" : "Every cocktail"}</option>
+                        <option value="all">{mode === "selling" ? t("Everything we sell") : t("Every cocktail")}</option>
                         {visibleMenus(db).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                 </label>}
                 <div className="tab-row" role="tablist">
                     <button role="tab" aria-selected={mode === "practice"} className={"tab" + (mode === "practice" ? " active" : "")}
-                        onClick={() => { setMode("practice"); setRound(round + 1); }}>Practice</button>
+                        onClick={() => { setMode("practice"); setRound(round + 1); }}>{t("Practice")}</button>
                     <button role="tab" aria-selected={mode === "selling"} className={"tab" + (mode === "selling" ? " active" : "")}
-                        onClick={() => { setMode("selling"); setRound(round + 1); }}>Selling</button>
+                        onClick={() => { setMode("selling"); setRound(round + 1); }}>{t("Selling")}</button>
                     <button role="tab" aria-selected={mode === "cards"} className={"tab" + (mode === "cards" ? " active" : "")}
-                        onClick={() => { setMode("cards"); setRound(round + 1); }}>Flashcards</button>
+                        onClick={() => { setMode("cards"); setRound(round + 1); }}>{t("Flashcards")}</button>
                     <button role="tab" aria-selected={mode === "quiz"} className={"tab" + (mode === "quiz" ? " active" : "")}
-                        onClick={() => { setMode("quiz"); setRound(round + 1); }}>Quiz</button>
+                        onClick={() => { setMode("quiz"); setRound(round + 1); }}>{t("Quiz")}</button>
                     {!staff && signedIn && (
                         <button role="tab" aria-selected={mode === "team"} className={"tab" + (mode === "team" ? " active" : "")}
-                            onClick={() => setMode("team")}>Team</button>
+                            onClick={() => setMode("team")}>{t("Team")}</button>
                     )}
                 </div>
             </div>
@@ -96,11 +98,11 @@ export default function Training() {
                 <TeamTraining />
             ) : mode === "selling" ? (
                 selling.length === 0
-                    ? <section className="card"><p className="muted">Nothing on a menu yet. Give recipes a menu price or put them on a <Link to="/menus">menu</Link>.</p></section>
+                    ? <section className="card"><p className="muted"><Phrase text="Nothing on a menu yet. Give recipes a menu price or put them on a [menu]." links={["/menus"]} /></p></section>
                     : <SellPractice key={round} cards={selling} canEdit={!staff} onRestart={() => setRound(round + 1)} />
             ) : cards.length === 0 ? (
                 <section className="card">
-                    <p className="muted">No cocktails with a build to study yet. Add some <Link to="/recipes">recipes</Link>, or start from the <Link to="/classics">classics</Link>.</p>
+                    <p className="muted"><Phrase text="No cocktails with a build to study yet. Add some [recipes], or start from the [classics]." links={["/recipes", "/classics"]} /></p>
                 </section>
             ) : mode === "practice" ? (
                 <PracticeStart cards={cards} onStart={() => setPracticing(true)} />
@@ -111,7 +113,7 @@ export default function Training() {
             )}
 
             {mode === "quiz" && menuId === "all" && notedProducts().length >= 2 && (
-                <p className="muted small">The quiz also asks about products with <Link to="/products">tasting notes</Link>.</p>
+                <p className="muted small"><Phrase text="The quiz also asks about products with [tasting notes]." links={["/products"]} /></p>
             )}
         </div>
     );
@@ -129,9 +131,9 @@ function Flashcards({ cards, onRestart }: { cards: Card[]; onRestart: () => void
     if (queue.length === 0) {
         return (
             <section className="card training-done">
-                <h2>Deck done</h2>
-                <p>You went through all {cards.length} cards.</p>
-                <button onClick={onRestart}>Go again</button>
+                <h2>{t("Deck done")}</h2>
+                <p>{t("You went through all {n} cards.", { n: cards.length })}</p>
+                <button onClick={onRestart}>{t("Go again")}</button>
             </section>
         );
     }
@@ -146,14 +148,14 @@ function Flashcards({ cards, onRestart }: { cards: Card[]; onRestart: () => void
 
     return (
         <div className="flash">
-            <div className="flash-progress muted small">{known} of {cards.length} learned · {queue.length} to go</div>
+            <div className="flash-progress muted small">{t("{n} of {total} learned", { n: known, total: cards.length })} · {t("{n} to go", { n: queue.length })}</div>
             <button className={"flashcard" + (flipped ? " flipped" : "")} onClick={() => setFlipped(!flipped)}
-                aria-label={flipped ? "Show the front" : "Show the spec"}>
+                aria-label={flipped ? t("Show the front") : t("Show the spec")}>
                 {!flipped ? (
                     <div className="flash-front">
                         <h2>{card.name}</h2>
                         {card.glass && <p className="muted">{card.glass}</p>}
-                        <p className="muted small">Say the build, then tap to check</p>
+                        <p className="muted small">{t("Say the build, then tap to check")}</p>
                     </div>
                 ) : (
                     <div className="flash-back">
@@ -164,8 +166,8 @@ function Flashcards({ cards, onRestart }: { cards: Card[]; onRestart: () => void
             </button>
             {flipped && (
                 <div className="button-row flash-buttons">
-                    <button className="secondary" onClick={() => next(false)}>Again</button>
-                    <button onClick={() => next(true)}>Heard!</button>
+                    <button className="secondary" onClick={() => next(false)}>{t("Again")}</button>
+                    <button onClick={() => next(true)}>{t("Heard!")}</button>
                 </div>
             )}
         </div>
@@ -179,8 +181,8 @@ function SpecDetails({ card }: { card: Card }) {
                 {card.lines.map((l, i) => <li key={i}><span className="spec-amount">{l.amount}</span> {l.name}</li>)}
             </ul>
             <div className="spec-meta">
-                {card.glass && <span><span className="field-label">Glass</span> {card.glass}</span>}
-                {card.garnish && <span><span className="field-label">Garnish</span> {card.garnish}</span>}
+                {card.glass && <span><span className="field-label">{t("Glass")}</span> {card.glass}</span>}
+                {card.garnish && <span><span className="field-label">{t("Garnish")}</span> {card.garnish}</span>}
             </div>
             {card.directions && <p className="small">{card.directions}</p>}
         </>
@@ -198,21 +200,21 @@ function Quiz({ cards, withProducts, onRestart }: { cards: Card[]; withProducts:
     const [missed, setMissed] = useState<Question[]>([]);
 
     if (questions.length === 0) {
-        return <section className="card"><p className="muted">Add a couple more recipes to make a quiz.</p></section>;
+        return <section className="card"><p className="muted">{t("Add a couple more recipes to make a quiz.")}</p></section>;
     }
 
     if (index >= questions.length) {
         const score = questions.length - missed.length;
         return (
             <section className="card training-done">
-                <h2>{score} of {questions.length}</h2>
-                <p>{score === questions.length ? "Perfect. You know the menu." : "Here's what to go over:"}</p>
+                <h2>{t("{n} of {total}", { n: score, total: questions.length })}</h2>
+                <p>{score === questions.length ? t("Perfect. You know the menu.") : t("Here's what to go over:")}</p>
                 {missed.length > 0 && (
                     <ul className="missed-list">
                         {missed.map((q, i) => <li key={i}>{q.prompt} <strong>{q.choices[q.answer]}</strong></li>)}
                     </ul>
                 )}
-                <button onClick={onRestart}>New quiz</button>
+                <button onClick={onRestart}>{t("New quiz")}</button>
             </section>
         );
     }
@@ -233,7 +235,7 @@ function Quiz({ cards, withProducts, onRestart }: { cards: Card[]; withProducts:
 
     return (
         <section className="card quiz">
-            <div className="flash-progress muted small">Question {index + 1} of {questions.length}</div>
+            <div className="flash-progress muted small">{t("Question {n} of {total}", { n: index + 1, total: questions.length })}</div>
             <h2>{q.prompt}</h2>
             {q.detail.length > 0 && (
                 <ul className="quiz-detail">
@@ -255,9 +257,9 @@ function Quiz({ cards, withProducts, onRestart }: { cards: Card[]; withProducts:
             </div>
             {picked !== null && (
                 <div className="quiz-feedback">
-                    <p><strong>{picked === q.answer ? "Right." : "Not quite."}</strong></p>
+                    <p><strong>{picked === q.answer ? t("Right.") : t("Not quite.")}</strong></p>
                     {card && <div className="quiz-card"><h3>{card.name}</h3><SpecDetails card={card} /></div>}
-                    <button onClick={next}>{index + 1 === questions.length ? "See score" : "Next"}</button>
+                    <button onClick={next}>{index + 1 === questions.length ? t("See score") : t("Next")}</button>
                 </div>
             )}
         </section>
@@ -275,15 +277,15 @@ function PracticeStart({ cards, onStart }: { cards: Card[]; onStart: () => void 
     return (
         <section className="card practice-start">
             <div className="practice-start-line">
-                <strong>{progress.learned} of {progress.total} learned</strong>
-                <span className="muted small">{progress.lastAt ? "Last practiced " + new Date(progress.lastAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Not started"}</span>
+                <strong>{t("{n} of {total} learned", { n: progress.learned, total: progress.total })}</strong>
+                <span className="muted small">{progress.lastAt ? t("Last practiced {date}", { date: new Date(progress.lastAt).toLocaleDateString(dateStyle(), { month: "short", day: "numeric" }) }) : t("Not started")}</span>
             </div>
             <div className="progress-track"><div className="progress-fill" style={{ width: pct + "%" }} /></div>
-            <p className="muted small">See a drink's name, say the build from memory, then flip and check. Drinks you miss come back tomorrow; ones you know wait a few days.</p>
+            <p className="muted small">{t("See a drink's name, say the build from memory, then flip and check. Drinks you miss come back tomorrow; ones you know wait a few days.")}</p>
             {queue.length > 0 ? (
                 <button onClick={onStart}>{practiceLabel(queue.length)}</button>
             ) : (
-                <p className="small">Nothing due today. New drinks and anything you miss show up here.</p>
+                <p className="small">{t("Nothing due today. New drinks and anything you miss show up here.")}</p>
             )}
         </section>
     );

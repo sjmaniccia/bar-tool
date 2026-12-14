@@ -20,9 +20,10 @@ export function stepsOf(directions: string): string[] {
 }
 
 // The first time in a step, in seconds (null = none)
+//     Spanish too, for directions written in it: "10 minutos", "de 5 a 7 minutos", "1 hora"
 //     "10 minutes", "10 min", "1 hour", "1½ hours", "30 sec", "5-7 minutes" (uses the longer)
 export function timerOf(step: string): number | null {
-    const match = step.match(/(\d+(?:[.,]\d+)?|½)(?:\s*(½))?(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/i);
+    const match = step.match(/(\d+(?:[.,]\d+)?|½)(?:\s*(½))?(?:\s*(?:-|–|to|a)\s*(\d+(?:[.,]\d+)?))?\s*(hours?|hrs?|horas?|minutes?|minutos?|mins?|seconds?|segundos?|secs?|segs?)\b/i);
     if (!match) return null;
     const first = match[1] === "½" ? 0.5 : parseFloat(match[1].replace(",", ".")) + (match[2] ? 0.5 : 0);
     const amount = match[3] ? parseFloat(match[3].replace(",", ".")) : first;

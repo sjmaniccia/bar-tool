@@ -10,7 +10,7 @@
 //                              help and legal, then quiet Sign out and Delete account
 //     /account/profile         picture, name, phone, what you do
 //     /account/place/:id       one location (pages/PlaceSettings.tsx)
-//     /account/emails, sounds, appearance, help, delete    one setting each
+//     /account/emails, sounds, appearance, language, help, delete    one setting each
 // Without an account (the demo) it's the same list, minus the account parts.
 
 import { useEffect, useState } from "react";
@@ -32,6 +32,8 @@ import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } f
 import NotFound from "./NotFound";
 import HeaderBox from "../components/HeaderBox";
 import { ArtGears } from "../components/HeaderArt";
+import { LANGUAGES, setLanguage, t, useLanguage } from "../language";
+import { setMeasures, useMeasures, type Measures } from "../measures";
 
 const SUPPORT = "support@getagaveapp.com";
 
@@ -47,6 +49,8 @@ export function AccountSection() {
     const session = useSession();
     const signedIn = session.mode === "ready";
     if (section === "appearance") return <AppearanceScreen />;
+    if (section === "language") return <LanguageScreen />;
+    if (section === "measurements") return <MeasuresScreen />;
     if (section === "sounds") return <SoundsScreen />;
     if (section === "help") return <HelpScreen />;
     if (section === "profile" && signedIn) return <ProfileScreen />;
@@ -141,6 +145,8 @@ function AccountHome() {
                 <Row icon={ICONS.mail} title="Emails" to="/account/emails" />
                 <Row icon={ICONS.sound} title="Sounds and celebrations" value={feedback.sounds ? "On" : "Off"} to="/account/sounds" />
                 <Row icon={ICONS.moon} title="Appearance" value={appearance} to="/account/appearance" />
+                <LanguageRow />
+                <MeasuresRow />
             </Group>
 
             <Group>
@@ -170,6 +176,8 @@ function DeviceSettings() {
             <Group caption="This device">
                 <Row icon={ICONS.sound} title="Sounds and celebrations" value={feedback.sounds ? "On" : "Off"} to="/account/sounds" />
                 <Row icon={ICONS.moon} title="Appearance" value={appearance} to="/account/appearance" />
+                <LanguageRow />
+                <MeasuresRow />
             </Group>
             <Group caption="Your data">
                 {!recipesOnly && (
@@ -293,6 +301,65 @@ function AppearanceScreen() {
                 </div>
                 <p className="muted small">On an iPhone, Agave also follows the text size in your phone's Settings. Increase Contrast and Reduce Motion are followed too.</p>
             </section>
+        </div>
+    );
+}
+
+// ===== Language =====
+// Found by anyone, whatever it's set to now: the row and the screen say it in both languages
+
+function LanguageRow() {
+    const now = useLanguage();
+    return <Row icon={ICONS.globe} title="Language / Idioma" value={LANGUAGES.find((l) => l.id === now)?.label} to="/account/language" />;
+}
+
+function LanguageScreen() {
+    const now = useLanguage();
+    return (
+        <div className="page page-narrow settings-page">
+            <ScreenTop title="Language / Idioma" backLabel={t("Settings")} />
+            <div className="language-cards" role="radiogroup" aria-label="Language / Idioma">
+                {LANGUAGES.map((l) => (
+                    <label key={l.id} className={"text-card" + (now === l.id ? " chosen" : "")} lang={l.id}>
+                        <input type="radio" name="language" checked={now === l.id} onChange={() => setLanguage(l.id)} />
+                        <span className="language-name">{l.label}</span>
+                    </label>
+                ))}
+            </div>
+            <p className="muted small">{t("Only for you, on this device. Everyone on your team picks their own.")}</p>
+            {now === "es" && <p className="muted small">{t("Training and recipes are in Spanish so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
+        </div>
+    );
+}
+
+// ===== Measurements =====
+// US is the normal setting; metric changes how amounts show, never what's saved (data/measure.ts)
+
+const MEASURES: { id: Measures; label: string; example: string }[] = [
+    { id: "us", label: "US", example: "oz, cups, lb, °F" },
+    { id: "metric", label: "Metric", example: "ml, g, kg, °C" }
+];
+
+function MeasuresRow() {
+    const now = useMeasures();
+    return <Row icon={ICONS.ruler} title={t("Measurements")} value={t(MEASURES.find((m) => m.id === now)!.label)} to="/account/measurements" />;
+}
+
+function MeasuresScreen() {
+    const now = useMeasures();
+    return (
+        <div className="page page-narrow settings-page">
+            <ScreenTop title={t("Measurements")} backLabel={t("Settings")} />
+            <div className="language-cards" role="radiogroup" aria-label={t("Measurements")}>
+                {MEASURES.map((m) => (
+                    <label key={m.id} className={"text-card" + (now === m.id ? " chosen" : "")}>
+                        <input type="radio" name="measurements" checked={now === m.id} onChange={() => setMeasures(m.id)} />
+                        <span className="language-name">{t(m.label)}</span>
+                        <span className="text-card-label">{m.example}</span>
+                    </label>
+                ))}
+            </div>
+            <p className="muted small">{t("Changes how recipes and training show amounts, only for you, on this device. Costs, counts and orders stay the same.")}</p>
         </div>
     );
 }

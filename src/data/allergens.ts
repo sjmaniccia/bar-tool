@@ -11,6 +11,7 @@
 
 import { commit, db } from "./storage";
 import { findById } from "./utils";
+import { t } from "../language";
 import type { Database, Ingredient } from "./types";
 
 export const ALLERGENS = ["Milk", "Egg", "Peanuts", "Tree nuts", "Gluten", "Soy", "Sesame", "Fish", "Shellfish"] as const;
@@ -82,5 +83,5 @@ export function recipeAllergens(recipeId: string, data: Database = db, seen = ne
 
 // "Contains egg, milk" ("" = nothing known)
 export function containsLine(list: string[]): string {
-    return list.length === 0 ? "" : "Contains " + list.map((a) => a.toLowerCase()).join(", ");
+    return list.length === 0 ? "" : t("Contains {list}", { list: list.map((a) => t(a).toLowerCase()).join(", ") });
 }

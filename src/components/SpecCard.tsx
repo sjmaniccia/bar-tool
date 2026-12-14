@@ -7,11 +7,14 @@ import { usePlan } from "../cloud/plan";
 import { Link } from "react-router";
 import { placeBrand } from "../data/brand";
 import { amountText } from "../data/lineText";
+import { shownDirections } from "../data/measure";
+import { cookWords } from "../data/cookWords";
 import { useDb } from "../data/storage";
 import { linesFor } from "../data/costing";
 import { findById } from "../data/utils";
 import { containsLine, recipeAllergens } from "../data/allergens";
 import type { Recipe } from "../data/types";
+import { t } from "../language";
 
 //     hideName   the page already shows it (a manager's recipe page)
 //     linkPreps  a house prep's line links to its own recipe ("Lime juice ›")
@@ -25,8 +28,8 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false }
             {logo && <img className="spec-logo print-only" src={logo} alt="" />}
             {!hideName && <h2>{recipe.name}</h2>}
             <div className="spec-meta">
-                {recipe.glass && <span><span className="field-label">Glass</span> {recipe.glass}</span>}
-                {recipe.garnish && <span><span className="field-label">Garnish</span> {recipe.garnish}</span>}
+                {recipe.glass && <span><span className="field-label">{t("Glass")}</span> {cookWords(recipe, recipe.glass)}</span>}
+                {recipe.garnish && <span><span className="field-label">{t("Garnish")}</span> {cookWords(recipe, recipe.garnish)}</span>}
             </div>
             <ul className="spec-build">
                 {linesFor(recipe.id).map((line) => {
@@ -34,20 +37,20 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false }
                         ? findById(db.ingredients, line.ingredientId)?.name
                         : findById(db.recipes, line.subRecipeId)?.name;
                     const prepId = line.subRecipeId ?? findById(db.ingredients, line.ingredientId)?.houseRecipeId ?? null;
-                    const shown = name ?? (line.subRecipeId !== null ? "house prep" : "?");
+                    const shown = name ? cookWords(recipe, name) : (line.subRecipeId !== null ? t("house prep") : "?");
                     return (
                         <li key={line.id}>
                             <span className="spec-amount">{amountText(line.amount > 0 ? line : { ...line, amount: null })}</span>
-                            <span>{linkPreps && prepId ? <Link to={"/recipes/" + prepId} className="prep-link">{shown} <span className="muted small">(house prep ›)</span></Link> : shown}{line.note ? (line.amount > 0 ? ", " : " ") + line.note : ""}</span>
+                            <span>{linkPreps && prepId ? <Link to={"/recipes/" + prepId} className="prep-link">{shown} <span className="muted small">({t("house prep")} ›)</span></Link> : shown}{line.note ? (line.amount > 0 ? ", " : " ") + cookWords(recipe, line.note) : ""}</span>
                         </li>
                     );
                 })}
             </ul>
             {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
-            {recipe.directions && <p className="directions">{recipe.directions}</p>}
-            {recipe.description && <p className="muted">{recipe.description}</p>}
-            {recipe.sellLine && <p className="sell-line small"><span className="field-label">Sell it</span> {recipe.sellLine}</p>}
-            {pairs.length > 0 && <p className="small"><span className="field-label">Goes with</span> {pairs.join(", ")}</p>}
+            {recipe.directions && <p className="directions">{shownDirections(cookWords(recipe, recipe.directions))}</p>}
+            {recipe.description && <p className="muted">{cookWords(recipe, recipe.description)}</p>}
+            {recipe.sellLine && <p className="sell-line small"><span className="field-label">{t("Sell it")}</span> {recipe.sellLine}</p>}
+            {pairs.length > 0 && <p className="small"><span className="field-label">{t("Goes with")}</span> {pairs.join(", ")}</p>}
         </article>
     );
 }
@@ -55,7 +58,7 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false }
 export const PRINT_ICON = "M7 9V3h10v6 M7 17H4v-7h16v7h-3 M7 14h10v7H7z";
 
 // A round printer icon (hidden on the printout itself)
-export function PrintButton({ label = "Print" }: { label?: string }) {
+export function PrintButton({ label = t("Print") }: { label?: string }) {
     return (
         <button className="icon-circle no-print" aria-label={label} title={label} onClick={() => window.print()}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d={PRINT_ICON} /></svg>

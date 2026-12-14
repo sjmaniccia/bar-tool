@@ -25,23 +25,15 @@ import { limitReached, MAX_RECIPE_PAGES, scanRecipePage, scanUsage, shrinkPhoto,
 import { changeRecipePhoto, cropPhoto } from "../cloud/photos";
 import { celebrate, playSound, toast } from "../feedback";
 import {
-    buildRecipeDrafts, draftLineName, newIngredientNames, saveRecipeDrafts, savingOrder,
-    type IngredientHow, type RecipeDraft, type RecipeDraftLine
+    buildRecipeDrafts, newIngredientNames, saveRecipeDrafts, savingOrder,
+    type RecipeDraft, type RecipeDraftLine
 } from "../data/recipeScan";
-import { lineText, unitLabel } from "../data/lineText";
-import PencilIcon from "../components/PencilIcon";
 import { useRecipesOnly } from "../data/place";
-import { formatFraction, formatMoney } from "../data/utils";
-import type { Ingredient } from "../data/types";
-import { PURCHASE_UNITS, YIELD_UNITS } from "../data/units";
 import { findById } from "../data/utils";
-import type { RecipeType } from "../data/types";
-import AmountInput from "../components/AmountInput";
 import PhotoPicker from "../components/PhotoPicker";
+import { blankLine, DraftCard } from "../components/recipe/DraftCard";
 
-const NEW = "__new";
 const AT_ONCE = 2;
-const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
 
 type PageStatus = "waiting" | "reading" | "done" | "failed";
 
@@ -50,11 +42,6 @@ interface PageState {
     status: PageStatus;
     message: string;          // the error, or "2 recipes"
 }
-
-const HOW_TAG: Partial<Record<IngredientHow, { text: string; className: string; title: string }>> = {
-    suggested: { text: "check", className: "tag", title: "A close match. Make sure it's the right ingredient." },
-    new: { text: "new", className: "tag warn-tag", title: "Not in Agave yet. It'll be added when you save." }
-};
 
 export default function ScanRecipes() {
     const db = useDb();
@@ -299,193 +286,5 @@ export default function ScanRecipes() {
                 <section className="card card-pad-all"><p className="muted">No recipes were found on these pages.</p></section>
             )}
         </div>
-    );
-}
-
-
-// ===== One recipe, compact =====
-
-// A line added by hand when the scan missed one
-function blankLine(): RecipeDraftLine {
-    return {
-        scanned: { amount: null, unit: "", countWord: "", unitGuessed: false, name: "", note: "" },
-        amount: null, unit: "", countWord: "", note: "", checkCount: false,
-        ingredientId: null, newName: "", how: "new"
-    };
-}
-
-interface DraftCardProps {
-    draft: RecipeDraft;
-    recipesOnly: boolean;
-    ingredientOptions: Ingredient[];
-    onChange: (change: Partial<RecipeDraft>) => void;
-    onLine: (index: number, change: Partial<RecipeDraftLine>) => void;
-    onRemoveLine: (index: number) => void;
-    onAddLine: () => void;
-}
-
-// The recipe as it'll read: picture, name, serves, lines, directions
-//     a pencil on the header opens the recipe's details; a pencil on a line opens that line
-//     only one thing is open at a time (open: -1 = details, 0.. = a line, null = nothing)
-function DraftCard({ draft: d, recipesOnly, ingredientOptions, onChange, onLine, onRemoveLine, onAddLine }: DraftCardProps) {
-    const db = useDb();
-    const detailsOpen = d.open === -1;
-    const sub = [
-        "Page " + d.page,
-        !recipesOnly && d.type,
-        d.yieldUnit === "serving" && d.yieldAmount > 1 && "Serves " + formatFraction(d.yieldAmount),
-        d.type === "Prep" && "Makes " + formatFraction(d.yieldAmount) + " " + d.yieldUnit,
-        !recipesOnly && d.menuPrice !== null && formatMoney(d.menuPrice),
-        !recipesOnly && d.glass,
-        !recipesOnly && d.garnish && "Garnish: " + d.garnish
-    ].filter(Boolean).join(" · ");
-
-    return (
-        <section className={"card recipe-scan" + (d.include ? "" : " left-out")}>
-            <div className="recipe-scan-head">
-                <input type="checkbox" checked={d.include} onChange={(e) => onChange({ include: e.target.checked })} aria-label={"Save " + d.name} />
-                {d.photo
-                    ? <img className="recipe-scan-thumb" src={d.photo} alt={"Picture of " + d.name} />
-                    : <span className="recipe-scan-thumb empty" aria-hidden="true" />}
-                <div className="recipe-scan-title">
-                    <strong>{d.name}</strong>
-                    <span className="muted small">{sub}</span>
-                </div>
-                <button type="button" className="pencil" aria-label={"Edit " + d.name + " details"} aria-expanded={detailsOpen}
-                    onClick={() => onChange({ open: detailsOpen ? null : -1 })}><PencilIcon /></button>
-            </div>
-
-            {d.duplicateOf && (
-                <p className="warn small recipe-scan-dup">
-                    You already have <Link to={"/recipes/" + d.duplicateOf}>{findById(db.recipes, d.duplicateOf)?.name}</Link>.
-                    {d.include ? " This one will be saved as \"" + d.name + " (scanned)\"." : " Tick it to save this one too."}
-                </p>
-            )}
-
-            {detailsOpen && (
-                <div className="line-editor">
-                    <label><span className="small muted">Name</span>
-                        <input value={d.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
-                    {!recipesOnly && (
-                        <label><span className="small muted">Type</span>
-                            <select value={d.type} onChange={(e) => onChange({ type: e.target.value as RecipeType })}>
-                                {TYPES.map((t) => <option key={t}>{t}</option>)}
-                            </select></label>
-                    )}
-                    {d.type === "Prep" ? (
-                        <label><span className="small muted">Batch makes</span>
-                            <span className="recipe-scan-yield">
-                                <AmountInput value={d.yieldAmount} className="qty-input" ariaLabel="Batch size" onSave={(v) => v !== null && onChange({ yieldAmount: v })} />
-                                <select value={d.yieldUnit} aria-label="Batch unit" onChange={(e) => onChange({ yieldUnit: e.target.value })}>
-                                    {YIELD_UNITS.map((u) => <option key={u}>{u}</option>)}
-                                </select>
-                            </span></label>
-                    ) : (
-                        <label><span className="small muted">Serves</span>
-                            <AmountInput value={d.yieldAmount} className="qty-input" ariaLabel="Serves" onSave={(v) => v !== null && v > 0 && onChange({ yieldAmount: v, yieldUnit: "serving" })} /></label>
-                    )}
-                    {!recipesOnly && (
-                        <>
-                            <label><span className="small muted">Glass</span>
-                                <input value={d.glass} onChange={(e) => onChange({ glass: e.target.value })} /></label>
-                            <label><span className="small muted">Garnish</span>
-                                <input value={d.garnish} onChange={(e) => onChange({ garnish: e.target.value })} /></label>
-                            <label><span className="small muted">Menu price</span>
-                                <AmountInput value={d.menuPrice} money allowBlank placeholder="—" ariaLabel="Menu price" onSave={(menuPrice) => onChange({ menuPrice })} /></label>
-                        </>
-                    )}
-                    <label className="line-editor-wide"><span className="small muted">Directions</span>
-                        <textarea rows={4} value={d.directions} onChange={(e) => onChange({ directions: e.target.value })} /></label>
-                    <div className="line-editor-actions line-editor-wide">
-                        {d.photo && <button type="button" className="link-button" onClick={() => onChange({ photo: "", photoBlob: null })}>Don't keep the picture</button>}
-                        <button type="button" onClick={() => onChange({ open: null })}>Done</button>
-                    </div>
-                </div>
-            )}
-
-            <ul className="recipe-scan-lines">
-                {d.lines.map((line, i) => (
-                    <DraftLine key={i} line={line} open={d.open === i} recipesOnly={recipesOnly} ingredientOptions={ingredientOptions}
-                        onToggle={() => onChange({ open: d.open === i ? null : i })}
-                        onChange={(change) => onLine(i, change)}
-                        onRemove={() => onRemoveLine(i)} />
-                ))}
-            </ul>
-            <button type="button" className="link-button small recipe-scan-add" onClick={onAddLine}>+ Add a line</button>
-
-            {d.directions && <p className="recipe-scan-directions">{d.directions}</p>}
-        </section>
-    );
-}
-
-interface DraftLineProps {
-    line: RecipeDraftLine;
-    open: boolean;
-    recipesOnly: boolean;
-    ingredientOptions: Ingredient[];
-    onToggle: () => void;
-    onChange: (change: Partial<RecipeDraftLine>) => void;
-    onRemove: () => void;
-}
-
-// One ingredient line: reads as written ("2 onions, chopped"), a pencil opens it
-//     unit? -> opens the line; Done (or changing the amount or unit) clears the question
-function DraftLine({ line, open, recipesOnly, ingredientOptions, onToggle, onChange, onRemove }: DraftLineProps) {
-    const name = draftLineName(line);
-    const tag = recipesOnly ? undefined : HOW_TAG[line.how];
-    const counted = line.unit === "each";
-    return (
-        <li className={"recipe-scan-line" + (open ? " open" : "")}>
-            <div className="recipe-scan-line-row">
-                <span className="recipe-scan-line-text">{lineText(line, name || "(no name)")}</span>
-                {line.checkCount && !open && (
-                    <button type="button" className="tag warn-tag count-check" title="No unit was written. Tap to pick one, or keep it as a count."
-                        onClick={onToggle}>unit?</button>
-                )}
-                {tag && <span className={tag.className} title={tag.title}>{tag.text}</span>}
-                <button type="button" className="pencil" aria-label={"Edit " + (name || "line")} aria-expanded={open} onClick={onToggle}><PencilIcon /></button>
-            </div>
-            {open && (
-                <div className="line-editor">
-                    <label><span className="small muted">Amount</span>
-                        <AmountInput value={line.amount} allowBlank placeholder="—" className="qty-input" ariaLabel="Amount"
-                            onSave={(amount) => onChange({ amount, unit: amount === null ? "" : line.unit || "each", checkCount: false })} /></label>
-                    <label><span className="small muted">Unit</span>
-                        <select value={line.unit} aria-label="Unit" onChange={(e) => onChange({ unit: e.target.value, checkCount: false })}>
-                            <option value="">—</option>
-                            {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
-                        </select></label>
-                    {counted && (
-                        <label><span className="small muted">Of what (optional)</span>
-                            <input value={line.countWord} placeholder="clove, can, stick" onChange={(e) => onChange({ countWord: e.target.value.trim().toLowerCase(), checkCount: false })} /></label>
-                    )}
-                    {recipesOnly ? (
-                        <label className="line-editor-wide"><span className="small muted">Ingredient</span>
-                            <input value={line.newName} onChange={(e) => onChange({ newName: e.target.value, ingredientId: null, how: "new" })} /></label>
-                    ) : (
-                        <label className="line-editor-wide"><span className="small muted">Ingredient</span>
-                            <select aria-label={"Ingredient for " + (line.scanned.name || "the line")} value={line.ingredientId ?? NEW}
-                                onChange={(e) => onChange(e.target.value === NEW
-                                    ? { ingredientId: null, how: "new" }
-                                    : { ingredientId: e.target.value, how: "picked" })}>
-                                <option value={NEW}>New: {line.newName || "…"}</option>
-                                {ingredientOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                            </select>
-                            {line.ingredientId === null && (
-                                <input value={line.newName} aria-label="New ingredient name" placeholder="Name"
-                                    onChange={(e) => onChange({ newName: e.target.value })} />
-                            )}
-                            {line.scanned.name && line.scanned.name.toLowerCase() !== name.toLowerCase() && <span className="muted small">written: {line.scanned.name}</span>}
-                        </label>
-                    )}
-                    <label className="line-editor-wide"><span className="small muted">Note</span>
-                        <input value={line.note} placeholder="chopped, to taste" onChange={(e) => onChange({ note: e.target.value })} /></label>
-                    <div className="line-editor-actions line-editor-wide">
-                        <button type="button" className="link-button danger-link" onClick={onRemove}>Remove line</button>
-                        <button type="button" onClick={() => { onChange({ checkCount: false }); onToggle(); }}>Done</button>
-                    </div>
-                </div>
-            )}
-        </li>
     );
 }

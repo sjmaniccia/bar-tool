@@ -12,6 +12,7 @@ import { staffCanSee, visibleMenus } from "../data/visibility";
 import { FamilyMenusList } from "./FamilyMenus";
 import { TINTS } from "../data/tints";
 import { ArtMenuPages } from "../components/HeaderArt";
+import { t } from "../language";
 
 export default function MenusList() {
     return useRecipesOnly() ? <FamilyMenusList /> : <PlaceMenusList />;
@@ -31,14 +32,14 @@ function PlaceMenusList() {
             <div className="page-header with-art">
                 <ArtMenuPages />
                 <div>
-                    <h1>Menus</h1>
-                    <p className="muted">Group recipes into menus to see their margins together and print their specs for staff.</p>
+                    <h1>{t("Menus")}</h1>
+                    <p className="muted">{t("Group recipes into menus to see their margins together and print their specs for staff.")}</p>
                 </div>
                 {!staff && <button className="icon-circle new-circle" aria-label="New menu" title="New menu" onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>}
             </div>
 
             {menus.length === 0 ? (
-                <section className="card empty">{staff ? "No menus yet. A manager makes them." : <>No menus yet. Make one with +, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>}</section>
+                <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : <>No menus yet. Make one with +, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>}</section>
             ) : (
                 // One line per menu: a peek at what's on it, the name, the count, avg cost · avg profit
                 <ul className="card menu-lines">
@@ -51,7 +52,7 @@ function PlaceMenusList() {
                                     <MenuPeek name={menu.name} />
                                     <span className="menu-list-name">
                                         <strong>{menu.name}</strong>
-                                        <span className="muted small">{recipes.length} {recipes.length === 1 ? "item" : "items"}{menu.archived ? " · archived" : ""}</span>
+                                        <span className="muted small">{t(recipes.length === 1 ? "{n} item" : "{n} items", { n: recipes.length })}{menu.archived ? " · archived" : ""}</span>
                                     </span>
                                     {!staff && (
                                         <span className="menu-line-nums">

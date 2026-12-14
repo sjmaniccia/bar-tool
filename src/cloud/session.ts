@@ -10,6 +10,7 @@
 //     no-place       signed in but not in a place yet: create one or wait for an invite
 //     ready          signed in with a place open and syncing
 
+import { forgetTyped } from "../data/typed";
 import { forgetPush } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
@@ -781,6 +782,7 @@ function signedOutLocally() {
 // Forget every location's copy on this device, even ones not listed, and who was signed in
 function wipeCopies() {
     forgetAllCopies();
+    forgetTyped();          // a recipe half typed in (data/typed.ts)
     remove(PLACE_KEY);
     remove(ACCOUNT_KEY);
 }

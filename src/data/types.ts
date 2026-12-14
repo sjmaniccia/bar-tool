@@ -106,6 +106,7 @@ export interface Recipe {
     prepPar?: number;                     // how much should be ready for service, in the yield unit (data/prep.ts); missing = no par
     sellLine?: string;                    // how a server describes it to a guest, in one or two sentences (data/selling.ts)
     pairsWith?: string[];                 // recipe ids to suggest with it ("try it with the fish tacos")
+    spanish?: Record<string, string>;     // typed in Spanish: English words -> the cook's own (data/cookWords.ts)
     copiedFrom?: { placeId: string; recipeId: string };   // sent from another location; sending again updates it (data/placeCopy.ts)
 }
 

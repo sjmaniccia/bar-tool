@@ -48,6 +48,7 @@ import Scan from "./pages/Scan";
 import Hub from "./pages/Hub";
 import Tonight from "./pages/Tonight";
 import ScanRecipes from "./pages/ScanRecipes";
+import TypeRecipe from "./pages/TypeRecipe";
 import InvoicesList from "./pages/InvoicesList";
 import InvoiceDetail from "./pages/InvoiceDetail";
 import MenusList from "./pages/MenusList";
@@ -87,9 +88,11 @@ import "@fontsource/caveat/700.css";
 import "./styles.css";
 import { applySavedTheme, currentTheme } from "./theme";
 import { applyTextSize } from "./textSize";
+import { applyLanguage } from "./language";
 
-// Show a saved light/dark choice and text size before the first draw (no flash)
+// Show a saved light/dark choice, language and text size before the first draw (no flash)
 applySavedTheme();
+applyLanguage();
 applyTextSize();
 
 // Check who's signed in (does nothing if no Supabase project is set up)
@@ -134,6 +137,7 @@ const router = createHashRouter([
             { path: "dashboard", element: <NeedsPlace><Dashboard /></NeedsPlace> },
             { path: "recipes", element: <RecipesList /> },
             { path: "recipes/scan", element: <FreshForPlace><ScanRecipes /></FreshForPlace> },
+            { path: "recipes/type", element: <FreshForPlace><TypeRecipe /></FreshForPlace> },     // "Type one in", in Spanish
             { path: "recipes/print", element: <PrintRecipes /> },
             { path: "recipes/:recipeId", element: <RecipeDetail /> },
             { path: "recipes/:recipeId/cook", element: <CookView /> },      // full screen, for making it

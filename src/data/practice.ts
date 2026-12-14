@@ -28,8 +28,10 @@
 import { commit, db } from "./storage";
 import { me } from "./me";
 import { businessDay } from "./tonight";
-import { formatFraction, findById } from "./utils";
+import { formatFraction, findById, parseAmount } from "./utils";
 import { shuffle, type Card } from "./training";
+import { measureText } from "./lineText";
+import { t } from "../language";
 import type { Database, Recipe, SignOff, TrainingCard } from "./types";
 
 const INTERVALS = [0, 1, 3, 7, 14, 30];     // days until a card comes back, by box
@@ -77,6 +79,12 @@ function parseKey(key: string): SpecShape | null {
     }
 }
 
+// A stamped amount as it's shown: "3/4 fl oz" -> "3/4 oz" in Spanish (the stamp itself stays as it was saved)
+function shownAmount(amount: string): string {
+    const match = amount.match(/^([\d\s/.]+) (\D.*)$/);
+    return match ? measureText(parseAmount(match[1]), match[2]) : amount;
+}
+
 // What changed between two specs, in a few words each:
 //     "Lime juice ¾ fl oz → 1 fl oz", "+ Aperol ½ fl oz", "− Simple syrup", "Glass: Coupe → Rocks"
 export function specChanges(fromKey: string, toKey: string): string[] {
@@ -87,12 +95,12 @@ export function specChanges(fromKey: string, toKey: string): string[] {
     const after = new Map(to.lines.map((l) => [l.name, l.amount]));
     for (const [name, amount] of after) {
         const old = before.get(name);
-        if (old === undefined) out.push("+ " + name + " " + amount);
-        else if (old !== amount) out.push(name + " " + old + " → " + amount);
+        if (old === undefined) out.push("+ " + name + " " + shownAmount(amount));
+        else if (old !== amount) out.push(name + " " + shownAmount(old) + " → " + shownAmount(amount));
     }
     for (const name of before.keys()) if (!after.has(name)) out.push("− " + name);
-    if (from.glass !== to.glass) out.push("Glass: " + (from.glass || "none") + " → " + (to.glass || "none"));
-    if (from.garnish !== to.garnish) out.push("Garnish: " + (from.garnish || "none") + " → " + (to.garnish || "none"));
+    if (from.glass !== to.glass) out.push(t("Glass") + ": " + (from.glass || t("none")) + " → " + (to.glass || t("none")));
+    if (from.garnish !== to.garnish) out.push(t("Garnish") + ": " + (from.garnish || t("none")) + " → " + (to.garnish || t("none")));
     return out;
 }
 
@@ -213,7 +221,7 @@ export function practiceQueue(cards: Card[], userId = me(), data: Database = db,
 // "Practice 4 drinks · 3 min"
 export function practiceLabel(count: number): string {
     const minutes = Math.max(1, Math.round(count * SECONDS_PER_DRINK / 60));
-    return "Practice " + count + (count === 1 ? " drink" : " drinks") + " · " + minutes + " min";
+    return t(count === 1 ? "Practice {n} drink" : "Practice {n} drinks", { n: count }) + " · " + minutes + " min";
 }
 
 export interface Progress {
@@ -294,18 +302,18 @@ export interface Family {
 }
 
 // "2 fl oz" -> "2", "¾ fl oz" -> "¾"
-const short = (amount: string) => amount.replace(/\s*fl\s*oz$|\s*oz$/i, "");
+const short = (amount: string) => amount.replace(/\s*fl\s*oz$|\s*oz$|\s*ml$/i, "");
 
 // Which family a drink belongs to, from its ingredients (null = can't tell)
 export function drinkFamily(card: Card): Family | null {
     const find = (re: RegExp) => card.lines.find((l) => re.test(l.name));
     const spirit = find(SPIRITS), citrus = find(CITRUS), sweet = find(SWEET), bitters = find(BITTERS), mixer = find(MIXERS);
     if (spirit && citrus && sweet) {
-        return { name: "The sour", pattern: "spirit " + short(spirit.amount) + " · citrus " + short(citrus.amount) + " · sweet " + short(sweet.amount) };
+        return { name: t("The sour"), pattern: t("spirit {a} · citrus {b} · sweet {c}", { a: short(spirit.amount), b: short(citrus.amount), c: short(sweet.amount) }) };
     }
-    if (spirit && mixer) return { name: "The highball", pattern: "spirit " + short(spirit.amount) + ", topped with " + mixer.name.toLowerCase() };
-    if (spirit && bitters && !citrus) return { name: "The old fashioned", pattern: "spirit, a little sweet, bitters, stirred" };
-    if (spirit && card.lines.some((l) => STIRRED.test(l.name)) && !citrus) return { name: "Spirit-forward", pattern: "spirit with a modifier, stirred" };
+    if (spirit && mixer) return { name: t("The highball"), pattern: t("spirit {a}, topped with {mixer}", { a: short(spirit.amount), mixer: mixer.name.toLowerCase() }) };
+    if (spirit && bitters && !citrus) return { name: t("The old fashioned"), pattern: t("spirit, a little sweet, bitters, stirred") };
+    if (spirit && card.lines.some((l) => STIRRED.test(l.name)) && !citrus) return { name: t("Spirit-forward"), pattern: t("spirit with a modifier, stirred") };
     return null;
 }
 
@@ -338,10 +346,16 @@ export function partsOf(card: Card): (keyof RecallParts)[] {
     return parts;
 }
 
-// What was missed, in words ("" = all right)
+// What was missed ("" = all right). Saved with their card, so it stays in English; missedText shows it
 export function recallMissed(card: Card, got: RecallParts): string {
     const missed = partsOf(card).filter((p) => !got[p]);
     return missed.join(", ");
+}
+
+
+// "amounts, garnish" -> "cantidades, garnitura" for someone reading in Spanish
+export function missedText(missed: string): string {
+    return missed.split(", ").map((part) => t(part)).join(", ");
 }
 
 
@@ -393,7 +407,7 @@ export function spotQuestion(card: Card, all: Card[], random = Math.random): Spo
         if (l.amount <= 0) return;
         const step = /oz/.test(l.unit) ? 0.25 : l.amount / 2;
         const other = l.amount > step ? l.amount - step : l.amount + step;
-        changes.push({ row: i, text: formatFraction(other) + " " + l.unit + " " + l.name, fix: "It's " + card.lines[i].amount + " " + l.name });
+        changes.push({ row: i, text: measureText(other, l.unit) + " " + l.name, fix: t("It's {what}", { what: card.lines[i].amount + " " + l.name }) });
     });
     // Swap in an ingredient the twin has and this one doesn't
     if (twin) {
@@ -402,13 +416,13 @@ export function spotQuestion(card: Card, all: Card[], random = Math.random): Spo
         if (theirs.length > 0) {
             const i = Math.floor(random() * card.lines.length);
             const swap = theirs[Math.floor(random() * theirs.length)];
-            changes.push({ row: i, text: card.lines[i].amount + " " + swap.name, fix: "It's " + card.lines[i].name + ", not " + swap.name });
+            changes.push({ row: i, text: card.lines[i].amount + " " + swap.name, fix: t("It's {right}, not {wrong}", { right: card.lines[i].name, wrong: swap.name }) });
         }
         if (glassRow && twin.glass && twin.glass !== card.glass && card.glass) {
-            changes.push({ row: rows.length - 1, text: [twin.glass, card.garnish].filter(Boolean).join(" · "), fix: "It's served in a " + card.glass });
+            changes.push({ row: rows.length - 1, text: [twin.glass, card.garnish].filter(Boolean).join(" · "), fix: t("It's served in a {glass}", { glass: card.glass }) });
         }
         if (glassRow && twin.garnish && twin.garnish !== card.garnish && card.garnish) {
-            changes.push({ row: rows.length - 1, text: [card.glass, twin.garnish].filter(Boolean).join(" · "), fix: "The garnish is " + card.garnish });
+            changes.push({ row: rows.length - 1, text: [card.glass, twin.garnish].filter(Boolean).join(" · "), fix: t("The garnish is {garnish}", { garnish: card.garnish }) });
         }
     }
     const change = changes[Math.floor(random() * changes.length)];

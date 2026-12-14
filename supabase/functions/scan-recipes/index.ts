@@ -4,6 +4,7 @@
 // and each page counts once against the bar's recipe allowance (recipe-scanning.sql).
 //
 //     POST {barId, images: [{mediaType, data (base64)}]}  (exactly 1 page)
+//       or {barId, typed: "Salsa verde. 1 kg de tomatillo...", language: "es"}   (one recipe, typed in)
 //     -> {recipes, warnings, usage}   see _shared/recipe-scan.ts for the shape
 //
 //     CHECK, CLAIM a recipe page, ASK Claude   (_shared/scan-server.ts)
@@ -11,8 +12,8 @@
 // Nothing is saved here: the app shows the recipes for review first.
 // FIXME: cut out each recipe's picture and keep it in Supabase Storage.
 
-import { allowed, askClaude, claimScan, CORS, json, readImages } from "../_shared/scan-server.ts";
-import { cleanRecipes, RECIPE_INSTRUCTIONS, RECIPE_TOOL } from "../_shared/recipe-scan.ts";
+import { allowed, askClaude, claimScan, CORS, env, json, readImages } from "../_shared/scan-server.ts";
+import { cleanRecipes, MAX_TYPED, RECIPE_INSTRUCTIONS, RECIPE_TOOL, typedInstructions } from "../_shared/recipe-scan.ts";
 
 Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -22,16 +23,23 @@ Deno.serve(async (req) => {
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
         const userId = await allowed(req, body.barId, "recipes");
         if (userId instanceof Response) return userId;
-        const images = readImages(body, 1);
+
+        // Typed text needs no photo; it uses one recipe page from the same allowance
+        const typed = typeof body.typed === "string" ? body.typed.trim() : null;
+        if (typed === "") return json({ error: "Type the recipe first." }, 400);
+        if (typed !== null && typed.length > MAX_TYPED) return json({ error: "That's too long to read at once. Try one recipe at a time." }, 400);
+        if (typed !== null && !env("ANTHROPIC_API_KEY")) return json({ error: "Scanning isn't set up yet: add ANTHROPIC_API_KEY in Supabase secrets." }, 500);
+        const images = typed !== null ? [] : readImages(body, 1);
         if (images instanceof Response) return images;
+        const instructions = typed !== null ? typedInstructions(typed, body.language === "es" ? "es" : "en") : RECIPE_INSTRUCTIONS;
 
         const usage = await claimScan(body.barId, userId, 1, "recipe");
         if (usage instanceof Response) return usage;
-        const answer = await askClaude(images, RECIPE_TOOL, RECIPE_INSTRUCTIONS, 6000, usage.scan_id!, "recipes");
+        const answer = await askClaude(images, RECIPE_TOOL, instructions, 8000, usage.scan_id!, "recipes");
         if (answer instanceof Response) return answer;
 
-        const { recipes, warnings } = cleanRecipes(answer.input);
-        if (answer.cutOff) warnings.push("This page has a lot on it and may be cut off. Check the last recipe.");
+        const { recipes, warnings } = cleanRecipes(answer.input, typed !== null);
+        if (answer.cutOff) warnings.push("There's a lot here and it may be cut off. Check the last recipe.");
         return json({ recipes, warnings, usage });
     } catch (e) {
         console.error(e);

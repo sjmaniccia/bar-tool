@@ -18,7 +18,11 @@
 import { me } from "./me";
 import { db, commit } from "./storage";
 import { findIngredientByName, getOrCreateIngredient } from "./actions";
-import { findById, makeId } from "./utils";
+import { findById, formatFraction, makeId } from "./utils";
+import { addWords } from "./cookWords";
+import { directionsToUS, toUS } from "./measure";
+import { measures } from "../measures";
+import { language } from "../language";
 import type { Recipe } from "./types";
 import type { ScannedIngredient, ScannedRecipe } from "../../supabase/functions/_shared/recipe-scan";
 
@@ -36,6 +40,7 @@ export interface RecipeDraftLine {
     ingredientId: string | null;   // null = a new ingredient called newName
     newName: string;
     how: IngredientHow;
+    typedAmount?: string;          // "1 kg", when it was changed to US measurements (shown so it can be checked)
 }
 
 export interface RecipeDraft {
@@ -57,6 +62,9 @@ export interface RecipeDraft {
     photo: string;                 // the picture cut out of the page (a web address or data), "" for none
     photoBlob?: Blob | null;       // the cut-out picture, until it's saved (then photo is its address)
     lines: RecipeDraftLine[];
+    typed?: boolean;               // typed in, not from a photo
+    written?: ScannedRecipe["written"];   // the cook's own words, when it wasn't in English
+    english?: { glass: string; garnish: string; directions: string; description: string };   // what those words were read as
 }
 
 
@@ -100,7 +108,7 @@ export function matchIngredient(name: string, closeMatches = true): { ingredient
 }
 
 // "fresh lime juice" -> "Fresh lime juice" (a new ingredient's name)
-function tidyName(name: string): string {
+export function tidyName(name: string): string {
     const trimmed = name.trim().replace(/\s+/g, " ");
     return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
@@ -115,23 +123,38 @@ export function findRecipeByName(name: string): string | null {
 
 //     recipesOnly: no close matches, no drink fields, and every recipe is a Dish
 //     "Serves 8" -> makes 8 servings (costing divides by it, so cost per serving comes out right)
-export function buildRecipeDrafts(recipes: ScannedRecipe[], page: number, recipesOnly = false): RecipeDraft[] {
+//     typed: it was typed in, so it's always ticked, and with US measurements picked,
+//            metric amounts and °C are changed to US (data/measure.ts)
+export function buildRecipeDrafts(recipes: ScannedRecipe[], page: number, recipesOnly = false, typed = false): RecipeDraft[] {
+    const toUs = typed && measures() === "us";
     return recipes.map((r) => {
         const duplicateOf = findRecipeByName(r.name);
         const serves = r.type !== "Prep" && r.serves ? r.serves : null;
+        const drink = r.type === "Cocktail";
+        const makes = toUs ? toUS({ amount: r.yieldAmount, unit: r.yieldUnit }, drink) : { amount: r.yieldAmount, unit: r.yieldUnit };
+        const directions = toUs ? directionsToUS(r.directions, drink) : r.directions;
         return {
-            key: makeId(), page, include: duplicateOf === null, duplicateOf, open: null,
+            key: makeId(), page, include: typed || duplicateOf === null, duplicateOf, open: null,
             name: r.name, type: recipesOnly ? "Dish" : r.type,
             glass: recipesOnly ? "" : r.glass, garnish: recipesOnly ? "" : r.garnish,
-            directions: r.directions, description: r.description,
+            directions, description: r.description,
             menuPrice: recipesOnly ? null : r.menuPrice,
-            yieldAmount: serves ?? r.yieldAmount, yieldUnit: serves ? "serving" : r.yieldUnit,
+            yieldAmount: serves ?? makes.amount, yieldUnit: serves ? "serving" : makes.unit,
             hasPhoto: r.hasPhoto, photo: "",
-            lines: r.ingredients.map((g) => ({
-                scanned: g, amount: g.amount, unit: g.unit, countWord: g.countWord ?? "", note: g.note,
-                checkCount: g.unitGuessed === true, newName: tidyName(g.name),
-                ...matchIngredient(g.name, !recipesOnly)
-            }))
+            ...(typed && { typed }),
+            ...(r.written && {
+                written: { ...r.written, directions: toUs ? directionsToUS(r.written.directions, drink) : r.written.directions },
+                english: { glass: r.glass, garnish: r.garnish, directions, description: r.description }
+            }),
+            lines: r.ingredients.map((g) => {
+                const us = toUs && g.amount !== null ? toUS({ amount: g.amount, unit: g.unit }, drink) : { amount: g.amount, unit: g.unit };
+                return {
+                    scanned: g, amount: us.amount, unit: us.unit, countWord: g.countWord ?? "", note: g.note,
+                    checkCount: g.unitGuessed === true && !typed, newName: tidyName(g.name),
+                    ...(us.unit !== g.unit && g.amount !== null && { typedAmount: formatFraction(g.amount) + " " + g.unit }),
+                    ...matchIngredient(g.name, !recipesOnly)
+                };
+            })
         };
     });
 }
@@ -172,17 +195,44 @@ function ingredientFor(name: string): string {
 }
 
 
+// ===== The cook's own words =====
+
+// The English -> Spanish pairs to keep with a recipe (cookWords.ts); {} = it was in English
+//     IF a part was changed while checking, its Spanish is left out: it no longer says the same thing
+function wordsOf(draft: RecipeDraft): Record<string, string> {
+    const words: Record<string, string> = {};
+    if (draft.written && draft.english) {
+        for (const part of ["glass", "garnish", "directions", "description"] as const) {
+            if (draft[part].trim() === draft.english[part].trim()) addWords(words, draft[part], draft.written[part]);
+        }
+    }
+    for (const line of draft.lines) {
+        const asRead = line.how !== "picked" && (line.ingredientId !== null || line.newName === tidyName(line.scanned.name));
+        if (asRead) addWords(words, draftLineName(line), tidyName(line.scanned.written ?? ""));
+        if (line.note === line.scanned.note) addWords(words, line.note, line.scanned.writtenNote);
+    }
+    return words;
+}
+
+// What a line or a part of the draft says to someone checking it in Spanish (else the English)
+export function draftWords(draft: RecipeDraft, english: string): string {
+    return language() === "es" ? wordsOf(draft)[english.trim()] ?? english : english;
+}
+
+
 // ===== Saving =====
 
 // Save one draft as a recipe -> its id
-//     IF the name is taken -> "<name> (scanned)"
+//     IF the name is taken -> "<name> (scanned)", or "<name> (2)" when typed
+//     IF it was in Spanish -> saved in English, the cook's words beside it (recipe.spanish)
 //     lines with no amount ("top with soda") are kept at 0 with no unit, the word as their note
 //     a prep recipe makes the ingredient with its name (so cocktails using it get its cost)
 //     each line keeps its count word and note ("3 cloves garlic, minced", "salt to taste")
 export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string, string>()): string {
+    const words = wordsOf(draft);
     const recipe: Recipe = {
         id: makeId(),
-        name: findRecipeByName(draft.name) ? draft.name + " (scanned)" : draft.name,
+        name: findRecipeByName(draft.name) ? nextName(draft) : draft.name,
         type: draft.type,
         yieldAmount: draft.yieldAmount,
         yieldUnit: draft.yieldUnit,
@@ -205,6 +255,8 @@ export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string,
     db.recipes.push(recipe);
     for (const line of draft.lines) {
         const ingredientId = line.ingredientId ?? ingredientFor(shortNames.get(ingredientKey(line.newName)) ?? line.newName);
+        // The name it's saved under can differ ("Fresh garlic" -> your "Garlic"): keep the words with that one
+        addWords(words, findById(db.ingredients, ingredientId)?.name ?? "", words[draftLineName(line)]);
         db.recipeLines.push({
             id: makeId(), recipeId: recipe.id, ingredientId, subRecipeId: null,
             choicePurchaseUnitId: null, choiceRecipeId: null,
@@ -214,8 +266,17 @@ export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string,
             note: line.note
         });
     }
+    if (Object.keys(words).length > 0) recipe.spanish = words;
     commit();
     return recipe.id;
+}
+
+// A name that isn't taken: "Salsa verde (2)", "(3)"... for a typed one
+function nextName(draft: RecipeDraft): string {
+    if (!draft.typed) return draft.name + " (scanned)";
+    let n = 2;
+    while (findRecipeByName(draft.name + " (" + n + ")")) n++;
+    return draft.name + " (" + n + ")";
 }
 
 // The ticked drafts in the order they're saved: prep recipes first

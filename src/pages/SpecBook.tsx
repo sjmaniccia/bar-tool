@@ -11,6 +11,7 @@ import SpecCard, { PrintButton } from "../components/SpecCard";
 import { menuIsLive, staffCanSee } from "../data/visibility";
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
+import { t } from "../language";
 
 export default function SpecBook() {
     const db = useDb();
@@ -18,13 +19,13 @@ export default function SpecBook() {
     const menu = findById(db.menus, menuId ?? null);
     const session = useSession();
     // Staff come here from Menus; managers from the menu
-    const back = canEdit(session.place?.role ?? null) && menu ? { to: "/menus/" + menu.id, label: menu.name } : { to: "/menus", label: "Menus" };
+    const back = canEdit(session.place?.role ?? null) && menu ? { to: "/menus/" + menu.id, label: menu.name } : { to: "/menus", label: t("Menus") };
 
     if (menu === null || (session.place?.role === "staff" && !menuIsLive(menu))) {
         return (
             <div className="page">
-                <h1>Menu not found</h1>
-                <Link to="/menus">← Menus</Link>
+                <h1>{t("Menu not found")}</h1>
+                <Link to="/menus">← {t("Menus")}</Link>
             </div>
         );
     }
@@ -38,7 +39,7 @@ export default function SpecBook() {
             <div className="page-header">
                 <div>
                     <h1>{menu.name}</h1>
-                    <p className="muted">Specs · {rows.length} {rows.length === 1 ? "recipe" : "recipes"}</p>
+                    <p className="muted">{t("Specs")} · {t(rows.length === 1 ? "{n} recipe" : "{n} recipes", { n: rows.length })}</p>
                 </div>
                 {!staff && <PrintButton />}
             </div>

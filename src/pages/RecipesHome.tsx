@@ -13,6 +13,7 @@
 //
 // Typing in search swaps all of that for the matches.
 
+import { startNewRecipe } from "../cloud/newRecipe";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import HeaderBox from "../components/HeaderBox";
@@ -22,11 +23,11 @@ import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { searchMatch, visibleRecipes } from "../data/visibility";
 import { summarize } from "../data/costing";
-import { createRecipe } from "../data/actions";
 import { mostOpened } from "../data/opened";
 import { TYPE_TINTS } from "../data/tints";
 import { formatMoney, formatPercent } from "../data/utils";
 import type { Recipe, RecipeType } from "../data/types";
+import { t } from "../language";
 
 const KINDS: { type: RecipeType; label: string }[] = [
     { type: "Cocktail", label: "Cocktails" },
@@ -65,7 +66,7 @@ export default function RecipesHome() {
     const preps = recipes.length - served.length;
     const tile = (r: Recipe) => (
         <MiniTile key={r.id} name={r.name} photo={r.photo || undefined} tint={TYPE_TINTS[r.type]} to={"/recipes/" + r.id}
-            meta={staff ? r.type : r.menuPrice !== null ? formatMoney(r.menuPrice) : r.type} />
+            meta={!staff && r.menuPrice !== null ? formatMoney(r.menuPrice) : t(r.type)} />
     );
 
     // Opened most; until a few have been opened, the ones on the menu
@@ -77,7 +78,7 @@ export default function RecipesHome() {
     const needs = staff ? [] : recipes.flatMap((r) => {
         try {
             const s = summarize(r);
-            if (s.missing.length > 0) return [{ recipe: r, text: "No price yet for " + s.missing.slice(0, 2).join(", ") }];
+            if (s.missing.length > 0) return [{ recipe: r, text: t("No price yet for {what}", { what: s.missing.slice(0, 2).join(", ") }) }];
             if (r.menuPrice !== null && s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + 0.05) {
                 return [{ recipe: r, text: "Costs " + formatPercent(s.ingredientRatio) + " · " + formatMoney(Math.ceil(s.suggestedPrice)) + " would fix it" }];
             }
@@ -92,56 +93,55 @@ export default function RecipesHome() {
     const matches = search ? recipes.filter((r) => searchMatch(db, r, search) !== null) : [];
 
     function newRecipe() {
-        const id = createRecipe("New recipe");
-        navigate("/recipes/" + id + "?edit=1");
+        navigate(startNewRecipe());
     }
 
     return (
         <div className="page recipes-home">
-            <HeaderBox heading compact title="Recipes"
-                lines={[{ icon: "glass", text: served.length + (served.length === 1 ? " drink or dish" : " drinks and dishes") + (preps > 0 ? " · " + preps + (preps === 1 ? " prep" : " preps") : "") }]}
+            <HeaderBox heading compact title={t("Recipes")}
+                lines={[{ icon: "glass", text: t(served.length === 1 ? "{n} drink or dish" : "{n} drinks and dishes", { n: served.length }) + (preps > 0 ? " · " + t(preps === 1 ? "{n} prep" : "{n} preps", { n: preps }) : "") }]}
                 art={<ArtRecipes />} />
 
             <div className="list-tools">
                 {searching || search ? (
                     <label className="search-box">
                         <Ic d={ICON.search} />
-                        <input type="search" aria-label="Search recipes" autoFocus value={search}
+                        <input type="search" aria-label={t("Search recipes")} autoFocus value={search}
                             onChange={(e) => setSearch(e.target.value)} onBlur={() => { if (!search) setSearching(false); }} />
                     </label>
                 ) : (
-                    <button className="icon-circle" aria-label="Search recipes" title="Search" onClick={() => setSearching(true)}><Ic d={ICON.search} /></button>
+                    <button className="icon-circle" aria-label={t("Search recipes")} title={t("Search")} onClick={() => setSearching(true)}><Ic d={ICON.search} /></button>
                 )}
                 {!(searching || search) && <span className="list-tools-gap" />}
-                {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label="Scan recipes" title="Scan recipes"><Ic d={ICON.camera} /></Link>}
-                {!staff && <button className="icon-circle new-circle solid" aria-label="New recipe" title="New recipe" onClick={newRecipe}>+</button>}
+                {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Ic d={ICON.camera} /></Link>}
+                {!staff && <button className="icon-circle new-circle solid" aria-label={t("New recipe")} title={t("New recipe")} onClick={newRecipe}>+</button>}
             </div>
 
             {search ? (
                 matches.length > 0
                     ? <MiniGrid>{matches.map(tile)}</MiniGrid>
-                    : <p className="muted">Nothing called “{search}”. Try an ingredient, like “lime”.</p>
+                    : <p className="muted">{t("Nothing called “{search}”. Try an ingredient, like “lime”.", { search })}</p>
             ) : (
                 <>
                     {favorites.length > 0 && (
-                        <Shelf title={opened.length >= 2 ? "Opened most" : "On the menu"}>{favorites.map(tile)}</Shelf>
+                        <Shelf title={opened.length >= 2 ? t("Opened most") : t("On the menu")}>{favorites.map(tile)}</Shelf>
                     )}
                     {KINDS.map(({ type, label }) => {
                         const these = recipes.filter((r) => r.type === type);
                         if (these.length === 0) return null;
                         return (
-                            <Shelf key={type} title={label} count={these.length} all={"/recipes?type=" + type}>
+                            <Shelf key={type} title={t(label)} count={these.length} all={"/recipes?type=" + type}>
                                 {these.slice(0, 10).map(tile)}
                             </Shelf>
                         );
                     })}
                     {recipes.length === 0 && (
-                        <p className="muted">No recipes yet. Scan a recipe book, or tap + to write one.</p>
+                        <p className="muted">{t("No recipes yet. Scan a recipe book, or tap + to write one.")}</p>
                     )}
 
                     {needs.length > 0 && (
-                        <section className="needs-list" aria-label="Needs a look">
-                            <span className="section-label">Needs a look</span>
+                        <section className="needs-list" aria-label={t("Needs a look")}>
+                            <span className="section-label">{t("Needs a look")}</span>
                             {needs.map(({ recipe, text }) => (
                                 <Link key={recipe.id} to={"/recipes/" + recipe.id} className="needs-row warn">
                                     <Ic d={ICON.warn} size={22} />
@@ -151,11 +151,11 @@ export default function RecipesHome() {
                         </section>
                     )}
 
-                    <nav className="recipes-more" aria-label="More in Recipes">
-                        <span className="section-label">Also in Recipes</span>
+                    <nav className="recipes-more" aria-label={t("Also in Recipes")}>
+                        <span className="section-label">{t("Also in Recipes")}</span>
                         <div className="spec-chips">
-                            {more.map((m) => <Link key={m.to} to={m.to} className="pill-link">{m.label}</Link>)}
-                            <Link to="/recipes" className="pill-link">All recipes</Link>
+                            {more.map((m) => <Link key={m.to} to={m.to} className="pill-link">{t(m.label)}</Link>)}
+                            <Link to="/recipes" className="pill-link">{t("All recipes")}</Link>
                         </div>
                     </nav>
                 </>
@@ -170,7 +170,7 @@ function Shelf({ title, count, all, children }: { title: string; count?: number;
         <section className="shelf" aria-label={title}>
             <div className="shelf-head">
                 <span className="section-label">{title}{count !== undefined && <span className="shelf-count"> · {count}</span>}</span>
-                {all && <Link to={all} className="shelf-all">See all ›</Link>}
+                {all && <Link to={all} className="shelf-all">{t("See all")} ›</Link>}
             </div>
             <div className="shelf-row">{children}</div>
         </section>

@@ -12,7 +12,11 @@
 import { db } from "./storage";
 import { linesFor } from "./costing";
 import { itemsOf } from "./menus";
-import { findById, formatFraction } from "./utils";
+import { findById } from "./utils";
+import { shownDirections } from "./measure";
+import { measureText } from "./lineText";
+import { cookWords } from "./cookWords";
+import { t } from "../language";
 import type { Recipe } from "./types";
 
 export interface SpecLine {
@@ -48,10 +52,10 @@ export function cardsFor(menuId: string | null): Card[] {
             id: recipe.id,
             name: recipe.name,
             glass: recipe.glass,
-            garnish: recipe.garnish,
-            directions: recipe.directions,
+            garnish: cookWords(recipe, recipe.garnish),
+            directions: shownDirections(cookWords(recipe, recipe.directions)),
             description: recipe.description,
-            lines: raw.map((l) => ({ amount: formatFraction(l.amount) + " " + l.unit, name: l.name })),
+            lines: raw.map((l) => ({ amount: measureText(l.amount, l.unit), name: l.name })),
             raw
         };
     });
@@ -95,7 +99,7 @@ const POUR_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
 function amountChoices(amount: number, unit: string): string[] {
     const near = POUR_STEPS.filter((s) => s !== amount).sort((a, b) => Math.abs(a - amount) - Math.abs(b - amount)).slice(0, 4);
-    return near.map((s) => formatFraction(s) + " " + unit);
+    return near.map((s) => measureText(s, unit));
 }
 
 // Build a quiz
@@ -114,7 +118,7 @@ export function buildQuiz(cards: Card[], withProducts: boolean, limit = 10, rand
         if (names.length >= 2) {
             const { choices, answer } = choicesWith(card.name, names, random);
             questions.push({
-                prompt: "Which drink is this?",
+                prompt: t("Which drink is this?"),
                 detail: card.lines.map((l) => l.amount + " " + l.name),
                 choices, answer, cardId: card.id
             });
@@ -123,16 +127,16 @@ export function buildQuiz(cards: Card[], withProducts: boolean, limit = 10, rand
         const measured = card.raw.filter((l) => l.unit === "fl oz");
         if (measured.length > 0) {
             const line = measured[Math.floor(random() * measured.length)];
-            const right = formatFraction(line.amount) + " " + line.unit;
+            const right = measureText(line.amount, line.unit);
             const { choices, answer } = choicesWith(right, amountChoices(line.amount, line.unit), random);
             questions.push({
-                prompt: "How much " + line.name + " goes in a " + card.name + "?",
+                prompt: t("How much {what} goes in a {drink}?", { what: line.name, drink: card.name }),
                 detail: [], choices, answer, cardId: card.id
             });
         }
         if (card.glass !== "") {
             const { choices, answer } = choicesWith(card.glass, glasses, random);
-            questions.push({ prompt: "What glass is a " + card.name + " served in?", detail: [], choices, answer, cardId: card.id });
+            questions.push({ prompt: t("What glass is a {drink} served in?", { drink: card.name }), detail: [], choices, answer, cardId: card.id });
         }
     }
 
@@ -141,7 +145,7 @@ export function buildQuiz(cards: Card[], withProducts: boolean, limit = 10, rand
         if (products.length >= 2) {
             for (const product of products) {
                 const { choices, answer } = choicesWith(product.name, products.map((p) => p.name), random);
-                questions.push({ prompt: "Which product is this?", detail: [product.notes], choices, answer, cardId: null });
+                questions.push({ prompt: t("Which product is this?"), detail: [product.notes], choices, answer, cardId: null });
             }
         }
     }

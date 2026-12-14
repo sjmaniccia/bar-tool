@@ -2,6 +2,7 @@
 // A bottom sheet on phones, a centered box on computers. Escape or a tap outside closes it.
 
 import { useEffect, type ReactNode } from "react";
+import { t } from "../language";
 
 export default function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
     useEffect(() => {
@@ -15,7 +16,7 @@ export default function Sheet({ title, onClose, children }: { title: string; onC
                 <div className="sheet-handle" aria-hidden="true" />
                 <div className="sheet-head">
                     <h2>{title}</h2>
-                    <button className="icon-circle" aria-label="Close" onClick={onClose}>×</button>
+                    <button className="icon-circle" aria-label={t("Close")} onClick={onClose}>×</button>
                 </div>
                 {children}
             </div>

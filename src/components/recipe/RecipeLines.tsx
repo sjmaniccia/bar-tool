@@ -15,9 +15,12 @@ import { db } from "../../data/storage";
 import { findById, parseAmount } from "../../data/utils";
 import { PURCHASE_UNITS } from "../../data/units";
 import { addLine, getOrCreateIngredient, removeLine, updateLine } from "../../data/actions";
-import { lineText, unitLabel } from "../../data/lineText";
+import { countWordSaved, countWordShown, lineText, unitLabel } from "../../data/lineText";
 import AmountInput from "../AmountInput";
 import PencilIcon from "../PencilIcon";
+import { readIngredient } from "../../cloud/readWords";
+import { cookWords } from "../../data/cookWords";
+import { t } from "../../language";
 
 // The name a line shows: its ingredient, or the sub-recipe it uses
 function nameOf(line: RecipeLine): string {
@@ -29,61 +32,69 @@ export default function RecipeLines({ recipe, lines, readOnly = false }: { recip
 
     return (
         <section className="card recipe-lines-card">
-            <h2>Ingredients</h2>
+            <h2>{t("Ingredients")}</h2>
             <ul className="recipe-scan-lines">
                 {lines.map((line) => (
-                    <LineItem key={line.id} line={line} open={open === line.id} readOnly={readOnly}
+                    <LineItem key={line.id} recipe={recipe} line={line} open={open === line.id} readOnly={readOnly}
                         onToggle={() => setOpen(open === line.id ? null : line.id)} />
                 ))}
-                {lines.length === 0 && <li className="muted small recipe-scan-line-row">No ingredients yet.</li>}
+                {lines.length === 0 && <li className="muted small recipe-scan-line-row">{t("No ingredients yet.")}</li>}
             </ul>
             {readOnly ? null : open === "new"
                 ? <AddLine recipe={recipe} onDone={() => setOpen(null)} />
-                : <button type="button" className="link-button small no-print" onClick={() => setOpen("new")}>+ Add an ingredient</button>}
+                : <button type="button" className="link-button small no-print" onClick={() => setOpen("new")}>+ {t("Add an ingredient")}</button>}
         </section>
     );
 }
 
 // One line: its text and a pencil, or the editor when open
-function LineItem({ line, open, readOnly, onToggle }: { line: RecipeLine; open: boolean; readOnly: boolean; onToggle: () => void }) {
+function LineItem({ recipe, line, open, readOnly, onToggle }: { recipe: Recipe; line: RecipeLine; open: boolean; readOnly: boolean; onToggle: () => void }) {
     const name = nameOf(line);
     const amount = line.amount > 0 ? line.amount : null;
     const shown = { amount, unit: line.unit, countWord: line.countWord, note: line.note };
 
     // Rename: point the line at that ingredient (made if new); sub-recipe lines keep their name
-    function rename(value: string) {
-        if (line.subRecipeId !== null || value.trim() === "" || value.trim() === name) return;
-        updateLine(line.id, { ingredientId: getOrCreateIngredient(value).id });
+    //     in Spanish, the box holds the cook's word and what they type is put in English (cloud/readWords.ts)
+    async function rename(value: string) {
+        if (line.subRecipeId !== null || value.trim() === "" || value.trim() === cookWords(recipe, name)) return;
+        const read = await readIngredient(recipe, { name: value, note: "" });
+        if (read) updateLine(line.id, { ingredientId: getOrCreateIngredient(read.name).id });
+    }
+
+    async function renote(value: string) {
+        if (value.trim() === cookWords(recipe, line.note)) return;
+        const read = await readIngredient(recipe, { name: cookWords(recipe, name), note: value });
+        if (read) updateLine(line.id, { note: read.note });
     }
 
     return (
         <li className={"recipe-scan-line" + (open ? " open" : "")}>
             <div className="recipe-scan-line-row">
-                <span className="recipe-scan-line-text">{lineText(shown, name || "?")}</span>
-                {!readOnly && <button type="button" className="pencil no-print" aria-label={"Edit " + name} aria-expanded={open} onClick={onToggle}><PencilIcon /></button>}
+                <span className="recipe-scan-line-text">{lineText({ ...shown, note: cookWords(recipe, line.note) }, cookWords(recipe, name) || "?")}</span>
+                {!readOnly && <button type="button" className="pencil no-print" aria-label={t("Edit {name}", { name: cookWords(recipe, name) })} aria-expanded={open} onClick={onToggle}><PencilIcon /></button>}
             </div>
             {open && !readOnly && (
                 <div className="line-editor no-print">
-                    <label><span className="small muted">Amount</span>
-                        <AmountInput value={amount} allowBlank placeholder="—" className="qty-input" ariaLabel="Amount"
+                    <label><span className="small muted">{t("Amount")}</span>
+                        <AmountInput value={amount} allowBlank placeholder="—" className="qty-input" ariaLabel={t("Amount")}
                             onSave={(v) => updateLine(line.id, v === null ? { amount: 0, unit: "", countWord: "" } : { amount: v, unit: line.unit || "each" })} /></label>
-                    <label><span className="small muted">Unit</span>
-                        <select value={line.unit} aria-label="Unit" onChange={(e) => updateLine(line.id, { unit: e.target.value, countWord: e.target.value === "each" ? line.countWord : "" })}>
+                    <label><span className="small muted">{t("Unit")}</span>
+                        <select value={line.unit} aria-label={t("Unit")} onChange={(e) => updateLine(line.id, { unit: e.target.value, countWord: e.target.value === "each" ? line.countWord : "" })}>
                             <option value="">—</option>
                             {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                         </select></label>
                     {line.unit === "each" && (
-                        <label><span className="small muted">Of what (optional)</span>
-                            <input defaultValue={line.countWord} placeholder="clove, can, stick"
-                                onBlur={(e) => updateLine(line.id, { countWord: e.target.value.trim().toLowerCase() })} /></label>
+                        <label><span className="small muted">{t("Of what (optional)")}</span>
+                            <input defaultValue={countWordShown(line.countWord)} placeholder={t("clove, can, stick")}
+                                onBlur={(e) => updateLine(line.id, { countWord: countWordSaved(e.target.value) })} /></label>
                     )}
-                    <label className="line-editor-wide"><span className="small muted">Ingredient</span>
-                        <input defaultValue={name} disabled={line.subRecipeId !== null} onBlur={(e) => rename(e.target.value)} /></label>
-                    <label className="line-editor-wide"><span className="small muted">Note</span>
-                        <input defaultValue={line.note} placeholder="chopped, to taste" onBlur={(e) => updateLine(line.id, { note: e.target.value.trim() })} /></label>
+                    <label className="line-editor-wide"><span className="small muted">{t("Ingredient")}</span>
+                        <input defaultValue={cookWords(recipe, name)} disabled={line.subRecipeId !== null} onBlur={(e) => void rename(e.target.value)} /></label>
+                    <label className="line-editor-wide"><span className="small muted">{t("Note")}</span>
+                        <input defaultValue={cookWords(recipe, line.note)} placeholder={t("chopped, to taste")} onBlur={(e) => void renote(e.target.value)} /></label>
                     <div className="line-editor-actions line-editor-wide">
-                        <button type="button" className="link-button danger-link" onClick={() => removeLine(line.id)}>Remove</button>
-                        <button type="button" onClick={onToggle}>Done</button>
+                        <button type="button" className="link-button danger-link" onClick={() => removeLine(line.id)}>{t("Remove")}</button>
+                        <button type="button" onClick={onToggle}>{t("Done")}</button>
                     </div>
                 </div>
             )}
@@ -101,14 +112,19 @@ function AddLine({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) {
     // Add it, then keep the form open for the next one
     //     IF the same ingredient is already in the recipe, addLine updates that line instead
     const [error, setError] = useState("");
-    function add() {
-        if (name.trim() === "") return;
+    const [busy, setBusy] = useState(false);          // putting Spanish in English
+    async function add() {
+        if (name.trim() === "" || busy) return;
         const amount = amountText.trim() === "" ? null : parseAmount(amountText);
-        if (amount !== null && (isNaN(amount) || amount <= 0)) return setError("Enter an amount like 2, 3/4 or 1 1/2, or leave it blank.");
-        const ingredient = getOrCreateIngredient(name);
+        if (amount !== null && (isNaN(amount) || amount <= 0)) return setError(t("Enter an amount like 2, 3/4 or 1 1/2, or leave it blank."));
+        setBusy(true);
+        const read = await readIngredient(recipe, { name, note });
+        setBusy(false);
+        if (read === null) return;
+        const ingredient = getOrCreateIngredient(read.name);
         addLine(recipe.id, ingredient.id, null, amount ?? 0, amount === null ? "" : unit);
         const added = db.recipeLines.find((l) => l.recipeId === recipe.id && l.ingredientId === ingredient.id);
-        if (added) updateLine(added.id, { note: note.trim(), countWord: "" });
+        if (added) updateLine(added.id, { note: read.note, countWord: "" });
         setError("");
         setAmountText("");
         setName("");
@@ -116,21 +132,21 @@ function AddLine({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) {
     }
 
     return (
-        <form className="line-editor" onSubmit={(e) => { e.preventDefault(); add(); }}>
-            <label><span className="small muted">Amount</span>
-                <input className="qty-input" value={amountText} placeholder="—" inputMode="decimal" autoFocus aria-label="New amount" onChange={(e) => setAmountText(e.target.value)} /></label>
-            <label><span className="small muted">Unit</span>
-                <select value={unit} aria-label="New unit" onChange={(e) => setUnit(e.target.value)}>
+        <form className="line-editor" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+            <label><span className="small muted">{t("Amount")}</span>
+                <input className="qty-input" value={amountText} placeholder="—" inputMode="decimal" autoFocus aria-label={t("New amount")} onChange={(e) => setAmountText(e.target.value)} /></label>
+            <label><span className="small muted">{t("Unit")}</span>
+                <select value={unit} aria-label={t("New unit")} onChange={(e) => setUnit(e.target.value)}>
                     {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                 </select></label>
-            <label className="line-editor-wide"><span className="small muted">Ingredient</span>
-                <input value={name} placeholder="Onion" aria-label="New ingredient" onChange={(e) => setName(e.target.value)} /></label>
-            <label className="line-editor-wide"><span className="small muted">Note</span>
-                <input value={note} placeholder="chopped, to taste" onChange={(e) => setNote(e.target.value)} /></label>
+            <label className="line-editor-wide"><span className="small muted">{t("Ingredient")}</span>
+                <input value={name} placeholder={t("Onion")} aria-label={t("New ingredient")} onChange={(e) => setName(e.target.value)} /></label>
+            <label className="line-editor-wide"><span className="small muted">{t("Note")}</span>
+                <input value={note} placeholder={t("chopped, to taste")} onChange={(e) => setNote(e.target.value)} /></label>
             {error && <p className="error line-editor-wide">{error}</p>}
             <div className="line-editor-actions line-editor-wide">
-                <button type="button" className="link-button" onClick={onDone}>Close</button>
-                <button type="submit" disabled={name.trim() === ""}>Add</button>
+                <button type="button" className="link-button" onClick={onDone}>{t("Close")}</button>
+                <button type="submit" disabled={busy || name.trim() === ""}>{busy ? t("Saving…") : t("Add")}</button>
             </div>
         </form>
     );

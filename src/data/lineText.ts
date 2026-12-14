@@ -7,12 +7,45 @@
 // "each" stays the unit behind the scenes (costing counts in it); it's just never shown.
 
 import { formatFraction } from "./utils";
+import { shownMeasure } from "./measure";
+import { language } from "../language";
+import { SPANISH_COUNTS, SPANISH_UNITS } from "../spanish";
 
 export interface LineParts {
     amount: number | null;
     unit: string;
     countWord: string;
     note: string;
+}
+
+// A unit as it's shown: "fl oz" stays "fl oz" in English; in Spanish "2 tazas", "3/4 oz" (spanish.ts)
+export function unitText(unit: string, amount: number): string {
+    const spanish = language() === "es" ? SPANISH_UNITS[unit.toLowerCase()] : undefined;
+    return spanish ? spanish[amount > 1 ? 1 : 0] : unit;
+}
+
+// "3/4 fl oz", "3/4 oz" in Spanish, "22.5 ml" in metric
+export function measureText(amount: number, unit: string): string {
+    const shown = shownMeasure(amount, unit);
+    return formatFraction(shown.amount) + " " + unitText(shown.unit, shown.amount);
+}
+
+// What's being counted: "cloves", or "dientes" in Spanish (a word the list doesn't know stays as written)
+function countText(word: string, amount: number): string {
+    const key = word.toLowerCase();
+    const spanish = language() === "es" ? SPANISH_COUNTS[key] ?? SPANISH_COUNTS[key.replace(/s$/, "")] : undefined;
+    return spanish ? spanish[amount > 1 ? 1 : 0] : plural(word, amount);
+}
+
+// The count word in its box: "diente" for someone using Spanish, and back to "clove" to save it
+export function countWordShown(word: string): string {
+    return word === "" ? "" : countText(word, 1);
+}
+
+export function countWordSaved(typed: string): string {
+    const word = typed.trim().toLowerCase();
+    if (language() !== "es") return word;
+    return Object.keys(SPANISH_COUNTS).find((english) => SPANISH_COUNTS[english].some((s) => s.toLowerCase() === word)) ?? word;
 }
 
 // "clove" -> "cloves", "bunch" -> "bunches", "leaf" -> "leaves" (more than one)
@@ -26,11 +59,14 @@ export function plural(word: string, amount: number): string {
 }
 
 // The amount part on its own: "2", "3 cloves", "1/2 cup", "" (none)
+//     in metric, "2 lb" reads "900 g" (measure.ts); what's saved doesn't change
 export function amountText(line: LineParts): string {
     if (line.amount === null || line.amount <= 0) return "";
-    const number = formatFraction(line.amount);
-    if (line.unit === "each" || line.unit === "") return line.countWord ? number + " " + plural(line.countWord, line.amount) : number;
-    return number + " " + (SPOKEN.has(line.unit) ? plural(line.unit, line.amount) : line.unit);
+    const shown = shownMeasure(line.amount, line.unit);
+    const number = formatFraction(shown.amount);
+    if (line.unit === "each" || line.unit === "") return line.countWord ? number + " " + countText(line.countWord, line.amount) : number;
+    if (language() === "es") return number + " " + unitText(shown.unit, shown.amount);
+    return number + " " + (SPOKEN.has(shown.unit) ? plural(shown.unit, shown.amount) : shown.unit);
 }
 
 // Measures people say in the plural ("2 cups"); short ones stay as is ("2 tbsp", "2 fl oz")
@@ -53,5 +89,6 @@ export function lineText(line: LineParts, name: string): string {
 
 // For unit pickers: "each" reads as "count" (it's what the amount means)
 export function unitLabel(unit: string): string {
+    if (language() === "es") return unit === "each" ? "pieza" : SPANISH_UNITS[unit.toLowerCase()]?.[0] ?? unit;
     return unit === "each" ? "count" : unit;
 }

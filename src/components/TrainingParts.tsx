@@ -15,13 +15,14 @@ import { useMemberNames } from "../cloud/names";
 import { cardsFor, type Card } from "../data/training";
 import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import {
-    cardOf, currentSpec, drinkFamily, partsOf, recallMissed, spotQuestion, shouldSpot, mostMissed, practiceQueue,
+    cardOf, currentSpec, drinkFamily, partsOf, recallMissed, spotQuestion, shouldSpot, missedText, mostMissed, practiceQueue,
     progressOn, readyForSignOff, recentChanges, recordResult, signOff, signOffOf, specChanges, stampSpecs, undoSignOff,
     type RecallParts, type SpotQuestion
 } from "../data/practice";
 import { toast, celebrate } from "../feedback";
 import { useRecipesOnly } from "../data/place";
 import type { Database } from "../data/types";
+import { dateStyle, t } from "../language";
 
 // The drinks someone studies for one menu (or every cocktail), only what staff may see
 export function studyCards(db: Database, menuId: string | null, staff: boolean): Card[] {
@@ -30,9 +31,9 @@ export function studyCards(db: Database, menuId: string | null, staff: boolean):
 
 // "3d ago", "today", "never"
 function ago(iso: string): string {
-    if (!iso) return "never";
+    if (!iso) return t("never");
     const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
-    return days <= 0 ? "today" : days === 1 ? "yesterday" : days + "d ago";
+    return days <= 0 ? t("today") : days === 1 ? t("yesterday") : t("{n}d ago", { n: days });
 }
 
 function initials(name: string): string {
@@ -78,9 +79,9 @@ export function PracticeSession({ cards, onDone }: { cards: Card[]; onDone: () =
     if (queue.length === 0) {
         return (
             <section className="card training-done">
-                <h2>Nothing due right now</h2>
-                <p className="muted">You know everything that's due. New and missed drinks come back here, so check again tomorrow.</p>
-                <button className="secondary" onClick={onDone}>Back</button>
+                <h2>{t("Nothing due right now")}</h2>
+                <p className="muted">{t("You know everything that's due. New and missed drinks come back here, so check again tomorrow.")}</p>
+                <button className="secondary" onClick={onDone}>{t("Back")}</button>
             </section>
         );
     }
@@ -88,10 +89,10 @@ export function PracticeSession({ cards, onDone }: { cards: Card[]; onDone: () =
     if (index >= queue.length) {
         return (
             <section className="card training-done">
-                <h2>Round done</h2>
-                <p>{firstTry.right} of {firstTry.total} right the first time.</p>
-                <p className="muted small">Missed drinks come back tomorrow; the ones you know come back in a few days.</p>
-                <button onClick={onDone}>Done</button>
+                <h2>{t("Round done")}</h2>
+                <p>{t("{n} of {total} right the first time.", { n: firstTry.right, total: firstTry.total })}</p>
+                <p className="muted small">{t("Missed drinks come back tomorrow; the ones you know come back in a few days.")}</p>
+                <button onClick={onDone}>{t("Done")}</button>
             </section>
         );
     }
@@ -116,8 +117,8 @@ export function PracticeSession({ cards, onDone }: { cards: Card[]; onDone: () =
     return (
         <section className="card practice">
             <div className="practice-top muted small">
-                <span>{index + 1} of {queue.length}</span>
-                <button className="link-button small muted" onClick={onDone}>Stop</button>
+                <span>{t("{n} of {total}", { n: index + 1, total: queue.length })}</span>
+                <button className="link-button small muted" onClick={onDone}>{t("Stop")}</button>
             </div>
             {spot ? <SpotIt key={index} question={spot} onDone={done} /> : <Recall key={index} card={card} onDone={done} />}
         </section>
@@ -137,10 +138,10 @@ function Recall({ card, onDone }: { card: Card; onDone: (missed: string) => void
     if (!flipped) {
         return (
             <button className="recall-front" onClick={() => setFlipped(true)}>
-                <span className="build-kicker muted">From memory</span>
+                <span className="build-kicker muted">{t("From memory")}</span>
                 <span className="recall-name">{card.name}</span>
-                <span className="recall-hint muted">Say the build: what goes in, how much, the glass and the garnish. In your head or out loud.</span>
-                <span className="recall-tap">Tap to check</span>
+                <span className="recall-hint muted">{t("Say the build: what goes in, how much, the glass and the garnish. In your head or out loud.")}</span>
+                <span className="recall-tap">{t("Tap to check")}</span>
             </button>
         );
     }
@@ -149,17 +150,17 @@ function Recall({ card, onDone }: { card: Card; onDone: (missed: string) => void
         <div className="recall-back">
             <h2 className="practice-name">{card.name}</h2>
             <SpecLines card={card} />
-            <p className="build-step">What did you get right?</p>
+            <p className="build-step">{t("What did you get right?")}</p>
             <div className="part-grid">
                 {parts.map((p) => (
                     <button key={p} type="button" className={"part-toggle" + (got[p] ? " on" : "")} aria-pressed={got[p]}
                         onClick={() => setGot({ ...got, [p]: !got[p] })}>
-                        <span className="part-box" aria-hidden="true">{got[p] ? "✓" : ""}</span>{PART_NAMES[p]}
+                        <span className="part-box" aria-hidden="true">{got[p] ? "✓" : ""}</span>{t(PART_NAMES[p])}
                     </button>
                 ))}
             </div>
             <button className="build-check" onClick={() => onDone(recallMissed(card, got))}>
-                {allRight ? "Got it all" : noneRight ? "Missed it" : "Save"}
+                {allRight ? t("Got it all") : noneRight ? t("Missed it") : t("Save")}
             </button>
         </div>
     );
@@ -171,7 +172,7 @@ function SpotIt({ question, onDone }: { question: SpotQuestion; onDone: (missed:
     const right = tapped === question.wrong;
     return (
         <div className="spot-it">
-            <p className="build-kicker muted small">ONE THING IS OFF. TAP IT.</p>
+            <p className="build-kicker muted small">{t("ONE THING IS OFF. TAP IT.")}</p>
             <h2 className="build-name">{question.card.name}</h2>
             <div className="spot-rows">
                 {question.rows.map((row, i) => (
@@ -182,9 +183,9 @@ function SpotIt({ question, onDone }: { question: SpotQuestion; onDone: (missed:
             </div>
             {tapped !== null && (
                 <div className="spot-result">
-                    <p className={right ? "practice-right" : "practice-wrong"}><strong>{right ? "✓ Good eye." : "That one's right."}</strong> {question.fix}.</p>
+                    <p className={right ? "practice-right" : "practice-wrong"}><strong>{right ? t("✓ Good eye.") : t("That one's right.")}</strong> {question.fix}.</p>
                     <SpecLines card={question.card} />
-                    <button className="build-check" autoFocus onClick={() => onDone(right ? "" : "spot the mistake")}>Next</button>
+                    <button className="build-check" autoFocus onClick={() => onDone(right ? "" : "spot the mistake")}>{t("Next")}</button>
                 </div>
             )}
         </div>
@@ -200,8 +201,8 @@ function SpecLines({ card }: { card: Card }) {
                 {card.lines.map((l, i) => <li key={i}><span className="spec-amount">{l.amount}</span> {l.name}</li>)}
             </ul>
             <div className="spec-meta">
-                {card.glass && <span><span className="field-label">Glass</span> {card.glass}</span>}
-                {card.garnish && <span><span className="field-label">Garnish</span> {card.garnish}</span>}
+                {card.glass && <span><span className="field-label">{t("Glass")}</span> {card.glass}</span>}
+                {card.garnish && <span><span className="field-label">{t("Garnish")}</span> {card.garnish}</span>}
             </div>
             {family && <p className="family-line small"><strong>{family.name}:</strong> {family.pattern}</p>}
             {card.directions && <p className="small muted">{card.directions}</p>}
@@ -224,7 +225,7 @@ export function TeamTraining() {
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
 
     if (session.mode !== "ready") {
-        return <section className="card"><p className="muted">Sign in and invite your team to see everyone's training here.</p></section>;
+        return <section className="card"><p className="muted">{t("Sign in and invite your team to see everyone's training here.")}</p></section>;
     }
 
     const rows = people.map(([userId, name]) => {
@@ -237,45 +238,45 @@ export function TeamTraining() {
     const readyCount = rows.filter((r) => r.ready).length;
     const changes = recentChanges(ids, db);
     const missed = mostMissed(ids, db);
-    const menuName = menus.find((m) => m.id === menuId)?.name ?? "this menu";
+    const menuName = menus.find((m) => m.id === menuId)?.name ?? t("this menu");
 
     function confirmSignOff(userId: string, name: string) {
-        if (!confirm("Did you watch " + name.split(" ")[0] + " make a few drinks from " + menuName + "? Sign them off?")) return;
+        if (!confirm(t("Did you watch {name} make a few drinks from {menu}? Sign them off?", { name: name.split(" ")[0], menu: menuName }))) return;
         signOff(userId, menuId);
-        toast(name.split(" ")[0] + " is signed off", { sub: menuName });
+        toast(t("{name} is signed off", { name: name.split(" ")[0] }), { sub: menuName });
     }
 
     return (
         <div className="team-training">
             <div className="chip-row menu-chips" role="tablist">
                 {menus.map((m) => <button key={m.id} role="tab" aria-selected={menuId === m.id} className={"pick-chip" + (menuId === m.id ? " on" : "")} onClick={() => setMenuId(m.id)}>{m.name}</button>)}
-                <button role="tab" aria-selected={menuId === "all"} className={"pick-chip" + (menuId === "all" ? " on" : "")} onClick={() => setMenuId("all")}>Every cocktail</button>
+                <button role="tab" aria-selected={menuId === "all"} className={"pick-chip" + (menuId === "all" ? " on" : "")} onClick={() => setMenuId("all")}>{t("Every cocktail")}</button>
             </div>
 
             {readyCount > 0 && (
                 <div className="signoff-banner">
-                    <strong>{readyCount} ready for sign-off</strong>
-                    <span className="small">They know every drink in the app. Watch them make a few, then tap Sign off.</span>
+                    <strong>{t("{n} ready for sign-off", { n: readyCount })}</strong>
+                    <span className="small">{t("They know every drink in the app. Watch them make a few, then tap Sign off.")}</span>
                 </div>
             )}
 
             <section className="card team-list">
-                {rows.length === 0 && <p className="muted">No one on the team yet.</p>}
+                {rows.length === 0 && <p className="muted">{t("No one on the team yet.")}</p>}
                 {rows.map((r) => (
                     <div key={r.userId} className="team-row">
                         <span className={"team-face" + (r.progress.learned > 0 ? " on" : "")}>{initials(r.name)}</span>
                         <div className="team-main">
                             <div className="team-name">
                                 {r.name}
-                                {!r.off && <span className="muted small"> · {r.progress.learned} of {r.progress.total}</span>}
-                                {r.off && <span className="team-signed small"> ✓ Signed off</span>}
+                                {!r.off && <span className="muted small"> · {t("{n} of {total}", { n: r.progress.learned, total: r.progress.total })}</span>}
+                                {r.off && <span className="team-signed small"> ✓ {t("Signed off")}</span>}
                             </div>
                             <Bar learned={r.off ? r.progress.total : r.progress.learned} total={r.progress.total} behind={r.behind} />
                         </div>
                         {r.ready ? (
-                            <button className="small-button" onClick={() => confirmSignOff(r.userId, r.name)}>Sign off</button>
+                            <button className="small-button" onClick={() => confirmSignOff(r.userId, r.name)}>{t("Sign off")}</button>
                         ) : r.off ? (
-                            <button className="link-button small muted" title="Undo the sign-off" onClick={() => undoSignOff(r.userId, menuId)}>{new Date(r.off.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</button>
+                            <button className="link-button small muted" title={t("Undo the sign-off")} onClick={() => undoSignOff(r.userId, menuId)}>{new Date(r.off.at).toLocaleDateString(dateStyle(), { month: "short", day: "numeric" })}</button>
                         ) : (
                             <span className={"small " + (r.behind ? "team-behind" : "muted")}>{ago(r.progress.lastAt)}</span>
                         )}
@@ -285,7 +286,7 @@ export function TeamTraining() {
 
             {changes.length > 0 && (
                 <section className="card">
-                    <h2 className="card-title">Spec changes</h2>
+                    <h2 className="card-title">{t("Spec changes")}</h2>
                     {changes.map((recipe) => {
                         const spec = currentSpec(recipe, db);
                         const learnedIt = people.filter(([id]) => cardOf(recipe.id, id, db)?.learnedSpec);
@@ -293,7 +294,7 @@ export function TeamTraining() {
                         return (
                             <div key={recipe.id} className="change-row">
                                 <span><strong>{recipe.name}</strong> <span className="muted small">{specChanges(recipe.specStamp!.previous, spec).slice(0, 2).join(" · ")}</span></span>
-                                <span className={"small " + (caughtUp < learnedIt.length ? "team-behind" : "muted")}>{learnedIt.length === 0 ? "new" : caughtUp + " of " + learnedIt.length + " heard"}</span>
+                                <span className={"small " + (caughtUp < learnedIt.length ? "team-behind" : "muted")}>{learnedIt.length === 0 ? t("new") : t("{n} of {total} heard", { n: caughtUp, total: learnedIt.length })}</span>
                             </div>
                         );
                     })}
@@ -302,14 +303,14 @@ export function TeamTraining() {
 
             {missed.length > 0 && (
                 <section className="card">
-                    <h2 className="card-title">Most missed</h2>
+                    <h2 className="card-title">{t("Most missed")}</h2>
                     {missed.map((m) => (
                         <div key={m.recipe.id} className="change-row">
-                            <span>{m.recipe.name}{m.what && <span className="muted small"> · {m.what}</span>}</span>
-                            <span className="team-behind small">{m.misses} {m.misses === 1 ? "miss" : "misses"}</span>
+                            <span>{m.recipe.name}{m.what && <span className="muted small"> · {missedText(m.what)}</span>}</span>
+                            <span className="team-behind small">{t(m.misses === 1 ? "{n} miss" : "{n} misses", { n: m.misses })}</span>
                         </div>
                     ))}
-                    <p className="muted small">Worth a quick walk-through at pre-shift.</p>
+                    <p className="muted small">{t("Worth a quick walk-through at pre-shift.")}</p>
                 </section>
             )}
         </div>

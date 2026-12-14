@@ -37,6 +37,10 @@ import Sheet from "../components/Sheet";
 import { staffCanSee } from "../data/visibility";
 import SendToPlaces, { useOtherPlaces } from "../components/SendToPlaces";
 import { noteOpened } from "../data/opened";
+import { t } from "../language";
+import { cookWords } from "../data/cookWords";
+import { shownDirections } from "../data/measure";
+import { saveRecipeWords } from "../cloud/readWords";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -59,8 +63,8 @@ export default function RecipeDetail() {
     if (recipe === null || (staff && !staffCanSee(recipe))) {
         return (
             <div className="page">
-                <h1>Recipe not found</h1>
-                <Link to="/recipes">← All Recipes</Link>
+                <h1>{t("Recipe not found")}</h1>
+                <Link to="/recipes">← {t("All recipes")}</Link>
             </div>
         );
     }
@@ -70,7 +74,7 @@ export default function RecipeDetail() {
         return (
             <div className="page spec-book">
                 <div className="family-top no-print">
-                    <Link to="/recipes" className="back">← Recipes</Link>
+                    <Link to="/recipes" className="back">← {t("Recipes")}</Link>
                     <CookButton recipeId={recipe.id} />
                 </div>
                 <SpecCard recipe={recipe} />
@@ -292,7 +296,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
     function myVersion() {
         const id = makeMyVersion(recipe.id, myName);
         if (id) {
-            toast("Your version is ready", { sub: "Change it however you like.", sound: "tick" });
+            toast(t("Your version is ready"), { sub: t("Change it however you like."), sound: "tick" });
             navigate("/recipes/" + id);
         }
     }
@@ -300,10 +304,10 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
     return (
         <div className="page recipe-page family-recipe">
             <div className="family-top no-print">
-                <Link to="/recipes" className="back">← All recipes</Link>
+                <Link to="/recipes" className="back">← {t("All recipes")}</Link>
                 <span className="button-row">
-                    <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label="Full screen" title="Full screen, for making it"><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
-                    <button className="icon-button plain" aria-label="Print" title="Print" onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
+                    <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label={t("Full screen")} title={t("Full screen, for making it")}><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
+                    <button className="icon-button plain" aria-label={t("Print")} title={t("Print")} onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
                 </span>
             </div>
             {/* With a picture: the picture big and centered, the name under it */}
@@ -313,33 +317,33 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                     <RecipeTitle recipe={recipe} readOnly={!canEdit} />
                     <p className="muted family-sub">
                         <Serves recipe={recipe} canEdit={canEdit} />
-                        {addedBy && !personal && <span>Added by {addedBy}</span>}
+                        {addedBy && !personal && <span>{t("Added by {name}", { name: addedBy })}</span>}
                     </p>
                 </div>
             </div>
 
             <RecipeLines recipe={recipe} lines={lines} readOnly={!canEdit} />
-            <EditableCard title="Directions" value={recipe.directions} canEdit={canEdit} rows={8}
-                empty="+ Add directions" placeholder="Shake hard with ice. Double strain into a chilled coupe…"
-                onSave={(directions) => updateRecipe(recipe.id, { directions })} className="directions" />
+            <EditableCard title={t("Directions")} value={cookWords(recipe, recipe.directions)} canEdit={canEdit} rows={8}
+                empty={t("Add directions")} placeholder={t("Shake hard with ice. Double strain into a chilled coupe…")}
+                onSave={(typed) => saveRecipeWords(recipe, "directions", typed)} className="directions" />
             {(recipe.description || canEdit) && (
-                <EditableCard title="Notes" value={recipe.description} canEdit={canEdit} rows={3}
-                    empty="+ Add a note: where it's from, tips" placeholder="Where it's from, what you'd tweak, who it's for."
-                    onSave={(description) => updateRecipe(recipe.id, { description })} />
+                <EditableCard title={t("Notes")} value={cookWords(recipe, recipe.description)} canEdit={canEdit} rows={3}
+                    empty={t("Add a note: where it's from, tips")} placeholder={t("Where it's from, what you'd tweak, who it's for.")}
+                    onSave={(typed) => saveRecipeWords(recipe, "description", typed)} />
             )}
 
             {canEdit ? (
                 <button className="link-button danger-link family-delete no-print" onClick={remove}>
-                    <Icon d={TRASH_ICON} size={16} /> Delete recipe
+                    <Icon d={TRASH_ICON} size={16} /> {t("Delete recipe")}
                 </button>
             ) : (
                 <div className="recipe-bottom-actions no-print">
                     <p className="muted small">
-                        {addedBy ? "This is " + addedBy + "'s recipe" : "Someone else added this recipe"}, so you can't change it.
-                        Want it your way? Make your own version.
+                        {addedBy ? t("This is {name}'s recipe, so you can't change it.", { name: addedBy }) : t("Someone else added this recipe, so you can't change it.")}
+                        {" "}{t("Want it your way? Make your own version.")}
                     </p>
                     <div className="button-row">
-                        <button onClick={myVersion}>Make my version</button>
+                        <button onClick={myVersion}>{t("Make my version")}</button>
                     </div>
                 </div>
             )}
@@ -350,19 +354,19 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
 // "Serves 8": tap to change it (a number box), Enter or tap away to save
 function Serves({ recipe, canEdit }: { recipe: Recipe; canEdit: boolean }) {
     const [editing, setEditing] = useState(false);
-    const shown = recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? "Serves " + formatFraction(recipe.yieldAmount) : "";
+    const shown = recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? t("Serves {n}", { n: formatFraction(recipe.yieldAmount) }) : "";
     if (!canEdit) return shown ? <span>{shown}</span> : null;
     if (editing) {
         return (
-            <span className="serves-edit">Serves{" "}
-                <AmountInput value={recipe.yieldUnit === "serving" ? recipe.yieldAmount : null} allowBlank className="qty-input" ariaLabel="Serves" autoFocus
+            <span className="serves-edit">{t("Serves")}{" "}
+                <AmountInput value={recipe.yieldUnit === "serving" ? recipe.yieldAmount : null} allowBlank className="qty-input" ariaLabel={t("Serves")} autoFocus
                     onSave={(v) => { if (v !== null && v > 0) updateRecipe(recipe.id, { yieldAmount: v, yieldUnit: "serving" }); setEditing(false); }} />
             </span>
         );
     }
     return (
         <button className="link-button serves-button" onClick={() => setEditing(true)}>
-            {shown || "+ How many it serves"}
+            {shown || "+ " + t("How many it serves")}
         </button>
     );
 }
@@ -370,12 +374,17 @@ function Serves({ recipe, canEdit }: { recipe: Recipe; canEdit: boolean }) {
 // A card of text (directions, notes) with a pencil: tap it to edit in place, Done to save
 function EditableCard({ title, value, canEdit, empty, placeholder, rows, onSave, className = "" }: {
     title: string; value: string; canEdit: boolean; empty: string; placeholder: string; rows: number;
-    onSave: (value: string) => void; className?: string;
+    onSave: (value: string) => void | Promise<void>; className?: string;
 }) {
     const [text, setText] = useState<string | null>(null);     // null = not editing
+    const [saving, setSaving] = useState(false);               // being read from Spanish
     const editing = text !== null;
-    function done() {
-        if (text !== null && text.trim() !== value) onSave(text.trim());
+    async function done() {
+        if (text !== null && text.trim() !== value) {
+            setSaving(true);
+            await onSave(text.trim());
+            setSaving(false);
+        }
         setText(null);
     }
     return (
@@ -383,21 +392,21 @@ function EditableCard({ title, value, canEdit, empty, placeholder, rows, onSave,
             <div className="editable-head">
                 <h2>{title}</h2>
                 {canEdit && !editing && value && (
-                    <button className="pencil no-print" aria-label={"Edit " + title.toLowerCase()} onClick={() => setText(value)}><PencilIcon /></button>
+                    <button className="pencil no-print" aria-label={t("Edit {name}", { name: title })} onClick={() => setText(value)}><PencilIcon /></button>
                 )}
             </div>
             {editing ? (
                 <div className="editable-body">
                     <textarea rows={rows} value={text} placeholder={placeholder} autoFocus aria-label={title} onChange={(e) => setText(e.target.value)} />
                     <div className="button-row">
-                        <button onClick={done}>Done</button>
-                        <button className="link-button" onClick={() => setText(null)}>Cancel</button>
+                        <button onClick={() => void done()} disabled={saving}>{saving ? t("Saving…") : t("Done")}</button>
+                        <button className="link-button" disabled={saving} onClick={() => setText(null)}>{t("Cancel")}</button>
                     </div>
                 </div>
             ) : value ? (
-                <p className={className}>{value}</p>
+                <p className={className}>{shownDirections(value)}</p>
             ) : canEdit ? (
-                <button className="link-button small no-print" onClick={() => setText("")}>{empty}</button>
+                <button className="link-button small no-print" onClick={() => setText("")}>+ {empty}</button>
             ) : null}
         </section>
     );
@@ -434,11 +443,11 @@ function WhoSees({ recipe }: { recipe: Recipe }) {
 
 // Under a house recipe, for staff: whose it is, and why there's no print or copy
 function HouseNote() {
-    const name = useSession().place?.name ?? "the bar";
+    const name = useSession().place?.name ?? t("the bar");
     return (
         <p className="house-note muted small">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg>
-            {" "}House recipe of {name}. It stays with the bar, so it can't be copied or printed.
+            {" "}{t("House recipe of {name}. It stays with the bar, so it can't be copied or printed.", { name })}
         </p>
     );
 }
@@ -449,7 +458,7 @@ function HouseNote() {
 // Opens the recipe full screen, for making it (pages/CookView.tsx)
 export function CookButton({ recipeId }: { recipeId: string }) {
     return (
-        <Link to={"/recipes/" + recipeId + "/cook"} className="icon-circle no-print" aria-label="Full screen" title="Full screen, for making it">
+        <Link to={"/recipes/" + recipeId + "/cook"} className="icon-circle no-print" aria-label={t("Full screen")} title={t("Full screen, for making it")}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></svg>
         </Link>
     );

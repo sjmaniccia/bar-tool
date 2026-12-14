@@ -4,6 +4,7 @@
 // Shown as a grid of small tiles (3 across on a phone, cost % on each); bars can switch to
 // the detailed table with the list icon.
 
+import { startNewRecipe } from "../cloud/newRecipe";
 import { clearExamples, hasExamples, isExample } from "../data/examples";
 import { useState } from "react";
 import HeaderBox from "../components/HeaderBox";
@@ -11,7 +12,7 @@ import { ArtRecipes } from "../components/HeaderArt";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { summarize, type RecipeSummary } from "../data/costing";
-import { createRecipe, deleteRecipe, linesUsingRecipe, updateRecipe } from "../data/actions";
+import { deleteRecipe, linesUsingRecipe, updateRecipe } from "../data/actions";
 import { searchMatch, visibleRecipes } from "../data/visibility";
 import { PRINT_ICON } from "../components/SpecCard";
 import { addToMenu, createMenu } from "../data/menus";
@@ -26,6 +27,7 @@ import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { MenuPeek } from "./MenusList";
 import type { Recipe } from "../data/types";
 import { TYPE_TINTS } from "../data/tints";
+import { t } from "../language";
 
 
 type SortKey = "name" | "type" | "cost" | "ingredientRatio" | "profit";
@@ -142,23 +144,22 @@ export default function RecipesList() {
 
     // Create a recipe and open it with the details form ready
     function newRecipe() {
-        const id = createRecipe("New recipe");
-        navigate("/recipes/" + id + "?edit=1");
+        navigate(startNewRecipe());
     }
 
     // For the header box: how many drinks and dishes there are
     const served = db.recipes.filter((r) => !r.archived && r.type !== "Prep").length;
-    const countLine = served === 1 ? "1 recipe" : served + " recipes";
+    const countLine = t(served === 1 ? "{n} recipe" : "{n} recipes", { n: served });
 
     return (
         <div className="page tile-page">
             {/* The header box: the name, how many, a short note on what the page is for, your drinks' names behind */}
-            <HeaderBox heading compact title={personal ? "My recipes" : "Recipes"} art={<ArtRecipes />}
+            <HeaderBox heading compact title={personal ? t("My recipes") : t("Recipes")} art={<ArtRecipes />}
                 lines={[{ icon: "glass", text: countLine }]}
-                note={personal ? "Only you see these, wherever you work."
-                    : staff ? "The house specs. Tap one for the build."
-                    : recipesOnly ? "Tap one to cook it."
-                    : "Costed to the penny."} />
+                note={personal ? t("Only you see these, wherever you work.")
+                    : staff ? t("The house specs. Tap one for the build.")
+                    : recipesOnly ? t("Tap one to cook it.")
+                    : t("Costed to the penny.")} />
 
             {/* Under it: search, then the icons */}
             <div className="list-tools">
@@ -166,11 +167,11 @@ export default function RecipesList() {
                 {searching || search ? (
                     <label className="search-box">
                         <Icon d={SEARCH_ICON} size={18} />
-                        <input type="search" aria-label="Search recipes" autoFocus value={search}
+                        <input type="search" aria-label={t("Search recipes")} autoFocus value={search}
                             onChange={(e) => setSearch(e.target.value)} onBlur={() => { if (!search) setSearching(false); }} />
                     </label>
                 ) : (
-                    <button className="icon-circle" aria-label="Search recipes" title="Search" onClick={() => setSearching(true)}>
+                    <button className="icon-circle" aria-label={t("Search recipes")} title={t("Search")} onClick={() => setSearching(true)}>
                         <Icon d={SEARCH_ICON} size={18} />
                     </button>
                 )}
@@ -182,8 +183,8 @@ export default function RecipesList() {
                         <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? "Done picking" : "Pick recipes"} title={picked ? "Done" : "Pick"}
                             onClick={() => setPicked(picked ? null : new Set())}><Icon d={SELECT_ICON} size={18} /></button>
                     )}
-                    {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label="Scan recipes" title="Scan recipes"><Icon d={CAMERA_ICON} size={18} /></Link>}
-                    {!staff && <button className="icon-circle new-circle solid" aria-label="New recipe" title="New recipe" onClick={newRecipe}>+</button>}
+                    {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Icon d={CAMERA_ICON} size={18} /></Link>}
+                    {!staff && <button className="icon-circle new-circle solid" aria-label={t("New recipe")} title={t("New recipe")} onClick={newRecipe}>+</button>}
                 </div>
             </div>
             {!staff && !picked && <ExamplesNote />}
@@ -198,8 +199,8 @@ export default function RecipesList() {
                         : db.recipes.length === 0
                         ? <>No recipes yet. Create one, start from the <Link to="/classics">classics library</Link>, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
                         : staff && rows.length === 0 && search === ""
-                        ? "No recipes shared with staff yet."
-                        : "No recipes match that search."}
+                        ? t("No recipes shared with staff yet.")
+                        : t("No recipes match that search.")}
                 </section>
             ) : personal && !picked ? (
                 <ul className="notebook-list">
@@ -207,7 +208,7 @@ export default function RecipesList() {
                         <li key={recipe.id}>
                             <Link to={"/recipes/" + recipe.id}>
                                 <span className="notebook-name">{recipe.name}</span>
-                                <span className="notebook-meta muted small">{search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id) : [recipe.type === "Dish" ? "" : recipe.type, recipe.glass].filter(Boolean).join(" · ")}</span>
+                                <span className="notebook-meta muted small">{search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) }) : [recipe.type === "Dish" ? "" : t(recipe.type), recipe.glass].filter(Boolean).join(" · ")}</span>
                             </Link>
                         </li>
                     ))}
@@ -216,7 +217,7 @@ export default function RecipesList() {
                 <MiniGrid>
                     {rows.map(({ recipe }) => (
                         <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined}
-                            meta={search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id) : names.get(recipe.createdBy) ? "By " + names.get(recipe.createdBy) : recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? "Serves " + formatFraction(recipe.yieldAmount) : undefined}
+                            meta={search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) }) : names.get(recipe.createdBy) ? "By " + names.get(recipe.createdBy) : recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? "Serves " + formatFraction(recipe.yieldAmount) : undefined}
                             to={"/recipes/" + recipe.id} picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)} />
                     ))}
                 </MiniGrid>
@@ -228,9 +229,9 @@ export default function RecipesList() {
                             <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined} tint={TYPE_TINTS[recipe.type]} to={"/recipes/" + recipe.id}
                                 picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)}
                                 badge={recipe.archived ? "archived" : recipe.staffCanSee === false && !staff ? "managers" : summary !== null && summary.missing.length > 0 ? "no price" : undefined}
-                                meta={search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id)
-                                    : staff ? recipe.type
-                                    : <>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{atLeast(summary.ingredientRatio, summary.complete, formatPercent)}</span> : recipe.type}
+                                meta={search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) })
+                                    : staff ? t(recipe.type)
+                                    : <>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{atLeast(summary.ingredientRatio, summary.complete, formatPercent)}</span> : t(recipe.type)}
                                     {recipe.menuPrice !== null ? " · " + formatMoney(recipe.menuPrice) : ""}</>} />
                         );
                     })}
@@ -411,8 +412,8 @@ export function MineCard() {
     return (
         <button type="button" className="mine-card" onClick={() => void open()}>
             <span>
-                <span className="handwritten">My recipes</span>
-                <span className="mine-sub muted small">{has ? "Ones you created. They go with you." : "Keep your own creations. They stay yours wherever you work."}</span>
+                <span className="handwritten">{t("My recipes")}</span>
+                <span className="mine-sub muted small">{has ? t("Ones you created. They go with you.") : t("Keep your own creations. They stay yours wherever you work.")}</span>
             </span>
             <span className="mine-go" aria-hidden="true">›</span>
         </button>

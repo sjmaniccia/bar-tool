@@ -21,6 +21,7 @@
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
 
+import { startNewRecipe } from "../cloud/newRecipe";
 import { openBilling, usePlan } from "../cloud/plan";
 import { daysUntil } from "../data/plans";
 import { placeBrand } from "../data/brand";
@@ -38,7 +39,6 @@ import { mostOpened } from "../data/opened";
 import { staffCanSee } from "../data/visibility";
 import { cloudEnabled } from "../cloud/client";
 import { listMembers, nameOf, setMyName } from "../cloud/team";
-import { createRecipe } from "../data/actions";
 import { summarize } from "../data/costing";
 import { atLeast, formatPercent } from "../data/utils";
 import {
@@ -242,7 +242,7 @@ function FamilyHome() {
     const session = useSession();
     const personal = session.place?.personal === true;
     const navigate = useNavigate();
-    const newRecipe = () => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1");
+    const newRecipe = () => navigate(startNewRecipe());
 
     if (db.recipes.length === 0) {
         return (
@@ -345,7 +345,7 @@ function BusinessHome() {
         return (
             <div className="page home">
                 <SetupDots steps={steps} now={step?.id ?? null} />
-                <RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} big />
+                <RecipesStep onNew={() => navigate(startNewRecipe())} big />
             </div>
         );
     }
@@ -358,7 +358,7 @@ function BusinessHome() {
             <PlanNote placeId={placeId} />
             <NeedsList label={owner ? "Needs you" : "Before open"} rows={needsRows(db, owner, team.waiting)} />
 
-            {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1")} /></StepCard>}
+            {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate(startNewRecipe())} /></StepCard>}
             {step?.id === "team" && (
                 <StepCard minutes="1 minute" onLater={() => later("team")}>
                     <h2 className="step-title">Get your {db.recipes.length} {db.recipes.length === 1 ? "recipe" : "recipes"} on everyone's phone</h2>

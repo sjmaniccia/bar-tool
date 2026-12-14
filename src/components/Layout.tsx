@@ -22,6 +22,7 @@
 // Staff can't copy or print house recipes: selecting text, copying and printing are
 // blocked for them (a screenshot can't be stopped, but leaving the place ends access).
 
+import { startNewRecipe } from "../cloud/newRecipe";
 import { usePlan } from "../cloud/plan";
 import { Avatar } from "./SettingsList";
 import { useEffect, useState } from "react";
@@ -31,7 +32,6 @@ import { placesIManage } from "../cloud/places";
 import { cloudEnabled } from "../cloud/client";
 import { canOpen } from "../cloud/access";
 import { couldNotSave, useDb } from "../data/storage";
-import { createRecipe } from "../data/actions";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { unlockedTabs, useSetupPrefs } from "../data/setup";
 import { toast, unlockSound } from "../feedback";
@@ -43,6 +43,7 @@ import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
 import CallIt from "./CallIt";
 import { SMALL_TEAM, useTeam } from "./useTeam";
+import { t } from "../language";
 import BoldIcon, { type BoldName } from "./BoldIcon";
 import { canRun } from "../cloud/roles";
 
@@ -183,7 +184,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
     const item = (to: string, label: string, icon: string) => (
         <Link key={to} to={to} className={"nav-item" + (here(to) ? " here" : "")} onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
-            <span>{label}</span>
+            <span>{t(label)}</span>
         </Link>
     );
 
@@ -197,7 +198,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
     return (
         <>
             <div className="nav-backdrop" onClick={onClose} />
-            <nav className="nav-menu" aria-label="All pages">
+            <nav className="nav-menu" aria-label={t("All pages")}>
                 <div className="nav-scroll">
                     {home && <div className="nav-home">{item(home, "Home", ICONS.home)}{extras.map((e) => item(e.to, e.label, e.icon))}</div>}
                     {sections.filter((s) => s.id !== "home").map((section) => section.pages.length === 0 ? (
@@ -205,7 +206,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
                     ) : (
                         <div key={section.id} className="nav-group">
                             <button className="nav-head" aria-expanded={!folded.has(section.id)} onClick={() => fold(section.id)}>
-                                <span>{section.label}</span>
+                                <span>{t(section.label)}</span>
                                 <span className={"nav-chevron" + (folded.has(section.id) ? " folded" : "")} aria-hidden="true">⌃</span>
                             </button>
                             {!folded.has(section.id) && section.pages.map((page) => item(page.to, page.label, PAGE_ICONS[page.to] ?? section.icon))}
@@ -214,7 +215,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
                     {/* At the bottom: your other locations, then your own recipes (kept apart from this place's pages) */}
                     {session.mode === "ready" && (
                         <div className="nav-places">
-                            {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? "Your locations" : "Your other locations"}</span>}
+                            {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? t("Your locations") : t("Your other locations")}</span>}
                             {others.map((b) => (
                                 <button key={b.id} className="nav-item" onClick={() => void go(() => switchPlace(b.id))}>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z M10 20v-5h4v5" /></svg>
@@ -224,15 +225,15 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
                             {inMine && others.length === 0 && (
                                 <Link to="/places/new" className="nav-item nav-add-place" onClick={onClose}>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>
-                                    <span>Join a team or open a location</span>
+                                    <span>{t("Join a team or open a location")}</span>
                                 </Link>
                             )}
                             {!inMine && (
                                 <>
-                                    <span className="nav-group-label">Your recipes</span>
+                                    <span className="nav-group-label">{t("Your recipes")}</span>
                                     <button className="nav-item nav-mine" onClick={() => void go(openMyRecipes)}>
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" /></svg>
-                                        <span className="handwritten">My recipes</span>
+                                        <span className="handwritten">{t("My recipes")}</span>
                                     </button>
                                 </>
                             )}
@@ -380,10 +381,10 @@ export default function Layout() {
 
     return (
         <div className={"app" + (staff ? " house-locked" : "") + (personal ? " personal-book" : "") + (location.pathname === "/scan" ? " task-page" : "")}>
-            {staff && <p className="print-blocked">House recipes stay with the bar, so they can't be printed from a staff account.</p>}
+            {staff && <p className="print-blocked">{t("House recipes stay with the bar, so they can't be printed from a staff account.")}</p>}
             <header className="topbar no-print">
                 {/* The logo opens a menu of every page */}
-                <button className="brand brand-button" aria-expanded={navOpen} aria-label="All pages" onClick={() => setNavOpen(!navOpen)}>
+                <button className="brand brand-button" aria-expanded={navOpen} aria-label={t("All pages")} onClick={() => setNavOpen(!navOpen)}>
                     {brand.logo
                         ? <img className="brand-logo" src={brand.logo} alt={session.place?.name ?? "Your location"} />
                         : <><BrandMark />Agave</>}
@@ -416,15 +417,15 @@ export default function Layout() {
 
             <nav className="sidebar no-print" aria-label="Sections">
                 <button className="sidebar-add" onClick={() => setSheet("actions")}>
-                    <Icon d={ICONS.plus} size={18} /> Add or scan
+                    <Icon d={ICONS.plus} size={18} /> {t("Add or scan")}
                 </button>
                 {sections.map((section) => (
                     <div className="nav-section" key={section.id}>
                         <NavLink to={section.to} end={section.id === "home"} className={"nav-link nav-head" + (current?.id === section.id ? " in-section" : "")}>
-                            <Icon d={section.icon} size={20} />{section.label}
+                            <Icon d={section.icon} size={20} />{t(section.label)}
                         </NavLink>
                         {section.pages.length > 1 && section.pages.map((p) => (
-                            <NavLink key={p.to} to={p.to} className="nav-link nav-sub">{p.label}</NavLink>
+                            <NavLink key={p.to} to={p.to} className="nav-link nav-sub">{t(p.label)}</NavLink>
                         ))}
                     </div>
                 ))}
@@ -449,8 +450,8 @@ export default function Layout() {
                 )}
                 {/* On phones: the current section's pages, as pills */}
                 {current && current.pages.length > 1 && !onHub && (
-                    <nav className="section-pills no-print" aria-label={current.label + " pages"}>
-                        {current.pages.map((p) => <NavLink key={p.to} to={p.to} className="pill">{p.label}</NavLink>)}
+                    <nav className="section-pills no-print" aria-label={t(current.label)}>
+                        {current.pages.map((p) => <NavLink key={p.to} to={p.to} className="pill">{t(p.label)}</NavLink>)}
                     </nav>
                 )}
                 {canOpen(location.pathname, role) ? <Outlet /> : <NotAllowed />}
@@ -463,11 +464,11 @@ export default function Layout() {
                 <div className="tab-capsule">
                     {tabs.map((tab) => (
                         <NavLink key={tab.id} to={tab.to} end={tab.id === "home"} className={"tab-link" + (currentTab?.id === tab.id ? " active" : "")}>
-                            <BoldIcon name={tab.icon} />{tab.label}
+                            <BoldIcon name={tab.icon} />{t(tab.label)}
                         </NavLink>
                     ))}
                 </div>
-                <button className="tab-add" aria-label="Call it: find a recipe, 86 something, add or scan" onClick={() => setCalling(true)}>
+                <button className="tab-add" aria-label={t("Call it: find a recipe, 86 something, add or scan")} onClick={() => setCalling(true)}>
                     <BoldIcon name="search" size={25} />
                 </button>
             </nav>
@@ -491,7 +492,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
     const location = useLocation();
     const go = (to: string) => { onClose(); navigate(to); };
     const scanTile = { title: "Scan recipes", sub: "Pages from a book or a card", icon: "M5 4h10l4 4v12H5z M9 12h6 M9 16h6", run: () => go("/recipes/scan") };
-    const newTile = { title: "New recipe", sub: recipesOnly ? "Type one in" : "Blank, or from a classic", icon: ICONS.plus, run: () => { const id = createRecipe("New recipe"); go("/recipes/" + id + "?edit=1"); } };
+    const newTile = { title: "New recipe", sub: recipesOnly ? "Type one in" : "Blank, or from a classic", icon: ICONS.plus, run: () => go(startNewRecipe()) };
     // Inviting someone, said as what it's for: sharing the recipes
     const shareTile = { title: "Share recipes", sub: recipesOnly ? "Invite a friend" : "Invite a team member", icon: ICONS.invite, run: onInvite };
     const spillTile = { title: "Something spilled", sub: "Log waste or a spill", icon: ICONS.waste, run: () => go("/waste") };
@@ -548,7 +549,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
 
 // The open location's name (computers). Switching places is on the Account page.
 function PlaceName({ session }: { session: Session }) {
-    if (session.place?.personal) return <span className="bar-name handwritten">My recipes</span>;
+    if (session.place?.personal) return <span className="bar-name handwritten">{t("My recipes")}</span>;
     return <span className="bar-name">{session.place?.name}</span>;
 }
 
@@ -556,11 +557,11 @@ function PlaceName({ session }: { session: Session }) {
 function SyncBadge({ session }: { session: Session }) {
     const { state, pending, message } = session.sync;
     const labels = {
-        loading: "Loading…",
-        saved: "Saved",
-        saving: "Saving…",
-        offline: pending > 0 ? "Offline · " + pending + " waiting" : "Offline",
-        error: "Saved"
+        loading: t("Loading…"),
+        saved: t("Saved"),
+        saving: t("Saving…"),
+        offline: pending > 0 ? t("Offline · {n} waiting", { n: pending }) : t("Offline"),
+        error: t("Saved")
     };
     return (
         <span className={"sync-badge " + state} title={message || "Changes are saved to your account"} role="status">
@@ -591,7 +592,7 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
 
     return (
         <div className="account">
-            <button className="account-button" aria-label="Profile and settings" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button className="account-button" aria-label={t("Profile and settings")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {ready ? <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={34} /> : <Icon d="M12 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" size={20} />}
             </button>
             {open && (
@@ -605,17 +606,17 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
                             </Link>
                             <div className="menu-rule" />
                             {session.place?.role !== "staff" && (
-                                <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? "People" : "Team"}</Link>
+                                <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? t("People") : t("Team")}</Link>
                             )}
                         </>
                     )}
                     <Link to="/feedback" state={{ from: location.pathname }} role="menuitem" className="menu-item" onClick={() => setOpen(false)}>
-                        <Icon d={MENU_ICONS.feedback} size={18} />Send feedback
+                        <Icon d={MENU_ICONS.feedback} size={18} />{t("Send feedback")}
                     </Link>
-                    <Link to="/account" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.settings} size={18} />Settings</Link>
+                    <Link to="/account" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.settings} size={18} />{t("Settings")}</Link>
                     {ready && (
                         <button className="link-button menu-item" role="menuitem" onClick={() => void out()}>
-                            <Icon d={MENU_ICONS.signOut} size={18} />Sign out
+                            <Icon d={MENU_ICONS.signOut} size={18} />{t("Sign out")}
                         </button>
                     )}
                     {session.demo && cloudEnabled && <button className="link-button" role="menuitem" onClick={leaveDemo}>Sign in</button>}
@@ -628,9 +629,9 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
 function NotAllowed() {
     return (
         <div className="page">
-            <h1>Managers only</h1>
-            <p className="muted">Your account can see the recipes and menus shared with staff, train, do the prep list and log waste. Ask a manager if you need more.</p>
-            <p><Link to="/recipes">Go to recipes</Link></p>
+            <h1>{t("Managers only")}</h1>
+            <p className="muted">{t("Your account can see the recipes and menus shared with staff, train, do the prep list and log waste. Ask a manager if you need more.")}</p>
+            <p><Link to="/recipes">{t("Go to recipes")}</Link></p>
         </div>
     );
 }

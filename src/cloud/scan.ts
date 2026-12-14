@@ -13,6 +13,7 @@
 // enforces them; the app only shows them, so a manager knows before taking photos.
 
 import { supabase } from "./client";
+import { language } from "../language";
 import type { ScannedInvoice } from "../data/invoiceScan";
 import type { ScannedRecipe } from "../data/recipeScan";
 
@@ -118,10 +119,17 @@ export async function scanRecipePage(placeId: string, page: ScanPage): Promise<R
     return reply.ok ? { ok: true, recipes: reply.data.recipes, warnings: reply.warnings, usage: reply.usage } : reply;
 }
 
+// A recipe someone typed, in English or Spanish -> the recipe in English, with their words beside it
+//     uses one recipe page from the same allowance as a photo
+export async function readTypedRecipe(placeId: string, typed: string): Promise<RecipeReply> {
+    const reply = await callScanner<{ recipes: ScannedRecipe[] }>("scan-recipes", placeId, { typed, language: language() });
+    return reply.ok ? { ok: true, recipes: reply.data.recipes, warnings: reply.warnings, usage: reply.usage } : reply;
+}
+
 // Call a scanning function -> its answer, or a message saying what went wrong
-async function callScanner<T>(name: string, placeId: string, pages: ScanPage[])
+async function callScanner<T>(name: string, placeId: string, send: ScanPage[] | { typed: string; language: string })
     : Promise<{ ok: true; data: T; warnings: string[]; usage: ScanUsage | null } | { ok: false; error: string; usage: ScanUsage | null }> {
-    const { data, error } = await supabase!.functions.invoke(name, { body: { barId: placeId, images: pages } });
+    const { data, error } = await supabase!.functions.invoke(name, { body: { barId: placeId, ...(Array.isArray(send) ? { images: send } : send) } });
     if (!error) {
         const reply = data as T & { warnings?: string[]; usage?: UsageRow };
         return { ok: true, data: reply, warnings: reply.warnings ?? [], usage: toUsage(reply.usage) };

@@ -15,6 +15,7 @@ import AboutYou from "../components/AboutYou";
 import AddressInput, { NOWHERE, onTheMap, type Where } from "../components/AddressInput";
 import HeaderBox, { HeaderMap } from "../components/HeaderBox";
 import { setPlaceDetails } from "../data/place";
+import { askLanguage, language, LANGUAGES, setLanguage } from "../language";
 
 // The card every screen sits in
 //     a one-time notice (like "that link didn't work") shows at the top until dismissed
@@ -44,6 +45,26 @@ export function LoadingScreen() {
     return (
         <div className="auth-page">
             <div className="auth-loading"><BrandMark /><span className="muted">Opening Agave…</span></div>
+        </div>
+    );
+}
+
+
+// ===== English or Español? =====
+// The first thing anyone sees, once per device. The phone's own language is first in line:
+// one tap and it's done. Changed any time in Settings.
+
+export function LanguageAsk() {
+    const likely = language();
+    return (
+        <div className="auth-page">
+            <div className="auth-card language-ask">
+                <div className="auth-brand"><BrandMark />Agave</div>
+                <h1>Language / Idioma</h1>
+                {[...LANGUAGES].sort((a, b) => Number(b.id === likely) - Number(a.id === likely)).map((l) => (
+                    <button key={l.id} lang={l.id} className={l.id === likely ? "" : "secondary"} onClick={() => setLanguage(l.id)}>{l.label}</button>
+                ))}
+            </div>
         </div>
     );
 }
@@ -171,7 +192,7 @@ export function SignInScreen() {
                     <button className="secondary" onClick={startDemo}>Try it without an account</button>
                 </div>
             )}
-            <p className="muted small auth-legal"><a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">Terms</a></p>
+            <p className="muted small auth-legal"><button type="button" className="link-button" onClick={askLanguage}>Language / Idioma</button> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">Terms</a></p>
         </AuthCard>
     );
 }

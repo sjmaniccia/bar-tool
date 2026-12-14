@@ -9,7 +9,6 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { addClassic, CLASSIC_STYLES, CLASSICS, hasRecipeNamed, type Classic, type ClassicStyle } from "../data/classics";
-import { formatFraction } from "../data/utils";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import Sheet from "../components/Sheet";
 
@@ -20,6 +19,8 @@ const STYLE_TINTS: Record<string, string> = {
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
 import { TINTS } from "../data/tints";
+import { measureText } from "../data/lineText";
+import { t } from "../language";
 
 export default function Classics() {
     useDb();   // redraw after adding, so "In your recipes" updates
@@ -38,35 +39,35 @@ export default function Classics() {
     function addAll() {
         const missing = shown.filter((c) => !hasRecipeNamed(c.name));
         if (missing.length === 0) return;
-        if (!confirm("Add " + missing.length + " classics to your recipes?")) return;
+        if (!confirm(t("Add {n} classics to your recipes?", { n: missing.length }))) return;
         for (const classic of missing) addClassic(classic);
     }
 
     return (
         <div className="page tile-page">
-            <Link to="/training" className="back">← Training</Link>
+            <Link to="/training" className="back">← {t("Training")}</Link>
             <div className="page-header plain">
                 <div>
-                    <h1>Classics library</h1>
-                    <p className="muted">{CLASSICS.length} classic specs. Add one and it's costed with your products, ready to make your own.</p>
+                    <h1>{t("Classics library")}</h1>
+                    <p className="muted">{t("{n} classic specs. Add one and it's costed with your products, ready to make your own.", { n: CLASSICS.length })}</p>
                 </div>
             </div>
 
             <div className="training-controls">
-                <input type="search" placeholder="Search by name or ingredient (e.g. gin)" aria-label="Search classics"
+                <input type="search" placeholder={t("Search by name or ingredient (e.g. gin)")} aria-label={t("Search classics")}
                     value={search} onChange={(e) => setSearch(e.target.value)} />
                 <div className="tab-row compact" role="tablist">
                     {(["all", ...CLASSIC_STYLES] as const).map((s) => (
                         <button key={s} role="tab" aria-selected={style === s} className={"tab" + (style === s ? " active" : "")}
-                            onClick={() => setStyle(s)}>{s === "all" ? "All" : s}</button>
+                            onClick={() => setStyle(s)}>{s === "all" ? t("All") : t(s)}</button>
                     ))}
                 </div>
             </div>
 
             <MiniGrid>
                 {shown.map((classic) => (
-                    <MiniTile key={classic.name} name={classic.name} tint={STYLE_TINTS[classic.style]} meta={classic.style}
-                        badge={hasRecipeNamed(classic.name) ? "✓ yours" : undefined} onClick={() => setOpen(classic)} />
+                    <MiniTile key={classic.name} name={classic.name} tint={STYLE_TINTS[classic.style]} meta={t(classic.style)}
+                        badge={hasRecipeNamed(classic.name) ? t("✓ yours") : undefined} onClick={() => setOpen(classic)} />
                 ))}
             </MiniGrid>
             {open && (
@@ -74,10 +75,10 @@ export default function Classics() {
                     <ClassicCard classic={open} editable={editable} onAdd={() => navigate("/recipes/" + addClassic(open))} />
                 </Sheet>
             )}
-            {shown.length === 0 && <p className="muted">No classics match.</p>}
+            {shown.length === 0 && <p className="muted">{t("No classics match.")}</p>}
             {shown.length > 1 && editable && (
                 <div className="button-row">
-                    <button className="secondary" onClick={addAll}>Add all {shown.length} shown to my recipes</button>
+                    <button className="secondary" onClick={addAll}>{t("Add all {n} shown to my recipes", { n: shown.length })}</button>
                 </div>
             )}
         </div>
@@ -88,21 +89,21 @@ function ClassicCard({ classic, editable, onAdd }: { classic: Classic; editable:
     const have = hasRecipeNamed(classic.name);
     return (
         <article className="classic classic-sheet">
-            <span className="tag">{classic.style}</span>
+            <span className="tag">{t(classic.style)}</span>
             <p className="muted small">{classic.description}</p>
             <ul className="spec-build">
                 {classic.build.map(([amount, unit, name], i) => (
-                    <li key={i}><span className="spec-amount">{formatFraction(amount)} {unit}</span> {name}</li>
+                    <li key={i}><span className="spec-amount">{measureText(amount, unit)}</span> {name}</li>
                 ))}
             </ul>
             <div className="spec-meta small">
-                <span><span className="field-label">Glass</span> {classic.glass}</span>
-                <span><span className="field-label">Garnish</span> {classic.garnish}</span>
+                <span><span className="field-label">{t("Glass")}</span> {classic.glass}</span>
+                <span><span className="field-label">{t("Garnish")}</span> {classic.garnish}</span>
             </div>
             <p className="small">{classic.directions}</p>
             {editable && <div className="button-row">
-                <button className={have ? "secondary" : ""} onClick={onAdd}>{have ? "Add another copy" : "Add to my recipes"}</button>
-                {have && <span className="status status-done">In your recipes</span>}
+                <button className={have ? "secondary" : ""} onClick={onAdd}>{have ? t("Add another copy") : t("Add to my recipes")}</button>
+                {have && <span className="status status-done">{t("In your recipes")}</span>}
             </div>}
         </article>
     );
