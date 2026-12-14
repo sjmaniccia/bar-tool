@@ -11,6 +11,9 @@
 //            report ("Square 2026-11-20"), so the Variance report can place each day between
 //            the right two counts. Which days, and how they're saved: data/registerDays.ts
 //
+//     LATE REFUNDS   Toast only: after the sales are saved, look for refunds on nights already
+//            here (data/lateRefunds.ts). IF that fails, the sales still count as synced.
+//
 //     SWITCHED   a sync belongs to the location it was started for. IF another one is open when
 //                the answer comes back, nothing is saved: those days are fetched again next time
 //                that location's Sales page opens.
@@ -19,6 +22,7 @@ import { isNative, WEB_ADDRESS } from "../native";
 import { supabase } from "./client";
 import { whenLoaded } from "./session";
 import { mergeDays, planSync, REGISTER_NAMES, saveDays, squareWindows, type Register, type RegisterDay } from "../data/registerDays";
+import { nightsToCheck, refundDays, refundsChecked, saveLateRefunds, type RefundedNight } from "../data/lateRefunds";
 
 export type Provider = Register;
 const NAMES = REGISTER_NAMES;
@@ -153,9 +157,42 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
             ? "No " + name + " sales from " + plan.start + " to " + plan.end + "."
             : "Updated " + saved.added + (saved.added === 1 ? " day" : " days") + " of " + name + " sales (" + orders + " orders), through today so far."
                 + (saved.redone ? " Sales after midnight now count on the night before." : "");
-        return { days: saved.added, orders, message };
+        const late = provider === "toast" ? await lateRefunds(placeId) : "";
+        return { days: saved.added, orders, message: message + late };
     }
     return "Couldn't update " + name + " sales. Try Sync now again.";
+}
+
+// Refunds made after a night was brought in -> a sentence for the sync message ("" = nothing new)
+//     FOR each week to check: ask which nights had refunds
+//     FOR each of those nights that's here: ask for its sales again, and save only the refunds
+//     IF anything goes wrong -> say so; the next sync checks the same days again
+async function lateRefunds(placeId: string): Promise<string> {
+    const failed = " Couldn't check for late refunds. The next sync will try again.";
+    const days = refundDays();
+    const found: RefundedNight[] = [];
+    for (const week of days.weeks) {
+        const result = await callFunction("toast", { action: "refunds", barId: placeId, ...week });
+        if (!result.ok) return failed;
+        found.push(...(result.data as { nights: RefundedNight[] }).nights);
+    }
+    // Before every look at the sales and every save: is this still the location on screen?
+    if (!(await whenLoaded(placeId))) return checkAgainLater(placeId);
+    let changed = 0;
+    for (const { start, end } of nightsToCheck(found)) {
+        const result = await callFunction("toast", { action: "sync", barId: placeId, start, end });
+        if (!(await whenLoaded(placeId))) return checkAgainLater(placeId);
+        if (!result.ok) return failed;
+        changed += saveLateRefunds(start, end, (result.data as { days: RegisterDay[] }).days);
+    }
+    refundsChecked(days.through);
+    if (changed === 0) return "";
+    return " " + changed + (changed === 1 ? " earlier night" : " earlier nights") + " updated for refunds.";
+}
+
+function checkAgainLater(placeId: string): string {
+    switchedAway(placeId, "toast");
+    return "";
 }
 
 // Call the server function; turn its errors into a message

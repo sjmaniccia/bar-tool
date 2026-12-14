@@ -74,12 +74,12 @@ function capped(start: string, todayDate: string): string {
 }
 
 // This register's day reports (not a file someone happened to call "Square sales")
-function reportsFrom(register: Register): SalesImport[] {
+export function reportsFrom(register: Register): SalesImport[] {
     return db.salesImports.filter((i) => i.name === REGISTER_NAMES[register] + " " + i.startDate && i.startDate === i.endDate);
 }
 
 // When it was brought in, by the clock its day was made with
-function imported(report: SalesImport, register: Register): ImportedDay {
+export function imported(report: SalesImport, register: Register): ImportedDay {
     const byNight = register === "toast" || report.split === "night";
     return { day: report.startDate, importedOn: byNight ? businessDay(new Date(report.importedAt)) : dayOf(report.importedAt) };
 }
@@ -156,7 +156,7 @@ export function mergeDays(answers: RegisterDay[][]): RegisterDay[] {
 
 // ===== Saving them =====
 
-const itemKey = (name: string) => name.trim().toLowerCase();
+export const itemKey = (name: string) => name.trim().toLowerCase();
 
 // Save what the register sent -> how many days were added or updated
 //     FOR EACH day in the plan:
@@ -244,8 +244,11 @@ function removeReport(id: string) {
 
 function replaceDay(register: Register, date: string, rows: ParsedSale[], matches: Map<string, string>) {
     const name = REGISTER_NAMES[register] + " " + date;
-    for (const old of reportsFrom(register).filter((r) => r.startDate === date)) removeReport(old.id);
     const report: SalesImport = { id: register + "-" + date, name, startDate: date, endDate: date, importedAt: now() };
+    for (const old of reportsFrom(register).filter((r) => r.startDate === date)) {
+        if (old.refundsThrough) report.refundsThrough = old.refundsThrough;
+        removeReport(old.id);
+    }
     if (register === "square") report.split = "night";
     db.salesImports.push(report);
     addRows(report, rows, matches);

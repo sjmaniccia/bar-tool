@@ -13,8 +13,7 @@
 //                Only the money comes off (refunded). The quantity sold stays, because the drink
 //                was poured, and Toast doesn't say how many of them were refunded anyway.
 //                Money given back without picking an item gets its own row (see noItemRefund).
-//
-// FIXME: a refund made after the night was brought in is missed. Toast can't list orders by refund date.
+//                One made after the night was brought in: toast-refunds.ts finds the night again.
 
 // Money given back for one item (dollars). refundAmount includes its modifiers, not tax
 export interface ToastRefundDetails {

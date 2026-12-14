@@ -9,6 +9,8 @@
 //         -> logs in to Toast and reads one day of orders to prove the keys work,
 //            THEN saves them (never sent back to the app)
 //     POST {action: "sync", barId, start, end}     -> {days}: sales per business day, start..end
+//     POST {action: "refunds", barId, start, end}  -> {nights}: nights with a refund made on those
+//            days (at most 7), so the app can fetch them again. See _shared/toast-refunds.ts
 //     POST {action: "disconnect", barId}           -> forgets the keys here
 //            (the owner should also delete the keys in Toast Web; Agave can't)
 //
@@ -18,6 +20,7 @@
 import { proOnly, gmOnly } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { isGuid, salesByDay, toastDate, toastHost, type ToastOrder } from "../_shared/toast-orders.ts";
+import { MAX_REFUND_DAYS, refundedNights, type ToastGet } from "../_shared/toast-refunds.ts";
 
 const PAGE_SIZE = 100;
 const MAX_DAYS = 31;
@@ -103,6 +106,30 @@ async function ordersForDay(host: string, token: string, locationId: string, day
     return all;
 }
 
+// Ask Toast for one thing at a time (payments, an order)
+//     IF Toast doesn't have it -> null
+//     IF we're going too fast -> wait longer each time, then try again
+function askToast(host: string, token: string, locationId: string): ToastGet {
+    return async (path) => {
+        for (let waits = 1; ; waits++) {
+            const res = await fetch(host + path, { headers: { "Authorization": "Bearer " + token, "Toast-Restaurant-External-ID": locationId } });
+            if (res.ok) return await res.json();
+            if (res.status === 404) return null;
+            if (res.status !== 429 || waits > 5) throw new Error("Toast refunds: " + res.status);
+            await sleep(2000 * waits);
+        }
+    };
+}
+
+// The saved login, or a new one IF it's used up (they last about a day)
+async function tokenFor(db: SupabaseClient, conn: { bar_id: string; access_token: string; expires_at: string | null; api_host: string; client_id: string; client_secret: string }): Promise<string> {
+    if (conn.expires_at && Date.parse(conn.expires_at) >= Date.now()) return conn.access_token;
+    const fresh = await login(conn.api_host, conn.client_id, conn.client_secret);
+    await db.from("pos_connections").update({ access_token: fresh.token, expires_at: fresh.expiresAt })
+        .eq("bar_id", conn.bar_id).eq("provider", "toast");
+    return fresh.token;
+}
+
 // "2026-11-20" + 1 -> "2026-11-21"
 function addDays(date: string, days: number): string {
     return new Date(Date.parse(date + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
@@ -153,13 +180,7 @@ async function sync(db: SupabaseClient, req: Request, body: { barId: string; sta
     }
 
     try {
-        let token = conn.access_token as string;
-        if (!conn.expires_at || Date.parse(conn.expires_at) < Date.now()) {
-            const fresh = await login(conn.api_host, conn.client_id, conn.client_secret);
-            token = fresh.token;
-            await db.from("pos_connections").update({ access_token: fresh.token, expires_at: fresh.expiresAt })
-                .eq("bar_id", body.barId).eq("provider", "toast");
-        }
+        const token = await tokenFor(db, conn);
 
         const orders: ToastOrder[] = [];
         let day = body.start;
@@ -177,6 +198,26 @@ async function sync(db: SupabaseClient, req: Request, body: { barId: string; sta
         const message = e instanceof Error ? e.message : String(e);
         await db.from("pos_connections").update({ last_error: message }).eq("bar_id", body.barId).eq("provider", "toast");
         return json({ error: message }, 502);
+    }
+}
+
+// ===== Refunds: which nights had money given back on these days =====
+//     IF it fails, only the app hears about it: the connection itself still brings in sales
+async function refunds(db: SupabaseClient, req: Request, body: { barId: string; start: string; end: string }) {
+    const user = await requireManager(db, req, body.barId);
+    if (user instanceof Response) return user;
+    const { data: conn } = await db.from("pos_connections").select("*").eq("bar_id", body.barId).eq("provider", "toast").maybeSingle();
+    if (!conn) return json({ error: "Toast isn't connected for this bar." }, 404);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.start) || !/^\d{4}-\d{2}-\d{2}$/.test(body.end) || body.end < body.start || body.end > addDays(body.start, MAX_REFUND_DAYS - 1)) {
+        return json({ error: "Pick up to " + MAX_REFUND_DAYS + " days to check." }, 400);
+    }
+    try {
+        const days: string[] = [];
+        for (let day = body.start; day <= body.end; day = addDays(day, 1)) days.push(day);
+        return json({ nights: await refundedNights(days, askToast(conn.api_host, await tokenFor(db, conn), conn.merchant_id)) });
+    } catch (e) {
+        console.error(e);
+        return json({ error: e instanceof Error ? e.message : String(e) }, 502);
     }
 }
 
@@ -199,6 +240,7 @@ Deno.serve(async (req) => {
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
         if (body.action === "connect") return (await gmOnly(db, req, String(body.barId ?? ""), "Toast")) ?? (await proOnly(db, String(body.barId ?? ""))) ?? await connect(db, req, body);     // Agave Pro
         if (body.action === "sync") return (await proOnly(db, String(body.barId ?? ""))) ?? await sync(db, req, body);     // Agave Pro
+        if (body.action === "refunds") return (await proOnly(db, String(body.barId ?? ""))) ?? await refunds(db, req, body);     // Agave Pro
         if (body.action === "disconnect") return (await gmOnly(db, req, String(body.barId ?? ""), "Toast")) ?? await disconnect(db, req, body);
         return json({ error: "Unknown action." }, 400);
     } catch (e) {

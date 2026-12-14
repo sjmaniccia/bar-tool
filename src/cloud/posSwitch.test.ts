@@ -12,7 +12,8 @@ const server = vi.hoisted(() => ({
     tell: (() => {}) as (event: string, auth: unknown) => void,
     rows: {} as Record<string, Row[]>,
     holdLoading: null as Promise<void> | null,      // set = opening a location waits for this
-    calls: [] as Call[]
+    calls: [] as Call[],
+    refunds: null as unknown                        // set = answers "any late refunds?" right away (null = the test answers)
 }));
 
 vi.mock("./client", () => ({
@@ -29,6 +30,7 @@ vi.mock("./client", () => ({
         }) }) }),
         functions: {
             invoke: (provider: string, { body }: { body: Record<string, unknown> }) => new Promise((resolve) => {
+                if (body.action === "refunds" && server.refunds !== null) return resolve({ data: server.refunds, error: null });
                 server.calls.push({
                     barId: String(body.barId), provider, body,
                     answer: (data) => resolve({ data, error: null }),
@@ -96,7 +98,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-21T18:00:00"));
     vi.spyOn(console, "log").mockImplementation(() => {});
-    Object.assign(server, { rows: {}, holdLoading: null, calls: [] });
+    Object.assign(server, { rows: {}, holdLoading: null, calls: [], refunds: { nights: [] } });
     vi.stubGlobal("location", { search: "", pathname: "/", hash: "", origin: "http://localhost" });
     vi.stubGlobal("localStorage", fakeStorage());
     vi.stubGlobal("sessionStorage", fakeStorage());
@@ -278,4 +280,80 @@ test("IF one part fails, nothing is saved", async () => {
     await wait();
     expect(salesAt("bar-a")).toEqual(NONE);
     vi.unstubAllEnvs();
+});
+
+
+// ===== Late Toast refunds =====
+
+const line = (bar: string, report: string) => (server.rows[bar] ?? []).filter((r) => !r.deleted && r.kind === "salesLines" && r.data!.importId === report).map((r) => r.data!)[0];
+const through = (bar: string) => (server.rows[bar] ?? []).filter((r) => r.kind === "salesImports").map((r) => r.data!.refundsThrough).filter(Boolean);
+const refunded = (date: string, money: number) => ({ days: [{ date, rows: [{ itemName: "Anchor Daiquiri", quantity: 3, revenue: 36, refunded: money }] }], orders: 1 });
+
+// The 19th came in from Toast on the 20th, before its refund
+function nightIsIn(bar = "bar-a") {
+    server.rows[bar] = [
+        { kind: "salesImports", id: "t19", deleted: false, data: { id: "t19", name: "Toast 2026-11-19", startDate: "2026-11-19", endDate: "2026-11-19", importedAt: "2026-11-20T18:00:00Z" } },
+        { kind: "salesLines", id: "l19", deleted: false, data: { id: "l19", importId: "t19", itemName: "Anchor Daiquiri", quantity: 3, revenue: 36, recipeId: "r-mine" } }
+    ];
+}
+
+test("a refund the next day comes off the night that's already in, and nothing else changes", async () => {
+    nightIsIn();
+    server.refunds = null;
+    const app = await openAnchor();
+    const sync = app.syncPos("bar-a", "toast");
+    await wait();
+    server.calls[0].answer(day("2026-11-20", "Anchor Daiquiri"));
+    await wait();
+    expect(salesAt("bar-a").days).toEqual(["Toast 2026-11-19", "Toast 2026-11-20"]);       // saved before refunds are even asked about
+    const asks = server.calls.slice(1).map((c) => c.body);
+    expect(asks[0]).toMatchObject({ action: "refunds", start: "2026-10-22", end: "2026-10-28" });
+    for (let i = 1; i < server.calls.length && server.calls[i].body.action === "refunds"; i++) {
+        const last = server.calls[i].body.end === "2026-11-21";
+        server.calls[i].answer({ nights: last ? [{ night: "2026-11-19", refundedAt: "2026-11-21T19:00:00Z" }] : [] });
+        await wait();
+    }
+    expect(server.calls.at(-1)!.body).toMatchObject({ action: "sync", start: "2026-11-19", end: "2026-11-19" });
+    server.calls.at(-1)!.answer(refunded("2026-11-19", 12));
+    expect(await sync).toMatchObject({ message: expect.stringMatching(/ 1 earlier night updated for refunds\.$/) });
+    await wait();
+    expect(line("bar-a", "t19")).toEqual({ id: "l19", importId: "t19", itemName: "Anchor Daiquiri", quantity: 3, revenue: 36, recipeId: "r-mine", refunded: 12 });
+    expect(through("bar-a")).toEqual(["2026-11-21"]);
+});
+
+for (const step of ["refunds", "sync"]) test("Toast won't answer the " + step + " question: sales are kept, it says so, and checks again next time", async () => {
+    nightIsIn();
+    server.refunds = step === "refunds" ? null : { nights: [{ night: "2026-11-19", refundedAt: null }] };
+    const app = await openAnchor();
+    const sync = app.syncPos("bar-a", "toast");
+    await wait();
+    server.calls[0].answer(day("2026-11-20", "Anchor Daiquiri"));
+    await wait();
+    server.calls[1].fail();
+    expect(await sync).toMatchObject({ days: 1, message: expect.stringMatching(/Couldn't check for late refunds/) });
+    await wait();
+    expect(salesAt("bar-a").days).toEqual(["Toast 2026-11-19", "Toast 2026-11-20"]);
+    expect(through("bar-a")).toEqual([]);
+});
+
+for (const step of ["refunds", "sync"]) test("switching locations during the late " + step + " question changes nothing there", async () => {
+    nightIsIn();
+    nightIsIn("bar-b");
+    server.refunds = step === "refunds" ? null : { nights: [{ night: "2026-11-19", refundedAt: null }] };
+    const app = await openAnchor();
+    const sync = app.syncPos("bar-a", "toast");
+    await wait();
+    server.calls[0].answer(day("2026-11-20", "Anchor Daiquiri"));
+    await wait();
+    await app.switchPlace("bar-b");
+    await wait();
+    if (step === "refunds") server.refunds = { nights: [] };
+    server.calls[1].answer(step === "refunds" ? { nights: [{ night: "2026-11-19", refundedAt: null }] } : refunded("2026-11-19", 12));
+    expect(await sync).toMatchObject({ days: 1 });
+    await wait();
+    expect(server.calls.length).toBe(2);
+    expect(line("bar-b", "t19").refunded).toBeUndefined();
+    expect(through("bar-b")).toEqual([]);
+    expect(through("bar-a")).toEqual([]);
+    expect(app.syncDue("bar-a", "toast")).toBe(true);
 });

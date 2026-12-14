@@ -327,6 +327,7 @@ export interface SalesImport {
     endDate: string;       // last day it covers
     importedAt: string;
     split?: "night" | "joined" | "kept";   // Square days: how this one was cut (data/registerDays.ts; missing = at midnight)
+    refundsThrough?: string;               // Toast: late refunds were checked up to this day, for every night (data/lateRefunds.ts)
 }
 
 // One item from the report: "Daiquiri, 214 sold, $2,354"
