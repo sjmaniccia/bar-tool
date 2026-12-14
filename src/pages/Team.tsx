@@ -39,6 +39,9 @@ export default function Team() {
     const [email, setEmail] = useState("");
     const [role, setNewRole] = useState<Role>("staff");
     const recipesOnly = useRecipesOnly();
+    // Goes up when someone is removed or moved down: the server just turned off the open invite
+    // links (security.sql), so the invite card starts over with a fresh one
+    const [linksClosed, setLinksClosed] = useState(0);
 
     // Load the team (again after every change)
     const load = useCallback(async () => {
@@ -73,9 +76,9 @@ export default function Team() {
     function changeLevel(m: Member, next: Level) {
         const now = levelOf(m.role, m.gm);
         if (next === now) return;
-        const go = next === "gm" ? () => void run(setGm(place!.id, m.userId, true))
-            : now === "gm" && next === "manager" ? () => void run(setGm(place!.id, m.userId, false))
-            : () => void run(setRole(place!.id, m.userId, next));
+        const go = next === "gm" ? () => void run(setGm(place!.id, m.userId, true), now === "owner")
+            : now === "gm" && next === "manager" ? () => void run(setGm(place!.id, m.userId, false), true)
+            : () => void run(setRole(place!.id, m.userId, next), shownLevels.indexOf(next) > shownLevels.indexOf(now));
         if (next === "staff" || (now === "gm" && next === "manager")) go();
         else setPromote({ member: m, level: next, go });
     }
@@ -122,9 +125,10 @@ export default function Team() {
     }
 
     // Run a change, show its error if any, then reload
-    async function run(action: Promise<string | null>) {
+    async function run(action: Promise<string | null>, closesLinks = false) {
         const result = await action;
         setError(result ?? "");
+        if (closesLinks && result === null) setLinksClosed((n) => n + 1);
         await load();
         return result;
     }
@@ -154,7 +158,7 @@ export default function Team() {
             {canInvite && (
                 <section className="card">
                     <h2>{recipesOnly ? "Invite people" : "Invite your team"}</h2>
-                    <InviteCard />
+                    <InviteCard key={linksClosed} />
                 </section>
             )}
 
@@ -198,7 +202,7 @@ export default function Team() {
                                     {recipesOnly ? (
                                         isOwner ? (
                                             <select aria-label={"Role for " + nameOf(m)} value={m.role}
-                                                onChange={(e) => void run(setRole(place.id, m.userId, e.target.value as Role))}>
+                                                onChange={(e) => void run(setRole(place.id, m.userId, e.target.value as Role), e.target.value !== "owner")}>
                                                 {shownRoles.map((r) => <option key={r} value={r}>{roleName[r]}</option>)}
                                             </select>
                                         ) : <span className="tag">{roleName[m.role]}</span>
@@ -223,7 +227,7 @@ export default function Team() {
                                             }
                                         }}>Leave</button>
                                     ) : mayRemove(m) && (
-                                        <button className="link-button small danger-link" onClick={() => confirm("Remove " + nameOf(m) + " from " + place.name + "?") && void run(removeMember(place.id, m.userId))}>
+                                        <button className="link-button small danger-link" onClick={() => confirm("Remove " + nameOf(m) + " from " + place.name + "?\n\nInvite links you've already sent will stop working, so nobody can use an old one to get back in.") && void run(removeMember(place.id, m.userId), true)}>
                                             Remove
                                         </button>
                                     )}

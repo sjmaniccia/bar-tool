@@ -18,12 +18,15 @@ The Anthropic key lives only in Supabase, the same way the Square secret does.
 
 Cost: Claude Haiku 5.5, about a tenth of a cent per page. 1,000 invoices is roughly $1.
 
-Two things keep the bill from running away:
+Three things keep the bill from running away:
 
 - **Scan limits per bar**: 20 invoice scans a day and 300 a month; 150 recipe pages a day
   and 600 a month (recipe books get scanned in big batches). The server checks the limit
   *before* sending anything to Claude, so a blocked scan costs nothing. If Claude is down
   or refuses a request (not billed), the scan is given back.
+- **Scan caps per person and for all of Agave** (`supabase/security.sql`): one person can scan
+  300 pages a day and 1,500 a month across all their locations, and everyone together 2,000 a
+  day and 10,000 a month (about $10). How to change them is in that file.
 - **The Anthropic spend limit** (step 1): a hard cap on the whole account, in case of anything else.
 
 ## 1. Get an Anthropic API key (5 minutes)
@@ -114,6 +117,7 @@ Tips for good photos:
 - **"Couldn't reach the scanner"**: that function isn't deployed (step 4).
 - **"Scan limits aren't set up yet"**: run the SQL file it names (step 2).
 - **"This bar has used its ... scans"**: the limit did its job. Type the invoice in, or raise that bar's limit (step 2).
+- **"Scanning is taking a break..."**: all of Agave hit its cap. If it's real customers, raise it (`supabase/security.sql`, part 5).
 - **"Claude couldn't read the invoice: ..."**: often out of credit, or the key was deleted. Check Billing in the Anthropic console.
 - **Lines look wrong**: Supabase > Edge Functions > scan-invoice > **Logs** shows each call.
 

@@ -4,10 +4,9 @@
 // (no costs or ordering). Staff can ADD to the waste log; changing it is managers' (staff-waste.sql).
 // House recipes are the bar's: staff read them at work, but can't print, copy or export them
 // (no print page here; Layout blocks copying and printing for staff).
-// The database enforces what they can CHANGE (schema.sql); this keeps the
-// screens they can't use out of their way.
-// FIXME: staff can still read costs through the data they sync; hide cost columns
-// from staff screens, or split costs into a manager-only table, if that matters to a bar.
+// The database enforces what they can CHANGE (schema.sql) and what they can READ (security.sql:
+// no prices, sales, invoices, orders or vendors); this keeps the screens they can't use out of their way.
+// FIXME: a recipe's labor wage is part of the recipe, so staff's phones still get it (no screen shows it).
 
 import type { Role } from "./sync";
 

@@ -2,7 +2,8 @@
 // What the two scanning functions (scan-invoice, scan-recipes) share:
 //     CHECK   the caller is signed in and an owner or manager of the bar
 //     CLAIM   one scan from the bar's allowance (scanning.sql, recipe-scanning.sql)
-//             IF the bar is at its limit -> stop before anything is sent to Claude
+//             IF the bar is at its limit, or the person or all of Agave is at a cap (security.sql)
+//             -> stop before anything is sent to Claude
 //     ASK     Claude to fill in a "tool" (a form with a fixed shape) from the photos
 //             IF Claude can't be reached or refuses (not billed) -> give the scan back
 //
@@ -88,6 +89,8 @@ export async function claimScan(barId: string, userId: string, pages: number, ki
     const args: Record<string, unknown> = { target_bar: barId, who: userId, page_count: pages };
     if (kind !== "invoice") args.scan_kind = kind;   // invoices work before recipe-scanning.sql is run
     const { data, error } = await admin().rpc("claim_scan", args);
+    // A cap for one person or all of Agave (security.sql): its message is already plain English
+    if (error?.code === "P0001") return json({ error: error.message }, 429);
     if (error) {
         console.error(error);
         const file = kind === "invoice" ? "supabase/scanning.sql" : "supabase/recipe-scanning.sql";

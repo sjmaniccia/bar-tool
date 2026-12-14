@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
+import { KINDS } from "../src/cloud/records";
 
 const SUPABASE_STAND_IN = `
     create role anon;
@@ -85,6 +86,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./gm.sql", import.meta.url), "utf8"));                 // safe to run twice
     await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));        // safe to run twice
+    await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));           // safe to run twice
+    // Running an older file again doesn't show staff the prices
+    await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -1015,5 +1020,150 @@ describe("the GM", () => {
         await as(BOSS, "select public.set_member_role($1, $2, 'staff')", [place, GM]);
         const row = await db.query("select role, gm from public.members where bar_id = $1 and user_id = $2", [place, GM]);
         expect(row.rows[0]).toEqual({ role: "staff", gm: false });
+    });
+});
+
+describe("security.sql", () => {
+    const BOSS = "00000000-0000-0000-0000-000000000aa1";
+    const LEAD = "00000000-0000-0000-0000-000000000aa2";
+    const BAR_BACK = "00000000-0000-0000-0000-000000000aa3";
+    const GM = "00000000-0000-0000-0000-000000000aa4";
+    let place = "";
+    const link = async (role: string) => (await as(BOSS, "select public.make_invite_link($1, $2) as code", [place, role])).rows[0].code as string;
+    const handoff = async () => (await as(BOSS, "select public.make_handoff_link($1) as code", [place])).rows[0].code as string;
+    const join = (who: string, code: string) => as(who, "select public.join_with_link($1)", [code]);
+    const works = async (code: string) => (await as(null, "select * from public.peek_invite_link($1)", [code])).rows.length === 1;
+    const roleOf = async (who: string) => (await as(who, "select public.my_role($1) as role", [place])).rows[0].role;
+    const put = (who: string, kind: string, id: string, data: object) => as(who,
+        "insert into public.records (bar_id, kind, id, data) values ($1, $2, $3, $4)", [place, kind, id, JSON.stringify(data)]);
+
+    beforeAll(async () => {
+        await db.exec(`insert into auth.users values ('${BOSS}', 'boss@s.com', now()), ('${LEAD}', 'lead@s.com', now()),
+            ('${BAR_BACK}', 'barback@s.com', now()), ('${GM}', 'gm@s.com', now())`);
+        place = (await as(BOSS, "select public.create_bar('Security') as id")).rows[0].id as string;
+        await join(LEAD, await link("manager"));
+        await join(GM, await link("manager"));
+        await as(BOSS, "select public.set_gm($1, $2, true)", [place, GM]);
+        await join(BAR_BACK, await link("staff"));
+    });
+
+    test("only an owner sees a hand-over link, so a manager can't make themselves the owner", async () => {
+        await handoff();
+        await link("manager");
+        await link("staff");
+        const seen = async (who: string) => [...new Set((await as(who, "select role from public.invite_links where bar_id = $1", [place])).rows.map((r) => r.role))].sort();
+        expect(await seen(BOSS)).toEqual(["manager", "owner", "staff"]);
+        expect(await seen(GM)).toEqual(["manager", "staff"]);
+        expect(await seen(LEAD)).toEqual(["staff"]);
+        expect(await seen(BAR_BACK)).toEqual([]);
+    });
+
+    test("someone removed can't come back with an old link or a waiting email invite", async () => {
+        const staffLink = await link("staff"), managerLink = await link("manager"), owners = await handoff();
+        await as(BOSS, "insert into public.invites (bar_id, email, role) values ($1, 'barback@s.com', 'manager'), ($1, 'newhire@s.com', 'staff')", [place]);
+        await as(LEAD, "select public.remove_member($1, $2)", [place, BAR_BACK]);
+        await expect(join(BAR_BACK, staffLink)).rejects.toThrow(/doesn't work anymore/);
+        await expect(join(BAR_BACK, managerLink)).rejects.toThrow(/doesn't work anymore/);
+        await as(BAR_BACK, "select public.accept_invites()");
+        expect(await roleOf(BAR_BACK)).toBeNull();
+        // someone else's invite, and a hand-over staff never saw, are left alone
+        expect((await as(BOSS, "select email from public.invites where bar_id = $1", [place])).rows).toEqual([{ email: "newhire@s.com" }]);
+        expect(await works(owners)).toBe(true);
+        // and a fresh link lets them in, if that's what the manager wants
+        await join(BAR_BACK, await link("staff"));
+        expect(await roleOf(BAR_BACK)).toBe("staff");
+    });
+
+    test("moving someone down turns links off; moving up, or no change, doesn't", async () => {
+        const staffLink = await link("staff"), managerLink = await link("manager"), owners = await handoff();
+        await as(BOSS, "select public.set_member_role($1, $2, 'manager')", [place, BAR_BACK]);
+        await as(BOSS, "select public.set_member_role($1, $2, 'manager')", [place, BAR_BACK]);
+        expect(await works(managerLink)).toBe(true);
+        await as(BOSS, "select public.set_member_role($1, $2, 'staff')", [place, BAR_BACK]);
+        expect([await works(staffLink), await works(managerLink), await works(owners)]).toEqual([false, false, false]);
+    });
+
+    test("handing over still works with the links rule on", async () => {
+        const other = (await as(BOSS, "select public.create_bar('Handed over') as id")).rows[0].id as string;
+        const code = (await as(BOSS, "select public.make_handoff_link($1) as code", [other])).rows[0].code;
+        await as(LEAD, "select public.join_with_link($1)", [code]);
+        const roles = await as(LEAD, "select email, role from public.members where bar_id = $1 order by email", [other]);
+        expect(roles.rows).toEqual([{ email: "boss@s.com", role: "manager" }, { email: "lead@s.com", role: "owner" }]);
+    });
+
+    test("a record can't be turned into another kind, id or location", async () => {
+        await put(BOSS, "wasteEntries", "sec-w", { quantity: 6 });
+        await expect(as(BAR_BACK, "update public.records set kind = 'prepCounts' where bar_id = $1 and id = 'sec-w'", [place])).rejects.toThrow(/different one/);
+        await expect(as(BAR_BACK, "update public.records set id = 'x' where bar_id = $1 and id = 'sec-w'", [place])).rejects.toThrow(/different one/);
+        const own = (await as(BAR_BACK, "select public.create_bar('Elsewhere') as id")).rows[0].id;
+        await expect(as(BAR_BACK, "update public.records set bar_id = $2 where bar_id = $1 and id = 'sec-w'", [place, own])).rejects.toThrow(/different one/);
+        await put(LEAD, "vendors", "sec-o", { status: "sent" });
+        await expect(as(LEAD, "update public.records set kind = 'orders' where bar_id = $1 and id = 'sec-o'", [place])).rejects.toThrow(/different one/);
+        // an ordinary save still works
+        expect((await as(BOSS, "update public.records set data = '{}' where bar_id = $1 and id = 'sec-w' returning id", [place])).rows).toHaveLength(1);
+    });
+
+    test("staff get what their screens use, and none of the money; everyone else gets it all", async () => {
+        // Every kind the app has is on one side or the other. Added a new one? Decide here:
+        // IF staff need it, add it to staff_can_read() in security.sql, ELSE add it to this list.
+        const PRIVATE = ["vendors", "priceEntries", "orders", "orderLines", "invoices", "invoiceLines", "invoiceCharges",
+            "invoiceItemLinks", "salesImports", "salesLines", "posLinks"].sort();
+        // (put in straight from the server, past the rules about who writes what)
+        await db.exec("alter table public.records disable trigger user");
+        for (const kind of KINDS) {
+            await db.query("insert into public.records (bar_id, kind, id, data) values ($1, $2, 'sec-all', '{\"shared\": true}') on conflict do nothing", [place, kind]);
+        }
+        await db.exec("alter table public.records enable trigger user");
+        const kinds = async (who: string) => (await as(who, "select kind from public.records where bar_id = $1 and id = 'sec-all'", [place])).rows.map((r) => r.kind as string);
+        const staff = await kinds(BAR_BACK);
+        expect(KINDS.filter((k) => !staff.includes(k)).sort()).toEqual(PRIVATE);
+        expect((await kinds(LEAD)).sort()).toEqual([...KINDS].sort());
+        // and anything staff can save, they can read back (or saving it would fail)
+        const stuck = await db.query("select k from unnest($1::text[]) k where public.staff_can_write(k) and not public.staff_can_read(k)", [KINDS]);
+        expect(stuck.rows).toEqual([]);
+    });
+
+    describe("scan caps", () => {
+        const SCANNER = "00000000-0000-0000-0000-000000000aa5";
+        const bars: string[] = [];
+        const claim = async (bar: string, pages: number, who = SCANNER) => {
+            await db.exec("set role service_role;");
+            try {
+                return (await db.query<Record<string, unknown>>("select * from public.claim_scan($1, $2, $3, 'recipe')", [bar, who, pages])).rows[0];
+            } finally {
+                await db.exec("reset role;");
+            }
+        };
+        beforeAll(async () => {
+            await db.exec(`insert into auth.users values ('${SCANNER}', 'scan@s.com', now()); delete from public.invoice_scans;
+                update public.scan_caps set person_daily = 5, person_monthly = 8, app_daily = 12, app_monthly = 100;`);
+            for (let i = 0; i < 3; i++) bars.push((await as(SCANNER, "select public.create_bar($1) as id", ["Scan " + i])).rows[0].id as string);
+        });
+
+        test("more locations don't mean more scans, and neither does deleting one", async () => {
+            expect((await claim(bars[0], 3)).scan_id).not.toBeNull();
+            expect((await claim(bars[1], 2)).scan_id).not.toBeNull();
+            await expect(claim(bars[2], 1)).rejects.toThrow(/5 pages one person can scan in a day/);
+            await as(SCANNER, "delete from public.bars where id = $1", [bars[0]]);
+            await expect(claim(bars[2], 1)).rejects.toThrow(/one person/);
+            // someone else can still scan
+            expect((await claim(place, 1, BOSS)).scan_id).not.toBeNull();
+        });
+
+        test("a location you gave its own limits isn't held to the per-person cap", async () => {
+            await db.exec(`insert into public.scan_limits (bar_id, recipe_daily_limit, recipe_monthly_limit) values ('${bars[2]}', 50, 500)`);
+            expect((await claim(bars[2], 4)).scan_id).not.toBeNull();
+        });
+
+        test("all of Agave has a cap too", async () => {
+            expect((await claim(place, 2, BOSS)).scan_id).not.toBeNull();       // 12 pages today
+            await expect(claim(place, 1, GM)).rejects.toThrow(/taking a break/);
+        });
+
+        test("the app can't read or change the caps, or claim a scan", async () => {
+            await expect(as(BOSS, "select * from public.scan_caps")).rejects.toThrow();
+            await expect(as(BOSS, "update public.scan_caps set app_daily = 99999")).rejects.toThrow();
+            await expect(as(BOSS, "select * from public.claim_scan($1, $2, 1, 'recipe')", [place, BOSS])).rejects.toThrow();
+        });
     });
 });
