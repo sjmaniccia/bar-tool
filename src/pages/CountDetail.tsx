@@ -14,8 +14,8 @@ import { Fragment, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
-    caseSize, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
-    setCount, shelfValue, unitCost, unitWord, updateCount
+    caseSize, countedCase, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
+    setCount, shelfValue, unitCost, unitWord, updateCount, switchToTodaysCase
 } from "../data/inventory";
 import { FAMILIES } from "../data/library";
 import { atLeast, findById, formatAmount, formatDate, formatMoney } from "../data/utils";
@@ -226,8 +226,9 @@ interface RowProps {
 
 function CountRow({ countId, areaId, format, total, locked, flash, pickerOpen, onPicker }: RowProps) {
     const line = findCountLine(countId, areaId, format.id);
-    const size = caseSize(format.id);
+    const today = caseSize(format.id);
     const cases = line?.cases ?? 0;
+    const size = line !== null && cases > 0 ? countedCase(line) : today;   // what was in a case when it was counted
     const units = line?.units ?? 0;
     const word = unitWord(format);
     // Split loose units into full bottles + the open one: 3.4 -> 3 full, 0.4 open
@@ -242,6 +243,10 @@ function CountRow({ countId, areaId, format, total, locked, flash, pickerOpen, o
             <td>
                 <strong>{formatLabel(format)}</strong>
                 {size > 1 && <div className="muted small">case = {size} {word}s</div>}
+                {/* The case changed while this count was open: were these the new ones? */}
+                {!locked && line !== null && size !== today && (
+                    <button className="link-button small" onClick={() => switchToTodaysCase(line)}>Cases hold {today} now. Use {today}</button>
+                )}
             </td>
             <td>
                 {size === 1 ? <span className="muted">—</span>

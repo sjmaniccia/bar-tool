@@ -6,7 +6,7 @@
 
 import { db } from "./storage";
 import { summarize, TARGET_COST } from "./costing";
-import { withPrices } from "./prices";
+import { priceToday, withPrices } from "./prices";
 import { closedCounts, varianceReport } from "./variance";
 import type { Recipe } from "./types";
 
@@ -178,7 +178,9 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
     for (const [unitId, list] of byUnit) {
         if (list.length < 2) continue;
         const sorted = [...list].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
-        const newest = sorted.at(-1)!, previous = sorted.at(-2)!;
+        // In today's case size, so a smaller case at a smaller price isn't news
+        const newest = { ...sorted.at(-1)!, amount: priceToday(sorted.at(-1)!) };
+        const previous = { ...sorted.at(-2)!, amount: priceToday(sorted.at(-2)!) };
         const on = newest.recordedAt.slice(0, 10);
         if (on < from || on > today) continue;
         if (Math.abs(newest.amount - previous.amount) < 0.005) continue;

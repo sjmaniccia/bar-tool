@@ -38,7 +38,7 @@ export function deleteArea(areaId: string) {
 
 // ===== Unit sizes and costs =====
 
-// How many units are in a case of this format: the biggest pack any vendor sells (1 if none)
+// How many units are in a case of this format today: the biggest pack any vendor sells (1 if none)
 export function caseSize(formatId: string): number {
     let size = 1;
     for (const unit of db.purchaseUnits) {
@@ -111,22 +111,37 @@ export function findCountLine(countId: string, areaId: string | null, formatId: 
 // Save what was counted
 //     IF both are zero, remove the line (nothing there)
 //     ELSE update the line, or add one
+//     Cases remember how many were in them: today's size the first time they're typed, and that
+//         size from then on (so correcting last month's count doesn't use this month's case)
 export function setCount(countId: string, areaId: string | null, formatId: string, cases: number, units: number) {
     const line = findCountLine(countId, areaId, formatId);
+    const size = cases === 0 ? undefined : line !== null && line.cases > 0 ? countedCase(line) : caseSize(formatId);
     if (cases === 0 && units === 0) {
         if (line !== null) db.countLines = db.countLines.filter((l) => l !== line);
     } else if (line !== null) {
         line.cases = cases;
         line.units = units;
+        line.caseSize = size;
     } else {
-        db.countLines.push({ id: makeId(), countId, areaId, formatId, cases, units });
+        db.countLines.push({ id: makeId(), countId, areaId, formatId, cases, units, caseSize: size });
     }
     commit();
 }
 
-// Total units of a line: cases × case size + loose units
+// How many were in a case when this line was counted (no size saved = today's)
+export function countedCase(line: CountLine): number {
+    return line.caseSize ?? caseSize(line.formatId);
+}
+
+// The case changed while a count was still open, and these cases are the new ones
+export function switchToTodaysCase(line: CountLine) {
+    line.caseSize = caseSize(line.formatId);
+    commit();
+}
+
+// Total units of a line: cases × what was in a case + loose units
 export function lineUnits(line: CountLine): number {
-    return line.cases * caseSize(line.formatId) + line.units;
+    return line.cases * countedCase(line) + line.units;
 }
 
 export interface CountTotals {

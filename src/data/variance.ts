@@ -15,6 +15,7 @@
 import { isSupply } from "./library";
 import { db, commit } from "./storage";
 import { byCountTime, countPoint, countTotals, dayPoint, unitCost } from "./inventory";
+import { packOf } from "./packSizes";
 import { addRecipeUsage, batchesFor, emptyUsage, type UsageResult } from "./usage";
 import { findById, makeId, now } from "./utils";
 import type { PosLink, SalesLine, StockCount, WasteEntry } from "./types";
@@ -210,7 +211,7 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
             suppliesValue += line.quantity * line.unitPrice;
             continue;
         }
-        purchased.set(unit.formatId, (purchased.get(unit.formatId) ?? 0) + line.quantity * unit.unitAmount);
+        purchased.set(unit.formatId, (purchased.get(unit.formatId) ?? 0) + line.quantity * packOf(line));
         purchasesValue += line.quantity * line.unitPrice;
     }
 

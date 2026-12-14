@@ -4,7 +4,8 @@
 //     formats        each way it's packed (1 L bottle), with its par, barcode and what's on hand
 //         ways to buy   each purchase unit (case of 12 from a vendor), price, price history
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { db as database, useDb } from "../data/storage";
 import { getOrCreateIngredient } from "../data/actions";
@@ -14,11 +15,13 @@ import {
 } from "../data/library";
 import { formatLabel, onHand, unitCost, unitWord } from "../data/inventory";
 import { bottleWithBarcode, linkBarcode } from "../data/barcodes";
+import { changePack, fixPack, sizeMatters } from "../data/packSizes";
 import { currentEntry, currentPrice } from "../data/prices";
 import { formatName } from "../data/costing";
 import { PURCHASE_UNITS } from "../data/units";
-import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
+import { findById, formatAmount, formatDate, formatMoney, parseAmount } from "../data/utils";
 import type { Format, Product, PurchaseUnit } from "../data/types";
+import Sheet from "../components/Sheet";
 import TextInput from "../components/TextInput";
 import AmountInput from "../components/AmountInput";
 import BarcodeScanner from "../components/BarcodeScanner";
@@ -277,6 +280,15 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
     const current = currentEntry(unit.id);
     const update = (changes: Partial<PurchaseUnit>) => updatePurchaseUnit(unit.id, changes);
 
+    // A new size in the box
+    //     IF counts, deliveries or a price used the old one, ask what happened; ELSE just change it
+    const [newSize, setNewSize] = useState<number | null>(null);
+    const [asked, setAsked] = useState(0);   // goes up when the question closes, so the box shows the saved size
+    function resize(size: number) {
+        if (sizeMatters(unit.id)) setNewSize(size);
+        else changePack(unit.id, size);
+    }
+
     function remove() {
         if (!confirm("Remove " + buyName(unit) + " and its prices?")) return;
         if (!deletePurchaseUnit(unit.id)) alert("This is on an order or invoice, so it's kept for your records.");
@@ -290,8 +302,9 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                     {isHouse && <span className="tag house">house</span>}
                     {!isHouse && onMakeHouse && <button className="link-button" onClick={onMakeHouse}>make house</button>}
                 </td>
-                <td><AmountInput value={unit.unitAmount} className="qty-input" ariaLabel="Units in it"
-                    onSave={(v) => v !== null && v > 0 && update({ unitAmount: v })} /></td>
+                <td><AmountInput key={asked} value={unit.unitAmount} className="qty-input" ariaLabel="Units in it"
+                    onSave={(v) => v !== null && v > 0 && resize(v)} />
+                    {newSize !== null && <PackSheet unit={unit} size={newSize} word={word} onClose={() => { setNewSize(null); setAsked(asked + 1); }} />}</td>
                 <td>
                     <select value={unit.vendorId ?? ""} aria-label="Vendor" onChange={(e) => update({ vendorId: e.target.value || null })}>
                         <option value="">No vendor</option>
@@ -323,6 +336,7 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                                 <li key={entry.id}>
                                     <span>{formatDate(entry.recordedAt)}</span>
                                     <strong>{formatMoney(entry.amount)}</strong>
+                                    {entry.unitAmount !== undefined && entry.unitAmount !== unit.unitAmount && <span className="muted small">for {formatAmount(entry.unitAmount)}</span>}
                                     {entry.id === current?.id && <span className="tag">current</span>}
                                     {entry.amount <= 0 && <span className="muted small">free, not used</span>}
                                     <button className="link-button" onClick={() => deletePrice(entry.id)}>delete</button>
@@ -334,5 +348,59 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                 </tr>
             )}
         </>
+    );
+}
+
+
+// ----- "The case went from 12 to 6": what happened? -----
+//     THE VENDOR CHANGED IT   past counts and deliveries stay; type the new price, or leave it blank
+//     A MISTAKE               everything that used the wrong size is corrected
+
+function PackSheet({ unit, size, word, onClose }: { unit: PurchaseUnit; size: number; word: string; onClose: () => void }) {
+    const [vendorChanged, setVendorChanged] = useState(false);
+    const [price, setPrice] = useState("");   // kept as it's typed: on iPhone, tapping Save doesn't leave the box first
+    const name = unit.name || "case";
+
+    // Change it, and IF an order that hasn't arrived asks for this, say to check the amount
+    function finish(change: () => void) {
+        change();
+        onClose();
+        const ordered = database.orderLines.some((l) => l.purchaseUnitId === unit.id && findById(database.orders, l.orderId)?.status !== "received");
+        if (ordered) toast("Check your open order", { sub: "It counts this by the " + name + ", and that now holds " + formatAmount(size) + ".", tone: "warn" });
+    }
+
+    // IF there's a price, it has to be a real one; blank keeps the cost per bottle
+    const [badPrice, setBadPrice] = useState(false);
+    function save(e: FormEvent) {
+        e.preventDefault();
+        const typed = price.replace(/[$,\s]/g, "");
+        const amount = typed === "" ? null : parseAmount(typed);
+        if (amount !== null && !(amount > 0)) return setBadPrice(true);
+        finish(() => changePack(unit.id, size, amount));
+    }
+
+    // Drawn on top of the page, not inside the table
+    return createPortal(
+        <Sheet title={name.charAt(0).toUpperCase() + name.slice(1) + " of " + formatAmount(unit.unitAmount) + " → " + formatAmount(size)} onClose={onClose}>
+            {!vendorChanged ? (
+                <div className="more-actions">
+                    <button onClick={() => setVendorChanged(true)}>The vendor changed it</button>
+                    <p className="muted small">Past counts and deliveries stay as they were.</p>
+                    <button className="secondary" onClick={() => finish(() => fixPack(unit.id, size))}>I'm fixing a mistake</button>
+                    <p className="muted small">Past counts and deliveries that used {formatAmount(unit.unitAmount)} are corrected too.</p>
+                </div>
+            ) : (
+                <form className="more-actions" onSubmit={save}>
+                    <label className="form-field">
+                        <span>What does it cost now?</span>
+                        <input type="text" inputMode="decimal" autoFocus placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} />
+                    </label>
+                    {badPrice && <p className="warn small">That price doesn't look right. Type it like 105.00, or leave it blank.</p>}
+                    <p className="muted small">Not sure? Leave it blank: the cost per {word} stays the same until the next invoice.</p>
+                    <button type="submit">Save</button>
+                </form>
+            )}
+        </Sheet>,
+        document.body
     );
 }

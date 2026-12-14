@@ -11,6 +11,7 @@
 import { db, commit } from "./storage";
 import { addPrice, currentEntry, currentPrice } from "./prices";
 import { latestClosedCount, onHand } from "./inventory";
+import { packOf } from "./packSizes";
 import { dayOf, findById, makeId, now, today } from "./utils";
 import type { Invoice, InvoiceLine, InvoiceStatus, Order, OrderStatus, PurchaseUnit } from "./types";
 
@@ -99,7 +100,7 @@ export function incomingUnits(formatId: string): number {
         const invoice = findById(db.invoices, line.invoiceId);
         const unit = findById(db.purchaseUnits, line.purchaseUnitId);
         if (invoice === null || unit === null || unit.formatId !== formatId) continue;
-        if (latest !== null && invoice.invoiceDate >= latest.countedAt) total += line.quantity * unit.unitAmount;
+        if (latest !== null && invoice.invoiceDate >= latest.countedAt) total += line.quantity * packOf(line);
     }
     return total;
 }
@@ -303,6 +304,8 @@ export function setInvoiceStatus(invoiceId: string, status: Exclude<InvoiceStatu
 //     An invoice dated in the future is a typo: it can't block every delivery until then
 function lastPricedOn(purchaseUnitId: string): string {
     const entry = currentEntry(purchaseUnitId);
+    const price = currentPrice(purchaseUnitId);
+    const size = findById(db.purchaseUnits, purchaseUnitId)?.unitAmount ?? 1;
     const entryDay = entry === null ? "" : dayOf(entry.recordedAt);
     let latest = "";
     let fromInvoice = false;
@@ -310,7 +313,8 @@ function lastPricedOn(purchaseUnitId: string): string {
         if (line.purchaseUnitId !== purchaseUnitId || !setsPrice(line)) continue;
         const invoice = findById(db.invoices, line.invoiceId);
         if (invoice === null || invoice.invoiceDate > today()) continue;
-        if (entry !== null && Math.abs(line.unitPrice - entry.amount) < 0.005 && invoice.invoiceDate <= entryDay) fromInvoice = true;
+        // (compared in today's case size: $210 for 12 is the same price as $105 for 6)
+        if (entry !== null && Math.abs(line.unitPrice * size / packOf(line) - price) < 0.0051 && invoice.invoiceDate <= entryDay) fromInvoice = true;
         if (invoice.status === "approved" && invoice.invoiceDate > latest) latest = invoice.invoiceDate;
     }
     return !fromInvoice && entryDay > latest ? entryDay : latest;
@@ -347,13 +351,17 @@ export function newPrices(invoiceId: string): Map<string, number> {
 }
 
 // Approve an invoice
-//     Record its new prices (see linePrice), then lock it. Returns how many prices changed.
+//     Record its new prices (see linePrice), save each line's case size, then lock it.
+//     Returns how many prices changed.
 export function approveInvoice(invoiceId: string): number {
     const invoice = findById(db.invoices, invoiceId);
     if (invoice === null || invoice.status === "approved") return 0;
     const prices = newPrices(invoiceId);   // all worked out before any of them changes
     const when = now();
     for (const [purchaseUnitId, price] of prices) addPrice(purchaseUnitId, price, when);
+    for (const line of db.invoiceLines) {
+        if (line.invoiceId === invoiceId) line.unitAmount = packOf(line);
+    }
     invoice.status = "approved";
     commit();
     return prices.size;

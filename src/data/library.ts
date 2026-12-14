@@ -11,6 +11,7 @@
 import { db, commit } from "./storage";
 import { findById, makeId, now } from "./utils";
 import { addPrice } from "./prices";
+import { keepSizes } from "./packSizes";
 import { beats, houseSource, knownCostPerUnit, sourceUnit, sourcesFor, type KnownCost, type Source } from "./costing";
 import { displayUnitFor } from "./units";
 import { getOrCreateIngredient } from "./actions";
@@ -158,11 +159,13 @@ export function deleteFormat(formatId: string): boolean {
 // Add a way to buy a format: a single by default, from the first vendor if there is one
 export function addPurchaseUnit(formatId: string, vendorId: string | null = db.vendors[0]?.id ?? null) {
     const unit: PurchaseUnit = { id: makeId(), formatId, vendorId, name: "single", unitAmount: 1, sku: "" };
+    keepSizes(formatId);
     db.purchaseUnits.push(unit);
     commit();
 }
 
-export function updatePurchaseUnit(unitId: string, changes: Partial<PurchaseUnit>) {
+// Change its name, vendor or SKU (its size: changePack and fixPack in packSizes.ts)
+export function updatePurchaseUnit(unitId: string, changes: Partial<Omit<PurchaseUnit, "unitAmount">>) {
     const unit = findById(db.purchaseUnits, unitId);
     if (unit === null) return;
     Object.assign(unit, changes);
@@ -187,6 +190,8 @@ function removeUnitRows(unitId: string) {
 
 export function deletePurchaseUnit(unitId: string): boolean {
     if (purchaseUnitInUse(unitId)) return false;
+    const unit = findById(db.purchaseUnits, unitId);
+    if (unit !== null) keepSizes(unit.formatId);
     removeUnitRows(unitId);
     commit();
     return true;

@@ -9,6 +9,7 @@
 
 import { db, commit, loadData, replaceAll } from "./storage";
 import { findById, makeId, now, today } from "./utils";
+import { keepSizes } from "./packSizes";
 import { addPrice, currentPrice } from "./prices";
 import { summarize } from "./costing";
 import { buyName, FAMILIES, isSupplyFamily } from "./library";
@@ -320,6 +321,7 @@ export function importProductRows(rows: ProductRow[], pricedOn: string | null = 
             u.formatId === formatId && u.vendorId === vendorId && u.unitAmount === row.unitsPer) ?? null;
         if (unit === null) {
             unit = { id: makeId(), formatId, vendorId, name: row.buyAs, unitAmount: row.unitsPer, sku: "" };
+            keepSizes(formatId);   // cases already counted stay the size they were
             db.purchaseUnits.push(unit);
             result.units++;
         }

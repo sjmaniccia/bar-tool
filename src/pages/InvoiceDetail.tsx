@@ -16,6 +16,7 @@ import {
 } from "../data/purchasing";
 import { buyName, isSupply, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
+import { packOf } from "../data/packSizes";
 import { currentPrice } from "../data/prices";
 import { atLeast, findById, formatDate, formatMoney, formatPercent } from "../data/utils";
 import type { PurchaseUnit } from "../data/types";
@@ -144,7 +145,8 @@ export default function InvoiceDetail() {
                                 {lines.map((line) => {
                                     const unit = findById(db.purchaseUnits, line.purchaseUnitId);
                                     if (unit === null) return null;
-                                    const was = currentPrice(unit.id);
+                                    const pack = packOf(line);   // how many were in one (an approved line keeps its own)
+                                    const was = currentPrice(unit.id) * pack / unit.unitAmount;
                                     const diff = was > 0 ? (line.unitPrice - was) / was : 0;
                                     const price = locked ? "same" : linePrice(line);
                                     return (
@@ -152,7 +154,7 @@ export default function InvoiceDetail() {
                                             <td>
                                                 {itemName(unit)}
                                                 {isSupply(productOf(unit)) && <span className="tag supply-tag" title="Counted and ordered, never in recipes or pour cost">supply</span>}
-                                                <div className="muted small">{buyName(unit)}</div>
+                                                <div className="muted small">{buyName({ ...unit, unitAmount: pack })}</div>
                                             </td>
                                             <td>{locked ? line.quantity : <AmountInput value={line.quantity} className="qty-input" ariaLabel="Quantity"
                                                 onSave={(v) => v !== null && updateInvoiceLine(line.id, { quantity: v })} />}</td>

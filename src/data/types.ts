@@ -78,6 +78,7 @@ export interface PriceEntry {
     purchaseUnitId: string;
     amount: number;
     recordedAt: string;   // "2026-11-18T20:27:03.123Z" or "2026-11-10"
+    unitAmount?: number;  // how many were in the case at this price (data/packSizes.ts; missing = today's size)
 }
 
 export type RecipeType = "Cocktail" | "Dish" | "Beer" | "Prep";
@@ -255,6 +256,7 @@ export interface CountLine {
     formatId: string;
     cases: number;
     units: number;
+    caseSize?: number;     // how many were in a case when it was counted (data/packSizes.ts; missing = today's size)
 }
 
 
@@ -297,6 +299,7 @@ export interface InvoiceLine {
     purchaseUnitId: string;
     quantity: number;
     unitPrice: number;     // price per purchase unit on the paper invoice
+    unitAmount?: number;   // how many were in one, saved on approval (data/packSizes.ts; missing = today's size)
 }
 
 // Money on an invoice that isn't a product: delivery, fuel, deposits, a subscription,

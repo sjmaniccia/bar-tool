@@ -341,6 +341,7 @@ h2 { font-size: var(--fs-xl); font-weight: 600; margin: 0 0 14px; }
 
 .content { padding: 32px; min-width: 0; }
 .page { max-width: 1150px; margin: 0 auto; display: grid; gap: 20px; }
+.page > * { min-width: 0; }   /* a wide table scrolls inside its card instead of stretching the page past the phone's edge */
 
 
 /* ----- Phones: sidebar slides in from a menu button ----- */
