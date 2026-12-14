@@ -120,7 +120,9 @@ test("the phone knows it's offline: opens right away, before Supabase answers", 
     await countOffline();
     vi.stubGlobal("navigator", { onLine: false });
     const app = await openApp();
-    expect(app.currentSession().mode).toBe("ready");
+    expect(app.currentSession()).toMatchObject({ mode: "ready", opening: true });      // "Opening Agave…", not an empty Home
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.currentSession().opening).toBe(false);
     expect(app.db.countLines[0].units).toBe(5);
 });
 
@@ -142,7 +144,7 @@ test("really signed out, or the sign-in was ended: the device is wiped", async (
         const app = await openApp();
         await tell(event, null);
         expect(app.currentSession().mode).toBe("signed-out");
-        expect([...disk.keys()].filter((k) => /^agave\.(cache|account|bar)/.test(k))).toEqual([]);
+        expect([...disk.keys()].filter((k) => /^agave\.(cache|copy|unsent|account|bar)/.test(k))).toEqual([]);
     }
 });
 
@@ -155,4 +157,17 @@ test("someone else signs in on the same device: the first person's unsent change
     expect(app.currentSession().userId).toBe("sam");
     expect(app.db.countLines).toEqual([]);
     expect(server.rows).toEqual([]);
+});
+
+test("leaving a location that's still syncing: no copy of it comes back", async () => {
+    const app = await openApp();
+    await tell("INITIAL_SESSION", JESS);
+    const leaving = app.goneFrom("bar-1", "You left Shady's.");
+    // It's still open while the list of locations loads, and something gets saved
+    app.db.countLines.push({ id: "late", countId: "c", areaId: null, formatId: "f", cases: 0, units: 1 });
+    app.commit();
+    await leaving;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.currentSession().mode).toBe("no-place");
+    expect([...disk.keys()].filter((k) => /^agave\.(cache|copy|unsent)/.test(k))).toEqual([]);
 });

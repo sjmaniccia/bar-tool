@@ -16,8 +16,9 @@ import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../nat
 import { useSyncExternalStore } from "react";
 import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase, supabaseTransport } from "./client";
+import { copiedPlaces, forgetAllCopies, forgetCopy, hasCopy, loadCopy, moveOldCopies, saveBase, saveUnsent } from "./deviceCopy";
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
-import { db, deviceData, emptyData, loadData, commit, setSaveHook, showData } from "../data/storage";
+import { db, deviceData, emptyData, commit, setSaveHook, showData } from "../data/storage";
 import { exampleData } from "../data/examples";
 import { peekInviteLink } from "./team";
 import { needsProfile, profileOf, type Profile } from "./profile";
@@ -43,6 +44,7 @@ export interface Session {
     places: PlaceInfo[];
     place: PlaceInfo | null;
     sync: SyncStatus;
+    opening: boolean;           // the app just started and this device's copy isn't on screen yet (a moment)
     notice: string;             // a one-time message, like "You joined Shady's Corner"
     invite: PendingInvite | null;   // an invite link waiting for "Join?" (mode "join-ask")
     profile: Profile;               // about me: name (also above), phone, what I do
@@ -58,7 +60,6 @@ export interface PendingInvite {
 
 const DEMO_KEY = "agave.demo";
 const PLACE_KEY = "agave.bar";      // the old name stays: phones already have it saved
-const CACHE_PREFIX = "agave.cache.";
 const ACCOUNT_KEY = "agave.account";  // who's signed in and their locations, to open with no signal
 const JOIN_KEY = "agave.join";        // an invite link's code, kept until the person is signed in
 
@@ -70,7 +71,8 @@ let session: Session = {
     name: "",
     places: [],
     place: null,
-    sync: { state: "saved", pending: 0, message: "" },
+    sync: { state: "saved", pending: 0, message: "", warning: "" },
+    opening: false,
     notice: "",
     invite: null,
     profile: { name: "", phone: "", job: "", avatar: "" }
@@ -102,6 +104,7 @@ export function currentSession(): Session {
 //     ELSE check for a signed-in person, and watch for sign-ins and sign-outs
 export function startSession() {
     if (!cloudEnabled) return;
+    moveOldCopies();
     // Opened from an invite link (?join=code): remember the code through sign-up
     const join = new URLSearchParams(location.search).get("join");
     if (join && /^[0-9a-f]{64}$/.test(join)) {
@@ -191,7 +194,7 @@ function savedAccount(): SavedAccount | null {
 function openSavedCopy(): boolean {
     const account = savedAccount();
     if (account === null) return false;
-    const saved = account.places.filter((b) => read(CACHE_PREFIX + b.id) !== null);
+    const saved = account.places.filter((b) => hasCopy(b.id));
     const place = saved.find((b) => b.id === read(PLACE_KEY)) ?? saved[0];
     if (!place) return false;
     openedOffline = true;
@@ -223,7 +226,12 @@ async function signedIn(user: User, fresh = false) {
     if (recovering) return;
     // Someone else was signed in here before: their copies aren't this person's
     const before = savedAccount();
-    if (before !== null && before.userId !== user.id) wipeCopies();
+    if (before !== null && before.userId !== user.id) {
+        engine?.stop();         // first, or its next save would put a copy back
+        engine = null;
+        setSaveHook(null);
+        wipeCopies();
+    }
     try {
         await openAccount(user, fresh);
     } catch (error) {
@@ -407,20 +415,9 @@ export async function refreshPlaces() {
 const port: DataPort = {
     get: () => db,
     show: (data) => showData(data),
-    loadCache(placeId) {
-        const saved = read(CACHE_PREFIX + placeId);
-        if (saved === null) return null;
-        try {
-            const parsed = JSON.parse(saved) as { data: unknown; base: [string, string][] };
-            return { data: loadData(JSON.stringify(parsed.data)), base: new Map(parsed.base) };
-        } catch {
-            return null;
-        }
-    },
-    saveCache(placeId, data, base) {
-        // FIXME: localStorage holds about 5 MB; move the cache to IndexedDB if places get bigger than that
-        write(CACHE_PREFIX + placeId, JSON.stringify({ data, base: [...base] }));
-    }
+    loadCopy,
+    saveUnsent,
+    saveBase
 };
 
 // Stop syncing the old place, show the new one, start syncing it
@@ -430,9 +427,11 @@ async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
     showData(emptyData());
     const next = new SyncEngine(supabaseTransport, port, place.id, place.role, session.userId);
     next.onStatus = (sync) => set({ sync });
+    next.onOpened = () => set({ opening: false });
     engine = next;
     setSaveHook(() => next.changed());
-    set({ mode: "ready", place, sync: next.status });
+    // Coming from another screen (not switching locations): wait for the copy, so Home doesn't flash empty
+    set({ mode: "ready", place, sync: next.status, opening: session.mode !== "ready" || session.opening });
     watchAccess();
     await next.start();
     if (engine !== next) return;        // another location was opened while this one loaded
@@ -567,7 +566,7 @@ export async function checkAccess(): Promise<void> {
         engine?.stop();
         engine = null;
         setSaveHook(null);
-        remove(CACHE_PREFIX + open.id);
+        forgetCopy(open.id);
         showData(emptyData());
         set({ notice: "You no longer have access to " + open.name + ", so its recipes and info were removed from this device." });
         const next = places[0] ?? null;
@@ -594,7 +593,7 @@ export async function checkAccess(): Promise<void> {
 // I just left or deleted a location (cloud/placeLife.ts): take it off this device
 //     IF it was open -> open the next place I'm in, or "no location yet"
 export async function goneFrom(placeId: string, notice: string) {
-    remove(CACHE_PREFIX + placeId);
+    forgetCopy(placeId);
     const places = (await loadPlaces()).filter((b) => b.id !== placeId);
     if (session.place?.id !== placeId) {
         set({ places, notice });
@@ -603,6 +602,7 @@ export async function goneFrom(placeId: string, notice: string) {
     engine?.stop();
     engine = null;
     setSaveHook(null);
+    forgetCopy(placeId);        // again: it was still syncing while the list loaded
     showData(emptyData());
     const next = places[0] ?? null;
     if (next === null) {
@@ -617,26 +617,10 @@ export async function goneFrom(placeId: string, notice: string) {
 // Delete every saved place copy on this device except the locations in `places`.
 //     Returns TRUE if any were deleted.
 export function forgetPlacesNotIn(places: { id: string }[]): boolean {
-    const keep = new Set(places.map((b) => CACHE_PREFIX + b.id));
-    let lost = false;
-    for (const key of cacheKeys()) {
-        if (!keep.has(key)) {
-            remove(key);
-            lost = true;
-        }
-    }
-    return lost;
-}
-
-function cacheKeys(): string[] {
-    const keys: string[] = [];
-    try {
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key !== null && key.startsWith(CACHE_PREFIX)) keys.push(key);
-        }
-    } catch { /* storage blocked: nothing saved */ }
-    return keys;
+    const keep = new Set(places.map((b) => b.id));
+    const lost = copiedPlaces().filter((id) => !keep.has(id));
+    for (const id of lost) forgetCopy(id);
+    return lost.length > 0;
 }
 
 
@@ -773,7 +757,7 @@ function signedOutLocally() {
 
 // Forget every location's copy on this device, even ones not listed, and who was signed in
 function wipeCopies() {
-    for (const key of cacheKeys()) remove(key);
+    forgetAllCopies();
     remove(PLACE_KEY);
     remove(ACCOUNT_KEY);
 }

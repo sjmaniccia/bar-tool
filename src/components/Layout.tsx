@@ -30,7 +30,7 @@ import { leaveDemo, openMyRecipes, signOut, switchPlace, useSession, clearNotice
 import { placesIManage } from "../cloud/places";
 import { cloudEnabled } from "../cloud/client";
 import { canOpen } from "../cloud/access";
-import { useDb } from "../data/storage";
+import { couldNotSave, useDb } from "../data/storage";
 import { createRecipe } from "../data/actions";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { unlockedTabs, useSetupPrefs } from "../data/setup";
@@ -439,6 +439,13 @@ export default function Layout() {
                 )}
                 {session.mode === "ready" && session.sync.state === "error" && (
                     <p className="sync-message error no-print" role="alert">{session.sync.message}</p>
+                )}
+                {/* The device is full. Not while sending: a moment later it's on the server and there's nothing to warn about */}
+                {session.mode === "ready" && session.sync.warning && session.sync.state !== "saving" && session.sync.state !== "loading" && (
+                    <p className="sync-message error no-print" role="alert">{session.sync.warning}</p>
+                )}
+                {session.mode === "local" && couldNotSave() && (
+                    <p className="sync-message error no-print" role="alert">This device is out of space, so your latest changes aren't saved. They'll be gone if you close Agave.</p>
                 )}
                 {/* On phones: the current section's pages, as pills */}
                 {current && current.pages.length > 1 && !onHub && (

@@ -48,15 +48,24 @@ class FakeServer {
 
 // One device: its own data and its own saved copy
 // `disk` is the device's storage, so a "reopened app" can share it
-type Disk = { cache: { data: Database; base: Snapshot } | null };
+type Disk = { cache: Saved | null };
+type Saved = { base: Snapshot; unsent: Change[] };
+
+// The saving half of a device: `at` finds (or makes) a location's copy
+function saving(find: (id: string) => Saved | null, at: (id: string) => Saved): Pick<DataPort, "loadCopy" | "saveUnsent" | "saveBase"> {
+    return {
+        loadCopy: async (id) => { const c = find(id); return c ? { base: new Map(c.base), unsent: structuredClone(c.unsent) } : null; },
+        saveUnsent: async (id, changes) => { at(id).unsent = structuredClone(changes); return true; },
+        saveBase: async (id, base) => { at(id).base = new Map(base); return true; }
+    };
+}
 
 function device(server: FakeServer, role: Role = "owner", disk: Disk = { cache: null }) {
     let data: Database = emptyData();
     const port: DataPort = {
         get: () => data,
         show: (next) => { data = next; },
-        loadCache: () => (disk.cache ? { data: structuredClone(disk.cache.data), base: new Map(disk.cache.base) } : null),
-        saveCache: (_id, d, base) => { disk.cache = { data: structuredClone(d), base: new Map(base) }; }
+        ...saving(() => disk.cache, () => (disk.cache ??= { base: new Map(), unsent: [] }))
     };
     const engine = new SyncEngine(server.transport(), port, "bar-1", role);
     return {
@@ -168,12 +177,11 @@ describe("sync", () => {
 // One phone that opens different locations: one screen, one saved copy per location (like the app)
 function phone(servers: Record<string, FakeServer>) {
     let data: Database = emptyData();
-    const disk = new Map<string, { data: Database; base: Snapshot }>();
+    const disk = new Map<string, Saved>();
     const port: DataPort = {
         get: () => data,
         show: (next) => { data = next; },
-        loadCache: (id) => { const c = disk.get(id); return c ? { data: structuredClone(c.data), base: new Map(c.base) } : null; },
-        saveCache: (id, d, base) => { disk.set(id, { data: structuredClone(d), base: new Map(base) }); }
+        ...saving((id) => disk.get(id) ?? null, (id) => { if (!disk.has(id)) disk.set(id, { base: new Map(), unsent: [] }); return disk.get(id)!; })
     };
     return {
         disk,
@@ -264,7 +272,7 @@ describe("a change the server refuses", () => {
         expect(a.data.recipes[0].menuPrice).toBe(old);
         expect(a.data.countLines.every((l) => l.units === 42)).toBe(true);
         expect(server.rows.get("countLines/" + a.data.countLines[0].id)!.data!.units).toBe(42);
-        expect(a.engine.status).toEqual({ state: "error", pending: 0, message: "One change was undone: Only a manager can do that" });
+        expect(a.engine.status).toMatchObject({ state: "error", pending: 0, message: "One change was undone: Only a manager can do that" });
         // And the next change goes through as usual
         await a.edit((d) => { d.countLines[0].units = 7; });
         expect(a.engine.status.state).toBe("saved");

@@ -3,18 +3,19 @@
 //
 //     OPEN      show the copy saved on this device right away (works offline),
 //               then fetch the server's copy and put any unsent changes on top
-//     EDIT      every commit() saves a local copy, then sends the changes a moment
+//     EDIT      every commit() saves the unsent changes here, then sends them a moment
 //               later (typing a price doesn't send one request per keystroke)
 //     LIVE      another device's changes arrive over a live connection and show up
 //     OFFLINE   changes wait on this device; when the connection is back, they're sent
 //     REFUSED   the server got a change and said no (a rule): undo that one, say why, send the rest
+//     FULL      the device has no room to save: say so, and never claim it's saved here
 //     STOPPED   another location was opened, or they signed out: a late answer from the server
 //               is ignored, because the data on screen isn't this location's anymore
 //
 // The network part is a Transport, so tests can swap in a fake server.
 
 import type { Database } from "../data/types";
-import { applyRemote, diff, rebase, recordKey, revert, snapshot, stable, type Change, type RemoteRow, type Snapshot } from "./records";
+import { applyRemote, diff, rebase, recordKey, revert, snapshot, stable, withChanges, type Change, type RemoteRow, type Snapshot } from "./records";
 import { familyBlocked } from "./familyRules";
 import { isRecipesOnly } from "../data/place";
 
@@ -51,14 +52,25 @@ export interface SyncStatus {
     state: "loading" | "saved" | "saving" | "offline" | "error";
     pending: number;      // changes not on the server yet
     message: string;
+    warning: string;      // this device couldn't save ("" = all good)
 }
+
+// What to say when the device can't save
+//     UNSENT   changes that are only in memory: closing the app loses them
+//     COPY     nothing to lose, but opening with no signal would show older info
+export const KEEP_OPEN = "This device is out of space, so your latest changes aren't saved yet. Keep Agave open until you're back online.";
+//     UNREAD   there's a copy here, but the device wouldn't open it
+export const CANT_OPEN = "Couldn't open the copy saved on this device. Close Agave and open it again, or wait until you're back online.";
+export const OLD_COPY = "This device is out of space. With no signal, Agave may show older info.";
 
 // How the engine reads and shows the app's data (storage.ts in the app, plain objects in tests)
 export interface DataPort {
     get(): Database;
     show(data: Database): void;                                   // swap in new data and redraw
-    loadCache(placeId: string): { data: Database; base: Snapshot } | null;
-    saveCache(placeId: string, data: Database, base: Snapshot): void;
+    // The copy on this device (deviceCopy.ts). The saves answer TRUE if it's really saved.
+    loadCopy(placeId: string): Promise<{ base: Snapshot; unsent: Change[]; unreadable?: boolean } | null>;
+    saveUnsent(placeId: string, changes: Change[]): Promise<boolean>;
+    saveBase(placeId: string, base: Snapshot): Promise<boolean>;
 }
 
 // Staff can only change counting, waste, the 86 list, their own "Heard!", their own training and today's prep (the database enforces this too)
@@ -74,8 +86,16 @@ export class SyncEngine {
     private stopped = false;
     private unsubscribe: (() => void) | null = null;
     private wasLive = false;
-    status: SyncStatus = { state: "loading", pending: 0, message: "" };
+    private opened = false;                 // this device's copy has been looked for
+    private complete = false;               // base is a whole copy, not the first few rows to arrive
+    private unsentKeys = new Set<string>(); // the rows in the saved list of unsent changes
+    private saves = 0;                      // only the latest save says whether changes are safe
+    private unreadable = false;
+    private unsentSafe = true;
+    private baseSafe = true;
+    status: SyncStatus = { state: "loading", pending: 0, message: "", warning: "" };
     onStatus: (status: SyncStatus) => void = () => {};
+    onOpened: () => void = () => {};        // this device's copy is on screen (or there isn't one)
 
     constructor(
         private transport: Transport,
@@ -87,11 +107,25 @@ export class SyncEngine {
 
     // Open the place: cached copy first, then the server's
     async start() {
-        const cached = this.port.loadCache(this.placeId);
-        if (cached !== null) {
-            this.base = cached.base;
-            this.port.show(cached.data);
+        const copy = await this.port.loadCopy(this.placeId);
+        if (this.stopped) return;
+        // Anything typed in the moment before the copy opened goes on top of it
+        const early = diff(new Map(), snapshot(this.port.get()));
+        this.opened = true;
+        if (copy !== null) {
+            this.base = copy.base;
+            this.complete = copy.base.size > 0;
+            this.unreadable = copy.unreadable === true;
+            // A deleted row the copy doesn't have: note that it exists, so the delete still gets sent
+            for (const change of copy.unsent) {
+                const key = recordKey(change.kind, change.id);
+                if (change.data === null && !this.base.has(key)) this.base.set(key, stable({ id: change.id }));
+            }
+            this.port.show(withChanges(this.base, [...copy.unsent, ...early]));
+            this.unsentKeys = new Set(copy.unsent.map((c) => recordKey(c.kind, c.id)));
         }
+        if (early.length > 0) this.keepUnsent();
+        this.onOpened();
         this.unsubscribe = this.transport.subscribe(this.placeId, (row) => this.receive(row), (live) => {
             // WHEN the live connection comes back after a drop, catch up on what was missed
             if (live && this.wasLive === false && this.status.state !== "loading") void this.refresh();
@@ -113,23 +147,63 @@ export class SyncEngine {
             if (this.stopped) return;
             const result = rebase(this.port.get(), this.base, rows);
             this.base = result.base;
+            this.complete = true;
             this.port.show(result.data);
-            this.port.saveCache(this.placeId, result.data, this.base);
+            this.keepUnsent();
+            this.keepBase();
             await this.push();
         } catch (error) {
             if (this.stopped) return;
-            this.setStatus("offline", "Working offline. Changes are saved on this device.", error);
+            this.setStatus("offline", "Working offline." + (this.unsentSafe ? " Changes are saved on this device." : ""), error);
             this.retryLater();
         }
     }
 
     // Called after every commit(): save here now, send soon
     changed() {
-        if (this.stopped) return;
-        this.port.saveCache(this.placeId, this.port.get(), this.base);
-        this.setStatus("saving", "");
+        if (this.stopped || !this.opened) return;       // still opening: start() picks it up
+        this.setStatus("saving", "", undefined, this.keepUnsent());
         if (this.timer !== null) clearTimeout(this.timer);
         this.timer = setTimeout(() => void this.push(), PUSH_DELAY);
+    }
+
+    // Keep the changes the server doesn't have on this device -> how many there are
+    //     IF the device can't -> the warning says so (and goes away once they're sent or saved)
+    private keepUnsent(): number {
+        const changes = diff(this.base, snapshot(this.port.get()));
+        this.unsentKeys = new Set(changes.map((c) => recordKey(c.kind, c.id)));
+        const turn = ++this.saves;
+        void this.port.saveUnsent(this.placeId, changes).then((safe) => {
+            if (this.stopped || turn !== this.saves || safe === this.unsentSafe) return;
+            this.unsentSafe = safe;
+            this.tellSafety();
+        });
+        return changes.length;
+    }
+
+    // Keep what the server has on this device
+    //     IF only a few rows have arrived so far -> don't: they'd replace a whole copy
+    private keepBase() {
+        if (!this.complete) return;
+        void this.port.saveBase(this.placeId, this.base).then((safe) => {
+            if (this.stopped || safe === this.baseSafe) return;
+            this.baseSafe = safe;
+            this.tellSafety();
+        });
+    }
+
+    // The device just started or stopped being able to save: update what the screen says
+    private tellSafety() {
+        const { state, pending, message } = this.status;
+        const honest = this.unsentSafe ? message : message.replace(/ Changes are saved on this device.*$/, "");
+        this.status = { state, pending, message: honest, warning: this.warning(pending) };
+        this.onStatus(this.status);
+    }
+
+    private warning(pending: number): string {
+        if (!this.unsentSafe && pending > 0) return KEEP_OPEN;
+        if (this.unreadable && !this.complete) return CANT_OPEN;
+        return this.baseSafe ? "" : OLD_COPY;
     }
 
     // Send everything that's different from the server
@@ -167,6 +241,7 @@ export class SyncEngine {
                     notice = "You can only change recipes you added, so other changes were undone. Make your own version instead.";
                 }
             }
+            if (notice) this.keepUnsent();      // the undone ones mustn't come back next time
             if (changes.length === 0) {
                 this.setStatus(notice ? "error" : "saved", notice);
                 return;
@@ -178,13 +253,13 @@ export class SyncEngine {
                 const data = this.port.get();
                 revert(data, this.base, refused);
                 this.port.show(data);
-                this.port.saveCache(this.placeId, data, this.base);
+                this.keepUnsent();
                 notice = (refused.length === 1 ? "One change was undone: " : refused.length + " changes were undone: ") + reason;
             }
             this.setStatus(notice ? "error" : "saved", notice);
         } catch (error) {
             if (this.stopped) return;
-            this.setStatus("offline", "Couldn't reach the server. Changes are saved on this device and will be sent.", error);
+            this.setStatus("offline", "Couldn't reach the server." + (this.unsentSafe ? " Changes are saved on this device and will be sent." : ""), error);
             this.retryLater();
         } finally {
             this.pushing = false;
@@ -218,9 +293,9 @@ export class SyncEngine {
                 }
                 continue;
             }
-            // IF stopped while waiting: the screen shows another location now, so saving here would
-            // put THAT data in this location's copy (and the next open would delete everything).
-            // This location's copy still lists the change as unsent, so it's just sent again next time.
+            // IF stopped while waiting: the screen shows another location now, so comparing with it here
+            // would list THAT data as this location's changes (and the next open would delete everything).
+            // This location's saved list still has the change, so it's just sent again next time.
             if (this.stopped) break;
             // Sent: the server now has these versions
             for (const change of batch) {
@@ -228,17 +303,19 @@ export class SyncEngine {
                 if (change.data === null) this.base.delete(key);
                 else this.base.set(key, stable(change.data));
             }
-            this.port.saveCache(this.placeId, this.port.get(), this.base);
+            this.keepUnsent();      // first: what's been sent must never be sent again later
+            this.keepBase();
         }
         return { refused, reason };
     }
 
     // Another device changed something
     private receive(row: RemoteRow) {
-        if (this.stopped) return;
+        if (this.stopped || !this.opened) return;       // still opening: refresh() fetches it
         const data = this.port.get();
         if (applyRemote(data, this.base, row)) this.port.show(data);
-        this.port.saveCache(this.placeId, data, this.base);
+        if (this.unsentKeys.has(recordKey(row.kind, row.id))) this.keepUnsent();     // it may have been our own, arriving
+        this.keepBase();
     }
 
     private retryLater() {
@@ -250,7 +327,7 @@ export class SyncEngine {
     private setStatus(state: SyncStatus["state"], message: string, error?: unknown, sending?: number) {
         if (error !== undefined) console.log("Sync:", error);
         const pending = sending ?? diff(this.base, snapshot(this.port.get())).length;
-        this.status = { state, pending, message };
+        this.status = { state, pending, message, warning: this.warning(pending) };
         this.onStatus(this.status);
     }
 }

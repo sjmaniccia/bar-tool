@@ -111,13 +111,18 @@ export function snapshotOfRows(rows: RemoteRow[]): Snapshot {
 export function rebase(local: Database, oldBase: Snapshot, serverRows: RemoteRow[]): { data: Database; base: Snapshot } {
     const pending = diff(oldBase, snapshot(local));
     const base = snapshotOfRows(serverRows);
+    return { data: withChanges(base, pending), base };
+}
+
+// The server's copy with some changes on top (new rows go at the end)
+export function withChanges(base: Snapshot, changes: Change[]): Database {
     const merged: Snapshot = new Map(base);
-    for (const change of pending) {
+    for (const change of changes) {
         const key = recordKey(change.kind, change.id);
         if (change.data === null) merged.delete(key);
         else merged.set(key, stable(change.data));
     }
-    return { data: fromSnapshot(merged), base };
+    return fromSnapshot(merged);
 }
 
 // Another device changed a record: apply it here

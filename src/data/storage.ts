@@ -255,6 +255,13 @@ export function setSaveHook(hook: ((data: Database) => void) | null) {
     saveHook = hook;
 }
 
+// TRUE when the last save didn't fit on this device (the demo: there's no server to fall back on)
+let saveFailed = false;
+
+export function couldNotSave(): boolean {
+    return saveFailed;
+}
+
 // Save, then tell every screen to redraw
 export function commit() {
     if (saveHook !== null) {
@@ -262,7 +269,9 @@ export function commit() {
     } else {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            saveFailed = false;
         } catch (error) {
+            saveFailed = true;
             console.log("Could not save data:", error);
         }
     }
