@@ -72,7 +72,7 @@ function AccountHome() {
 
     useEffect(() => {
         void deletedPlaces().then(setDeleted);
-    }, [session.bars.length]);
+    }, [session.places.length]);
 
     async function restore(place: DeletedPlace) {
         setRestoring(place.id);
@@ -107,20 +107,20 @@ function AccountHome() {
 
             {/* Places (with my role in each), then my own recipes: kept apart */}
             <Group caption="Your locations">
-                {session.bars.filter((b) => !b.personal).map((b) => {
-                    const open = b.id === session.bar?.id;
+                {session.places.filter((b) => !b.personal).map((b) => {
+                    const open = b.id === session.place?.id;
                     const sub = [open ? "Open now" : "", b.recipeBook ? "Recipe book" : ""].filter(Boolean).join(" · ");
                     return (
                         <Row key={b.id} icon={b.recipeBook ? ICONS.book : ICONS.place} title={b.name}
                             sub={sub || undefined} value={<RoleTag role={b.role} gm={b.gm} />} to={"/account/place/" + b.id} />
                     );
                 })}
-                <Row icon={ICONS.plus} title={session.bars.some((b) => !b.personal) ? "Add a location" : "Join a team or open a location"} to="/places/new" tone="accent" />
+                <Row icon={ICONS.plus} title={session.places.some((b) => !b.personal) ? "Add a location" : "Join a team or open a location"} to="/places/new" tone="accent" />
             </Group>
 
             <Group caption="Your recipes">
                 {mine
-                    ? <Row icon={ICONS.book} title="My recipes" sub={mine.id === session.bar?.id ? "Open now · Only you" : "Only you. They go with you."} to={"/account/place/" + mine.id} />
+                    ? <Row icon={ICONS.book} title="My recipes" sub={mine.id === session.place?.id ? "Open now · Only you" : "Only you. They go with you."} to={"/account/place/" + mine.id} />
                     : <Row icon={ICONS.book} title="Start My recipes" sub="Your own specs, kept just for you, wherever you work." onClick={() => void openMine()} />}
             </Group>
 
@@ -430,8 +430,8 @@ function DeleteAccountScreen() {
                         <p><strong>These locations will be deleted too</strong>, with all their recipes, products, counts and invoices, because you're their only owner:</p>
                         <ul className="plain-list">
                             {plan.deleted.map((p) => (
-                                <li key={p.barId}>
-                                    <strong>{p.barName}</strong>
+                                <li key={p.placeId}>
+                                    <strong>{p.placeName}</strong>
                                     {p.others > 0 && <span className="warn small"> · {p.others} {p.others === 1 ? "person loses" : "people lose"} access</span>}
                                 </li>
                             ))}
@@ -443,7 +443,7 @@ function DeleteAccountScreen() {
                     </>
                 )}
                 {plan && plan.left.length > 0 && (
-                    <p className="muted small">You'll leave {plan.left.map((p) => p.barName).join(", ")}. {plan.left.length === 1 ? "It stays" : "They stay"} as they are for everyone else.</p>
+                    <p className="muted small">You'll leave {plan.left.map((p) => p.placeName).join(", ")}. {plan.left.length === 1 ? "It stays" : "They stay"} as they are for everyone else.</p>
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
                 <label className="form-field">

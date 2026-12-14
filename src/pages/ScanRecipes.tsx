@@ -66,22 +66,22 @@ export default function ScanRecipes() {
     const [usage, setUsage] = useState<ScanUsage | null>(null);
     const [saved, setSaved] = useState<string[] | null>(null);
     const [saving, setSaving] = useState("");     // "Saving pictures 2 of 5…" while saving
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
     const recipesOnly = useRecipesOnly();
 
     useEffect(() => {
-        if (!barId) return;
+        if (!placeId) return;
         let current = true;
-        void scanUsage(barId, "recipe").then((u) => { if (current) setUsage(u); });
+        void scanUsage(placeId, "recipe").then((u) => { if (current) setUsage(u); });
         return () => { current = false; };
-    }, [barId]);
+    }, [placeId]);
 
     const ingredientOptions = useMemo(
         () => [...db.ingredients].sort((a, b) => a.name.localeCompare(b.name)),
         [db.ingredients]
     );
 
-    if (!barId) {
+    if (!placeId) {
         return (
             <div className="page">
                 <h1>Scan recipes</h1>
@@ -105,7 +105,7 @@ export default function ScanRecipes() {
                 const i = indexes[next++];
                 setPage(i, { status: "reading", message: "" });
                 try {
-                    const reply = await scanRecipePage(barId!, await shrinkPhoto(list[i].file));
+                    const reply = await scanRecipePage(placeId!, await shrinkPhoto(list[i].file));
                     if (reply.usage) setUsage(reply.usage);
                     if (!reply.ok) {
                         setPage(i, { status: "failed", message: reply.error });
@@ -168,7 +168,7 @@ export default function ScanRecipes() {
                 continue;
             }
             setSaving("Saving pictures " + (++done) + " of " + withPhotos + "…");
-            const kept = await savePhoto(session.mode === "ready" ? barId : null, d.photoBlob);
+            const kept = await savePhoto(session.mode === "ready" ? placeId : null, d.photoBlob);
             if ("url" in kept) ready.push({ ...d, photo: kept.url, photoBlob: null });
             else {
                 photoProblem = kept.error;

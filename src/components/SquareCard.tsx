@@ -23,8 +23,8 @@ const RETURN_MESSAGES: Record<string, string> = {
 
 export default function SquareCard() {
     const session = useSession();
-    const runs = canRun(session.bar);      // owner or GM: connecting and disconnecting (gm.sql)
-    const bar = session.bar;
+    const runs = canRun(session.place);      // owner or GM: connecting and disconnecting (gm.sql)
+    const place = session.place;
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const [status, setStatus] = useState<PosStatus | null | undefined>(undefined);   // undefined = still loading
@@ -32,19 +32,19 @@ export default function SquareCard() {
     const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
     const load = useCallback(async () => {
-        if (!bar) return;
+        if (!place) return;
         try {
-            setStatus(await squareStatus(bar.id));
+            setStatus(await squareStatus(place.id));
         } catch {
             setStatus(null);
             setNote({ text: "Couldn't check the Square connection. Has pos.sql been run in Supabase?", ok: false });
         }
-    }, [bar]);
+    }, [place]);
 
     async function sync() {
-        if (!bar) return;
+        if (!place) return;
         setBusy(true);
-        const result = await syncSquare(bar.id);
+        const result = await syncSquare(place.id);
         setNote(typeof result === "string" ? { text: result, ok: false } : { text: result.message, ok: true });
         await load();
         setBusy(false);
@@ -62,14 +62,14 @@ export default function SquareCard() {
             }
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [bar?.id]);
+    }, [place?.id]);
 
     useEffect(() => {
         if (status && !busy && syncDue()) void sync();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status]);
 
-    if (session.mode !== "ready" || !bar) {
+    if (session.mode !== "ready" || !place) {
         return (
             <section className="card pos-card">
                 <h2>Square</h2>
@@ -80,7 +80,7 @@ export default function SquareCard() {
 
     async function connect() {
         setBusy(true);
-        const error = await connectSquare(bar!.id);
+        const error = await connectSquare(place!.id);
         if (error) {
             setNote({ text: error, ok: false });
             setBusy(false);
@@ -90,7 +90,7 @@ export default function SquareCard() {
     async function disconnect() {
         if (!confirm("Disconnect Square? Sales already imported stay; new ones stop coming in.")) return;
         setBusy(true);
-        const error = await disconnectSquare(bar!.id);
+        const error = await disconnectSquare(place!.id);
         setNote(error ? { text: error, ok: false } : { text: "Square disconnected.", ok: true });
         await load();
         setBusy(false);

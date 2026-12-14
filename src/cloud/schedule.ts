@@ -34,28 +34,28 @@ async function call(body: Record<string, unknown>): Promise<Reply> {
     return { ok: false, error: "Couldn't reach the 7shifts connection. Is the server function deployed? (" + error.message + ")" };
 }
 
-export async function scheduleStatus(barId: string): Promise<ScheduleStatus | null> {
-    const { data, error } = await supabase!.rpc("schedule_status", { target_bar: barId });
+export async function scheduleStatus(placeId: string): Promise<ScheduleStatus | null> {
+    const { data, error } = await supabase!.rpc("schedule_status", { target_bar: placeId });
     if (error) throw error;
     const row = (data as { provider: string; location_name: string; connected_at: string; last_error: string | null }[])[0];
     return row ? { locationName: row.location_name, connectedAt: row.connected_at, lastError: row.last_error } : null;
 }
 
 // Returns an error, the locations to pick from, or the connected location's name
-export async function connect7shifts(barId: string, token: string, locationId?: number):
+export async function connect7shifts(placeId: string, token: string, locationId?: number):
     Promise<{ error: string } | { locations: { id: number; name: string }[] } | { location: string }> {
-    const result = await call({ action: "connect", barId, token, locationId });
+    const result = await call({ action: "connect", barId: placeId, token, locationId });
     if (!result.ok) return { error: result.error };
     return result.data as { locations: { id: number; name: string }[] } | { location: string };
 }
 
-export async function disconnect7shifts(barId: string): Promise<string | null> {
-    const result = await call({ action: "disconnect", barId });
+export async function disconnect7shifts(placeId: string): Promise<string | null> {
+    const result = await call({ action: "disconnect", barId: placeId });
     return result.ok ? null : result.error;
 }
 
-export async function crewOn(barId: string, day: string): Promise<CrewMember[] | null> {
-    const result = await call({ action: "crew", barId, day });
+export async function crewOn(placeId: string, day: string): Promise<CrewMember[] | null> {
+    const result = await call({ action: "crew", barId: placeId, day });
     if (!result.ok) return null;
     return result.data.connected ? (result.data.crew as CrewMember[]) : null;
 }

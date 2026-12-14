@@ -10,9 +10,9 @@ import { listMembers, nameOf } from "./team";
 const cache = new Map<string, Map<string, string>>();    // place id -> (account id -> name)
 const listeners = new Set<() => void>();
 
-async function load(barId: string) {
-    const members = await listMembers(barId);
-    cache.set(barId, new Map(members.map((m) => [m.userId, nameOf(m)])));
+async function load(placeId: string) {
+    const members = await listMembers(placeId);
+    cache.set(placeId, new Map(members.map((m) => [m.userId, nameOf(m)])));
     listeners.forEach((l) => l());
 }
 
@@ -26,15 +26,15 @@ export function reloadNames() {
 // account id -> name, for the open location (empty until loaded, or without accounts)
 export function useMemberNames(): Map<string, string> {
     const session = useSession();
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
     const [, redraw] = useState(0);
     useEffect(() => {
         const listener = () => redraw((n) => n + 1);
         listeners.add(listener);
-        if (cloudEnabled && barId && !cache.has(barId)) void load(barId).catch(() => undefined);
+        if (cloudEnabled && placeId && !cache.has(placeId)) void load(placeId).catch(() => undefined);
         return () => { listeners.delete(listener); };
-    }, [barId]);
-    return (barId && cache.get(barId)) || new Map();
+    }, [placeId]);
+    return (placeId && cache.get(placeId)) || new Map();
 }
 
 // My own name in the open location
@@ -52,6 +52,6 @@ export function useRecipeRights(recipe: { createdBy: string }): { canEdit: boole
     const names = useMemberNames();
     const addedBy = recipe.createdBy ? names.get(recipe.createdBy) ?? "" : "";
     if (session.mode !== "ready") return { canEdit: true, addedBy };
-    const canEdit = session.bar?.role === "owner" || recipe.createdBy === session.userId;
+    const canEdit = session.place?.role === "owner" || recipe.createdBy === session.userId;
     return { canEdit, addedBy };
 }

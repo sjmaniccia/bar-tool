@@ -54,7 +54,7 @@ function Bar({ learned, total, behind = false }: { learned: number; total: numbe
 
 export function SpecStamper() {
     const db = useDb();
-    const role = useSession().bar?.role;
+    const role = useSession().place?.role;
     const recipesOnly = useRecipesOnly();
     useEffect(() => {
         if (role !== "staff" && !recipesOnly) stampSpecs();

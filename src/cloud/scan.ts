@@ -9,7 +9,7 @@
 //     send them all at once (one invoice can be several pages)
 //     RETURN the cleaned-up invoice, or a message saying what went wrong
 //
-// Each bar gets a number of scans a day and a month (supabase/scanning.sql). The server
+// Each place gets a number of scans a day and a month (supabase/scanning.sql). The server
 // enforces them; the app only shows them, so a manager knows before taking photos.
 
 import { supabase } from "./client";
@@ -49,7 +49,7 @@ function toUsage(row: UsageRow | undefined): ScanUsage | null {
     return row ? { today: row.today_count, month: row.month_count, dailyLimit: row.daily_limit, monthlyLimit: row.monthly_limit } : null;
 }
 
-// Is the bar at a limit? -> the message to show, or null
+// Is the place at a limit? -> the message to show, or null
 export function limitReached(usage: ScanUsage | null, kind: ScanKind = "invoice"): string | null {
     if (!usage) return null;
     const noun = kind === "invoice" ? "scans" : "recipe pages";
@@ -58,9 +58,9 @@ export function limitReached(usage: ScanUsage | null, kind: ScanKind = "invoice"
     return null;
 }
 
-// How many scans the bar has used (null if the limits SQL hasn't been run yet)
-export async function scanUsage(barId: string, kind: ScanKind = "invoice"): Promise<ScanUsage | null> {
-    const args: Record<string, string> = { target_bar: barId };
+// How many scans the place has used (null if the limits SQL hasn't been run yet)
+export async function scanUsage(placeId: string, kind: ScanKind = "invoice"): Promise<ScanUsage | null> {
+    const args: Record<string, string> = { target_bar: placeId };
     if (kind !== "invoice") args.scan_kind = kind;
     const { data, error } = await supabase!.rpc("scan_usage", args);
     if (error) return null;
@@ -83,8 +83,8 @@ export async function shrinkPhoto(file: File): Promise<ScanPage> {
     return { mediaType: "image/jpeg", data: url.slice(url.indexOf(",") + 1) };
 }
 
-export async function scanInvoice(barId: string, pages: ScanPage[]): Promise<ScanReply> {
-    const reply = await callScanner<{ invoice: ScannedInvoice }>("scan-invoice", barId, pages);
+export async function scanInvoice(placeId: string, pages: ScanPage[]): Promise<ScanReply> {
+    const reply = await callScanner<{ invoice: ScannedInvoice }>("scan-invoice", placeId, pages);
     return reply.ok ? { ok: true, invoice: reply.data.invoice, warnings: reply.warnings, usage: reply.usage } : reply;
 }
 
@@ -103,8 +103,8 @@ export type WasteReply =
     | { ok: false; error: string; usage: ScanUsage | null };
 
 // The photos of a waste log -> its lines (counts against the invoice scans)
-export async function scanWaste(barId: string, pages: ScanPage[]): Promise<WasteReply> {
-    const reply = await callScanner<{ lines: ScannedWaste[] }>("scan-waste", barId, pages);
+export async function scanWaste(placeId: string, pages: ScanPage[]): Promise<WasteReply> {
+    const reply = await callScanner<{ lines: ScannedWaste[] }>("scan-waste", placeId, pages);
     return reply.ok ? { ok: true, lines: reply.data.lines, warnings: reply.warnings, usage: reply.usage } : reply;
 }
 
@@ -113,15 +113,15 @@ export type RecipeReply =
     | { ok: false; error: string; usage: ScanUsage | null };
 
 // One recipe book page -> the recipes on it
-export async function scanRecipePage(barId: string, page: ScanPage): Promise<RecipeReply> {
-    const reply = await callScanner<{ recipes: ScannedRecipe[] }>("scan-recipes", barId, [page]);
+export async function scanRecipePage(placeId: string, page: ScanPage): Promise<RecipeReply> {
+    const reply = await callScanner<{ recipes: ScannedRecipe[] }>("scan-recipes", placeId, [page]);
     return reply.ok ? { ok: true, recipes: reply.data.recipes, warnings: reply.warnings, usage: reply.usage } : reply;
 }
 
 // Call a scanning function -> its answer, or a message saying what went wrong
-async function callScanner<T>(name: string, barId: string, pages: ScanPage[])
+async function callScanner<T>(name: string, placeId: string, pages: ScanPage[])
     : Promise<{ ok: true; data: T; warnings: string[]; usage: ScanUsage | null } | { ok: false; error: string; usage: ScanUsage | null }> {
-    const { data, error } = await supabase!.functions.invoke(name, { body: { barId, images: pages } });
+    const { data, error } = await supabase!.functions.invoke(name, { body: { barId: placeId, images: pages } });
     if (!error) {
         const reply = data as T & { warnings?: string[]; usage?: UsageRow };
         return { ok: true, data: reply, warnings: reply.warnings ?? [], usage: toUsage(reply.usage) };

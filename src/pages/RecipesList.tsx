@@ -77,7 +77,7 @@ export default function RecipesList() {
         setPicked(next);
     };
     const session = useSession();
-    const staff = session.bar?.role === "staff";
+    const staff = session.place?.role === "staff";
     const personal = usePersonalBook();
     const [showArchived, setShowArchived] = useState(false);
     const sortKey: SortKey = recipesOnly || staff ? "name" : sort;
@@ -99,7 +99,7 @@ export default function RecipesList() {
     function removePicked() {
         if (!picked || picked.size === 0) return;
         const all = [...picked].map((id) => findById(db.recipes, id)).filter((r) => r !== null);
-        const mayDelete = (r: Recipe) => !recipesOnly || session.mode !== "ready" || session.bar?.role === "owner" || r.createdBy === session.userId;
+        const mayDelete = (r: Recipe) => !recipesOnly || session.mode !== "ready" || session.place?.role === "owner" || r.createdBy === session.userId;
         const used = all.filter((r) => linesUsingRecipe(r.id) > 0);
         const notMine = all.filter((r) => !mayDelete(r));
         const going = all.filter((r) => !used.includes(r) && !notMine.includes(r));

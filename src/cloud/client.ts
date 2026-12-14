@@ -7,6 +7,12 @@
 // The publishable key is meant to be public: Row Level Security in schema.sql
 // is what protects the data, not the key.
 // IF they're missing, the app runs on this device only, like before.
+//
+// One thing, three names. A business using Agave is:
+//     a PLACE      in the app's code       place, placeId, switchPlace()
+//     a BAR        on the server           bars, bar_id, target_bar, and barId sent to Edge Functions
+//     a LOCATION   on screen               "Add a location"
+// The server's names stay: older iPhone apps still use them. The files in src/cloud/ translate.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Change, RemoteRow } from "./records";
@@ -33,14 +39,14 @@ const PAGE = 1000;    // the most rows Supabase returns per request
 const CHUNK = 500;    // rows sent per request
 
 export const supabaseTransport: Transport = {
-    // Every live record of the bar, oldest first, a page at a time
-    async fetchAll(barId) {
+    // Every live record of the place, oldest first, a page at a time
+    async fetchAll(placeId) {
         const rows: RemoteRow[] = [];
         for (let from = 0; ; from += PAGE) {
             const { data, error } = await supabase!
                 .from("records")
                 .select("kind, id, data, deleted")
-                .eq("bar_id", barId)
+                .eq("bar_id", placeId)
                 .eq("deleted", false)
                 .order("seq")
                 .range(from, from + PAGE - 1);
@@ -51,10 +57,10 @@ export const supabaseTransport: Transport = {
     },
 
     // Insert or update each changed record; deletes are marked, not removed
-    async push(barId, changes: Change[]) {
+    async push(placeId, changes: Change[]) {
         for (let i = 0; i < changes.length; i += CHUNK) {
             const rows = changes.slice(i, i + CHUNK).map((c) => ({
-                bar_id: barId, kind: c.kind, id: c.id, data: c.data, deleted: c.data === null
+                bar_id: placeId, kind: c.kind, id: c.id, data: c.data, deleted: c.data === null
             }));
             const { error } = await supabase!.from("records").upsert(rows, { onConflict: "bar_id,kind,id" });
             if (error) throw error;
@@ -62,10 +68,10 @@ export const supabaseTransport: Transport = {
     },
 
     // Live changes from other devices
-    subscribe(barId, onRow, onLive) {
+    subscribe(placeId, onRow, onLive) {
         const channel = supabase!
-            .channel("records:" + barId)
-            .on("postgres_changes", { event: "*", schema: "public", table: "records", filter: "bar_id=eq." + barId },
+            .channel("records:" + placeId)
+            .on("postgres_changes", { event: "*", schema: "public", table: "records", filter: "bar_id=eq." + placeId },
                 (payload) => {
                     const row = payload.new as RemoteRow | undefined;
                     if (row && row.kind) onRow(row);

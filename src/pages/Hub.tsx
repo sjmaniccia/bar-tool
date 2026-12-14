@@ -101,7 +101,7 @@ export default function Hub() {
     const head = HEADS[section];
     if (!head) return <Navigate to="/" replace />;
     if (section === "recipes") return <RecipesHome />;      // the recipes themselves, not a grid of pages
-    const multi = placesIManage(session.bars).length > 1;
+    const multi = placesIManage(session.places).length > 1;
     const cards = section === "recipes" ? recipeCards(db) : section === "stock" ? stockCards(db) : numberCards(db, multi);
     return (
         <NeedsPlace>

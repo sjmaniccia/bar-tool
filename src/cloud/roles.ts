@@ -62,10 +62,10 @@ export function levelNote(level: Level, title: ManagerTitle = "Manager"): string
 // -> a function to call with the old and new price, which nudges push-alerts and says so
 export function usePriceChanged(): (before: number | null, after: number | null) => void {
     const session = useSession();
-    const bar = session.bar;
+    const place = session.place;
     return (before, after) => {
-        if (before === after || session.mode !== "ready" || !bar || bar.role !== "manager" || bar.gm || bar.recipeBook) return;
-        nudgeAlerts(bar.id);
+        if (before === after || session.mode !== "ready" || !place || place.role !== "manager" || place.gm || place.recipeBook) return;
+        nudgeAlerts(place.id);
         toast("Price saved", { sub: "Your GM and owner get a heads-up." });
     };
 }

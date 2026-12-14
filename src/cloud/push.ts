@@ -5,9 +5,9 @@
 //                                   so push-alerts can reach it. Asked from a button, never on launch.
 //                     refreshPush() on each open: the token can change; keep the saved one current
 //                     forgetPush()  on sign-out: this phone stops getting my alerts
-//     AFTER A CHANGE  nudgeAlerts(barId)  the manager's app pokes push-alerts once the change has
+//     AFTER A CHANGE  nudgeAlerts(placeId)  the manager's app pokes push-alerts once the change has
 //                                   synced (the alert itself is made by the database, not by this)
-//     IN THE APP      loadAlerts(barId)   the last week's alerts, for the card on Home (owners and GM)
+//     IN THE APP      loadAlerts(placeId)   the last week's alerts, for the card on Home (owners and GM)
 //                     seen / markSeen     per phone: the card shows only what's new since "Heard!"
 // Push needs the Apple secrets (supabase/functions/_shared/apns.ts); without them the card on
 // Home still shows every change.
@@ -68,9 +68,9 @@ export async function forgetPush() {
 
 // A manager just changed a price: once it has synced, ask push-alerts to send it.
 // Twice, a little apart, in case the first try beat the sync (sending is only ever done once).
-export function nudgeAlerts(barId: string) {
+export function nudgeAlerts(placeId: string) {
     for (const wait of [4000, 15000]) {
-        setTimeout(() => void supabase!.functions.invoke("push-alerts", { body: { barId } }).catch(() => {}), wait);
+        setTimeout(() => void supabase!.functions.invoke("push-alerts", { body: { barId: placeId } }).catch(() => {}), wait);
     }
 }
 
@@ -85,9 +85,9 @@ export interface PriceAlert {
 }
 
 // The last week's alerts, newest first ([] for anyone who isn't an owner or the GM, or before price-alerts.sql)
-export async function loadAlerts(barId: string): Promise<PriceAlert[]> {
+export async function loadAlerts(placeId: string): Promise<PriceAlert[]> {
     const since = new Date(Date.now() - 7 * 864e5).toISOString();
-    const { data, error } = await supabase!.from("alerts").select("*").eq("bar_id", barId).gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+    const { data, error } = await supabase!.from("alerts").select("*").eq("bar_id", placeId).gte("created_at", since).order("created_at", { ascending: false }).limit(20);
     if (error || !data) return [];
     return data.map((a) => ({
         id: a.id, recipeId: a.recipe_id, recipeName: a.recipe_name, byName: a.by_name, at: a.created_at,
@@ -95,12 +95,12 @@ export async function loadAlerts(barId: string): Promise<PriceAlert[]> {
     }));
 }
 
-const SEEN_KEY = (barId: string) => "agave.alerts.seen." + barId;
+const SEEN_KEY = (placeId: string) => "agave.alerts.seen." + placeId;
 
-export function seenUntil(barId: string): string {
-    return localStorage.getItem(SEEN_KEY(barId)) ?? "";
+export function seenUntil(placeId: string): string {
+    return localStorage.getItem(SEEN_KEY(placeId)) ?? "";
 }
 
-export function markSeen(barId: string, at: string) {
-    localStorage.setItem(SEEN_KEY(barId), at);
+export function markSeen(placeId: string, at: string) {
+    localStorage.setItem(SEEN_KEY(placeId), at);
 }

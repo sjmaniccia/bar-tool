@@ -46,7 +46,7 @@ export default function RecipeDetail() {
     const editing = searchParams.get("edit") === "1";       // #/recipes/<id>?edit=1 opens the form
     const recipesOnly = useRecipesOnly();
     const session = useSession();
-    const staff = session.bar?.role === "staff";
+    const staff = session.place?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
     const [more, setMore] = useState(false);
@@ -54,7 +54,7 @@ export default function RecipeDetail() {
 
     const recipe = findById(db.recipes, recipeId ?? null);
     // Count the visit for Home's "Opened most"
-    const placeId = session.bar?.id ?? "local";
+    const placeId = session.place?.id ?? "local";
     useEffect(() => { if (recipeId) noteOpened(placeId, recipeId); }, [placeId, recipeId]);
     if (recipe === null || (staff && !staffCanSee(recipe))) {
         return (
@@ -433,7 +433,7 @@ function WhoSees({ recipe }: { recipe: Recipe }) {
 
 // Under a house recipe, for staff: whose it is, and why there's no print or copy
 function HouseNote() {
-    const name = useSession().bar?.name ?? "the bar";
+    const name = useSession().place?.name ?? "the bar";
     return (
         <p className="house-note muted small">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg>

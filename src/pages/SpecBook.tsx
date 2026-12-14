@@ -18,9 +18,9 @@ export default function SpecBook() {
     const menu = findById(db.menus, menuId ?? null);
     const session = useSession();
     // Staff come here from Menus; managers from the menu
-    const back = canEdit(session.bar?.role ?? null) && menu ? { to: "/menus/" + menu.id, label: menu.name } : { to: "/menus", label: "Menus" };
+    const back = canEdit(session.place?.role ?? null) && menu ? { to: "/menus/" + menu.id, label: menu.name } : { to: "/menus", label: "Menus" };
 
-    if (menu === null || (session.bar?.role === "staff" && !menuIsLive(menu))) {
+    if (menu === null || (session.place?.role === "staff" && !menuIsLive(menu))) {
         return (
             <div className="page">
                 <h1>Menu not found</h1>
@@ -29,7 +29,7 @@ export default function SpecBook() {
         );
     }
 
-    const staff = session.bar?.role === "staff";
+    const staff = session.place?.role === "staff";
     const rows = menuRows(menu.id);
 
     return (

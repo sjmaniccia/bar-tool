@@ -16,21 +16,21 @@ let cache: { key: string; at: number; crew: CrewMember[] | null } | null = null;
 export default function TonightCrew() {
     const session = useSession();
     const pro = usePlan().isPro;         // 7shifts is Agave Pro (data/plans.ts)
-    const barId = session.mode === "ready" && pro ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" && pro ? session.place?.id ?? null : null;
     const day = businessDay();
-    const key = barId + "|" + day;
+    const key = placeId + "|" + day;
     const [crew, setCrew] = useState<CrewMember[] | null>(cache?.key === key ? cache.crew : null);
 
     useEffect(() => {
-        if (!barId) return;
+        if (!placeId) return;
         if (cache?.key === key && Date.now() - cache.at < FRESH_MS) return;
         let stopped = false;
-        crewOn(barId, day).then((found) => {
+        crewOn(placeId, day).then((found) => {
             cache = { key, at: Date.now(), crew: found };
             if (!stopped) setCrew(found);
         }).catch(() => { /* not connected, or 7shifts is down: show nothing */ });
         return () => { stopped = true; };
-    }, [barId, day, key]);
+    }, [placeId, day, key]);
 
     if (!crew || crew.length === 0) return null;
     const me = session.email.toLowerCase();

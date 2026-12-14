@@ -34,7 +34,7 @@ export default function Feedback() {
     async function send() {
         setBusy(true);
         setError("");
-        const problem = await sendSuggestion(kind, message, from, session.bar?.id ?? null);
+        const problem = await sendSuggestion(kind, message, from, session.place?.id ?? null);
         setBusy(false);
         if (problem) {
             setError(problem);

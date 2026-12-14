@@ -36,13 +36,13 @@ const prefix = (provider: Provider) => NAMES[provider] + " ";     // "Square 202
 const FIRST_SYNC_DAYS = 14;
 const MAX_DAYS_PER_SYNC = 31;
 
-// Is Square (or Toast) connected for this bar? (null = not connected)
-export async function squareStatus(barId: string): Promise<PosStatus | null> {
-    return posStatus(barId, "square");
+// Is Square (or Toast) connected for this place? (null = not connected)
+export async function squareStatus(placeId: string): Promise<PosStatus | null> {
+    return posStatus(placeId, "square");
 }
 
-export async function posStatus(barId: string, provider: Provider): Promise<PosStatus | null> {
-    const { data, error } = await supabase!.rpc("pos_status", { target_bar: barId });
+export async function posStatus(placeId: string, provider: Provider): Promise<PosStatus | null> {
+    const { data, error } = await supabase!.rpc("pos_status", { target_bar: placeId });
     if (error) throw error;
     const row = (data as { provider: string; merchant_name: string; connected_at: string; last_synced_at: string | null; last_error: string | null }[])
         .find((r) => r.provider === provider);
@@ -52,20 +52,20 @@ export async function posStatus(barId: string, provider: Provider): Promise<PosS
 // Ask the server for the Square approval link, then go there
 //     In the iPhone app, Square opens in Safari and comes back to the website (it can't
 //     come back to the app yet); the connection is saved either way, so the app sees it
-export async function connectSquare(barId: string): Promise<string | null> {
+export async function connectSquare(placeId: string): Promise<string | null> {
     const returnUrl = isNative ? WEB_ADDRESS : location.origin + location.pathname;
-    const result = await callFunction("square", { action: "connect", barId, returnUrl });
+    const result = await callFunction("square", { action: "connect", barId: placeId, returnUrl });
     if (!result.ok) return result.error;
     location.href = (result.data as { url: string }).url;
     return null;
 }
 
-export async function disconnectSquare(barId: string): Promise<string | null> {
-    return disconnectPos(barId, "square");
+export async function disconnectSquare(placeId: string): Promise<string | null> {
+    return disconnectPos(placeId, "square");
 }
 
-export async function disconnectPos(barId: string, provider: Provider): Promise<string | null> {
-    const result = await callFunction(provider, { action: "disconnect", barId });
+export async function disconnectPos(placeId: string, provider: Provider): Promise<string | null> {
+    const result = await callFunction(provider, { action: "disconnect", barId: placeId });
     return result.ok ? null : result.error;
 }
 
@@ -78,8 +78,8 @@ export interface ToastKeys {
     host: string;           // "Copy API Access URL"; blank = the usual one
 }
 
-export async function connectToast(barId: string, keys: ToastKeys): Promise<string | null> {
-    const result = await callFunction("toast", { action: "connect", barId, ...keys });
+export async function connectToast(placeId: string, keys: ToastKeys): Promise<string | null> {
+    const result = await callFunction("toast", { action: "connect", barId: placeId, ...keys });
     return result.ok ? null : result.error;
 }
 
@@ -154,20 +154,20 @@ export interface SyncResult {
 // Only one sync at a time: a second call while one is running gets the same result
 const running = new Map<Provider, Promise<SyncResult | string>>();
 
-export function syncSquare(barId: string): Promise<SyncResult | string> {
-    return syncPos(barId, "square");
+export function syncSquare(placeId: string): Promise<SyncResult | string> {
+    return syncPos(placeId, "square");
 }
 
-export function syncPos(barId: string, provider: Provider): Promise<SyncResult | string> {
+export function syncPos(placeId: string, provider: Provider): Promise<SyncResult | string> {
     let now = running.get(provider);
     if (!now) {
-        now = runSync(barId, provider).finally(() => { running.delete(provider); });
+        now = runSync(placeId, provider).finally(() => { running.delete(provider); });
         running.set(provider, now);
     }
     return now;
 }
 
-async function runSync(barId: string, provider: Provider): Promise<SyncResult | string> {
+async function runSync(placeId: string, provider: Provider): Promise<SyncResult | string> {
     rememberTry(provider);
     const PREFIX = prefix(provider);
     const name = NAMES[provider];
@@ -179,8 +179,8 @@ async function runSync(barId: string, provider: Provider): Promise<SyncResult | 
     // Toast: just the business days
     const [y1, m1, d1] = range.start.split("-").map(Number);
     const [y2, m2, d2] = addDays(range.end, 1).split("-").map(Number);
-    const result = await callFunction(provider, provider === "toast" ? { action: "sync", barId, start: range.start, end: range.end } : {
-        action: "sync", barId,
+    const result = await callFunction(provider, provider === "toast" ? { action: "sync", barId: placeId, start: range.start, end: range.end } : {
+        action: "sync", barId: placeId,
         start: new Date(y1, m1 - 1, d1).toISOString(),
         end: new Date(y2, m2 - 1, d2).toISOString(),
         offsetMinutes: -new Date().getTimezoneOffset()

@@ -16,7 +16,7 @@ import { isNative, openInSafari } from "../native";
 export type PlanStatus = "demo" | "unknown" | "trialing" | "active" | "past_due" | "canceled";
 
 export interface Plan {
-    barId: string | null;
+    placeId: string | null;
     loaded: boolean;
     status: PlanStatus;
     isPro: boolean;
@@ -27,7 +27,7 @@ export interface Plan {
     hasBilling: boolean;
 }
 
-const UNLOCKED: Plan = { barId: null, loaded: true, status: "demo", isPro: true, trialEndsAt: null, periodEnd: null, interval: null, cancelAtPeriodEnd: false, hasBilling: false };
+const UNLOCKED: Plan = { placeId: null, loaded: true, status: "demo", isPro: true, trialEndsAt: null, periodEnd: null, interval: null, cancelAtPeriodEnd: false, hasBilling: false };
 
 let plan: Plan = UNLOCKED;
 const listeners = new Set<() => void>();
@@ -36,15 +36,15 @@ function set(next: Plan) {
     for (const l of listeners) l();
 }
 
-export async function loadPlan(barId: string | null) {
-    if (!supabase || barId === null || currentSession().mode !== "ready") return set({ ...UNLOCKED, barId });
-    if (plan.barId !== barId) set({ ...UNLOCKED, barId, loaded: false, status: "unknown" });
-    const { data, error } = await supabase.rpc("my_plan", { target: barId });
-    if (currentSession().bar?.id !== barId) return;          // they switched places meanwhile
+export async function loadPlan(placeId: string | null) {
+    if (!supabase || placeId === null || currentSession().mode !== "ready") return set({ ...UNLOCKED, placeId });
+    if (plan.placeId !== placeId) set({ ...UNLOCKED, placeId, loaded: false, status: "unknown" });
+    const { data, error } = await supabase.rpc("my_plan", { target: placeId });
+    if (currentSession().place?.id !== placeId) return;          // they switched places meanwhile
     const row = (data as { status: string; is_pro: boolean; trial_ends_at: string | null; period_end: string | null; billing_interval: string | null; cancel_at_period_end: boolean; has_billing: boolean }[] | null)?.[0];
-    if (error || !row) return set({ ...UNLOCKED, barId, status: "unknown" });
+    if (error || !row) return set({ ...UNLOCKED, placeId, status: "unknown" });
     set({
-        barId,
+        placeId,
         loaded: true,
         status: row.status as PlanStatus,
         isPro: row.is_pro,
@@ -57,7 +57,7 @@ export async function loadPlan(barId: string | null) {
 }
 
 function reload() {
-    void loadPlan(currentSession().bar?.id ?? null);
+    void loadPlan(currentSession().place?.id ?? null);
 }
 
 let watching = false;
@@ -71,19 +71,19 @@ function watch() {
 // The open location's plan, kept current
 export function usePlan(): Plan {
     const session = useSession();
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
     useEffect(() => {
         watch();
-        void loadPlan(barId);
-    }, [barId, session.mode]);
+        void loadPlan(placeId);
+    }, [placeId, session.mode]);
     return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => plan);
 }
 
 // Ask the billing function for a Stripe page, then open it (in-app browser on an iPhone)
 async function openStripe(body: Record<string, unknown>): Promise<string | null> {
-    const barId = currentSession().bar?.id;
-    if (!supabase || !barId) return "Sign in first.";
-    const { data, error } = await supabase.functions.invoke("billing", { body: { barId, ...body } });
+    const placeId = currentSession().place?.id;
+    if (!supabase || !placeId) return "Sign in first.";
+    const { data, error } = await supabase.functions.invoke("billing", { body: { barId: placeId, ...body } });
     const url = (data as { url?: string } | null)?.url;
     if (error || !url) {
         let message = "Couldn't open checkout. Try again in a minute.";

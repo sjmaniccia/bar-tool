@@ -73,8 +73,8 @@ export function NoticeIcon({ d, size = 18 }: { d: string; size?: number }) {
 }
 
 // What this phone has already dealt with (the ones that aren't Heard! records)
-function seenKey(userId: string, barId: string): string {
-    return "agave.notices." + userId + "." + barId;
+function seenKey(userId: string, placeId: string): string {
+    return "agave.notices." + userId + "." + placeId;
 }
 function loadSeen(key: string): string[] {
     try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; }
@@ -89,9 +89,9 @@ export function useNotices({ staff, onInvite, team }: {
     const session = useSession();
     const navigate = useNavigate();
     const names = useMemberNames();
-    const barId = session.bar?.id ?? "";
-    const runs = session.mode === "ready" && canRun(session.bar);
-    const key = seenKey(session.userId ?? "", barId);
+    const placeId = session.place?.id ?? "";
+    const runs = session.mode === "ready" && canRun(session.place);
+    const key = seenKey(session.userId ?? "", placeId);
     const [seen, setSeen] = useState<string[]>(() => loadSeen(key));
     const [alerts, setAlerts] = useState<PriceAlert[]>([]);
     const today = businessDay();
@@ -100,14 +100,14 @@ export function useNotices({ staff, onInvite, team }: {
 
     // Price changes (owners and GMs), fresh when the app comes back
     useEffect(() => {
-        if (!runs || !barId) return;
+        if (!runs || !placeId) return;
         let gone = false;
-        const load = () => void loadAlerts(barId).then((list) => !gone && setAlerts(list.filter((a) => a.at > seenUntil(barId))));
+        const load = () => void loadAlerts(placeId).then((list) => !gone && setAlerts(list.filter((a) => a.at > seenUntil(placeId))));
         load();
         const again = () => document.visibilityState === "visible" && load();
         document.addEventListener("visibilitychange", again);
         return () => { gone = true; document.removeEventListener("visibilitychange", again); };
-    }, [runs, barId]);
+    }, [runs, placeId]);
 
     function dealt(id: string) {
         const next = [...seen, id].slice(-200);
@@ -158,7 +158,7 @@ export function useNotices({ staff, onInvite, team }: {
 
     // Price changes managers made
     for (const a of alerts.slice(0, 3)) {
-        const heard = () => { markSeen(barId, a.at); setAlerts((now) => now.filter((x) => x.at > a.at)); };
+        const heard = () => { markSeen(placeId, a.at); setAlerts((now) => now.filter((x) => x.at > a.at)); };
         list.push({
             id: "price-" + a.id, icon: ICON.price, tone: "alert", title: a.recipeName + " is now " + money(a.newPrice),
             sub: "Was " + money(a.oldPrice) + " · changed by " + a.byName,
@@ -202,7 +202,7 @@ export function useNotices({ staff, onInvite, team }: {
 
         // A holiday coming up with nothing planned
         // (a recipe book has no location, so no events to plan)
-        const next = isRecipesOnly(db) ? undefined : upcomingHolidays(today, 70, hiddenHolidays(barId || "local")).find((u) => u.inWindow && !eventFor(u.key, db));
+        const next = isRecipesOnly(db) ? undefined : upcomingHolidays(today, 70, hiddenHolidays(placeId || "local")).find((u) => u.inWindow && !eventFor(u.key, db));
         if (next && fresh("holiday-" + next.key)) list.push({
             id: "holiday-" + next.key, icon: ICON.holiday, tone: "plain", title: next.holiday.name + " " + whenLabel(next.daysAway).toLowerCase(),
             sub: next.holiday.idea, action: { label: "Plan it", run: () => { dealt("holiday-" + next.key); navigate("/events?holiday=" + next.key); } },

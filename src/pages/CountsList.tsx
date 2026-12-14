@@ -15,7 +15,7 @@ import { ArtInventory } from "../components/HeaderArt";
 
 export default function CountsList() {
     const db = useDb();
-    const managing = canEdit(useSession().bar?.role ?? null);   // staff count, managers set up areas
+    const managing = canEdit(useSession().place?.role ?? null);   // staff count, managers set up areas
     const navigate = useNavigate();
     const counts = [...db.stockCounts].sort((a, b) => byCountTime(b, a));
     const open = counts.filter((c) => c.status === "open");

@@ -1,13 +1,13 @@
 // ===== AuthScreens.tsx =====
 // The screens before the app: sign in, create an account, reset a password,
-// and set up a bar. They share one centered card with the Agave seal.
+// and set up a place. They share one centered card with the Agave seal.
 
 import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 
 // iPhones and iPads (iPadOS says "Macintosh" but has a touch screen)
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { clearNotice, createBar, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickBar, profileSaved, joinWithCode, openMyRecipes } from "../cloud/session";
+import { clearNotice, createPlace, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickPlace, profileSaved, joinWithCode, openMyRecipes } from "../cloud/session";
 import { appJoinUrl, peekInviteLink } from "../cloud/team";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
@@ -54,9 +54,9 @@ export function LoadingScreen() {
 type Tab = "in" | "up" | "forgot";
 
 export function SignInScreen() {
-    // Came from an invite link? Say which bar, and start on "Create account"
+    // Came from an invite link? Say which place, and start on "Create account"
     const joinCode = pendingJoinCode();
-    const [joining, setJoining] = useState<{ barName: string; role: string; recipeBook: boolean } | null | "bad">(null);
+    const [joining, setJoining] = useState<{ placeName: string; role: string; recipeBook: boolean } | null | "bad">(null);
     useEffect(() => {
         if (!joinCode) return;
         void peekInviteLink(joinCode).then((info) => setJoining(info ?? "bad"));
@@ -118,10 +118,10 @@ export function SignInScreen() {
             {joining && joining !== "bad" && (
                 <div className="auth-joining" role="status">
                     {joining.role === "owner"
-                        ? <>You're taking over <strong>{joining.barName}</strong> as its owner.</>
+                        ? <>You're taking over <strong>{joining.placeName}</strong> as its owner.</>
                         : joining.recipeBook
-                        ? <>You're joining the <strong>{joining.barName}</strong> recipe book.</>
-                        : <>You're joining <strong>{joining.barName}</strong> as {joining.role === "manager" ? "a manager" : "staff"}.</>}
+                        ? <>You're joining the <strong>{joining.placeName}</strong> recipe book.</>
+                        : <>You're joining <strong>{joining.placeName}</strong> as {joining.role === "manager" ? "a manager" : "staff"}.</>}
                     {tab === "up" ? " Make an account to get in." : " Sign in to get in."}
                     {onIPhone && !isNative && joinCode && (
                         <a className="button secondary app-open" href={appJoinUrl(joinCode)}>Have the app? Open it there</a>
@@ -205,7 +205,7 @@ export function NewPasswordScreen() {
 }
 
 
-// ===== Signed in, but not in a bar yet =====
+// ===== Signed in, but not in a place yet =====
 
 // The form for a new location: its name, and what it starts with
 //     used here (first location) and on "Start a new location" (another one)
@@ -245,7 +245,7 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
     async function setUp(withAddress: boolean) {
         setBusy(true);
         const found = withAddress ? await onTheMap(where) : NOWHERE;
-        const result = await createBar(name, start);
+        const result = await createPlace(name, start);
         if (result) {
             setError(result);
             setBusy(false);
@@ -313,7 +313,7 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
 //     Anyone with an invite link, or an email invite waiting, never sees this: they go straight in.
 type StartStep = "ask" | "join" | "setup";
 
-export function BarSetupScreen() {
+export function PlaceSetupScreen() {
     const session = useSession();
     const [step, setStep] = useState<StartStep>("ask");
     const [setupTitle, setSetupTitle] = useState("Set up your location");
@@ -483,12 +483,12 @@ export function JoinAskScreen() {
 
     // Just the access level: "You're joining Shady's Corner as a manager."
     const what = invite.recipeBook
-        ? "You're joining the " + invite.barName + " recipe book."
-        : "You're joining " + invite.barName + " as " + ROLE_WORDS[invite.role] + ".";
+        ? "You're joining the " + invite.placeName + " recipe book."
+        : "You're joining " + invite.placeName + " as " + ROLE_WORDS[invite.role] + ".";
     return (
-        <AuthCard title={"Join " + invite.barName + "?"} subtitle={what}>
+        <AuthCard title={"Join " + invite.placeName + "?"} subtitle={what}>
             <div className="join-ask">
-                <button disabled={busy} onClick={() => void join()}>{busy ? "Joining…" : "Join " + invite.barName}</button>
+                <button disabled={busy} onClick={() => void join()}>{busy ? "Joining…" : "Join " + invite.placeName}</button>
                 <button className="link-button" disabled={busy} onClick={() => void declineInvite()}>Not now</button>
                 {error && <p className="error small">{error}</p>}
                 <p className="muted small">Signed in as {email}. Not you? <button className="link-button small" onClick={() => void signOut()}>Sign out</button></p>
@@ -499,16 +499,16 @@ export function JoinAskScreen() {
 
 // Several places on this account: which one to open
 export function PickPlaceScreen() {
-    const { bars } = useSession();
+    const { places } = useSession();
     const [opening, setOpening] = useState<string | null>(null);
 
     async function open(id: string) {
         setOpening(id);
-        await pickBar(id);
+        await pickPlace(id);
     }
 
-    const places = bars.filter((b) => !b.personal);
-    const mine = bars.find((b) => b.personal);
+    const workplaces = places.filter((b) => !b.personal);
+    const mine = places.find((b) => b.personal);
     const icon = (d: string) => (
         <span className="pick-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -517,15 +517,15 @@ export function PickPlaceScreen() {
     return (
         <AuthCard title="Which location?" subtitle="Switch any time from the Agave menu.">
             <ul className="pick-places">
-                {places.map((bar) => (
-                    <li key={bar.id}>
-                        <button className="pick-place" disabled={opening !== null} onClick={() => void open(bar.id)}>
-                            {icon(bar.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5")}
+                {workplaces.map((place) => (
+                    <li key={place.id}>
+                        <button className="pick-place" disabled={opening !== null} onClick={() => void open(place.id)}>
+                            {icon(place.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5")}
                             <span className="pick-text">
-                                <strong>{bar.name}</strong>
-                                <span className="muted small">{bar.recipeBook ? "Recipe book" : bar.role === "owner" ? "Owner" : bar.gm ? "GM" : bar.role === "manager" ? "Manager" : "Staff"}</span>
+                                <strong>{place.name}</strong>
+                                <span className="muted small">{place.recipeBook ? "Recipe book" : place.role === "owner" ? "Owner" : place.gm ? "GM" : place.role === "manager" ? "Manager" : "Staff"}</span>
                             </span>
-                            <span className="pick-go" aria-hidden="true">{opening === bar.id ? "…" : "›"}</span>
+                            <span className="pick-go" aria-hidden="true">{opening === place.id ? "…" : "›"}</span>
                         </button>
                     </li>
                 ))}

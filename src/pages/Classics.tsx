@@ -27,7 +27,7 @@ export default function Classics() {
     const [search, setSearch] = useState("");
     const [style, setStyle] = useState<ClassicStyle | "all">("all");
     const [open, setOpen] = useState<Classic | null>(null);
-    const editable = canEdit(useSession().bar?.role ?? null);   // staff can read, not add
+    const editable = canEdit(useSession().place?.role ?? null);   // staff can read, not add
 
     // A classic shows IF it's in the chosen style AND its name or an ingredient matches the search
     const words = search.trim().toLowerCase();

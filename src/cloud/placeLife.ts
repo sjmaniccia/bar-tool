@@ -9,7 +9,7 @@
 // After leaving or deleting, the location is gone from this device (session.goneFrom).
 
 import { supabase } from "./client";
-import { goneFrom, refreshBars, switchBar } from "./session";
+import { goneFrom, refreshPlaces, switchPlace } from "./session";
 
 export interface DeletedPlace {
     id: string;
@@ -20,20 +20,20 @@ export interface DeletedPlace {
 // Postgres messages come back as "Only an owner can..." -> show them as they are
 const reason = (message: string) => message.replace(/^.*?:\s*/, "").trim() || message;
 
-export async function leavePlace(barId: string, userId: string, name: string): Promise<string | null> {
-    const { error } = await supabase!.rpc("remove_member", { target_bar: barId, target_user: userId });
+export async function leavePlace(placeId: string, userId: string, name: string): Promise<string | null> {
+    const { error } = await supabase!.rpc("remove_member", { target_bar: placeId, target_user: userId });
     if (error) {
         return /at least one owner/i.test(error.message)
             ? "You're the only owner. Hand " + name + " over or make someone else an owner first."
             : reason(error.message);
     }
-    await goneFrom(barId, "You left " + name + ".");
+    await goneFrom(placeId, "You left " + name + ".");
     return null;
 }
 
 // -> {emailed} if it worked (emailed = the restore link went out), or an error message
-export async function deletePlace(barId: string, name: string): Promise<{ emailed: boolean } | string> {
-    const { error } = await supabase!.rpc("delete_place", { target: barId });
+export async function deletePlace(placeId: string, name: string): Promise<{ emailed: boolean } | string> {
+    const { error } = await supabase!.rpc("delete_place", { target: placeId });
     if (error) {
         return /function .* does not exist|could not find the function/i.test(error.message)
             ? "Deleting locations isn't set up yet: run supabase/place-delete.sql."
@@ -41,12 +41,12 @@ export async function deletePlace(barId: string, name: string): Promise<{ emaile
     }
     let emailed = false;
     try {
-        const { data } = await supabase!.functions.invoke("place-deleted", { body: { barId } });
+        const { data } = await supabase!.functions.invoke("place-deleted", { body: { barId: placeId } });
         emailed = (data as { emailed?: boolean } | null)?.emailed === true;
     } catch {
         // no email: it can still be restored from Account > Recently deleted
     }
-    await goneFrom(barId, name + " was deleted. " + (emailed ? "We emailed you a link to restore it for 30 days." : "You can restore it from Settings for 30 days."));
+    await goneFrom(placeId, name + " was deleted. " + (emailed ? "We emailed you a link to restore it for 30 days." : "You can restore it from Settings for 30 days."));
     return { emailed };
 }
 
@@ -65,8 +65,8 @@ export async function restorePlace(by: { code: string } | { id: string }): Promi
     if (error) return { error: reason(error.message) };
     const row = (data as { bar_id: string; bar_name: string }[] | null)?.[0];
     if (!row) return { error: "Couldn't restore it. Try again." };
-    await refreshBars();
-    await switchBar(row.bar_id);
+    await refreshPlaces();
+    await switchPlace(row.bar_id);
     return { name: row.bar_name };
 }
 

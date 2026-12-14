@@ -7,7 +7,7 @@
 
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { pickBar, useSession } from "../cloud/session";
+import { pickPlace, useSession } from "../cloud/session";
 import { useRecipesOnly } from "../data/place";
 import { SvgIcon } from "./SettingsList";
 
@@ -18,7 +18,7 @@ export function NeedsPlace({ children }: { children: ReactNode }) {
     const session = useSession();
     const book = useRecipesOnly();
     if (!book) return <>{children}</>;
-    const place = session.mode === "ready" ? session.bars.find((b) => !b.personal && !b.recipeBook) : undefined;
+    const place = session.mode === "ready" ? session.places.find((b) => !b.personal && !b.recipeBook) : undefined;
     return (
         <div className="page page-narrow pro-locked place-locked">
             <span className="pro-locked-icon" aria-hidden="true"><SvgIcon d={PLACE_ICON} size={30} /></span>
@@ -26,7 +26,7 @@ export function NeedsPlace({ children }: { children: ReactNode }) {
                 <>
                     <h1>This belongs to your location</h1>
                     <p className="pro-locked-lede">You're in your recipe book right now. Open {place.name} to see it.</p>
-                    <button className="pro-locked-cta" onClick={() => void pickBar(place.id)}>Open {place.name}</button>
+                    <button className="pro-locked-cta" onClick={() => void pickPlace(place.id)}>Open {place.name}</button>
                 </>
             ) : (
                 <>

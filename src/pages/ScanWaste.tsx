@@ -53,7 +53,7 @@ export default function ScanWaste() {
     const db = useDb();
     const navigate = useNavigate();
     const session = useSession();
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
     const [files, setFiles] = useState<File[]>([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -64,7 +64,7 @@ export default function ScanWaste() {
     const recipes = useMemo(() => db.recipes.filter((r) => r.type !== "Prep").sort((a, b) => a.name.localeCompare(b.name)), [db.recipes]);
     const formats = useMemo(() => db.formats.map((f) => ({ f, label: formatLabel(f) })).sort((a, b) => a.label.localeCompare(b.label)), [db.formats]);
 
-    if (!barId) {
+    if (!placeId) {
         return (
             <div className="page">
                 <h1>Scan a waste log</h1>
@@ -79,7 +79,7 @@ export default function ScanWaste() {
         try {
             const pages = [];
             for (const file of files) pages.push(await shrinkPhoto(file));
-            const reply = await scanWaste(barId!, pages);
+            const reply = await scanWaste(placeId!, pages);
             if (!reply.ok) setError(reply.error);
             else {
                 setDrafts(buildWasteDrafts(reply.lines, today()));

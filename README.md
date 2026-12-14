@@ -64,7 +64,7 @@ src/
     *.test.ts      the tests
   cloud/         accounts and syncing
     client.ts      the Supabase connection
-    session.ts     sign in/out, which bar is open
+    session.ts     sign in/out, which place is open
     sync.ts        sends changes up, applies changes from other devices
     records.ts     the diff/merge math (tested without a network)
     access.ts      which pages each role can open

@@ -72,7 +72,7 @@ const LATER_NAMES: Record<StepId, string> = {
 
 export default function Home() {
     const recipesOnly = useRecipesOnly();
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     if (recipesOnly) return <FamilyHome />;
     return staff ? <StaffHome /> : <BusinessHome />;
 }
@@ -130,7 +130,7 @@ function TonightBox() {
 // the ones on the menu
 function OpenedMost({ staff }: { staff: boolean }) {
     const db = useDb();
-    const placeId = useSession().bar?.id ?? "local";
+    const placeId = useSession().place?.id ?? "local";
     const usable = (r: Recipe | undefined): r is Recipe => r !== undefined && !r.archived && (!staff || staffCanSee(r));
     const opened = mostOpened(placeId).map((id) => db.recipes.find((r) => r.id === id)).filter(usable);
     const onMenu = new Set(db.menuItems.map((m) => m.recipeId));
@@ -240,7 +240,7 @@ function NeedsList({ label, rows }: { label: string; rows: Row[] }) {
 function FamilyHome() {
     const db = useDb();
     const session = useSession();
-    const personal = session.bar?.personal === true;
+    const personal = session.place?.personal === true;
     const navigate = useNavigate();
     const newRecipe = () => navigate("/recipes/" + createRecipe("New recipe") + "?edit=1");
 
@@ -257,8 +257,8 @@ function FamilyHome() {
             {session.mode === "ready" && session.name === "" && <AskMyName />}
             {/* Hello, a tip, the recipe book, then its recipes; adding more is the + button */}
             <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
-            <TipCard placeId={session.bar?.id ?? "local"} tips={personal ? MINE_TIPS : BOOK_TIPS} />
-            <PlaceCard name={session.bar?.name ?? "Your recipes"} role={session.bar?.role ?? "owner"} kind={personal ? "Only you" : "Recipe book"} />
+            <TipCard placeId={session.place?.id ?? "local"} tips={personal ? MINE_TIPS : BOOK_TIPS} />
+            <PlaceCard name={session.place?.name ?? "Your recipes"} role={session.place?.role ?? "owner"} kind={personal ? "Only you" : "Recipe book"} />
             <SetupTip kind="book" />
             <div className="count-tiles">
                 <CountTile label="Recipes" n={db.recipes.length} to="/recipes" />
@@ -299,23 +299,23 @@ function BusinessHome() {
     const db = useDb();
     const session = useSession();
     const navigate = useNavigate();
-    const placeId = session.bar?.id ?? "local";
+    const placeId = session.place?.id ?? "local";
     const prefs = useSetupPrefs(placeId);
-    const owner = canRun(session.bar);          // owner or GM: "Needs you"
+    const owner = canRun(session.place);          // owner or GM: "Needs you"
     const location = useLocation();
-    const team = useTeam(session.bar?.id ?? null, session.mode === "ready", location.pathname);
+    const team = useTeam(session.place?.id ?? null, session.mode === "ready", location.pathname);
 
     // How many people are on the team (accounts only); undefined while loading
     const [teamSize, setTeamSize] = useState<number | null | undefined>(session.mode === "ready" ? undefined : null);
     useEffect(() => {
-        if (session.mode !== "ready" || !session.bar) {
+        if (session.mode !== "ready" || !session.place) {
             setTeamSize(null);
             return;
         }
         let current = true;
-        listMembers(session.bar.id).then((m) => { if (current) setTeamSize(m.length); }).catch(() => { if (current) setTeamSize(1); });
+        listMembers(session.place.id).then((m) => { if (current) setTeamSize(m.length); }).catch(() => { if (current) setTeamSize(1); });
         return () => { current = false; };
-    }, [session.mode, session.bar]);
+    }, [session.mode, session.place]);
 
     const steps = setupSteps(db, teamSize === undefined ? null : teamSize);
     const doneCount = steps.filter((s) => s.done).length;
@@ -686,7 +686,7 @@ function PlanNote({ placeId }: { placeId: string }) {
     const navigate = useNavigate();
     const key = "agave.trialEndedSeen." + placeId;
     const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
-    if (session.bar?.role !== "owner") return null;
+    if (session.place?.role !== "owner") return null;
     const left = daysUntil(plan.trialEndsAt);
 
     if (plan.status === "past_due") {

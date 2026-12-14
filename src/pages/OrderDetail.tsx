@@ -33,7 +33,7 @@ export default function OrderDetail() {
     const order = findById(db.orders, orderId ?? null);
     // Sending goes through the GM or an owner (gm.sql); a manager builds the draft for them
     const session = useSession();
-    const sends = session.mode !== "ready" || canRun(session.bar);
+    const sends = session.mode !== "ready" || canRun(session.place);
     const [adding, setAdding] = useState("");
 
     if (order === null) {

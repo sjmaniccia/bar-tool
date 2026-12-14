@@ -6,11 +6,11 @@
 //     join-ask     opened an invite link: "Join Shady's Corner?" first
 //     profile      a new account: a little about you, then on to Home
 //     pick         several places: which one to open
-//     no-bar       set up a bar, or wait for an invite
+//     no-place     set up a place, or wait for an invite
 //     local/ready  the app
 
 import { useSession } from "../cloud/session";
-import { BarSetupScreen, JoinAskScreen, LoadingScreen, NewPasswordScreen, PickPlaceScreen, ProfileScreen, SignInScreen } from "../pages/AuthScreens";
+import { PlaceSetupScreen, JoinAskScreen, LoadingScreen, NewPasswordScreen, PickPlaceScreen, ProfileScreen, SignInScreen } from "../pages/AuthScreens";
 import Layout from "./Layout";
 
 export default function Gate() {
@@ -21,6 +21,6 @@ export default function Gate() {
     if (mode === "join-ask") return <JoinAskScreen />;
     if (mode === "profile") return <ProfileScreen />;
     if (mode === "pick") return <PickPlaceScreen />;
-    if (mode === "no-bar") return <BarSetupScreen />;
+    if (mode === "no-place") return <PlaceSetupScreen />;
     return <Layout />;
 }

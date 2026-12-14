@@ -5,32 +5,32 @@
 
 import { supabaseTransport } from "./client";
 import { fromSnapshot, snapshotOfRows } from "./records";
-import { currentSession, type BarInfo } from "./session";
+import { currentSession, type PlaceInfo } from "./session";
 import { db } from "../data/storage";
 import { planCopy, type CopyPlan } from "../data/placeCopy";
 import type { Database } from "../data/types";
 
 // The business places I run (the open one included)
-export function placesIManage(bars: BarInfo[]): BarInfo[] {
-    return bars.filter((b) => b.role !== "staff" && !b.personal && !b.recipeBook);
+export function placesIManage(places: PlaceInfo[]): PlaceInfo[] {
+    return places.filter((b) => b.role !== "staff" && !b.personal && !b.recipeBook);
 }
 
 // A place's data: the open one from memory, any other fetched fresh from the server
-export async function placeData(barId: string): Promise<Database> {
-    if (barId === currentSession().bar?.id) return db;
-    const rows = await supabaseTransport.fetchAll(barId);
+export async function placeData(placeId: string): Promise<Database> {
+    if (placeId === currentSession().place?.id) return db;
+    const rows = await supabaseTransport.fetchAll(placeId);
     return fromSnapshot(snapshotOfRows(rows));
 }
 
 // What sending would do there (to show before sending)
-export async function previewSend(recipeId: string, barId: string): Promise<CopyPlan> {
+export async function previewSend(recipeId: string, placeId: string): Promise<CopyPlan> {
     const session = currentSession();
-    return planCopy(db, recipeId, await placeData(barId), session.bar?.id ?? "", session.userId);
+    return planCopy(db, recipeId, await placeData(placeId), session.place?.id ?? "", session.userId);
 }
 
 // Send it: write the plan's changes into that location
-export async function sendRecipe(recipeId: string, barId: string): Promise<CopyPlan> {
-    const plan = await previewSend(recipeId, barId);
-    await supabaseTransport.push(barId, plan.changes);
+export async function sendRecipe(recipeId: string, placeId: string): Promise<CopyPlan> {
+    const plan = await previewSend(recipeId, placeId);
+    await supabaseTransport.push(placeId, plan.changes);
     return plan;
 }

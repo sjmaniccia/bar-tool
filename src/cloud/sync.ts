@@ -1,5 +1,5 @@
 // ===== sync.ts =====
-// Keeps one bar's data in step between this device and the server.
+// Keeps one place's data in step between this device and the server.
 //
 //     OPEN      show the copy saved on this device right away (works offline),
 //               then fetch the server's copy and put any unsent changes on top
@@ -18,11 +18,11 @@ import { isRecipesOnly } from "../data/place";
 export type Role = "owner" | "manager" | "staff";
 
 export interface Transport {
-    fetchAll(barId: string): Promise<RemoteRow[]>;
-    push(barId: string, changes: Change[]): Promise<void>;
+    fetchAll(placeId: string): Promise<RemoteRow[]>;
+    push(placeId: string, changes: Change[]): Promise<void>;
     // Calls onRow for each change from the server. onLive(true) when connected.
     // Returns a function that disconnects.
-    subscribe(barId: string, onRow: (row: RemoteRow) => void, onLive: (live: boolean) => void): () => void;
+    subscribe(placeId: string, onRow: (row: RemoteRow) => void, onLive: (live: boolean) => void): () => void;
 }
 
 // What the app shows the person about syncing
@@ -36,8 +36,8 @@ export interface SyncStatus {
 export interface DataPort {
     get(): Database;
     show(data: Database): void;                                   // swap in new data and redraw
-    loadCache(barId: string): { data: Database; base: Snapshot } | null;
-    saveCache(barId: string, data: Database, base: Snapshot): void;
+    loadCache(placeId: string): { data: Database; base: Snapshot } | null;
+    saveCache(placeId: string, data: Database, base: Snapshot): void;
 }
 
 // Staff can only change counting, waste, the 86 list, their own "Heard!", their own training and today's prep (the database enforces this too)
@@ -59,19 +59,19 @@ export class SyncEngine {
     constructor(
         private transport: Transport,
         private port: DataPort,
-        readonly barId: string,
+        readonly placeId: string,
         readonly role: Role,
         readonly userId = ""
     ) {}
 
-    // Open the bar: cached copy first, then the server's
+    // Open the place: cached copy first, then the server's
     async start() {
-        const cached = this.port.loadCache(this.barId);
+        const cached = this.port.loadCache(this.placeId);
         if (cached !== null) {
             this.base = cached.base;
             this.port.show(cached.data);
         }
-        this.unsubscribe = this.transport.subscribe(this.barId, (row) => this.receive(row), (live) => {
+        this.unsubscribe = this.transport.subscribe(this.placeId, (row) => this.receive(row), (live) => {
             // WHEN the live connection comes back after a drop, catch up on what was missed
             if (live && this.wasLive === false && this.status.state !== "loading") void this.refresh();
             this.wasLive = live;
@@ -88,12 +88,12 @@ export class SyncEngine {
     // Fetch everything from the server and put this device's unsent changes on top
     async refresh() {
         try {
-            const rows = await this.transport.fetchAll(this.barId);
+            const rows = await this.transport.fetchAll(this.placeId);
             if (this.stopped) return;
             const result = rebase(this.port.get(), this.base, rows);
             this.base = result.base;
             this.port.show(result.data);
-            this.port.saveCache(this.barId, result.data, this.base);
+            this.port.saveCache(this.placeId, result.data, this.base);
             await this.push();
         } catch (error) {
             this.setStatus("offline", "Working offline. Changes are saved on this device.", error);
@@ -103,7 +103,7 @@ export class SyncEngine {
 
     // Called after every commit(): save here now, send soon
     changed() {
-        this.port.saveCache(this.barId, this.port.get(), this.base);
+        this.port.saveCache(this.placeId, this.port.get(), this.base);
         this.setStatus("saving", "");
         if (this.timer !== null) clearTimeout(this.timer);
         this.timer = setTimeout(() => void this.push(), PUSH_DELAY);
@@ -148,14 +148,14 @@ export class SyncEngine {
                 return;
             }
             this.setStatus("saving", "", undefined, changes.length);
-            await this.transport.push(this.barId, changes);
+            await this.transport.push(this.placeId, changes);
             // Sent: the server now has these versions
             for (const change of changes) {
                 const key = recordKey(change.kind, change.id);
                 if (change.data === null) this.base.delete(key);
                 else this.base.set(key, stable(change.data));
             }
-            this.port.saveCache(this.barId, this.port.get(), this.base);
+            this.port.saveCache(this.placeId, this.port.get(), this.base);
             this.setStatus(notice ? "error" : "saved", notice);
         } catch (error) {
             this.setStatus("offline", "Couldn't reach the server. Changes are saved on this device and will be sent.", error);
@@ -173,7 +173,7 @@ export class SyncEngine {
     private receive(row: RemoteRow) {
         const data = this.port.get();
         if (applyRemote(data, this.base, row)) this.port.show(data);
-        this.port.saveCache(this.barId, data, this.base);
+        this.port.saveCache(this.placeId, data, this.base);
     }
 
     private retryLater() {

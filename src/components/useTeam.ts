@@ -12,19 +12,19 @@ import { listInvites, listMembers } from "../cloud/team";
 export const SMALL_TEAM = 3;
 
 // refresh: anything that changes when it's worth checking again (the page you're on)
-export function useTeam(barId: string | null, enabled: boolean, refresh = ""): { joined: number | null; waiting: number } {
+export function useTeam(placeId: string | null, enabled: boolean, refresh = ""): { joined: number | null; waiting: number } {
     const [team, setTeam] = useState<{ joined: number | null; waiting: number }>({ joined: null, waiting: 0 });
     useEffect(() => {
-        if (!enabled || !barId) { setTeam({ joined: null, waiting: 0 }); return; }
+        if (!enabled || !placeId) { setTeam({ joined: null, waiting: 0 }); return; }
         let gone = false;
         // Load both; fresh again whenever the app comes back to the front
-        const load = () => void Promise.all([listMembers(barId), listInvites(barId)])
+        const load = () => void Promise.all([listMembers(placeId), listInvites(placeId)])
             .then(([members, invites]) => !gone && setTeam({ joined: members.length, waiting: invites.length }))
             .catch(() => {});
         load();
         const again = () => document.visibilityState === "visible" && load();
         document.addEventListener("visibilitychange", again);
         return () => { gone = true; document.removeEventListener("visibilitychange", again); };
-    }, [barId, enabled, refresh]);
+    }, [placeId, enabled, refresh]);
     return team;
 }

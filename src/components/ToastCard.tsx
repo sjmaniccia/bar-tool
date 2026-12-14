@@ -37,8 +37,8 @@ function onPhone(): boolean {
 
 export default function ToastCard() {
     const session = useSession();
-    const runs = canRun(session.bar);      // owner or GM: connecting and disconnecting (gm.sql)
-    const bar = session.bar;
+    const runs = canRun(session.place);      // owner or GM: connecting and disconnecting (gm.sql)
+    const place = session.place;
     const [params] = useSearchParams();
     const phone = onPhone();
     const [status, setStatus] = useState<PosStatus | null | undefined>(undefined);   // undefined = still loading
@@ -48,18 +48,18 @@ export default function ToastCard() {
     const [keys, setKeys] = useState({ clientId: "", clientSecret: "", locationId: "", host: "" });
 
     const load = useCallback(async () => {
-        if (!bar) return;
+        if (!place) return;
         try {
-            setStatus(await posStatus(bar.id, "toast"));
+            setStatus(await posStatus(place.id, "toast"));
         } catch {
             setStatus(null);
         }
-    }, [bar]);
+    }, [place]);
 
     async function sync() {
-        if (!bar) return;
+        if (!place) return;
         setBusy(true);
-        const result = await syncPos(bar.id, "toast");
+        const result = await syncPos(place.id, "toast");
         setNote(typeof result === "string" ? { text: result, ok: false } : { text: result.message, ok: true });
         await load();
         setBusy(false);
@@ -72,7 +72,7 @@ export default function ToastCard() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status]);
 
-    if (session.mode !== "ready" || !bar) {
+    if (session.mode !== "ready" || !place) {
         return (
             <section className="card pos-card">
                 <h2>Toast</h2>
@@ -85,7 +85,7 @@ export default function ToastCard() {
         event.preventDefault();
         setBusy(true);
         setNote(null);
-        const error = await connectToast(bar!.id, keys);
+        const error = await connectToast(place!.id, keys);
         if (error) {
             setNote({ text: error, ok: false });
             setBusy(false);
@@ -102,7 +102,7 @@ export default function ToastCard() {
     async function disconnect() {
         if (!confirm("Disconnect Toast? Sales already imported stay; new ones stop coming in. Also delete the keys in Toast Web (Integrations > Toast API access > Manage credentials).")) return;
         setBusy(true);
-        const error = await disconnectPos(bar!.id, "toast");
+        const error = await disconnectPos(place!.id, "toast");
         setNote(error ? { text: error, ok: false } : { text: "Toast disconnected. Delete the keys in Toast Web too.", ok: true });
         await load();
         setBusy(false);

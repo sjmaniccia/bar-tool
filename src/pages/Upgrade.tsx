@@ -33,7 +33,7 @@ export default function Upgrade() {
     const [interval, setBilling] = useState<"year" | "month">("year");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const owner = session.mode !== "ready" || session.bar?.role === "owner";
+    const owner = session.mode !== "ready" || session.place?.role === "owner";
     const signedIn = session.mode === "ready";
     const paying = plan.status === "active" || plan.status === "past_due";
     const trialing = plan.status === "trialing" && plan.isPro;
@@ -84,7 +84,7 @@ export default function Upgrade() {
             {/* The tab */}
             <article className="bill" aria-label="What Agave Pro includes">
                 <header className="tab-head">
-                    <span className="tab-place">{session.bar?.name ?? "Your location"}</span>
+                    <span className="tab-place">{session.place?.name ?? "Your location"}</span>
                     <span className="tab-date">{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
                 </header>
                 {paying ? (
@@ -125,7 +125,7 @@ export default function Upgrade() {
                 {!signedIn ? (
                     <p className="muted">Create an account to start your {TRIAL_DAYS}-day trial.</p>
                 ) : !owner ? (
-                    <p className="muted">Only the owner of {session.bar?.name ?? "this location"} can turn on Pro.</p>
+                    <p className="muted">Only the owner of {session.place?.name ?? "this location"} can turn on Pro.</p>
                 ) : paying ? (
                     <button className="upgrade-cta" disabled={busy} onClick={() => void go(openBilling)}>
                         {busy ? "Opening…" : plan.status === "past_due" ? "Update card" : "Manage billing"}

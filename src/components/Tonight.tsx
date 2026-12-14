@@ -48,7 +48,7 @@ function first(name: string): string {
 export function PreshiftCard() {
     const db = useDb();
     const session = useSession();
-    const manager = canPostNotes(session.bar?.role ?? null);
+    const manager = canPostNotes(session.place?.role ?? null);
     const notes = todaysNotes(db);
     const events = eventsOn(businessDay(), !manager, db);
     const [text, setText] = useState("");
@@ -126,7 +126,7 @@ function NoteRow({ note, manager }: { note: PreshiftNote; manager: boolean }) {
                             ))}
                         </span>
                         <span className="muted small">{team.length > 0 ? heardCount + " of " + team.length + " heard" : ""}</span>
-                        {session.bar?.role !== "staff" && (
+                        {session.place?.role !== "staff" && (
                             <button className="link-button small muted preshift-remove" onClick={() => removeNote(note.id)}>Remove</button>
                         )}
                     </>
@@ -150,7 +150,7 @@ export function EightySixCard({ startOpen = false }: { startOpen?: boolean }) {
     const db = useDb();
     const session = useSession();
     const names = useMemberNames();
-    const role = session.bar?.role ?? null;
+    const role = session.place?.role ?? null;
     const manager = role !== "staff";
     const out = eightySixed(db);
     const [adding, setAdding] = useState(startOpen);

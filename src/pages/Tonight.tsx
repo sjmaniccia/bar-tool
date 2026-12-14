@@ -18,7 +18,7 @@ import { businessDay, todaysNotes } from "../data/tonight";
 export default function Tonight() {
     const [params] = useSearchParams();
     const db = useDb();
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     const today = businessDay();
     const days = weekDays(db, today, todaysNotes(db).length);
     const [picked, setPicked] = useState(today);

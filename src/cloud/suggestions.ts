@@ -9,9 +9,9 @@ import { isNative } from "../native";
 
 export type SuggestionKind = "idea" | "problem" | "other";
 
-export async function sendSuggestion(kind: SuggestionKind, message: string, page: string, barId: string | null): Promise<string | null> {
+export async function sendSuggestion(kind: SuggestionKind, message: string, page: string, placeId: string | null): Promise<string | null> {
     const { error } = await supabase!.functions.invoke("send-feedback", {
-        body: { kind, message, page, barId, app: (isNative ? "iPhone app" : "Website") + " · " + navigator.userAgent.slice(0, 60) }
+        body: { kind, message, page, barId: placeId, app: (isNative ? "iPhone app" : "Website") + " · " + navigator.userAgent.slice(0, 60) }
     });
     if (!error) return null;
     try {

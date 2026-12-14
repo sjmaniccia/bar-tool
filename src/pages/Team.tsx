@@ -1,8 +1,8 @@
 // ===== Team.tsx =====
 // Who's on the team, their roles, and invites.
-//     Owners: rename the bar, invite anyone, change roles, remove people
+//     Owners: rename the place, invite anyone, change roles, remove people
 //     Managers: invite staff
-//     Everyone: see the team, leave the bar
+//     Everyone: see the team, leave the place
 // An invite is just an email: when that person makes an account (or signs in)
 // with that email, they join automatically. Agave doesn't send the email yet,
 // so tell them yourself.
@@ -15,7 +15,7 @@
 import { ProInline } from "../components/Pro";
 import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { refreshBars, useSession } from "../cloud/session";
+import { refreshPlaces, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
 import { cancelInvite, invite, listInvites, listMembers, nameOf, removeMember, setGm, setRole, teamPhones, textLink, wayBackText, type Invite, type Member } from "../cloud/team";
 import { canRun, levelLabel, levelNote, levelOf, useManagerTitle, type Level } from "../cloud/roles";
@@ -28,7 +28,7 @@ import { TeamArt } from "../components/SectionArt";
 
 export default function Team() {
     const session = useSession();
-    const bar = session.bar;
+    const place = session.place;
     const [members, setMembers] = useState<Member[]>([]);
     const [phones, setPhones] = useState<Map<string, string>>(new Map());
     // A change that gives more than staff access waits for "Yes" (components/ConfirmRole.tsx)
@@ -42,24 +42,24 @@ export default function Team() {
 
     // Load the team (again after every change)
     const load = useCallback(async () => {
-        if (!bar) return;
+        if (!place) return;
         try {
-            const [m, i, p] = await Promise.all([listMembers(bar.id), listInvites(bar.id), bar.role === "staff" ? new Map<string, string>() : teamPhones(bar.id)]);
+            const [m, i, p] = await Promise.all([listMembers(place.id), listInvites(place.id), place.role === "staff" ? new Map<string, string>() : teamPhones(place.id)]);
             setMembers(m);
             setInvites(i);
             setPhones(p);
         } catch (e) {
             setError("Couldn't load the team. Check your connection. (" + String(e) + ")");
         }
-    }, [bar]);
+    }, [place]);
 
     useEffect(() => { void load(); }, [load]);
 
-    if (!bar) return null;
-    const isOwner = bar.role === "owner";
-    const runs = canRun(bar);           // owner or GM (gm.sql)
-    const myLevel = levelOf(bar.role, bar.gm);
-    const canInvite = recipesOnly ? isOwner : bar.role !== "staff";
+    if (!place) return null;
+    const isOwner = place.role === "owner";
+    const runs = canRun(place);           // owner or GM (gm.sql)
+    const myLevel = levelOf(place.role, place.gm);
+    const canInvite = recipesOnly ? isOwner : place.role !== "staff";
     const roleName: Record<Role, string> = recipesOnly
         ? { owner: "Owner", manager: "Can add recipes", staff: "Staff" }
         : { owner: "Owner", manager: title, staff: "Staff" };
@@ -73,9 +73,9 @@ export default function Team() {
     function changeLevel(m: Member, next: Level) {
         const now = levelOf(m.role, m.gm);
         if (next === now) return;
-        const go = next === "gm" ? () => void run(setGm(bar!.id, m.userId, true))
-            : now === "gm" && next === "manager" ? () => void run(setGm(bar!.id, m.userId, false))
-            : () => void run(setRole(bar!.id, m.userId, next));
+        const go = next === "gm" ? () => void run(setGm(place!.id, m.userId, true))
+            : now === "gm" && next === "manager" ? () => void run(setGm(place!.id, m.userId, false))
+            : () => void run(setRole(place!.id, m.userId, next));
         if (next === "staff" || (now === "gm" && next === "manager")) go();
         else setPromote({ member: m, level: next, go });
     }
@@ -94,7 +94,7 @@ export default function Team() {
     // the share sheet, or copy.
     async function wayBack(member: Member, phone: string) {
         const site = isNative ? WEB_ADDRESS : location.origin + location.pathname;
-        const text = wayBackText(bar!.name, member, site);
+        const text = wayBackText(place!.name, member, site);
         if (phone) {
             location.href = textLink(phone, text);
             return;
@@ -113,10 +113,10 @@ export default function Team() {
 
     // An old recipe book -> a business (nothing is deleted). The other way was retired.
     function switchCosting(on: boolean) {
-        const ask = "Turn on costing, stock and sales for " + bar!.name + "? Everyone here will see costs, the Stock and Numbers sections, and invoice scanning.";
+        const ask = "Turn on costing, stock and sales for " + place!.name + "? Everyone here will see costs, the Stock and Numbers sections, and invoice scanning.";
         if (!confirm(ask)) return;
         setRecipesOnly(!on);
-        setTimeout(() => void refreshBars(), 2500);
+        setTimeout(() => void refreshPlaces(), 2500);
         // The server moves staff over once the change arrives (recipes-only.sql): show it
         setTimeout(() => void load(), 1500);
     }
@@ -131,7 +131,7 @@ export default function Team() {
 
     async function sendInvite(event: FormEvent) {
         event.preventDefault();
-        const go = async () => { if ((await run(invite(bar!.id, email, recipesOnly ? "manager" : role))) === null) setEmail(""); };
+        const go = async () => { if ((await run(invite(place!.id, email, recipesOnly ? "manager" : role))) === null) setEmail(""); };
         if (!recipesOnly && role === "manager") setPromote({ member: null, level: "manager", go: () => void go(), who: email.trim() });
         else await go();
     }
@@ -139,14 +139,14 @@ export default function Team() {
     return (
         <div className="page">
             {promote && (
-                <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={bar.name}
+                <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={place.name}
                     onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
             )}
             <div className="page-header with-art">
                 <TeamArt />
                 <div>
                     <h1>{recipesOnly ? "People" : "Team"}</h1>
-                    <p className="muted">Everyone {recipesOnly ? "in" : "at"} {bar.name}, and what they can do.</p>
+                    <p className="muted">Everyone {recipesOnly ? "in" : "at"} {place.name}, and what they can do.</p>
                 </div>
             </div>
             {error && <p className="error" role="alert">{error}</p>}
@@ -160,7 +160,7 @@ export default function Team() {
 
             {/* An old family recipe book can still turn into a business (the other way was retired).
                 Renaming lives in Settings, behind its pencil and warning (pages/PlaceSettings.tsx). */}
-            {isOwner && recipesOnly && !bar.personal && (
+            {isOwner && recipesOnly && !place.personal && (
                 <section className="card">
                     <h2>This recipe book</h2>
                     <label className="menu-toggle costing-toggle">
@@ -198,7 +198,7 @@ export default function Team() {
                                     {recipesOnly ? (
                                         isOwner ? (
                                             <select aria-label={"Role for " + nameOf(m)} value={m.role}
-                                                onChange={(e) => void run(setRole(bar.id, m.userId, e.target.value as Role))}>
+                                                onChange={(e) => void run(setRole(place.id, m.userId, e.target.value as Role))}>
                                                 {shownRoles.map((r) => <option key={r} value={r}>{roleName[r]}</option>)}
                                             </select>
                                         ) : <span className="tag">{roleName[m.role]}</span>
@@ -218,12 +218,12 @@ export default function Team() {
                                     })()}
                                     {me ? (
                                         <button className="link-button small" onClick={() => {
-                                            if (confirm("Leave " + bar.name + "? You'll need a new invite to come back.")) {
-                                                void run(removeMember(bar.id, m.userId)).then((r) => r === null && location.reload());
+                                            if (confirm("Leave " + place.name + "? You'll need a new invite to come back.")) {
+                                                void run(removeMember(place.id, m.userId)).then((r) => r === null && location.reload());
                                             }
                                         }}>Leave</button>
                                     ) : mayRemove(m) && (
-                                        <button className="link-button small danger-link" onClick={() => confirm("Remove " + nameOf(m) + " from " + bar.name + "?") && void run(removeMember(bar.id, m.userId))}>
+                                        <button className="link-button small danger-link" onClick={() => confirm("Remove " + nameOf(m) + " from " + place.name + "?") && void run(removeMember(place.id, m.userId))}>
                                             Remove
                                         </button>
                                     )}
@@ -239,7 +239,7 @@ export default function Team() {
                 </dl>
             </section>
 
-            {!recipesOnly && bar.role !== "staff" && <ProInline feature="schedule"><SevenShiftsCard /></ProInline>}
+            {!recipesOnly && place.role !== "staff" && <ProInline feature="schedule"><SevenShiftsCard /></ProInline>}
 
             {canInvite && (
                 <section className="card">

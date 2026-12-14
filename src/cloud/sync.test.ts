@@ -22,7 +22,7 @@ class FakeServer {
                 if (!this.online) throw new Error("offline");
                 return [...this.rows.values()].sort((a, b) => a.seq - b.seq).map((r) => structuredClone(r));
             },
-            push: async (_barId: string, changes: Change[]) => {
+            push: async (_placeId: string, changes: Change[]) => {
                 if (!this.online) throw new Error("offline");
                 for (const c of changes) {
                     const key = c.kind + "/" + c.id;
@@ -31,7 +31,7 @@ class FakeServer {
                     for (const listener of this.listeners) listener(structuredClone(row));
                 }
             },
-            subscribe: (_barId, onRow, onLive) => {
+            subscribe: (_placeId, onRow, onLive) => {
                 this.listeners.push(onRow);
                 onLive(true);
                 return () => { this.listeners = this.listeners.filter((l) => l !== onRow); };

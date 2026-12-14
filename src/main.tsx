@@ -176,7 +176,7 @@ const router = createHashRouter([
             { path: "team", element: <NeedsPlace><Team /></NeedsPlace> },
             { path: "upgrade", element: <Upgrade /> },                  // Agave Pro: the tab, trial, billing
             { path: "account", element: <Account /> },
-            { path: "account/place/:barId", element: <PlaceSettings /> },    // one location: details, team, leave, delete
+            { path: "account/place/:placeId", element: <PlaceSettings /> },    // one location: details, team, leave, delete
             { path: "account/:section", element: <AccountSection /> },       // profile, emails, sounds, appearance, help, delete
             { path: "restore/:code", element: <RestorePlace /> },            // the link in the "sorry to see you go" email
             { path: "feedback", element: <Feedback /> },

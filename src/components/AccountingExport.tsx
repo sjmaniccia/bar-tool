@@ -20,7 +20,7 @@ function lastMonth(): { from: string; to: string } {
 }
 
 export default function AccountingExport({ onClose }: { onClose: () => void }) {
-    const placeId = useSession().bar?.id ?? "local";
+    const placeId = useSession().place?.id ?? "local";
     const [books, setBooks] = useState<Books>(() => (localStorage.getItem("agave.books") as Books | null) ?? "quickbooks");
     const [range, setRange] = useState(lastMonth);
     const [onlyNew, setOnlyNew] = useState(true);

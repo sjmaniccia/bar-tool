@@ -39,7 +39,7 @@ export function EventsList() {
     const db = useDb();
     const navigate = useNavigate();
     const session = useSession();
-    const placeId = session.bar?.id ?? "local";
+    const placeId = session.place?.id ?? "local";
     const [params] = useSearchParams();
     const [hide, setHide] = useState(() => hiddenHolidays(placeId));
     const [showPast, setShowPast] = useState(false);

@@ -24,8 +24,8 @@ export function TeamArt() {
     const session = useSession();
     const [names, setNames] = useState<string[]>([]);
     useEffect(() => {
-        if (session.bar) void listMembers(session.bar.id).then((m) => setNames(m.map(nameOf)));
-    }, [session.bar]);
+        if (session.place) void listMembers(session.place.id).then((m) => setNames(m.map(nameOf)));
+    }, [session.place]);
     return <ArtFaces names={names} />;
 }
 

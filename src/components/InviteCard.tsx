@@ -1,7 +1,7 @@
 // ===== InviteCard.tsx =====
 // Get people on the team in a minute: a QR code to scan off your phone, or a link to text.
 //
-//     ON open: get the bar's working staff link (or make one), draw its QR code
+//     ON open: get the place's working staff link (or make one), draw its QR code
 //     Owners can switch to a manager link; managers make staff links only
 //     "Text it": the phone's share sheet (Messages, WhatsApp...) or, on a computer, copy
 //     "New link": turns the old one off right away (if the QR code got photographed somewhere)
@@ -29,8 +29,8 @@ import { canRun, useManagerTitle } from "../cloud/roles";
 
 export default function InviteCard({ compact = false }: { compact?: boolean }) {
     const session = useSession();
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
-    const hires = canRun(session.bar);                       // owner or GM: can invite managers (gm.sql)
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
+    const hires = canRun(session.place);                       // owner or GM: can invite managers (gm.sql)
     const title = useManagerTitle();
     const recipesOnly = useRecipesOnly();
     const [chosen, setRole] = useState<Role>("staff");
@@ -47,17 +47,17 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
 
     // Get (or make) the link for the chosen role, then draw it
     useEffect(() => {
-        if (!barId) return;
+        if (!placeId) return;
         let current = true;
         setLink(null);
         setError("");
-        void inviteLinkFor(barId, role).then((result) => {
+        void inviteLinkFor(placeId, role).then((result) => {
             if (!current) return;
             if (typeof result === "string") setError(result);
             else setLink(result);
         });
         return () => { current = false; };
-    }, [barId, role]);
+    }, [placeId, role]);
 
     useEffect(() => {
         if (!link) return;
@@ -73,16 +73,16 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
         return () => window.removeEventListener("keydown", key);
     }, [full]);
 
-    if (!barId) {
+    if (!placeId) {
         return <p className="muted">Sign in to invite your team. The demo stays on this device.</p>;
     }
 
     async function share() {
         if (!link) return;
-        const text = inviteText(session.bar?.name ?? "our team", link);
+        const text = inviteText(session.place?.name ?? "our team", link);
         if (navigator.share) {
             try {
-                await navigator.share({ title: "Join " + session.bar?.name + " on Agave", text });
+                await navigator.share({ title: "Join " + session.place?.name + " on Agave", text });
                 return;
             } catch { /* closed the share sheet */ return; }
         }
@@ -99,7 +99,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     function textTo(event: React.FormEvent) {
         event.preventDefault();
         if (!link || number.replace(/[^0-9]/g, "").length < 7) return;
-        location.href = textLink(number, inviteText(session.bar?.name ?? "our team", link));
+        location.href = textLink(number, inviteText(session.place?.name ?? "our team", link));
         setNumber("");
         setTyping(false);
     }
@@ -115,7 +115,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
 
     async function fresh() {
         if (!link || !confirm("Turn off this link and make a new one? Anyone with the old one can't join with it anymore.")) return;
-        const result = await replaceInviteLink(barId!, link);
+        const result = await replaceInviteLink(placeId!, link);
         if (typeof result === "string") setError(result);
         else setLink(result);
     }
@@ -123,7 +123,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     return (
         <div className={"invite-card" + (compact ? " compact" : "") + (role === "manager" && !recipesOnly ? " manager-link" : "")}>
             {askManager && (
-                <ConfirmRole who={null} level="manager" title={title} place={session.bar?.name ?? "this location"}
+                <ConfirmRole who={null} level="manager" title={title} place={session.place?.name ?? "this location"}
                     onConfirm={() => { setRole("manager"); setAskManager(false); }} onCancel={() => setAskManager(false)} />
             )}
             {hires && !recipesOnly && (
@@ -176,8 +176,8 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
             )}
             {full && qr && createPortal(
                 <div className="qr-full" role="dialog" aria-modal="true" aria-label="QR code to join" onClick={() => setFull(false)}>
-                    <img src={qr} alt={"QR code to join " + session.bar?.name} />
-                    <strong>Join {session.bar?.name}</strong>
+                    <img src={qr} alt={"QR code to join " + session.place?.name} />
+                    <strong>Join {session.place?.name}</strong>
                     <span>Point your phone's camera here</span>
                     {link?.shortCode && <span className="qr-code-text">or type <strong>{showCode(link.shortCode)}</strong></span>}
                     <button type="button" className="secondary">Done</button>

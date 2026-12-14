@@ -1,5 +1,5 @@
 // ===== session.ts =====
-// Who's signed in, which bar is open, and how syncing is going.
+// Who's signed in, which place is open, and how syncing is going.
 // Screens read it with useSession(); it redraws them when anything changes.
 //
 //     MODE           what the app shows
@@ -7,8 +7,8 @@
 //     loading        checking the sign-in
 //     signed-out     the sign-in page
 //     recovery       came from a "reset password" email: set a new password
-//     no-bar         signed in but not in a bar yet: create one or wait for an invite
-//     ready          signed in with a bar open and syncing
+//     no-place       signed in but not in a place yet: create one or wait for an invite
+//     ready          signed in with a place open and syncing
 
 import { forgetPush } from "./push";
 import { setMe } from "../data/me";
@@ -23,9 +23,9 @@ import { peekInviteLink } from "./team";
 import { needsProfile, profileOf, type Profile } from "./profile";
 import type { Database } from "../data/types";
 
-export type Mode = "local" | "loading" | "signed-out" | "recovery" | "join-ask" | "profile" | "pick" | "no-bar" | "ready";
+export type Mode = "local" | "loading" | "signed-out" | "recovery" | "join-ask" | "profile" | "pick" | "no-place" | "ready";
 
-export interface BarInfo {
+export interface PlaceInfo {
     id: string;
     name: string;
     role: Role;
@@ -40,8 +40,8 @@ export interface Session {
     email: string;
     userId: string;
     name: string;               // what I call myself ("Mom"); "" = not given yet
-    bars: BarInfo[];
-    bar: BarInfo | null;
+    places: PlaceInfo[];
+    place: PlaceInfo | null;
     sync: SyncStatus;
     notice: string;             // a one-time message, like "You joined Shady's Corner"
     invite: PendingInvite | null;   // an invite link waiting for "Join?" (mode "join-ask")
@@ -50,13 +50,13 @@ export interface Session {
 
 export interface PendingInvite {
     code: string;
-    barName: string;
+    placeName: string;
     role: Role;
     recipeBook: boolean;
 }
 
 const DEMO_KEY = "agave.demo";
-const BAR_KEY = "agave.bar";
+const PLACE_KEY = "agave.bar";      // the old name stays: phones already have it saved
 const CACHE_PREFIX = "agave.cache.";
 const JOIN_KEY = "agave.join";        // an invite link's code, kept until the person is signed in
 
@@ -66,8 +66,8 @@ let session: Session = {
     email: "",
     userId: "",
     name: "",
-    bars: [],
-    bar: null,
+    places: [],
+    place: null,
     sync: { state: "saved", pending: 0, message: "" },
     notice: "",
     invite: null,
@@ -115,7 +115,7 @@ export function startSession() {
         // Supabase asks that no other Supabase calls run inside this callback, so wait a tick
         setTimeout(() => {
             // A reset link sends PASSWORD_RECOVERY and a signed-in event together:
-            //     stay on "set a new password" until one is saved (setNewPassword opens the bar)
+            //     stay on "set a new password" until one is saved (setNewPassword opens the place)
             if (event === "PASSWORD_RECOVERY") {
                 recovering = true;
                 set({ mode: "recovery" });
@@ -138,18 +138,18 @@ export function startSession() {
 }
 
 // TRUE while a reset link is open and no new password is saved yet:
-//     nothing may open the bar over the "set a new password" screen
+//     nothing may open the place over the "set a new password" screen
 let recovering = false;
 
-// Someone signed in: join any bars that invited them, then open a bar
-//     IF they came from an invite link -> join that bar and open it
+// Someone signed in: join any places that invited them, then open a place
+//     IF they came from an invite link -> join that place and open it
 //     IF a reset link arrives meanwhile -> stop (checked after each wait)
 // Signed in (or the app opened already signed in):
 //     1. email invites: join them (someone added this email on their Team page)
 //     2. an invite LINK they opened: ASK "Join Shady's Corner?" first (mode "join-ask")
 //     3. a new account: "About you" first (mode "profile"), then on to Home
 //     4. which location to open:
-//         none         -> set one up (mode "no-bar")
+//         none         -> set one up (mode "no-place")
 //         one          -> open it
 //         several      -> a fresh sign-in ASKS which (mode "pick");
 //                         reopening the app goes back to the last one used on this device
@@ -167,20 +167,20 @@ async function signedIn(user: User, fresh = false) {
             remove(JOIN_KEY);
             set({ notice: "That invite link doesn't work anymore. Ask for a new one." });
         } else {
-            const bars = await loadBars();
-            const already = bars.find((b) => b.name === link.barName && !b.personal);
+            const places = await loadPlaces();
+            const already = places.find((b) => b.name === link.placeName && !b.personal);
             if (already && link.role !== "owner") {
                 // Already in that location: nothing to ask, just open it
                 remove(JOIN_KEY);
-                set({ bars });
-                await afterInvite(() => openBar(already));
+                set({ places });
+                await afterInvite(() => openPlace(already));
                 return;
             }
-            set({ mode: "join-ask", bars, invite: { code: joinCode, ...link } });
+            set({ mode: "join-ask", places, invite: { code: joinCode, ...link } });
             return;
         }
     }
-    await afterInvite(() => chooseBar(fresh));
+    await afterInvite(() => choosePlace(fresh));
 }
 
 // A new account answers "About you" before going on (once)
@@ -205,7 +205,7 @@ export function updateProfile(profile: Profile) {
 export async function profileSaved(profile: Profile) {
     askProfile = false;
     set({ profile, name: profile.name.trim() });
-    const goOn = thenGoOn ?? (() => chooseBar(true));
+    const goOn = thenGoOn ?? (() => choosePlace(true));
     thenGoOn = null;
     location.hash = "#/";
     await goOn();
@@ -218,15 +218,15 @@ export async function acceptInvite(): Promise<string | null> {
     const { data, error } = await supabase!.rpc("join_with_link", { link_code: invite.code });
     if (error) return error.message;
     remove(JOIN_KEY);
-    const bars = await loadBars();
-    const bar = bars.find((b) => b.id === (data as string));
-    set({ bars, invite: null });
-    if (!bar) return "Joined, but couldn't open it. Try signing in again.";
+    const places = await loadPlaces();
+    const place = places.find((b) => b.id === (data as string));
+    set({ places, invite: null });
+    if (!place) return "Joined, but couldn't open it. Try signing in again.";
     // The welcome shows once they're in (not over the "About you" step)
-    const welcome = bar.role === "owner" ? "You're now the owner of " + bar.name + "." : "You joined " + bar.name + (bar.recipeBook ? ". Welcome!" : ". Welcome to the team.");
+    const welcome = place.role === "owner" ? "You're now the owner of " + place.name + "." : "You joined " + place.name + (place.recipeBook ? ". Welcome!" : ". Welcome to the team.");
     await afterInvite(async () => {
         set({ notice: welcome });
-        await openBar(bar);
+        await openPlace(place);
     });
     return null;
 }
@@ -257,37 +257,37 @@ export async function joinWithCode(typed: string): Promise<string | null> {
 export async function declineInvite() {
     remove(JOIN_KEY);
     set({ invite: null });
-    await afterInvite(() => chooseBar(true));
+    await afterInvite(() => choosePlace(true));
 }
 
 // Which location to open (see signedIn)
-async function chooseBar(fresh: boolean) {
-    const bars = await loadBars();
+async function choosePlace(fresh: boolean) {
+    const places = await loadPlaces();
     if (recovering) return;
     // Places I was removed from while the app was closed: wipe their copies from this device
-    const lost = forgetPlacesNotIn(bars);
+    const lost = forgetPlacesNotIn(places);
     if (lost) set({ notice: "You no longer have access to a location you were in, so its recipes and info were removed from this device." });
-    if (bars.length === 0) {
-        set({ mode: "no-bar", bars });
+    if (places.length === 0) {
+        set({ mode: "no-place", places });
         return;
     }
-    const last = bars.find((b) => b.id === read(BAR_KEY));
-    if (bars.length > 1 && (fresh || !last)) {
-        set({ mode: "pick", bars });
+    const last = places.find((b) => b.id === read(PLACE_KEY));
+    if (places.length > 1 && (fresh || !last)) {
+        set({ mode: "pick", places });
         return;
     }
-    set({ bars });
-    await openBar(last ?? bars[0]);
+    set({ places });
+    await openPlace(last ?? places[0]);
 }
 
 // Picked on the "Which location?" screen
-export async function pickBar(barId: string) {
-    const bar = session.bars.find((b) => b.id === barId);
-    if (bar) await openBar(bar);
+export async function pickPlace(placeId: string) {
+    const place = session.places.find((b) => b.id === placeId);
+    if (place) await openPlace(place);
 }
 
-// The bars I belong to, with my role in each
-async function loadBars(): Promise<BarInfo[]> {
+// The places I belong to, with my role in each
+async function loadPlaces(): Promise<PlaceInfo[]> {
     // "*" so it still works before gm.sql adds the gm column
     const { data, error } = await supabase!.from("members").select("*, bars(id, name)").eq("user_id", session.userId);
     if (error) throw error;
@@ -302,21 +302,21 @@ async function loadBars(): Promise<BarInfo[]> {
         .sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name));
 }
 
-export async function refreshBars() {
-    const bars = await loadBars();
-    const bar = bars.find((b) => b.id === session.bar?.id) ?? session.bar;
-    set({ bars, bar });
+export async function refreshPlaces() {
+    const places = await loadPlaces();
+    const place = places.find((b) => b.id === session.place?.id) ?? session.place;
+    set({ places, place });
 }
 
 
-// ===== Opening a bar =====
+// ===== Opening a place =====
 
 // How the sync engine reads and saves the app's data
 const port: DataPort = {
     get: () => db,
     show: (data) => showData(data),
-    loadCache(barId) {
-        const saved = read(CACHE_PREFIX + barId);
+    loadCache(placeId) {
+        const saved = read(CACHE_PREFIX + placeId);
         if (saved === null) return null;
         try {
             const parsed = JSON.parse(saved) as { data: unknown; base: [string, string][] };
@@ -325,34 +325,34 @@ const port: DataPort = {
             return null;
         }
     },
-    saveCache(barId, data, base) {
-        // FIXME: localStorage holds about 5 MB; move the cache to IndexedDB if bars get bigger than that
-        write(CACHE_PREFIX + barId, JSON.stringify({ data, base: [...base] }));
+    saveCache(placeId, data, base) {
+        // FIXME: localStorage holds about 5 MB; move the cache to IndexedDB if places get bigger than that
+        write(CACHE_PREFIX + placeId, JSON.stringify({ data, base: [...base] }));
     }
 };
 
-// Stop syncing the old bar, show the new one, start syncing it
-async function openBar(bar: BarInfo, startWith: Database | null = null) {
+// Stop syncing the old place, show the new one, start syncing it
+async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
     engine?.stop();
-    write(BAR_KEY, bar.id);
+    write(PLACE_KEY, place.id);
     showData(emptyData());
-    const next = new SyncEngine(supabaseTransport, port, bar.id, bar.role, session.userId);
+    const next = new SyncEngine(supabaseTransport, port, place.id, place.role, session.userId);
     next.onStatus = (sync) => set({ sync });
     engine = next;
     setSaveHook(() => next.changed());
-    set({ mode: "ready", bar, sync: next.status });
+    set({ mode: "ready", place, sync: next.status });
     watchAccess();
     await next.start();
-    // A new bar starting from sample data or this device's data: send it all up
+    // A new place starting from sample data or this device's data: send it all up
     if (startWith !== null) {
         showData(startWith);
         commit();
     }
 }
 
-export async function switchBar(barId: string) {
-    const bar = session.bars.find((b) => b.id === barId);
-    if (bar && bar.id !== session.bar?.id) await openBar(bar);
+export async function switchPlace(placeId: string) {
+    const place = session.places.find((b) => b.id === placeId);
+    if (place && place.id !== session.place?.id) await openPlace(place);
 }
 
 export type StartWith = "example" | "device" | "empty";     // "empty" is only for My recipes: new locations always get the example
@@ -364,20 +364,20 @@ export function rememberMyName(name: string) {
 
 // Make a new location, with me as owner, and open it
 //     recipesOnly -> a family's recipes: starts empty with costing hidden (data/place.ts)
-export async function createBar(name: string, startWith: StartWith, recipesOnly = false, personal = false): Promise<string | null> {
+export async function createPlace(name: string, startWith: StartWith, recipesOnly = false, personal = false): Promise<string | null> {
     const { data, error } = await supabase!.rpc("create_bar", { bar_name: name });
     if (error) return error.message;
-    const bars = await loadBars();
-    set({ bars });
-    const bar = bars.find((b) => b.id === data)!;
+    const places = await loadPlaces();
+    set({ places });
+    const place = places.find((b) => b.id === data)!;
     let start = startWith === "example" ? exampleData(new Date().toLocaleDateString("en-CA")) : startWith === "device" ? deviceData() : null;
     if (recipesOnly) {
         start = emptyData();
         start.placeSettings.push(personal ? { id: "place", recipesOnly: true, personal: true } : { id: "place", recipesOnly: true });
-        bar.recipeBook = true;
-        bar.personal = personal;
+        place.recipeBook = true;
+        place.personal = personal;
     }
-    await openBar(bar, start);
+    await openPlace(place, start);
     return null;
 }
 
@@ -399,21 +399,21 @@ export function hasDeviceData(): boolean {
 
 // ===== My recipes =====
 // Each person can have one book of their own: recipes THEY create, which stay theirs
-// wherever they work. A bar's recipes are the bar's (staff can't copy them out),
+// wherever they work. A place's recipes are the place's (staff can't copy them out),
 // and nobody else can join this book (my-recipes.sql).
 
-export function myRecipesBook(): BarInfo | null {
-    return session.bars.find((b) => b.personal && b.role === "owner") ?? null;
+export function myRecipesBook(): PlaceInfo | null {
+    return session.places.find((b) => b.personal && b.role === "owner") ?? null;
 }
 
 // Open my book, making it the first time
 export async function openMyRecipes(): Promise<string | null> {
     const mine = myRecipesBook();
     if (mine) {
-        await switchBar(mine.id);
+        await switchPlace(mine.id);
         return null;
     }
-    return createBar("My recipes", "empty", true, true);
+    return createPlace("My recipes", "empty", true, true);
 }
 
 
@@ -438,15 +438,15 @@ function watchAccess() {
 
 export async function checkAccess(): Promise<void> {
     if (session.mode !== "ready" || !supabase) return;
-    let bars: BarInfo[];
+    let places: PlaceInfo[];
     try {
-        bars = await loadBars();
+        places = await loadPlaces();
     } catch {
         return;     // offline: try again later
     }
-    forgetPlacesNotIn(bars);
-    const open = session.bar;
-    const still = open === null ? null : bars.find((b) => b.id === open.id) ?? null;
+    forgetPlacesNotIn(places);
+    const open = session.place;
+    const still = open === null ? null : places.find((b) => b.id === open.id) ?? null;
     if (open !== null && still === null) {
         engine?.stop();
         engine = null;
@@ -454,52 +454,52 @@ export async function checkAccess(): Promise<void> {
         remove(CACHE_PREFIX + open.id);
         showData(emptyData());
         set({ notice: "You no longer have access to " + open.name + ", so its recipes and info were removed from this device." });
-        const next = bars[0] ?? null;
+        const next = places[0] ?? null;
         if (next === null) {
-            remove(BAR_KEY);
-            set({ mode: "no-bar", bars, bar: null });
+            remove(PLACE_KEY);
+            set({ mode: "no-place", places, place: null });
         } else {
-            set({ bars });
-            await openBar(next);
+            set({ places });
+            await openPlace(next);
         }
         return;
     }
     // Still in: pick up a changed role (a manager made staff sees less right away)
     if (open !== null && still !== null && still.role !== open.role) {
-        set({ bars });
-        await openBar(still);
+        set({ places });
+        await openPlace(still);
         return;
     }
-    set({ bars, bar: still ?? open });
+    set({ places, place: still ?? open });
 }
 
 // I just left or deleted a location (cloud/placeLife.ts): take it off this device
 //     IF it was open -> open the next place I'm in, or "no location yet"
-export async function goneFrom(barId: string, notice: string) {
-    remove(CACHE_PREFIX + barId);
-    const bars = (await loadBars()).filter((b) => b.id !== barId);
-    if (session.bar?.id !== barId) {
-        set({ bars, notice });
+export async function goneFrom(placeId: string, notice: string) {
+    remove(CACHE_PREFIX + placeId);
+    const places = (await loadPlaces()).filter((b) => b.id !== placeId);
+    if (session.place?.id !== placeId) {
+        set({ places, notice });
         return;
     }
     engine?.stop();
     engine = null;
     setSaveHook(null);
     showData(emptyData());
-    const next = bars[0] ?? null;
+    const next = places[0] ?? null;
     if (next === null) {
-        remove(BAR_KEY);
-        set({ mode: "no-bar", bars, bar: null, notice });
+        remove(PLACE_KEY);
+        set({ mode: "no-place", places, place: null, notice });
     } else {
-        set({ bars, notice });
-        await openBar(next);
+        set({ places, notice });
+        await openPlace(next);
     }
 }
 
-// Delete every saved place copy on this device except the locations in `bars`.
+// Delete every saved place copy on this device except the locations in `places`.
 //     Returns TRUE if any were deleted.
-export function forgetPlacesNotIn(bars: { id: string }[]): boolean {
-    const keep = new Set(bars.map((b) => CACHE_PREFIX + b.id));
+export function forgetPlacesNotIn(places: { id: string }[]): boolean {
+    const keep = new Set(places.map((b) => CACHE_PREFIX + b.id));
     let lost = false;
     for (const key of cacheKeys()) {
         if (!keep.has(key)) {
@@ -628,7 +628,7 @@ export async function setNewPassword(password: string): Promise<string | null> {
     return null;
 }
 
-// Sign out and wipe this bar's copy from the device (bar tablets are shared)
+// Sign out and wipe this place's copy from the device (bar tablets are shared)
 export async function signOut() {
     await forgetPush().catch(() => {});     // this phone stops getting my price alerts (cloud/push.ts)
     await supabase!.auth.signOut();
@@ -647,9 +647,9 @@ function signedOutLocally() {
     engine = null;
     setSaveHook(null);
     for (const key of cacheKeys()) remove(key);       // every location's copy, even ones not listed
-    remove(BAR_KEY);
+    remove(PLACE_KEY);
     showData(deviceData());
-    set({ mode: "signed-out", email: "", userId: "", name: "", bars: [], bar: null });
+    set({ mode: "signed-out", email: "", userId: "", name: "", places: [], place: null });
     setMe("");
 }
 

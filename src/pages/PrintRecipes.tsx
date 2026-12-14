@@ -12,7 +12,7 @@ import SpecCard, { PrintButton } from "../components/SpecCard";
 export default function PrintRecipes() {
     const db = useDb();
     const [params] = useSearchParams();
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     const recipes = (params.get("ids") ?? "").split(",").map((id) => findById(db.recipes, id))
         .filter((r) => r !== null && (!staff || staffCanSee(r)));
 

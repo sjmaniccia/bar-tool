@@ -15,7 +15,7 @@ export const SEND_ICON = "M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7";
 
 export function useOtherPlaces() {
     const session = useSession();
-    return session.mode === "ready" ? placesIManage(session.bars).filter((b) => b.id !== session.bar?.id) : [];
+    return session.mode === "ready" ? placesIManage(session.places).filter((b) => b.id !== session.place?.id) : [];
 }
 
 export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipeId: string; recipeName: string; onClose: () => void }) {

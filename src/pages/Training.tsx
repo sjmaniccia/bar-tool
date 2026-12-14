@@ -36,7 +36,7 @@ export default function Training() {
     // A new key restarts the deck or quiz (React redraws it from scratch)
     const [round, setRound] = useState(0);
 
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     // Staff study only what's shared with them
     const cards = cardsFor(menuId === "all" ? null : menuId).filter((c) => c.lines.length > 0 && (!staff || staffCanSeeId(db, c.id)));
     const signedIn = useSession().mode === "ready";

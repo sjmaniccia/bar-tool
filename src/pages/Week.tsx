@@ -25,7 +25,7 @@ export default function Week() {
     useDb();
     const session = useSession();
     const navigate = useNavigate();
-    const placeId = session.bar?.id ?? "local";
+    const placeId = session.place?.id ?? "local";
     const [hide, setHide] = useState(() => hiddenHolidays(placeId));
     const week = weekSummary(businessDay(), hide);
     const [asking, setAsking] = useState(false);

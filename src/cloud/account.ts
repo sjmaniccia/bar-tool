@@ -7,13 +7,22 @@ import { supabase } from "./client";
 import { signedOutAfterDeletion } from "./session";
 
 export interface DeletionPlan {
-    deleted: { barId: string; barName: string; others: number }[];
-    left: { barId: string; barName: string }[];
+    deleted: { placeId: string; placeName: string; others: number }[];
+    left: { placeId: string; placeName: string }[];
 }
 
 async function call(confirm: boolean): Promise<{ plan: DeletionPlan } | { error: string }> {
     const { data, error } = await supabase!.functions.invoke("delete-account", { body: confirm ? { confirm: true } : {} });
-    if (!error) return { plan: (data as { plan: DeletionPlan }).plan };
+    if (!error) {
+        // The server still says "bar" (see client.ts)
+        const plan = (data as { plan: { deleted: { barId: string; barName: string; others: number }[]; left: { barId: string; barName: string }[] } }).plan;
+        return {
+            plan: {
+                deleted: plan.deleted.map((p) => ({ placeId: p.barId, placeName: p.barName, others: p.others })),
+                left: plan.left.map((p) => ({ placeId: p.barId, placeName: p.barName }))
+            }
+        };
+    }
     try {
         const detail = await (error as { context?: Response }).context?.json();
         if (detail?.error) return { error: detail.error };

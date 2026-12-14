@@ -18,7 +18,7 @@ import { SvgIcon } from "./SettingsList";
 
 export function ProPage({ feature, children }: { feature: ProFeature; children: ReactNode }) {
     const plan = usePlan();
-    const owner = useSession().bar?.role === "owner";
+    const owner = useSession().place?.role === "owner";
     if (plan.isPro) return <>{children}</>;
     const info = featureInfo(feature);
     return (
@@ -41,7 +41,7 @@ export function ProPage({ feature, children }: { feature: ProFeature; children: 
 
 export function ProInline({ feature, children }: { feature: ProFeature; children: ReactNode }) {
     const plan = usePlan();
-    const owner = useSession().bar?.role === "owner";
+    const owner = useSession().place?.role === "owner";
     if (plan.isPro) return <>{children}</>;
     const info = featureInfo(feature);
     return (

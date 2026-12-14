@@ -55,8 +55,8 @@ export default function RecipesHome() {
     const db = useDb();
     const session = useSession();
     const navigate = useNavigate();
-    const staff = session.bar?.role === "staff";
-    const placeId = session.bar?.id ?? "local";
+    const staff = session.place?.role === "staff";
+    const placeId = session.place?.id ?? "local";
     const [searching, setSearching] = useState(false);
     const [search, setSearch] = useState("");
 

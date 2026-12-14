@@ -58,21 +58,21 @@ export default function ScanInvoice() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [warnings, setWarnings] = useState<string[]>([]);
     const [usage, setUsage] = useState<ScanUsage | null>(null);
-    const barId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
 
-    // How many scans this bar has left (shown before taking photos)
+    // How many scans this place has left (shown before taking photos)
     useEffect(() => {
-        if (!barId) return;
+        if (!placeId) return;
         let current = true;
-        void scanUsage(barId).then((u) => { if (current) setUsage(u); });
+        void scanUsage(placeId).then((u) => { if (current) setUsage(u); });
         return () => { current = false; };
-    }, [barId]);
+    }, [placeId]);
 
     // The photos again, to check the totals against on the confirm screen
     const pageUrls = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
     useEffect(() => () => pageUrls.forEach((url) => URL.revokeObjectURL(url)), [pageUrls]);
 
-    if (!barId) {
+    if (!placeId) {
         return (
             <div className="page">
                 <h1>Scan an invoice</h1>
@@ -92,7 +92,7 @@ export default function ScanInvoice() {
             const pages = [];
             for (const file of files) pages.push(await shrinkPhoto(file));
             setPhotos(pages);
-            const reply = await scanInvoice(barId!, pages);
+            const reply = await scanInvoice(placeId!, pages);
             if (reply.usage) setUsage(reply.usage);
             if (!reply.ok) {
                 setError(reply.error);
@@ -286,7 +286,7 @@ export default function ScanInvoice() {
         navigate("/invoices/" + createInvoiceFromDraft(d));
         toast("Invoice created", { sub: "Approve it to update prices.", sound: "tick" });
         // A copy to the owners, in the background (invoiceCopy.ts)
-        if (barId) void sendInvoiceCopy(barId, d, photos);
+        if (placeId) void sendInvoiceCopy(placeId, d, photos);
     }
 
     const selectValue = (line: DraftLine) => (line.use === "skip" ? SKIP : line.use === "charge" ? CHARGE : line.purchaseUnitId ?? "");

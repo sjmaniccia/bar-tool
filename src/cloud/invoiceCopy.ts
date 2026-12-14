@@ -9,7 +9,7 @@ import { draftTotals, lineAmount, type Draft } from "../data/invoiceScan";
 import { db } from "../data/storage";
 import { findById } from "../data/utils";
 
-export async function sendInvoiceCopy(barId: string, draft: Draft, photos: ScanPage[]): Promise<number> {
+export async function sendInvoiceCopy(placeId: string, draft: Draft, photos: ScanPage[]): Promise<number> {
     if (!supabase) return 0;
     const totals = draftTotals(draft);
     // Every line as printed (a copy of the paper), matched to a product or not; fees separately
@@ -28,7 +28,7 @@ export async function sendInvoiceCopy(barId: string, draft: Draft, photos: ScanP
         total: draft.total ?? totals.entered
     };
     try {
-        const { data } = await supabase.functions.invoke("invoice-copy", { body: { barId, invoice, photos } });
+        const { data } = await supabase.functions.invoke("invoice-copy", { body: { barId: placeId, invoice, photos } });
         return Number((data as { emailed?: number } | null)?.emailed ?? 0);
     } catch {
         return 0;

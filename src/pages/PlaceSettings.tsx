@@ -1,5 +1,5 @@
 // ===== PlaceSettings.tsx =====
-// One place's screen (/account/place/:barId). What you see depends on YOUR role THERE:
+// One place's screen (/account/place/:placeId). What you see depends on YOUR role THERE:
 //
 //                          owner   manager   staff
 //     rename (pencil)        ✓
@@ -22,8 +22,8 @@ import { usePlan, type Plan } from "../cloud/plan";
 import { daysUntil } from "../data/plans";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { switchBar, useSession, type BarInfo } from "../cloud/session";
-import { makeHandoffLink, renameBar, listMembers } from "../cloud/team";
+import { switchPlace, useSession, type PlaceInfo } from "../cloud/session";
+import { makeHandoffLink, renamePlace, listMembers } from "../cloud/team";
 import { deletePlace, leavePlace } from "../cloud/placeLife";
 import { placeDetails, setPlaceDetails, useRecipesOnly, type PlaceDetails } from "../data/place";
 import { mapsEnabled } from "../cloud/maps";
@@ -42,23 +42,23 @@ import NotFound from "./NotFound";
 type Open = "" | "details" | "rename" | "handover" | "leave" | "delete" | "brand";
 
 export default function PlaceSettings() {
-    const { barId } = useParams();
+    const { placeId } = useParams();
     const session = useSession();
     const navigate = useNavigate();
     const db = useDb();
     const recipesOnly = useRecipesOnly();
-    const prefs = useSetupPrefs(barId ?? "local");
+    const prefs = useSetupPrefs(placeId ?? "local");
     const [sheet, setSheet] = useState<Open>("");
     const [people, setPeople] = useState<number | null>(null);
     const plan = usePlan();                     // the open location's plan (cloud/plan.ts)
-    const place = session.bars.find((b) => b.id === barId);
+    const place = session.places.find((b) => b.id === placeId);
 
     useEffect(() => {
         if (place && !place.personal) void listMembers(place.id).then((m) => setPeople(m.length)).catch(() => setPeople(null));
     }, [place?.id]);    // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!place) return <NotFound />;
-    const open = place.id === session.bar?.id;
+    const open = place.id === session.place?.id;
     const owner = place.role === "owner";
     const runs = place.role !== "staff";        // owners and managers
     const details = open ? placeDetails(db) : null;
@@ -74,7 +74,7 @@ export default function PlaceSettings() {
 
     async function openIt() {
         navigate("/");
-        await switchBar(place!.id);
+        await switchPlace(place!.id);
     }
 
     return (
@@ -260,7 +260,7 @@ function DetailsSheet({ onClose }: { onClose: () => void }) {
     const session = useSession();
     const db = useDb();
     const saved = placeDetails(db);
-    const owner = session.bar?.role === "owner";
+    const owner = session.place?.role === "owner";
     const [form, setForm] = useState<PlaceDetails>({
         ...saved,
         ownerName: saved.ownerName || (owner ? session.name : ""),
@@ -295,7 +295,7 @@ function DetailsSheet({ onClose }: { onClose: () => void }) {
 
 
 // ===== Rename: a warning first, everyone sees the new name =====
-function RenameSheet({ place, onClose }: { place: BarInfo; onClose: () => void }) {
+function RenameSheet({ place, onClose }: { place: PlaceInfo; onClose: () => void }) {
     const [typed, setTyped] = useState(place.name);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -304,7 +304,7 @@ function RenameSheet({ place, onClose }: { place: BarInfo; onClose: () => void }
     async function save() {
         setBusy(true);
         setError("");
-        const failed = await renameBar(place.id, clean);
+        const failed = await renamePlace(place.id, clean);
         setBusy(false);
         if (failed) return setError(failed);
         toast("Renamed", { sub: "It's " + clean + " now, for everyone.", sound: "tick" });
@@ -335,7 +335,7 @@ function RenameSheet({ place, onClose }: { place: BarInfo; onClose: () => void }
 
 // ===== Hand over: a one-time link that makes someone else the owner (owner-handoff.sql) =====
 //     they open it and sign up -> they're the owner; I stay on as a manager
-function HandOverSheet({ place, book, onClose }: { place: BarInfo; book: boolean; onClose: () => void }) {
+function HandOverSheet({ place, book, onClose }: { place: PlaceInfo; book: boolean; onClose: () => void }) {
     const [link, setLink] = useState<string | null>(null);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
@@ -383,7 +383,7 @@ function HandOverSheet({ place, book, onClose }: { place: BarInfo; book: boolean
 
 
 // ===== Leave =====
-function LeaveSheet({ place, onClose }: { place: BarInfo; onClose: () => void }) {
+function LeaveSheet({ place, onClose }: { place: PlaceInfo; onClose: () => void }) {
     const session = useSession();
     const navigate = useNavigate();
     const [busy, setBusy] = useState(false);
@@ -413,7 +413,7 @@ function LeaveSheet({ place, onClose }: { place: BarInfo; onClose: () => void })
 
 
 // ===== Delete (owners): type the name, restorable for 30 days =====
-function DeleteSheet({ place, people, onClose }: { place: BarInfo; people: number | null; onClose: () => void }) {
+function DeleteSheet({ place, people, onClose }: { place: PlaceInfo; people: number | null; onClose: () => void }) {
     const navigate = useNavigate();
     const [typed, setTyped] = useState("");
     const [busy, setBusy] = useState(false);

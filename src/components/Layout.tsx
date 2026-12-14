@@ -20,13 +20,13 @@
 // recipe things: scan, new, invite family. No costs, stock, sales or invoices.
 // "My recipes" (someone's own book) gets a notebook look, and nobody to invite.
 // Staff can't copy or print house recipes: selecting text, copying and printing are
-// blocked for them (a screenshot can't be stopped, but leaving the bar ends access).
+// blocked for them (a screenshot can't be stopped, but leaving the place ends access).
 
 import { usePlan } from "../cloud/plan";
 import { Avatar } from "./SettingsList";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { leaveDemo, openMyRecipes, signOut, switchBar, useSession, clearNotice, type Session } from "../cloud/session";
+import { leaveDemo, openMyRecipes, signOut, switchPlace, useSession, clearNotice, type Session } from "../cloud/session";
 import { placesIManage } from "../cloud/places";
 import { cloudEnabled } from "../cloud/client";
 import { canOpen } from "../cloud/access";
@@ -166,8 +166,8 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
     const session = useSession();
     const navigate = useNavigate();
     // Other places I'm in, and My recipes (made the first time it's opened)
-    const others = session.mode === "ready" ? session.bars.filter((b) => b.id !== session.bar?.id && !b.personal) : [];
-    const inMine = session.bar?.personal === true;
+    const others = session.mode === "ready" ? session.places.filter((b) => b.id !== session.place?.id && !b.personal) : [];
+    const inMine = session.place?.personal === true;
     async function go(open: () => Promise<unknown>) {
         onClose();
         navigate("/");
@@ -216,7 +216,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
                         <div className="nav-places">
                             {(others.length > 0 || inMine) && <span className="nav-group-label">{inMine ? "Your locations" : "Your other locations"}</span>}
                             {others.map((b) => (
-                                <button key={b.id} className="nav-item" onClick={() => void go(() => switchBar(b.id))}>
+                                <button key={b.id} className="nav-item" onClick={() => void go(() => switchPlace(b.id))}>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z M10 20v-5h4v5" /></svg>
                                     <span>{b.name}</span>
                                 </button>
@@ -298,8 +298,8 @@ export default function Layout() {
     const location = useLocation();
     const session = useSession();
     const data = useDb();
-    const role = session.bar?.role ?? null;
-    const placeId = session.bar?.id ?? "local";
+    const role = session.place?.role ?? null;
+    const placeId = session.place?.id ?? "local";
     const prefs = useSetupPrefs(placeId);
     const recipesOnly = useRecipesOnly();
     const personal = usePersonalBook();
@@ -359,14 +359,14 @@ export default function Layout() {
         (s.id !== "stock" || unlocked.stock || current?.id === "stock") &&
         (s.id !== "numbers" || unlocked.numbers || current?.id === "numbers"));
     // "All locations" only once you run more than one
-    const multi = placesIManage(session.bars).length > 1;
+    const multi = placesIManage(session.places).length > 1;
     const sections = multi ? unlockedSections : unlockedSections.map((s) => s.id === "numbers" ? { ...s, pages: s.pages.filter((p) => p.to !== "/all-places") } : s);
     // Family places: the owner invites (everyone joins able to add recipes)
     const canInvite = session.mode === "ready" && !staff && !personal && (!recipesOnly || role === "owner");
-    const team = useTeam(session.bar?.id ?? null, canInvite, location.pathname);
+    const team = useTeam(session.place?.id ?? null, canInvite, location.pathname);
     // While the team is small, the Invite button says so (an icon alone is easy to miss)
     const inviteLoud = team.joined !== null && team.joined < SMALL_TEAM;
-    const tabs = phoneTabs(sections, canRun(session.bar), staff, personal || recipesOnly);
+    const tabs = phoneTabs(sections, canRun(session.place), staff, personal || recipesOnly);
     const currentTab = tabOf(location.pathname, tabs);
     // Scan: managers and owners; a recipe book only scans recipes, so it goes straight there
     const scanTo = staff ? null : personal || recipesOnly ? "/recipes/scan" : "/scan";
@@ -385,12 +385,12 @@ export default function Layout() {
                 {/* The logo opens a menu of every page */}
                 <button className="brand brand-button" aria-expanded={navOpen} aria-label="All pages" onClick={() => setNavOpen(!navOpen)}>
                     {brand.logo
-                        ? <img className="brand-logo" src={brand.logo} alt={session.bar?.name ?? "Your location"} />
+                        ? <img className="brand-logo" src={brand.logo} alt={session.place?.name ?? "Your location"} />
                         : <><BrandMark />Agave</>}
                     <span className="brand-caret" aria-hidden="true">⌄</span>
                 </button>
                 {navOpen && <NavMenu sections={sections} home="/" extras={menuExtras} onClose={() => setNavOpen(false)} />}
-                {session.mode === "ready" && <BarName session={session} />}
+                {session.mode === "ready" && <PlaceName session={session} />}
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
                     {/* Scan first, filled green: the main thing to do from here */}
@@ -540,9 +540,9 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
 // ===== Top bar pieces =====
 
 // The open location's name (computers). Switching places is on the Account page.
-function BarName({ session }: { session: Session }) {
-    if (session.bar?.personal) return <span className="bar-name handwritten">My recipes</span>;
-    return <span className="bar-name">{session.bar?.name}</span>;
+function PlaceName({ session }: { session: Session }) {
+    if (session.place?.personal) return <span className="bar-name handwritten">My recipes</span>;
+    return <span className="bar-name">{session.place?.name}</span>;
 }
 
 // A dot and a word: is everything on the server?
@@ -594,10 +594,10 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
                             {/* Who and where: tap it for the Account page */}
                             <Link to="/account" role="menuitem" className="menu-who" onClick={() => setOpen(false)}>
                                 <span className="account-email">{session.email}</span>
-                                <span className="muted small">{session.bar?.name}</span>
+                                <span className="muted small">{session.place?.name}</span>
                             </Link>
                             <div className="menu-rule" />
-                            {session.bar?.role !== "staff" && (
+                            {session.place?.role !== "staff" && (
                                 <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? "People" : "Team"}</Link>
                             )}
                         </>

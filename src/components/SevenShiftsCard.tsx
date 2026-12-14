@@ -12,7 +12,7 @@ import { formatDate } from "../data/utils";
 import { toast } from "../feedback";
 
 export default function SevenShiftsCard() {
-    const bar = useSession().bar;
+    const place = useSession().place;
     const [status, setStatus] = useState<ScheduleStatus | null | undefined>(undefined);   // undefined = loading
     const [open, setOpen] = useState(false);
     const [token, setToken] = useState("");
@@ -21,21 +21,21 @@ export default function SevenShiftsCard() {
     const [error, setError] = useState("");
 
     const load = useCallback(async () => {
-        if (!bar) return;
+        if (!place) return;
         try {
-            setStatus(await scheduleStatus(bar.id));
+            setStatus(await scheduleStatus(place.id));
         } catch {
             setStatus(null);   // schedule.sql not run yet: show the connect option
         }
-    }, [bar]);
+    }, [place]);
     useEffect(() => { void load(); }, [load]);
 
-    if (!bar) return null;
+    if (!place) return null;
 
     async function connect(locationId?: number) {
         setBusy(true);
         setError("");
-        const result = await connect7shifts(bar!.id, token, locationId);
+        const result = await connect7shifts(place!.id, token, locationId);
         setBusy(false);
         if ("error" in result) return setError(result.error);
         if ("locations" in result) return setLocations(result.locations);
@@ -48,7 +48,7 @@ export default function SevenShiftsCard() {
 
     async function disconnect() {
         if (!confirm("Disconnect 7shifts? Also delete the access token in 7shifts (Company Settings → Developer Tools).")) return;
-        const failed = await disconnect7shifts(bar!.id);
+        const failed = await disconnect7shifts(place!.id);
         if (failed) return setError(failed);
         await load();
     }
@@ -90,7 +90,7 @@ export default function SevenShiftsCard() {
                         </form>
                     ) : (
                         <div className="connect-form">
-                            <p className="small">Which 7shifts location is {bar.name}?</p>
+                            <p className="small">Which 7shifts location is {place.name}?</p>
                             {locations.map((l) => (
                                 <button key={l.id} className="secondary" disabled={busy} onClick={() => void connect(l.id)}>{l.name}</button>
                             ))}

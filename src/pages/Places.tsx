@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { switchBar, useSession } from "../cloud/session";
+import { switchPlace, useSession } from "../cloud/session";
 import { placeData, placesIManage } from "../cloud/places";
 import { placeNumbers, type PlaceNumbers } from "../data/placeCompare";
 import { businessDay } from "../data/tonight";
@@ -29,7 +29,7 @@ export default function Places() {
     const db = useDb();
     const session = useSession();
     const navigate = useNavigate();
-    const places = placesIManage(session.bars);
+    const places = placesIManage(session.places);
     const [rows, setRows] = useState<Row[]>(() => places.map((p) => ({ id: p.id, name: p.name, numbers: null, failed: false })));
     const today = businessDay();
 
@@ -43,7 +43,7 @@ export default function Places() {
         }
         return () => { stopped = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [session.bars.length, db === null]);
+    }, [session.places.length, db === null]);
 
     if (places.length < 2) {
         return (
@@ -66,7 +66,7 @@ export default function Places() {
     }
 
     async function open(id: string) {
-        if (id !== session.bar?.id) await switchBar(id);
+        if (id !== session.place?.id) await switchPlace(id);
         navigate("/dashboard");
     }
 
@@ -85,10 +85,10 @@ export default function Places() {
                     </thead>
                     <tbody>
                         {rows.map((row) => (
-                            <tr key={row.id} className={row.id === session.bar?.id ? "this-place" : ""}>
+                            <tr key={row.id} className={row.id === session.place?.id ? "this-place" : ""}>
                                 <td>
                                     <button className="link-button place-name" onClick={() => open(row.id)}>{row.name}</button>
-                                    {row.id === session.bar?.id && <span className="muted small"> · open now</span>}
+                                    {row.id === session.place?.id && <span className="muted small"> · open now</span>}
                                 </td>
                                 {COLUMNS.map((c) => {
                                     const value = row.numbers?.[c.key];

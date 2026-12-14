@@ -22,7 +22,7 @@ function dropIfUnused(url: string, recipeId: string) {
 export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
     const session = useSession();
     const [busy, setBusy] = useState(false);
-    const placeId = session.mode === "ready" ? session.bar?.id ?? null : null;
+    const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
 
     async function choose(file: File | undefined) {
         if (!file) return;

@@ -1,9 +1,9 @@
 // ===== team.ts =====
-// The Team page's reads and changes. The rules (who can invite whom, a bar
+// The Team page's reads and changes. The rules (who can invite whom, a place
 // always keeps an owner) live in the database, in schema.sql; these just ask.
 
 import { supabase } from "./client";
-import { refreshBars, rememberMyName } from "./session";
+import { refreshPlaces, rememberMyName } from "./session";
 import { isNative, WEB_ADDRESS } from "../native";
 import type { Role } from "./sync";
 
@@ -23,8 +23,8 @@ export interface Invite {
     createdAt: string;
 }
 
-export async function listMembers(barId: string): Promise<Member[]> {
-    const { data, error } = await supabase!.from("members").select("*").eq("bar_id", barId).order("joined_at");
+export async function listMembers(placeId: string): Promise<Member[]> {
+    const { data, error } = await supabase!.from("members").select("*").eq("bar_id", placeId).order("joined_at");
     if (error) throw error;
     return data.map((m) => ({ userId: m.user_id, email: m.email, name: m.display_name ?? "", role: m.role, gm: m.gm === true, joinedAt: m.joined_at }));
 }
@@ -47,17 +47,17 @@ export function nameOf(member: Pick<Member, "name" | "email">): string {
 }
 
 // Only owners and managers can see invites (others get an empty list)
-export async function listInvites(barId: string): Promise<Invite[]> {
-    const { data, error } = await supabase!.from("invites").select("id, email, role, created_at").eq("bar_id", barId).order("created_at");
+export async function listInvites(placeId: string): Promise<Invite[]> {
+    const { data, error } = await supabase!.from("invites").select("id, email, role, created_at").eq("bar_id", placeId).order("created_at");
     if (error) throw error;
     return data.map((i) => ({ id: i.id, email: i.email, role: i.role, createdAt: i.created_at }));
 }
 
 // Each returns an error message, or null if it worked
-export async function invite(barId: string, email: string, role: Role): Promise<string | null> {
+export async function invite(placeId: string, email: string, role: Role): Promise<string | null> {
     const clean = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return "That doesn't look like an email address.";
-    const { error } = await supabase!.from("invites").insert({ bar_id: barId, email: clean, role });
+    const { error } = await supabase!.from("invites").insert({ bar_id: placeId, email: clean, role });
     if (error?.code === "23505") return clean + " is already invited.";
     return error ? error.message : null;
 }
@@ -67,28 +67,28 @@ export async function cancelInvite(inviteId: string): Promise<string | null> {
     return error ? error.message : null;
 }
 
-export async function setRole(barId: string, userId: string, role: Role): Promise<string | null> {
-    const { error } = await supabase!.rpc("set_member_role", { target_bar: barId, target_user: userId, new_role: role });
-    if (!error) await refreshBars();
+export async function setRole(placeId: string, userId: string, role: Role): Promise<string | null> {
+    const { error } = await supabase!.rpc("set_member_role", { target_bar: placeId, target_user: userId, new_role: role });
+    if (!error) await refreshPlaces();
     return error ? error.message : null;
 }
 
 // Make someone the GM, or take it back (owners only; gm.sql). They become a manager if they weren't.
-export async function setGm(barId: string, userId: string, on: boolean): Promise<string | null> {
-    const { error } = await supabase!.rpc("set_gm", { target_bar: barId, target_user: userId, is_gm: on });
-    if (!error) await refreshBars();
+export async function setGm(placeId: string, userId: string, on: boolean): Promise<string | null> {
+    const { error } = await supabase!.rpc("set_gm", { target_bar: placeId, target_user: userId, is_gm: on });
+    if (!error) await refreshPlaces();
     if (error && /function/.test(error.message)) return "The GM level isn't set up yet: run supabase/gm.sql.";
     return error ? error.message : null;
 }
 
-export async function removeMember(barId: string, userId: string): Promise<string | null> {
-    const { error } = await supabase!.rpc("remove_member", { target_bar: barId, target_user: userId });
+export async function removeMember(placeId: string, userId: string): Promise<string | null> {
+    const { error } = await supabase!.rpc("remove_member", { target_bar: placeId, target_user: userId });
     return error ? error.message : null;
 }
 
-export async function renameBar(barId: string, name: string): Promise<string | null> {
-    const { error } = await supabase!.from("bars").update({ name: name.trim() }).eq("id", barId);
-    if (!error) await refreshBars();
+export async function renamePlace(placeId: string, name: string): Promise<string | null> {
+    const { error } = await supabase!.from("bars").update({ name: name.trim() }).eq("id", placeId);
+    if (!error) await refreshPlaces();
     return error ? error.message : null;
 }
 
@@ -100,7 +100,7 @@ export const ROLE_NOTES: Record<Role, string> = {
 
 
 // ===== Invite links (team-links.sql) =====
-// A link anyone can open to join the bar: shown as a QR code, or texted.
+// A link anyone can open to join the place: shown as a QR code, or texted.
 
 export interface InviteLink {
     code: string;
@@ -123,8 +123,8 @@ export function linkUrl(code: string): string {
 
 // A one-time link that hands the open location to its real owner (owner-handoff.sql):
 // whoever opens it becomes the owner, and I become a manager. Works for 7 days.
-export async function makeHandoffLink(barId: string): Promise<{ url: string } | { error: string }> {
-    const { data, error } = await supabase!.rpc("make_handoff_link", { target_bar: barId });
+export async function makeHandoffLink(placeId: string): Promise<{ url: string } | { error: string }> {
+    const { data, error } = await supabase!.rpc("make_handoff_link", { target_bar: placeId });
     if (error) return { error: error.message.includes("function") ? "Hand-over isn't set up yet: run owner-handoff.sql in Supabase." : error.message };
     return { url: linkUrl(data as string) };
 }
@@ -135,16 +135,16 @@ export function appJoinUrl(code: string): string {
 }
 
 // The newest working link for a role, or a new one -> the link, or an error message
-export async function inviteLinkFor(barId: string, role: Role): Promise<InviteLink | string> {
+export async function inviteLinkFor(placeId: string, role: Role): Promise<InviteLink | string> {
     const { data, error } = await supabase!.from("invite_links")
         .select("*")
-        .eq("bar_id", barId).eq("role", role).eq("revoked", false)
+        .eq("bar_id", placeId).eq("role", role).eq("revoked", false)
         .gt("expires_at", new Date(Date.now() + 24 * 3600 * 1000).toISOString())   // at least a day left
         .order("created_at", { ascending: false }).limit(1);
     if (error) return /invite_links/.test(error.message) ? "Invite links aren't set up yet: run supabase/team-links.sql." : error.message;
     const row = (data ?? []).find((l) => l.uses < l.max_uses);
     if (row) return { code: row.code, shortCode: row.short_code ?? "", role: row.role, url: linkUrl(row.code), expiresAt: row.expires_at, uses: row.uses };
-    const made = await supabase!.rpc("make_invite_link", { target_bar: barId, link_role: role });
+    const made = await supabase!.rpc("make_invite_link", { target_bar: placeId, link_role: role });
     if (made.error) return made.error.message;
     const code = made.data as string;
     // Its typeable code is made by the database (team-codes.sql)
@@ -154,17 +154,17 @@ export async function inviteLinkFor(barId: string, role: Role): Promise<InviteLi
 }
 
 // Turn a link off and make a fresh one (if the QR code got out somewhere it shouldn't)
-export async function replaceInviteLink(barId: string, link: InviteLink): Promise<InviteLink | string> {
+export async function replaceInviteLink(placeId: string, link: InviteLink): Promise<InviteLink | string> {
     const { error } = await supabase!.rpc("revoke_invite_link", { link_code: link.code });
     if (error) return error.message;
-    return inviteLinkFor(barId, link.role);
+    return inviteLinkFor(placeId, link.role);
 }
 
-// What a link is for, before signing in -> {barName, role}, or null if it doesn't work
-export async function peekInviteLink(code: string): Promise<{ barName: string; role: Role; recipeBook: boolean } | null> {
+// What a link is for, before signing in -> {placeName, role}, or null if it doesn't work
+export async function peekInviteLink(code: string): Promise<{ placeName: string; role: Role; recipeBook: boolean } | null> {
     const { data, error } = await supabase!.rpc("peek_invite_link", { link_code: code });
     const row = (data as { bar_name: string; role: Role; recipe_book?: boolean }[] | null)?.[0];
-    return error || !row ? null : { barName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true };
+    return error || !row ? null : { placeName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true };
 }
 
 
@@ -177,8 +177,8 @@ export function showCode(shortCode: string): string {
 
 // The phone numbers of the people in a location (owners and managers only; others get none)
 //     account id -> number
-export async function teamPhones(barId: string): Promise<Map<string, string>> {
-    const { data, error } = await supabase!.rpc("team_phones", { target: barId });
+export async function teamPhones(placeId: string): Promise<Map<string, string>> {
+    const { data, error } = await supabase!.rpc("team_phones", { target: placeId });
     if (error || !Array.isArray(data)) return new Map();
     return new Map((data as { user_id: string; phone: string }[]).map((p) => [p.user_id, p.phone]));
 }

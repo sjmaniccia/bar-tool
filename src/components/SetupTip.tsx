@@ -47,10 +47,10 @@ export default function SetupTip({ kind }: { kind: HomeKind }) {
     const db = useDb();
     const session = useSession();
     const navigate = useNavigate();
-    const key = KEY + session.userId + "." + (session.bar?.id ?? "local");
+    const key = KEY + session.userId + "." + (session.place?.id ?? "local");
     const [seen, setSeen] = useState<string[]>(() => seenTips(key));
 
-    const all = TIPS[kind].filter((t) => !(t.shared && session.bar?.personal));
+    const all = TIPS[kind].filter((t) => !(t.shared && session.place?.personal));
     const left = all.filter((t) => !seen.includes(t.id) && !(t.done?.(db) ?? false));
     if (left.length === 0) return null;
     const tip = left[0];

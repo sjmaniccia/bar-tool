@@ -22,7 +22,7 @@ export default function CookView() {
     const navigate = useNavigate();
     const { recipeId } = useParams();
     const [params, setParams] = useSearchParams();
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     const awake = useKeepAwake();
 
     const asked = Number(params.get("x")) > 0 ? Number(params.get("x")) : 1;

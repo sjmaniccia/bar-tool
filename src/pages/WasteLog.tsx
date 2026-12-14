@@ -34,7 +34,7 @@ const REASONS: { value: WasteReason; label: string }[] = [
 
 export default function WasteLog() {
     const db = useDb();
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     // Staff see the last week (what they and the shift logged); managers see everything
     const weekAgo = new Date(Date.now() - 7 * 864e5).toLocaleDateString("en-CA");
     const entries = [...db.wasteEntries].filter((e) => !staff || e.date >= weekAgo).sort((a, b) => b.date.localeCompare(a.date));

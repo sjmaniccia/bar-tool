@@ -22,7 +22,7 @@ import { PrepArt } from "../components/SectionArt";
 export default function PrepList() {
     useDb();    // redraw when recipes change, or another device checks something off
     const session = useSession();
-    const manager = canEdit(session.bar?.role ?? null);
+    const manager = canEdit(session.place?.role ?? null);
     const day = businessDay();
     const state = prepState(day);
     const [settingPars, setSettingPars] = useState(false);

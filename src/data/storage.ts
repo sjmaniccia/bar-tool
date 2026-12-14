@@ -269,7 +269,7 @@ export function commit() {
     notify();
 }
 
-// Show different data without saving it (used when switching bars or receiving changes)
+// Show different data without saving it (used when switching places or receiving changes)
 export function showData(data: Database) {
     Object.assign(db, data);
     notify();

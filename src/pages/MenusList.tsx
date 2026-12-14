@@ -14,13 +14,13 @@ import { TINTS } from "../data/tints";
 import { ArtMenuPages } from "../components/HeaderArt";
 
 export default function MenusList() {
-    return useRecipesOnly() ? <FamilyMenusList /> : <BarMenusList />;
+    return useRecipesOnly() ? <FamilyMenusList /> : <PlaceMenusList />;
 }
 
-function BarMenusList() {
+function PlaceMenusList() {
     const db = useDb();
     const navigate = useNavigate();
-    const staff = useSession().bar?.role === "staff";
+    const staff = useSession().place?.role === "staff";
     const [showArchived, setShowArchived] = useState(false);
     const archived = db.menus.filter((m) => m.archived).length;
     // Staff: live menus, to read and print (no costs). Managers: archived ones on request.
