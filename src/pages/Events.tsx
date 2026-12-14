@@ -18,7 +18,7 @@ import IgnoreHoliday from "../components/IgnoreHoliday";
 import { useSession } from "../cloud/session";
 import { businessDay } from "../data/tonight";
 import { containsLine } from "../data/allergens";
-import { findById, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatPercent } from "../data/utils";
 import { PrintButton } from "../components/SpecCard";
 import type { EventPlan } from "../data/types";
 import { EventsArt } from "../components/SectionArt";
@@ -155,7 +155,7 @@ function DatePill({ date, faint = false }: { date: string; faint?: boolean }) {
 
 function EventLine({ event }: { event: EventPlan }) {
     const math = eventMath(event);
-    return <span className="muted small">{event.guests} guests · {math.totalDrinks} drinks{math.price > 0 ? " · " + formatMoney(math.price) : ""}{event.drinks.length === 0 ? " · pick the drinks" : ""}</span>;
+    return <span className="muted small">{event.guests} guests · {math.totalDrinks} drinks{math.price > 0 ? " · " + atLeast(math.price, !math.priceGuessLow) : ""}{event.drinks.length === 0 ? " · pick the drinks" : ""}</span>;
 }
 
 
@@ -227,11 +227,14 @@ export function EventDetail() {
 
             <div className="event-stats">
                 <div className="stat"><span>Drinks</span><strong>{math.totalDrinks}</strong></div>
-                <div className="stat"><span>Cost</span><strong>{formatMoney(math.cost)}</strong></div>
-                <div className="stat"><span>Charge</span><strong>{formatMoney(math.price)}</strong></div>
-                <div className="stat"><span>Per guest</span><strong>{formatMoney(math.perHead)}</strong></div>
+                <div className="stat"><span>Cost</span><strong>{atLeast(math.cost, math.missing.length === 0)}</strong></div>
+                <div className="stat"><span>Charge</span><strong>{atLeast(math.price, !math.priceGuessLow)}</strong></div>
+                <div className="stat"><span>Per guest</span><strong>{atLeast(math.perHead, !math.priceGuessLow)}</strong></div>
             </div>
-            {math.costRatio !== null && <p className="muted small">Cost is {formatPercent(math.costRatio)} of the charge. Prices are each drink's menu price, or its cost at your target where it has none.</p>}
+            {math.missing.length > 0 && (
+                <p className="warn small">No price yet for {math.missing.join(", ")}, so the cost is at least what's shown.{math.priceGuessLow ? " Add it before you quote a price: the charge would be too low." : ""}</p>
+            )}
+            {math.costRatio !== null && math.missing.length === 0 && <p className="muted small">Cost is {formatPercent(math.costRatio)} of the charge. Prices are each drink's menu price, or its cost at your target where it has none.</p>}
 
             <section className="card">
                 <h2 className="card-title">Drinks</h2>
@@ -239,7 +242,7 @@ export function EventDetail() {
                     <div key={d.recipe.id} className="event-drink">
                         <span className="event-drink-main">
                             <Link to={"/recipes/" + d.recipe.id}><strong>{d.recipe.name}</strong></Link>
-                            <span className="muted small">{d.servings} drinks · {formatMoney(d.cost)} cost</span>
+                            <span className="muted small">{d.servings} drinks · {atLeast(d.cost, d.complete)} cost</span>
                             {d.allergens.length > 0 && <span className="allergen-line small">{containsLine(d.allergens)}</span>}
                         </span>
                         <span className="share no-print" aria-label="Share of the drinks">

@@ -57,6 +57,7 @@ export interface MenuEngineering {
     marginLine: number;         // the average $ per sale
     totalSold: number;
     unmatched: number;          // POS items in the window not matched to a recipe
+    unpriced: Recipe[];         // sold, but left out: an ingredient has no price yet
 }
 
 function addDays(day: string, days: number): string {
@@ -97,6 +98,7 @@ function soldByRecipe(today: string, days: number, data: Database) {
 
 // The matrix for one recipe type
 //     FOR each recipe of that type that sold
+//         IF an ingredient has no price, leave it out (it would look more profitable than it is)
 //         price = revenue ÷ sold (or the menu price if the POS sent no $)
 //         margin = price - cost per serving
 //     popular line = 70% × (1 ÷ items); margin line = Σ(margin × sold) ÷ Σ sold
@@ -104,12 +106,18 @@ function soldByRecipe(today: string, days: number, data: Database) {
 export function menuEngineering(type: RecipeType, today: string, days = 30, data: Database = db): MenuEngineering {
     const { from, to, sold, unmatched } = soldByRecipe(today, days, data);
     const rows: Omit<EngineeredItem, "mix" | "quadrant">[] = [];
+    const unpriced: Recipe[] = [];
     for (const [recipeId, row] of sold) {
         const recipe = data.recipes.find((r) => r.id === recipeId);
         if (!recipe || recipe.type !== type) continue;
         let cost = 0;
         try {
-            cost = summarize(recipe).totalCost;
+            const summary = summarize(recipe);
+            if (!summary.complete) {
+                unpriced.push(recipe);
+                continue;
+            }
+            cost = summary.totalCost;
         } catch {
             continue;   // a loop can't be costed
         }
@@ -126,5 +134,5 @@ export function menuEngineering(type: RecipeType, today: string, days = 30, data
         const quadrant: Quadrant = popular ? (profitable ? "star" : "plowhorse") : (profitable ? "puzzle" : "dog");
         return { ...r, mix, quadrant };
     }).sort((a, b) => b.sold - a.sold);
-    return { type, from, to, items, popularLine, marginLine, totalSold, unmatched };
+    return { type, from, to, items, popularLine, marginLine, totalSold, unmatched, unpriced };
 }

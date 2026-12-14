@@ -41,6 +41,16 @@ export function formatPercent(ratio: number): string {
     return (ratio * 100).toFixed(1) + "%";
 }
 
+// A cost that may have something left out (no price yet)
+//     IF every price is in, show it: "$1.32"
+//     ELSE IF nothing has a price, we don't know: "—"
+//     ELSE it's at least this much: "$1.32+"
+export const AT_LEAST_NOTE = "+ means at least: something in it has no price yet.";
+export function atLeast(amount: number, complete: boolean, show: (n: number) => string = formatMoney): string {
+    if (complete) return show(amount);
+    return amount === 0 ? "—" : show(amount) + "+";
+}
+
 // Up to 2 decimals, no trailing zeros: 1.50 -> "1.5", 2.00 -> "2"
 export function formatAmount(amount: number): string {
     return String(Number(amount.toFixed(2)));

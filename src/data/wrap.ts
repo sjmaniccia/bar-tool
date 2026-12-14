@@ -8,7 +8,7 @@
 //                 (planned = it has an event; it asks until it does, or until it's skipped)
 
 import { db } from "./storage";
-import { closedCounts, varianceReport, wasteValue } from "./variance";
+import { closedCounts, varianceReport, wasteTotal } from "./variance";
 import { upcomingHolidays, type Hidden, type Upcoming } from "./holidays";
 import { eventFor } from "./events";
 import type { Database, EventPlan } from "./types";
@@ -26,7 +26,9 @@ export interface Week {
     pourCost: number | null;
     missing: number | null; // $ missing between the last two counts (null = not 2 counts yet)
     countedOn: string;      // the later of those counts ("" = none)
+    unpriced: number;       // products in those counts with no price (pour cost leaves them out)
     wasted: number;         // $ of waste logged this week
+    wasteUnpriced: number;  // waste entries with no price (wasted leaves them out)
     eventsAhead: EventPlan[];
     holiday: Upcoming | null;   // the next one to plan (in its window, no event yet, not skipped)
 }
@@ -51,7 +53,7 @@ export function weekSummary(today: string, hide: Hidden = { skipped: [], never: 
     for (const i of imports) for (let d = i.startDate; d <= i.endDate; d = addDays(d, 1)) days.add(d);
 
     // Money: the last two counts (only when the app's data is the one asked about)
-    let pourCost: number | null = null, missing: number | null = null, countedOn = "";
+    let pourCost: number | null = null, missing: number | null = null, countedOn = "", unpriced = 0;
     if (data === db) {
         const closed = closedCounts();
         const report = closed.length >= 2 ? varianceReport(closed.at(-2)!.id, closed.at(-1)!.id) : null;
@@ -59,12 +61,10 @@ export function weekSummary(today: string, hide: Hidden = { skipped: [], never: 
             pourCost = report.pourCost;
             missing = report.varianceValue;
             countedOn = report.closing.countedAt;
+            unpriced = report.unpriced.length;
         }
     }
-    let wasted = 0;
-    for (const entry of data.wasteEntries) {
-        if (entry.date.slice(0, 10) >= from && entry.date.slice(0, 10) <= to) wasted += wasteValue(entry) ?? 0;
-    }
+    const waste = wasteTotal(data.wasteEntries.filter((e) => e.date.slice(0, 10) >= from && e.date.slice(0, 10) <= to));
 
     const eventsAhead = data.events.filter((e) => e.date >= today && e.date <= addDays(today, 7)).sort((a, b) => a.date.localeCompare(b.date));
     const holiday = upcomingHolidays(today, 70, hide).find((u) => u.inWindow && !eventFor(u.key, data)) ?? null;
@@ -72,6 +72,6 @@ export function weekSummary(today: string, hide: Hidden = { skipped: [], never: 
     return {
         from, to, sales, salesDays: days.size,
         topSellers: [...byItem.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5),
-        pourCost, missing, countedOn, wasted, eventsAhead, holiday
+        pourCost, missing, countedOn, unpriced, wasted: waste.value, wasteUnpriced: waste.unpriced, eventsAhead, holiday
     };
 }

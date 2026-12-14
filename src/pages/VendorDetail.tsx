@@ -7,8 +7,8 @@ import { useDb } from "../data/storage";
 import { buyName, deleteVendor, unitsFromVendor, updateVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { currentPrice } from "../data/prices";
-import { createOrder, invoiceTotal, orderTotal } from "../data/purchasing";
-import { findById, formatDate, formatMoney } from "../data/utils";
+import { createOrder, invoiceTotal, orderPriced, orderTotal } from "../data/purchasing";
+import { atLeast, findById, formatDate, formatMoney } from "../data/utils";
 import type { Vendor } from "../data/types";
 import TextInput from "../components/TextInput";
 import Status from "../components/Status";
@@ -149,7 +149,7 @@ export default function VendorDetail() {
                             {orders.map((o) => (
                                 <li key={o.id}>
                                     <Link to={"/orders/" + o.id}>{formatDate(o.createdAt)}</Link> <Status status={o.status} />
-                                    <span className="muted"> {formatMoney(orderTotal(o.id))}</span>
+                                    <span className="muted"> {atLeast(orderTotal(o.id), orderPriced(o.id))}</span>
                                 </li>
                             ))}
                         </ul>

@@ -5,11 +5,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
-import { createOrder, createSuggestedOrders, orderTotal, suggestions } from "../data/purchasing";
+import { createOrder, createSuggestedOrders, orderPriced, orderTotal, suggestions } from "../data/purchasing";
 import { latestClosedCount, unitWord } from "../data/inventory";
 import { buyName } from "../data/library";
 import { formatOf, productOf } from "../data/costing";
-import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
+import { atLeast, findById, formatAmount, formatDate } from "../data/utils";
 import Status from "../components/Status";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
 import { ArtGap } from "../components/HeaderArt";
@@ -94,7 +94,7 @@ export default function OrdersList() {
                                     <td>{formatDate(order.createdAt)}</td>
                                     <td><Status status={order.status} /></td>
                                     <td className="num">{db.orderLines.filter((l) => l.orderId === order.id).length}</td>
-                                    <td className="num">{formatMoney(orderTotal(order.id))}</td>
+                                    <td className="num">{atLeast(orderTotal(order.id), orderPriced(order.id))}</td>
                                 </tr>
                             ))}
                         </tbody>

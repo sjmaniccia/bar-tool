@@ -26,17 +26,28 @@ export function recipesOverTarget(): Recipe[] {
     });
 }
 
-// Every recipe's ingredient cost right now (to compare after a price change)
-export function snapshotCosts(): Map<string, number> {
-    const costs = new Map<string, number>();
-    for (const recipe of db.recipes) {
+// What a recipe cost at one moment, and which ingredients had no price then
+export interface CostSnapshot {
+    cost: number;
+    missing: string;    // names, joined
+}
+
+function snapshotOf(recipes: Recipe[]): Map<string, CostSnapshot> {
+    const costs = new Map<string, CostSnapshot>();
+    for (const recipe of recipes) {
         try {
-            costs.set(recipe.id, summarize(recipe).ingredientCost);
+            const s = summarize(recipe);
+            costs.set(recipe.id, { cost: s.ingredientCost, missing: s.missing.join("|") });
         } catch {
             // a recipe that loops has no cost to compare
         }
     }
     return costs;
+}
+
+// Every recipe's ingredient cost right now (to compare after a price change)
+export function snapshotCosts(): Map<string, CostSnapshot> {
+    return snapshotOf(db.recipes);
 }
 
 export interface CostChange {
@@ -45,10 +56,12 @@ export interface CostChange {
     after: number;
     ratio: number | null;     // ingredient cost % of menu price, after
     overTarget: boolean;
+    complete: boolean;        // false = something still has no price, so these are "at least"
 }
 
 // What moved since a snapshot, biggest change first (preps are left out: their drinks show the effect)
-export function costChanges(before: Map<string, number>): CostChange[] {
+//     IF an ingredient just got its first price, the drink didn't get pricier: we only learned its cost. Skip it.
+export function costChanges(before: Map<string, CostSnapshot>): CostChange[] {
     const changes: CostChange[] = [];
     for (const recipe of db.recipes) {
         if (recipe.type === "Prep") continue;
@@ -56,9 +69,9 @@ export function costChanges(before: Map<string, number>): CostChange[] {
         if (was === undefined) continue;
         try {
             const s = summarize(recipe);
-            if (Math.abs(s.ingredientCost - was) < 0.005) continue;
+            if (was.missing !== s.missing.join("|") || Math.abs(s.ingredientCost - was.cost) < 0.005) continue;
             changes.push({
-                recipe, before: was, after: s.ingredientCost, ratio: s.ingredientRatio,
+                recipe, before: was.cost, after: s.ingredientCost, ratio: s.ingredientRatio, complete: s.complete,
                 overTarget: s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + MARGIN
             });
         } catch {
@@ -120,6 +133,7 @@ export interface RecipeImpact {
     ratioAfter: number | null;
     overTarget: boolean;        // after the change
     suggested: number;          // price that brings it back to target
+    complete: boolean;          // false = something has no price, so these are all "at least"
 }
 
 export interface PriceChange {
@@ -146,17 +160,8 @@ function unitName(purchaseUnitId: string): string {
 }
 
 // Ingredient cost per serving of each sold recipe (missing = can't be costed)
-function soldCosts(): Map<string, number> {
-    const costs = new Map<string, number>();
-    for (const recipe of db.recipes) {
-        if (recipe.type === "Prep" || recipe.archived || recipe.menuPrice === null) continue;
-        try {
-            costs.set(recipe.id, summarize(recipe).ingredientCost);
-        } catch {
-            // a loop: nothing to compare
-        }
-    }
-    return costs;
+function soldCosts(): Map<string, CostSnapshot> {
+    return snapshotOf(db.recipes.filter((r) => r.type !== "Prep" && !r.archived && r.menuPrice !== null));
 }
 
 export function priceChanges(today: string, days = 30): PriceChange[] {
@@ -167,7 +172,7 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
         list.push(entry);
         byUnit.set(entry.purchaseUnitId, list);
     }
-    let now: Map<string, number> | null = null;   // costed once, only if something changed
+    let now: Map<string, CostSnapshot> | null = null;   // costed once, only if something changed
     const changes: PriceChange[] = [];
     for (const [unitId, list] of byUnit) {
         if (list.length < 2) continue;
@@ -179,9 +184,10 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
         now ??= soldCosts();
         const then = withPrices(new Map([[unitId, previous.amount]]), soldCosts);
         const recipes: RecipeImpact[] = [];
-        for (const [recipeId, after] of now) {
-            const before = then.get(recipeId);
-            if (before === undefined || Math.abs(after - before) < 0.01) continue;
+        for (const [recipeId, current] of now) {
+            const old = then.get(recipeId);
+            if (old === undefined || old.missing !== current.missing || Math.abs(current.cost - old.cost) < 0.01) continue;
+            const before = old.cost, after = current.cost;
             const recipe = db.recipes.find((r) => r.id === recipeId)!;
             const price = recipe.menuPrice!;
             const target = TARGET_COST[recipe.type];
@@ -190,7 +196,8 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
                 ratioBefore: price > 0 ? before / price : null,
                 ratioAfter: price > 0 ? after / price : null,
                 overTarget: price > 0 && after / price > target + MARGIN,
-                suggested: roundPrice(after / target)
+                suggested: roundPrice(after / target),
+                complete: current.missing === ""
             });
         }
         recipes.sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));

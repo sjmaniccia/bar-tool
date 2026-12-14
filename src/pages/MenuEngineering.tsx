@@ -45,10 +45,17 @@ export default function MenuEngineering() {
                 </div>
             )}
 
+            {m.unpriced.length > 0 && (
+                <p className="muted small">
+                    Left out until every ingredient has a price:{" "}
+                    {m.unpriced.map((r, i) => <span key={r.id}>{i > 0 && ", "}<Link to={"/recipes/" + r.id}>{r.name}</Link></span>)}
+                </p>
+            )}
+
             {m.items.length < 2 ? (
                 <section className="card empty-state">
-                    <p><strong>Not enough sales yet.</strong></p>
-                    <p className="muted">This needs at least two items with sales in the last {days} days, matched to recipes. Connect your POS or import a sales report.</p>
+                    <p><strong>{m.unpriced.length > 0 ? "Not enough to compare yet." : "Not enough sales yet."}</strong></p>
+                    <p className="muted">This needs at least two items with sales in the last {days} days, matched to recipes with every ingredient priced. Connect your POS or import a sales report.</p>
                     <Link to="/sales">Sales →</Link>
                 </section>
             ) : (

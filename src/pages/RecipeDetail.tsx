@@ -15,7 +15,7 @@ import type { Recipe, RecipeLine } from "../data/types";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
-import { findById, formatFraction, formatMoney } from "../data/utils";
+import { atLeast, findById, formatFraction, formatMoney } from "../data/utils";
 import { linesFor, summarize, type RecipeSummary } from "../data/costing";
 import { deleteRecipe, duplicateRecipe, linesUsingRecipe, makeMyVersion, updateRecipe } from "../data/actions";
 import EditDetails from "../components/recipe/EditDetails";
@@ -120,9 +120,10 @@ export default function RecipeDetail() {
         return <FamilyRecipe recipe={recipe} lines={lines} remove={remove} />;
     }
 
+    const shortPercent = (ratio: number) => Math.round(ratio * 1000) / 10 + "%";   // 0.2 -> "20%"
     // Ingredient cost, so it matches the pour cost beside it (labor is under Costs and pricing)
-    const costLabel = summary === null ? "Can't cost" : formatMoney(summary.ingredientCost)
-        + (summary.ingredientRatio !== null ? " · " + Math.round(summary.ingredientRatio * 1000) / 10 + "%" : "");
+    const costLabel = summary === null ? "Can't cost" : atLeast(summary.ingredientCost, summary.complete)
+        + (summary.ingredientRatio !== null ? " · " + atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "");
     const empty = lines.length === 0;
 
     return (
@@ -170,8 +171,8 @@ export default function RecipeDetail() {
             {/* The three numbers that matter, at a glance */}
             {summary !== null && !empty && (
                 <div className="cost-strip">
-                    <div><span className="field-label">Cost</span><strong>{formatMoney(summary.ingredientCost)}</strong></div>
-                    <div><span className="field-label">Pour cost</span><strong>{summary.ingredientRatio !== null ? Math.round(summary.ingredientRatio * 1000) / 10 + "%" : "—"}</strong></div>
+                    <div><span className="field-label">Cost</span><strong>{atLeast(summary.ingredientCost, summary.complete)}</strong></div>
+                    <div><span className="field-label">Pour cost</span><strong>{summary.ingredientRatio !== null ? atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "—"}</strong></div>
                     <div><span className="field-label">Price</span><strong>{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</strong></div>
                 </div>
             )}
@@ -179,7 +180,7 @@ export default function RecipeDetail() {
                 <section className="card warn-box">This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.</section>
             )}
             {summary !== null && summary.missing.length > 0 && (
-                <p className="warn small missing-note">No price yet for {summary.missing.join(", ")}, so the cost leaves {summary.missing.length === 1 ? "it" : "them"} out.</p>
+                <p className="warn small missing-note">No price yet for {summary.missing.join(", ")}{summary.ingredientCost > 0 ? ", so this costs at least what's shown" : ""}.</p>
             )}
 
             {/* The recipe itself, the way staff see it; preps link to their own recipe */}

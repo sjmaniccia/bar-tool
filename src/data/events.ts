@@ -48,6 +48,7 @@ export interface DrinkPlan {
     recipe: Recipe;
     servings: number;
     cost: number;           // ingredients for all of them
+    complete: boolean;      // false = an ingredient has no price yet, so it costs at least this much
     price: number;          // what to charge for all of them
     allergens: string[];
 }
@@ -68,6 +69,8 @@ export interface EventMath {
     price: number;
     perHead: number;        // price ÷ guests
     costRatio: number | null;
+    missing: string[];      // ingredients with no price yet: the cost leaves them out
+    priceGuessLow: boolean; // a drink with no menu price is charged from a cost that isn't complete
 }
 
 // Split a total by shares; leftovers go to the biggest shares so it adds up exactly
@@ -101,15 +104,19 @@ export function eventMath(event: EventPlan, data: Database = db): EventMath {
         needs.set(key, entry);
     };
 
+    const missing = new Set<string>();
+    let priceGuessLow = false;
     const drinks: DrinkPlan[] = chosen.map((d, i) => {
         const summary = summarize(d.recipe);
+        for (const name of summary.missing) missing.add(name);
+        if (!summary.complete && d.recipe.menuPrice === null) priceGuessLow = true;
         const n = servings[i];
         for (const line of data.recipeLines.filter((l) => l.recipeId === d.recipe.id)) {
             add(line.ingredientId, line.subRecipeId, line.unit, line.amount / summary.divisor * n);
         }
         const target = TARGET_COST[d.recipe.type] ?? 0.2;
         const each = d.recipe.menuPrice ?? (summary.ingredientCost > 0 ? summary.ingredientCost / target : 0);
-        return { recipe: d.recipe, servings: n, cost: summary.ingredientCost * n, price: each * n, allergens: recipeAllergens(d.recipe.id, data).list };
+        return { recipe: d.recipe, servings: n, cost: summary.ingredientCost * n, complete: summary.complete, price: each * n, allergens: recipeAllergens(d.recipe.id, data).list };
     });
 
     const order: OrderLine[] = [], prep: OrderLine[] = [];
@@ -147,7 +154,8 @@ export function eventMath(event: EventPlan, data: Database = db): EventMath {
     return {
         totalDrinks, perGuest, drinks, order, prep, cost, price,
         perHead: event.guests > 0 ? price / event.guests : 0,
-        costRatio: price > 0 ? cost / price : null
+        costRatio: price > 0 ? cost / price : null,
+        missing: [...missing], priceGuessLow
     };
 }
 

@@ -6,6 +6,7 @@
 //     used in       the recipes that call for it
 
 import type { Ingredient } from "../data/types";
+import { currentPrice } from "../data/prices";
 import { ALLERGENS, ingredientAllergens, setAllergens, type Allergen } from "../data/allergens";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -16,7 +17,7 @@ import {
 } from "../data/library";
 import { houseSource, productOf, sourceKey, sourceName, sourceUnit, sourcesFor } from "../data/costing";
 import { PURCHASE_UNITS, displayUnitFor } from "../data/units";
-import { findById, formatAmount, formatMoney, parseAmount } from "../data/utils";
+import { atLeast, findById, formatAmount, formatMoney, parseAmount } from "../data/utils";
 import TextInput from "../components/TextInput";
 
 export default function IngredientDetail() {
@@ -110,7 +111,8 @@ export default function IngredientDetail() {
                                                     : <Link to={"/recipes/" + source.recipe.id}>{sourceName(source)}</Link>}
                                                 {best && !best.isHouse && sourceKey(best.source) === key && <span className="tag">cheapest</span>}
                                             </td>
-                                            <td className="num">{cost === null ? <span className="muted">can't convert</span> : formatMoney(cost)}</td>
+                                            <td className="num">{cost !== null ? atLeast(cost.cost, cost.complete)
+                                                : <span className="muted">{source.kind === "unit" && currentPrice(source.unit.id) <= 0 ? "no price yet" : "can't convert"}</span>}</td>
                                         </tr>
                                     );
                                 })}

@@ -80,24 +80,32 @@ export function menuRows(menuId: string): { item: MenuItem; recipe: Recipe; summ
 }
 
 export interface MenuStats {
-    priced: number;              // items with a menu price
+    priced: number;              // items with a menu price and every ingredient priced
+    unpriced: number;            // items with a menu price left out: an ingredient has no price yet
     averageCostRatio: number | null;   // average total cost % across priced items
     averageProfit: number | null;
 }
 
 // Averages across the items that have a menu price
+//     IF an ingredient has no price, leave the item out: it would look cheaper than it is
 export function menuStats(menuId: string): MenuStats {
     let priced = 0;
+    let unpriced = 0;
     let ratioSum = 0;
     let profitSum = 0;
     for (const { summary } of menuRows(menuId)) {
         if (summary === null || summary.totalRatio === null || summary.profit === null) continue;
+        if (!summary.complete) {
+            unpriced++;
+            continue;
+        }
         priced++;
         ratioSum += summary.totalRatio;
         profitSum += summary.profit;
     }
     return {
         priced,
+        unpriced,
         averageCostRatio: priced === 0 ? null : ratioSum / priced,
         averageProfit: priced === 0 ? null : profitSum / priced
     };

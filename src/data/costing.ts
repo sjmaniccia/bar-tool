@@ -7,6 +7,10 @@
 //
 // Which source a recipe line uses:
 //     the line's own choice, ELSE the ingredient's house choice, ELSE the cheapest (an estimate)
+//
+// NO PRICE IS NOT $0. A product nobody has priced yet costs "unknown" (null), never free:
+//     it can't win "cheapest", and any recipe using it is marked not complete.
+//     A recipe that isn't complete costs AT LEAST what's shown (screens write "$1.32+").
 
 import { db } from "./storage";
 import { currentPrice } from "./prices";
@@ -115,26 +119,46 @@ export function sourceUnit(source: Source): string {
     return source.kind === "unit" ? (formatOf(source.unit)?.sizeUnit ?? "") : source.recipe.yieldUnit;
 }
 
+// A cost, and whether every price behind it is known
+//     complete false = something has no price, so the real cost is at least this much
+export interface KnownCost {
+    cost: number;
+    complete: boolean;
+}
+
+// How many batches (or cases) one `unit` uses up, or null if the units can't be converted
+//     PURCHASE UNIT: 1 ÷ (unit amount × size × yield %)     e.g. 1 ml of a 6 × 1.75 L case = 1 ÷ 10,500
+//     RECIPE:        1 ÷ what the batch makes
+function sharePerUnit(source: Source, unit: string, ingredientId: string | null): number | null {
+    const format = source.kind === "unit" ? formatOf(source.unit) : null;
+    if (source.kind === "unit" && format === null) return null;
+    const makes = source.kind === "recipe" ? source.recipe.yieldAmount
+        : source.unit.unitAmount * format!.unitSize * (format!.yieldPercent / 100);
+    if (makes <= 0) return null;
+    const converted = convertFor(ingredientId, 1, unit, sourceUnit(source));
+    return converted === null ? null : converted / makes;
+}
+
 // What one `unit` of an ingredient costs from this source, or null if it can't be worked out
-//     PURCHASE UNIT: price ÷ (unit amount × size × yield %), converted to `unit`
-//         e.g. $204 case of 6 × 1.75 L = $204 ÷ 10,500 ml
-//     RECIPE: batch cost ÷ what the batch makes, converted to `unit`
-export function sourceCostPerUnit(source: Source, unit: string, ingredientId: string | null, inProgress = new Set<string>()): number | null {
+//     IF the units can't be converted, null
+//     PURCHASE UNIT: price × share of it used      IF it has no price, null (not $0)
+//     RECIPE: batch cost × share of the batch used
+export function knownCostPerUnit(source: Source, unit: string, ingredientId: string | null, inProgress = new Set<string>()): KnownCost | null {
+    const share = sharePerUnit(source, unit, ingredientId);
+    if (share === null) return null;
     if (source.kind === "unit") {
-        const format = formatOf(source.unit);
-        if (format === null) return null;
-        const usable = source.unit.unitAmount * format.unitSize * (format.yieldPercent / 100);
-        if (usable <= 0) return null;
-        const sizeUnitsPerUnit = convertFor(ingredientId, 1, unit, format.sizeUnit);
-        if (sizeUnitsPerUnit === null) return null;
-        return currentPrice(source.unit.id) / usable * sizeUnitsPerUnit;
+        const price = currentPrice(source.unit.id);
+        return price <= 0 ? null : { cost: price * share, complete: true };
     }
-    const recipe = source.recipe;
-    if (recipe.yieldAmount <= 0) return null;
-    const yieldUnitsPerUnit = convertFor(ingredientId, 1, unit, recipe.yieldUnit);
-    if (yieldUnitsPerUnit === null) return null;
     // Recursion: costing the ingredient means costing the recipe that makes it
-    return recipeIngredientCost(recipe.id, inProgress) / recipe.yieldAmount * yieldUnitsPerUnit;
+    const batch = batchCost(source.recipe.id, inProgress);
+    return { cost: batch.cost * share, complete: batch.complete };
+}
+
+// Is `a` the better pick? A cost we fully know beats one we don't; after that, the lower one wins
+export function beats(a: KnownCost, b: KnownCost | null): boolean {
+    if (b === null) return true;
+    return a.complete === b.complete ? a.cost < b.cost : a.complete;
 }
 
 function findSource(kind: "unit" | "recipe", id: string | null): Source | null {
@@ -151,18 +175,21 @@ export function houseSource(ingredient: Ingredient): Source | null {
     return findSource("unit", ingredient.housePurchaseUnitId) ?? findSource("recipe", ingredient.houseRecipeId);
 }
 
-// The cheapest source that can be priced in `unit`, or null
+// The cheapest source that can be priced in `unit`
+//     ELSE the first one that could be used once it has a price (so usage can still be traced), ELSE null
 function cheapestSource(ingredientId: string, unit: string, inProgress: Set<string>): Source | null {
     let best: Source | null = null;
-    let bestCost = Infinity;
+    let bestCost: KnownCost | null = null;
+    let unpriced: Source | null = null;
     for (const source of sourcesFor(ingredientId)) {
-        const cost = sourceCostPerUnit(source, unit, ingredientId, inProgress);
-        if (cost !== null && cost < bestCost) {
+        const cost = knownCostPerUnit(source, unit, ingredientId, inProgress);
+        if (cost !== null && beats(cost, bestCost)) {
             best = source;
             bestCost = cost;
         }
+        if (cost === null && unpriced === null && sharePerUnit(source, unit, ingredientId) !== null) unpriced = source;
     }
-    return best;
+    return best ?? unpriced;
 }
 
 // Which source a recipe line uses, and why (null if the ingredient has no sources yet)
@@ -204,33 +231,56 @@ function shareOfBatch(line: RecipeLine, recipe: Recipe): number | null {
     return amount === null ? null : amount / recipe.yieldAmount;
 }
 
-// Ingredient cost of one line, or null if it can't be priced yet
-export function lineIngredientCost(line: RecipeLine, inProgress = new Set<string>()): number | null {
-    if (line.ingredientId !== null) {
-        const pick = sourceForLine(line, inProgress);
-        if (pick === null) return null;
-        const perUnit = sourceCostPerUnit(pick.source, line.unit, line.ingredientId, inProgress);
-        return perUnit === null ? null : perUnit * line.amount;
-    }
+// Where one line comes from: its sub-recipe, or the source picked for its ingredient
+function lineSource(line: RecipeLine, inProgress: Set<string>): Source | null {
+    if (line.ingredientId !== null) return sourceForLine(line, inProgress)?.source ?? null;
     const sub = findById(db.recipes, line.subRecipeId);
-    if (sub === null) return null;
-    const perUnit = sourceCostPerUnit({ kind: "recipe", recipe: sub }, line.unit, null, inProgress);
-    return perUnit === null ? null : perUnit * line.amount;
+    return sub === null ? null : { kind: "recipe", recipe: sub };
+}
+
+// Ingredient cost of one line, or null if it can't be priced yet
+export function lineKnownCost(line: RecipeLine, inProgress = new Set<string>()): KnownCost | null {
+    const source = lineSource(line, inProgress);
+    if (source === null) return null;
+    const perUnit = knownCostPerUnit(source, line.unit, line.ingredientId, inProgress);
+    return perUnit === null ? null : { cost: perUnit.cost * line.amount, complete: perUnit.complete };
+}
+
+// Just the number
+export function lineIngredientCost(line: RecipeLine, inProgress = new Set<string>()): number | null {
+    return lineKnownCost(line, inProgress)?.cost ?? null;
+}
+
+// Why a line has no cost, for the note beside it ("" = it has one)
+//     no product or prep makes it -> "source"; the units don't convert -> "conversion"; ELSE "price"
+export function whyNoCost(line: RecipeLine): "" | "source" | "conversion" | "price" {
+    if (lineIngredientCost(line) !== null) return "";
+    const source = lineSource(line, new Set());
+    if (source === null) return line.ingredientId !== null && sourcesFor(line.ingredientId).length > 0 ? "conversion" : "source";
+    return sharePerUnit(source, line.unit, line.ingredientId) === null ? "conversion" : "price";
 }
 
 // Ingredient cost of one whole batch = add up every line that can be priced
+//     IF a line can't be priced, the total isn't complete
 //     IF this recipe is already being costed further up, it's a loop: stop
-export function recipeIngredientCost(recipeId: string, inProgress = new Set<string>()): number {
+function batchCost(recipeId: string, inProgress: Set<string>): KnownCost {
     if (inProgress.has(recipeId)) {
         throw new Error("Recipe loop found");
     }
     inProgress.add(recipeId);
-    let total = 0;
+    const total: KnownCost = { cost: 0, complete: true };
     for (const line of linesFor(recipeId)) {
-        total += lineIngredientCost(line, inProgress) ?? 0;
+        const known = lineKnownCost(line, inProgress);
+        total.cost += known?.cost ?? 0;
+        if (known === null || !known.complete) total.complete = false;
     }
     inProgress.delete(recipeId);
     return total;
+}
+
+// Just the number
+export function recipeIngredientCost(recipeId: string, inProgress = new Set<string>()): number {
+    return batchCost(recipeId, inProgress).cost;
 }
 
 
@@ -292,6 +342,7 @@ export interface RecipeSummary {
     suggestedPrice: number;     // ingredient cost ÷ target %
     targetCost: number;
     missing: string[];          // ingredients with no price yet
+    complete: boolean;          // false = something is missing: costs are "at least", profit is "at most"
 }
 
 export function summarize(recipe: Recipe): RecipeSummary {
@@ -303,6 +354,7 @@ export function summarize(recipe: Recipe): RecipeSummary {
     const totalCost = ingredientCost + laborCost;
     const price = recipe.menuPrice !== null && recipe.menuPrice > 0 ? recipe.menuPrice : null;
     const targetCost = TARGET_COST[recipe.type];
+    const missing = [...new Set(missingPrices(recipe.id))];   // each name once
     return {
         perServing: recipe.yieldUnit === "serving",
         divisor,
@@ -318,18 +370,19 @@ export function summarize(recipe: Recipe): RecipeSummary {
         totalRatio: price === null ? null : totalCost / price,
         suggestedPrice: ingredientCost / targetCost,
         targetCost,
-        missing: missingPrices(recipe.id)
+        missing,
+        complete: missing.length === 0
     };
 }
 
-// Names of ingredients that can't be priced yet, here or in anything this recipe uses
+// Names of ingredients (or sub-recipes) that can't be priced yet, here or in anything this recipe uses
 export function missingPrices(recipeId: string, visited = new Set<string>()): string[] {
     const missing: string[] = [];
     if (visited.has(recipeId)) return missing;
     visited.add(recipeId);
     for (const line of linesFor(recipeId)) {
-        if (line.ingredientId !== null && lineIngredientCost(line) === null) {
-            missing.push(findById(db.ingredients, line.ingredientId)?.name ?? "?");
+        if (lineIngredientCost(line) === null) {
+            missing.push(findById(db.ingredients, line.ingredientId)?.name ?? findById(db.recipes, line.subRecipeId)?.name ?? "?");
             continue;
         }
         const behind = recipeBehindLine(line);

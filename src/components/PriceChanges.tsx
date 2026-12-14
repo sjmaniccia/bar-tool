@@ -7,7 +7,7 @@
 import { usePlan } from "../cloud/plan";
 import { useState } from "react";
 import { Link } from "react-router";
-import { formatMoney, formatPercent } from "../data/utils";
+import { atLeast, formatMoney, formatPercent } from "../data/utils";
 import type { PriceChange } from "../data/alerts";
 
 export default function PriceChanges({ changes, limit = 4, days = 30 }: { changes: PriceChange[]; limit?: number; days?: number }) {
@@ -38,11 +38,11 @@ export default function PriceChanges({ changes, limit = 4, days = 30 }: { change
                                             <Link to={"/recipes/" + r.recipe.id}>{r.recipe.name}</Link>
                                             <span className={r.overTarget ? "bad-text" : "muted"}>
                                                 {r.ratioBefore !== null && r.ratioAfter !== null
-                                                    ? formatPercent(r.ratioBefore) + " → " + formatPercent(r.ratioAfter) + " cost"
-                                                    : formatMoney(r.before) + " → " + formatMoney(r.after)}
+                                                    ? atLeast(r.ratioBefore, r.complete, formatPercent) + " → " + atLeast(r.ratioAfter, r.complete, formatPercent) + " cost"
+                                                    : atLeast(r.before, r.complete) + " → " + atLeast(r.after, r.complete)}
                                             </span>
                                             {r.overTarget && r.recipe.menuPrice !== null && r.suggested > r.recipe.menuPrice && (
-                                                <span className="price-try">try {formatMoney(r.suggested)}</span>
+                                                <span className="price-try">try {atLeast(r.suggested, r.complete)}</span>
                                             )}
                                         </li>
                                     ))}

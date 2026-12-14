@@ -18,7 +18,7 @@ import { addToMenu, createMenu } from "../data/menus";
 import { myRecipesBook, openMyRecipes, useSession } from "../cloud/session";
 import { toast } from "../feedback";
 import Sheet from "../components/Sheet";
-import { findById, formatFraction, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatFraction, formatMoney, formatPercent } from "../data/utils";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { useMemberNames } from "../cloud/names";
 import { Icon } from "../components/LineIcon";
@@ -128,14 +128,15 @@ export default function RecipesList() {
 
     const rowMatch = (id: string) => rows.find((row) => row.recipe.id === id)?.match ?? "";
 
-    // Sort by the chosen column (blank values sort last)
+    // Sort by the chosen column (blank values sort last, and so do costs with a price missing)
+    const costed = (s: RecipeSummary | null) => s !== null && s.complete ? s : null;
     rows.sort((a, b) => {
         switch (sortKey) {
             case "name": return a.recipe.name.localeCompare(b.recipe.name);
             case "type": return a.recipe.type.localeCompare(b.recipe.type) || a.recipe.name.localeCompare(b.recipe.name);
-            case "cost": return (a.summary?.totalCost ?? Infinity) - (b.summary?.totalCost ?? Infinity);
-            case "ingredientRatio": return (b.summary?.ingredientRatio ?? -1) - (a.summary?.ingredientRatio ?? -1);
-            case "profit": return (b.summary?.profit ?? -Infinity) - (a.summary?.profit ?? -Infinity);
+            case "cost": return (costed(a.summary)?.totalCost ?? Infinity) - (costed(b.summary)?.totalCost ?? Infinity);
+            case "ingredientRatio": return (costed(b.summary)?.ingredientRatio ?? -1) - (costed(a.summary)?.ingredientRatio ?? -1);
+            case "profit": return (costed(b.summary)?.profit ?? -Infinity) - (costed(a.summary)?.profit ?? -Infinity);
         }
     });
 
@@ -229,7 +230,7 @@ export default function RecipesList() {
                                 badge={recipe.archived ? "archived" : recipe.staffCanSee === false && !staff ? "managers" : summary !== null && summary.missing.length > 0 ? "no price" : undefined}
                                 meta={search && rowMatch(recipe.id) ? "has " + rowMatch(recipe.id)
                                     : staff ? recipe.type
-                                    : <>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{formatPercent(summary.ingredientRatio)}</span> : recipe.type}
+                                    : <>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{atLeast(summary.ingredientRatio, summary.complete, formatPercent)}</span> : recipe.type}
                                     {recipe.menuPrice !== null ? " · " + formatMoney(recipe.menuPrice) : ""}</>} />
                         );
                     })}
@@ -262,14 +263,14 @@ export default function RecipesList() {
                                     </td>
                                     <td className="num">{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</td>
                                     <td className="num">
-                                        {summary === null ? "loop" : formatMoney(summary.totalCost)}
+                                        {summary === null ? "loop" : atLeast(summary.totalCost, summary.complete)}
                                         {summary !== null && !summary.perServing && <span className="muted"> /{recipe.yieldUnit}</span>}
                                     </td>
                                     {/* Red when ingredient cost is more than 5 points over the target for this type */}
                                     <td className={"num" + (summary?.ingredientRatio != null && summary.ingredientRatio > summary.targetCost + 0.05 ? " warn" : "")}>
-                                        {summary?.ingredientRatio != null ? formatPercent(summary.ingredientRatio) : "—"}
+                                        {summary?.ingredientRatio != null ? atLeast(summary.ingredientRatio, summary.complete, formatPercent) : "—"}
                                     </td>
-                                    <td className="num">{summary?.profit != null ? formatMoney(summary.profit) : "—"}</td>
+                                    <td className="num">{summary?.profit != null && summary.complete ? formatMoney(summary.profit) : "—"}</td>
                                 </tr>
                             ))}
                         </tbody>

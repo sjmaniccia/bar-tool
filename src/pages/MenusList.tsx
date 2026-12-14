@@ -55,7 +55,7 @@ function PlaceMenusList() {
                                     </span>
                                     {!staff && (
                                         <span className="menu-line-nums">
-                                            {stats.averageCostRatio === null ? <span className="muted">no prices</span>
+                                            {stats.averageCostRatio === null ? <span className="muted">{stats.unpriced > 0 ? "missing prices" : "no prices"}</span>
                                                 : <>{formatPercent(stats.averageCostRatio)}<span className="muted"> · {formatMoney(stats.averageProfit ?? 0)}</span></>}
                                         </span>
                                     )}
@@ -66,7 +66,7 @@ function PlaceMenusList() {
                     })}
                 </ul>
             )}
-            {!staff && menus.length > 0 && <p className="muted small">Avg cost of menu price · avg profit per item sold.</p>}
+            {!staff && menus.length > 0 && <p className="muted small">Avg cost of menu price · avg profit per item sold. Items with a price missing are left out.</p>}
             {!staff && archived > 0 && (
                 <button className="link-button" onClick={() => setShowArchived(!showArchived)}>
                     {showArchived ? "Hide archived menus" : "Show archived menus (" + archived + ")"}

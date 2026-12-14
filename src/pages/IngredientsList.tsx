@@ -8,7 +8,7 @@ import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { createIngredient, ingredientCost, recipesUsingIngredient } from "../data/library";
 import { sourceName, sourcesFor } from "../data/costing";
-import { formatMoney } from "../data/utils";
+import { atLeast } from "../data/utils";
 import { ArtMortar } from "../components/HeaderArt";
 
 export default function IngredientsList() {
@@ -68,10 +68,10 @@ export default function IngredientsList() {
                                             <td><Link to={"/ingredients/" + ingredient.id} onClick={(e) => e.stopPropagation()}>{ingredient.name}</Link></td>
                                             <td className="small">
                                                 {cost === null
-                                                    ? <span className="tag warn-tag">no source yet</span>
+                                                    ? <span className="tag warn-tag">{sources > 0 ? "no price yet" : "no source yet"}</span>
                                                     : <>{sourceName(cost.source)} <span className={"tag" + (cost.isHouse ? " house" : "")}>{cost.isHouse ? "house" : "cheapest"}</span></>}
                                             </td>
-                                            <td className="num">{cost === null ? "—" : formatMoney(cost.cost) + " / " + cost.unit}</td>
+                                            <td className="num">{cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + cost.unit}</td>
                                             <td className="num hide-phone">{sources}</td>
                                             <td className="num hide-phone">{used === 0 ? "—" : used + (used === 1 ? " recipe" : " recipes")}</td>
                                         </tr>

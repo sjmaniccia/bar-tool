@@ -40,7 +40,7 @@ import { cloudEnabled } from "../cloud/client";
 import { listMembers, nameOf, setMyName } from "../cloud/team";
 import { createRecipe } from "../data/actions";
 import { summarize } from "../data/costing";
-import { formatMoney, formatPercent } from "../data/utils";
+import { atLeast, formatPercent } from "../data/utils";
 import {
     bringBack, lastDoneCount, nextStep, putOff, saveDoneCount, setupSteps, useSetupPrefs,
     type StepId
@@ -531,10 +531,12 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
                 {shown.map((recipe) => {
                     let pct: number | null = null;
                     let priced = false;
+                    let complete = true;
                     if (!noCosts) try {
                         const s = summarize(recipe);
                         priced = s.ingredientCost > 0;
                         pct = s.ingredientRatio;
+                        complete = s.complete;
                     } catch { /* a recipe that loops has no cost */ }
                     const over = pct !== null && pct > (recipe.type === "Dish" || recipe.type === "Prep" ? 0.35 : 0.25);
                     return (
@@ -547,8 +549,8 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
                             {noCosts ? null : !priced
                                 ? <span className="cost-chip ghost" title="Costs show up once Agave has prices">$ ?</span>
                                 : pct !== null
-                                    ? <span className={"cost-chip" + (over ? " over" : "")}>{formatPercent(pct)}</span>
-                                    : <span className="cost-chip plain">{formatMoney(summarize(recipe).ingredientCost)}</span>}
+                                    ? <span className={"cost-chip" + (over ? " over" : "")}>{atLeast(pct, complete, formatPercent)}</span>
+                                    : <span className="cost-chip plain">{atLeast(summarize(recipe).ingredientCost, complete)}</span>}
                         </Link>
                     );
                 })}

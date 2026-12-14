@@ -15,10 +15,10 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
     caseSize, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
-    setCount, unitCost, unitWord, updateCount
+    setCount, shelfValue, unitCost, unitWord, updateCount
 } from "../data/inventory";
 import { FAMILIES } from "../data/library";
-import { findById, formatAmount, formatDate, formatMoney } from "../data/utils";
+import { atLeast, findById, formatAmount, formatDate, formatMoney } from "../data/utils";
 import { familyOf } from "../data/units";
 import type { CountTime, Format } from "../data/types";
 import Sheet from "../components/Sheet";
@@ -120,7 +120,7 @@ export default function CountDetail() {
                     <div className="tags">
                         <Status status={count.status} />
                         <span className="tag">{locked ? formatDate(count.countedAt) + " · " + countTimeLabel(count) : "started " + formatDate(count.countedAt)}</span>
-                        <span className="tag house">{formatMoney(totals.value)}</span>
+                        <span className="tag house">{shelfValue(totals)}</span>
                     </div>
                 </div>
                 <div className="button-row">
@@ -180,7 +180,7 @@ export default function CountDetail() {
                     {db.formats.length === 0 ? <>No products to count yet. Add some on <Link to="/products">Products</Link>.</> : "Nothing matches."}
                 </section>
             ) : tab === SUMMARY ? (
-                <SummaryTable formats={formats.map((f) => f.format)} totals={totals.units} />
+                <SummaryTable formats={formats.map((f) => f.format)} totals={totals.units} complete={totals.unpriced === 0} />
             ) : (
                 <section className="card table-card">
                     <div className="table-scroll">
@@ -290,7 +290,7 @@ function MiniBottle({ level }: { level: number }) {
 
 
 // Totals across all areas, against par, with value
-function SummaryTable({ formats, totals }: { formats: Format[]; totals: Map<string, number> }) {
+function SummaryTable({ formats, totals, complete }: { formats: Format[]; totals: Map<string, number>; complete: boolean }) {
     let grand = 0;
     return (
         <section className="card table-card">
@@ -326,7 +326,7 @@ function SummaryTable({ formats, totals }: { formats: Format[]; totals: Map<stri
                     <tfoot>
                         <tr>
                             <td colSpan={4}><strong>Total value</strong></td>
-                            <td className="num"><strong>{formatMoney(grand)}</strong></td>
+                            <td className="num"><strong>{atLeast(grand, complete)}</strong></td>
                         </tr>
                     </tfoot>
                 </table>

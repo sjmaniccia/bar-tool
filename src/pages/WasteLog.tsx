@@ -15,9 +15,9 @@ import { Link, useLocation } from "react-router";
 import { cloudEnabled } from "../cloud/client";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
-import { addWaste, deleteWaste, wasteValue } from "../data/variance";
+import { addWaste, deleteWaste, wasteTotal, wasteValue } from "../data/variance";
 import { formatLabel } from "../data/inventory";
-import { findById, formatAmount, formatDate, formatMoney, parseAmount, today } from "../data/utils";
+import { atLeast, findById, formatAmount, formatDate, formatMoney, parseAmount, today } from "../data/utils";
 import { matchParts, searchItems, usualItems, wasteItems, type WasteItem } from "../data/wasteSearch";
 import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
@@ -41,10 +41,10 @@ export default function WasteLog() {
 
     // Totals by reason for the last 30 days
     const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-    const byReason = new Map<string, number>();
-    for (const entry of entries.filter((e) => e.date >= since)) {
-        byReason.set(entry.reason, (byReason.get(entry.reason) ?? 0) + (wasteValue(entry) ?? 0));
-    }
+    const recent = entries.filter((e) => e.date >= since);
+    const byReason = new Map(REASONS.map((r) => [r.value, recent.filter((e) => e.reason === r.value)] as const)
+        .filter(([, list]) => list.length > 0)
+        .map(([reason, list]) => [reason, wasteTotal(list)] as const));
 
     return (
         <div className="page">
@@ -71,7 +71,7 @@ export default function WasteLog() {
                     {REASONS.filter((r) => byReason.has(r.value)).map((r) => (
                         <div key={r.value} className="stat">
                             <span className="stat-label">{r.label}</span>
-                            <span className="stat-value">{formatMoney(byReason.get(r.value)!)}</span>
+                            <span className="stat-value">{atLeast(byReason.get(r.value)!.value, byReason.get(r.value)!.unpriced === 0)}</span>
                             <span className="stat-ratio">last 30 days</span>
                         </div>
                     ))}
@@ -96,7 +96,7 @@ export default function WasteLog() {
                                             {REASONS.find((r) => r.value === entry.reason)?.label} · {formatDate(entry.date)}{entry.note && " · " + entry.note}
                                         </span>
                                     </span>
-                                    {!staff && <span className="waste-entry-cost">{value === null ? "—" : formatMoney(value)}</span>}
+                                    {!staff && <span className="waste-entry-cost">{value === null ? "no price" : formatMoney(value)}</span>}
                                     {!staff && <button className="danger icon-button" aria-label="Delete entry" onClick={() => deleteWaste(entry.id)}>✕</button>}
                                 </li>
                             );

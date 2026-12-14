@@ -6,8 +6,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
-import { byCountTime, countTimeLabel, countTotals, createArea, createCount, deleteArea, latestClosedCount, renameArea } from "../data/inventory";
-import { formatMoney, today } from "../data/utils";
+import { shelfValue, byCountTime, countTimeLabel, countTotals, createArea, createCount, deleteArea, latestClosedCount, renameArea } from "../data/inventory";
+import { today } from "../data/utils";
 import TextInput from "../components/TextInput";
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
@@ -52,7 +52,7 @@ export default function CountsList() {
             ))}
 
             <div className="mini-stats">
-                <div><span className="muted small">On the shelf</span><strong>{latest ? formatMoney(countTotals(latest.id).value) : "—"}</strong></div>
+                <div><span className="muted small">On the shelf</span><strong>{latest ? shelfValue(countTotals(latest.id)) : "—"}</strong></div>
                 <div><span className="muted small">Last count</span><strong>{latest ? daysSince(latest.countedAt) : "—"}</strong></div>
                 <div><span className="muted small">Counts</span><strong>{counts.length - open.length}</strong></div>
             </div>
@@ -73,7 +73,7 @@ export default function CountsList() {
                                         <strong>{shortDay(count.countedAt)}</strong>
                                         <span className="muted small">{countTimeLabel(count)} · {totals.units.size} items</span>
                                     </span>
-                                    <span className="menu-line-nums">{formatMoney(totals.value)}</span>
+                                    <span className="menu-line-nums">{shelfValue(totals)}</span>
                                     <span className="chevron" aria-hidden="true">›</span>
                                 </Link>
                             </li>

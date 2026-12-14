@@ -8,7 +8,7 @@
 
 import { db, commit } from "./storage";
 import { currentPrice } from "./prices";
-import { findById, makeId } from "./utils";
+import { atLeast, findById, makeId } from "./utils";
 import type { CountTime, CountLine, Format, StockCount } from "./types";
 
 
@@ -150,6 +150,11 @@ export function countTotals(countId: string): CountTotals {
         else value += total * cost;
     }
     return { units, value, unpriced };
+}
+
+// The value to show: "$412.50", "$412.50+" when something counted has no price, "—" when nothing has one
+export function shelfValue(totals: CountTotals): string {
+    return atLeast(totals.value, totals.unpriced === 0);
 }
 
 // ===== When a count happened =====

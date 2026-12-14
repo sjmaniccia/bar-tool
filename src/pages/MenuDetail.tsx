@@ -9,7 +9,7 @@ import { toast } from "../feedback";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { addToMenu, deleteMenu, menuRows, menuStats, moveItem, removeFromMenu, updateMenu } from "../data/menus";
-import { findById, formatMoney, formatPercent } from "../data/utils";
+import { AT_LEAST_NOTE, atLeast, plural, findById, formatMoney, formatPercent } from "../data/utils";
 import TextInput from "../components/TextInput";
 import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
@@ -69,6 +69,9 @@ export default function MenuDetail() {
                 <span><strong>{stats.averageCostRatio === null ? "—" : formatPercent(stats.averageCostRatio)}</strong> avg cost</span>
                 <span><strong>{stats.averageProfit === null ? "—" : formatMoney(stats.averageProfit)}</strong> avg profit</span>
             </div>
+            {stats.unpriced > 0 && (
+                <p className="muted small">The averages leave out {plural(stats.unpriced, "item")} with a price missing. {AT_LEAST_NOTE}</p>
+            )}
 
             {/* One line per drink: name, price, cost %; the pencil moves it or takes it off */}
             <ul className="card menu-lines">
@@ -87,7 +90,7 @@ export default function MenuDetail() {
                                 </Link>
                                 <span className="menu-line-nums">
                                     {recipe.menuPrice === null ? <span className="muted">no price</span> : formatMoney(recipe.menuPrice)}
-                                    {summary?.ingredientRatio != null && <span className={over ? "warn" : "muted"}> · {formatPercent(summary.ingredientRatio)}</span>}
+                                    {summary?.ingredientRatio != null && <span className={over ? "warn" : "muted"}> · {atLeast(summary.ingredientRatio, summary.complete, formatPercent)}</span>}
                                 </span>
                                 <button type="button" className="pencil" aria-label={"Edit " + recipe.name + " on this menu"} aria-expanded={isOpen}
                                     onClick={() => setOpen(isOpen ? null : item.id)}><PencilIcon /></button>
@@ -95,8 +98,9 @@ export default function MenuDetail() {
                             {isOpen && (
                                 <div className="line-editor menu-line-editor">
                                     <span className="muted small line-editor-wide">
-                                        Costs {summary === null ? "—" : formatMoney(summary.totalCost)}
-                                        {summary?.profit != null ? " · " + formatMoney(summary.profit) + " profit each" : ""}
+                                        Costs {summary === null ? "—" : atLeast(summary.totalCost, summary.complete)}
+                                        {summary !== null && !summary.complete ? " · no price yet for " + summary.missing.join(", ") : ""}
+                                        {summary?.profit != null && summary.complete ? " · " + formatMoney(summary.profit) + " profit each" : ""}
                                         {over ? " · over the " + formatPercent(summary!.targetCost) + " target" : ""}
                                     </span>
                                     <div className="line-editor-actions line-editor-wide">

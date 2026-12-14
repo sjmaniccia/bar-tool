@@ -114,14 +114,27 @@ export function wasteUsage(entry: WasteEntry, into: UsageResult) {
 }
 
 // $ value of a waste entry, or null if something has no price
+//     IF nothing in it could be traced to a product, that's "unknown" too, not $0
 export function wasteValue(entry: WasteEntry): number | null {
     const usage = emptyUsage();
     wasteUsage(entry, usage);
+    if (usage.units.size === 0 && usage.problems.size > 0) return null;
     let total = 0;
     for (const [formatId, units] of usage.units) {
         const cost = unitCost(formatId);
         if (cost === null) return null;
         total += units * cost;
+    }
+    return total;
+}
+
+// Add up waste entries: the $ we know, and how many entries have no price yet
+export function wasteTotal(entries: WasteEntry[]): { value: number; unpriced: number } {
+    const total = { value: 0, unpriced: 0 };
+    for (const entry of entries) {
+        const value = wasteValue(entry);
+        if (value === null) total.unpriced++;
+        else total.value += value;
     }
     return total;
 }
@@ -160,6 +173,7 @@ export interface VarianceReport {
     salesReports: number;
     splitReports: string[];     // sales reports that cover days on both sides of the opening count
     problems: string[];         // ingredients that couldn't be traced to a product
+    unpriced: string[];         // formatIds with no price: the $ numbers leave them out
 }
 
 // Is a date inside the period? (after the opening count, up to and including the closing count)
@@ -268,7 +282,8 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
         unmatchedSales,
         salesReports,
         splitReports,
-        problems: [...theoretical.problems, ...waste.problems]
+        problems: [...theoretical.problems, ...waste.problems],
+        unpriced: rows.filter((r) => r.unitCost === null).map((r) => r.formatId)
     };
 }
 

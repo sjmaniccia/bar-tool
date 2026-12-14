@@ -6,10 +6,10 @@
 import { Link } from "react-router";
 import { useDb, replaceAll } from "../data/storage";
 import { sampleData } from "../data/sampleData";
-import { countTotals, latestClosedCount } from "../data/inventory";
+import { shelfValue, countTotals, latestClosedCount } from "../data/inventory";
 import { invoiceTotal, suggestions } from "../data/purchasing";
 import { missingPrices } from "../data/costing";
-import { findById, formatAmount, plural, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatAmount, plural, formatMoney, formatPercent } from "../data/utils";
 import { closedCounts, varianceReport } from "../data/variance";
 import { latestShortages, priceChanges, recipesOverTarget } from "../data/alerts";
 import { today } from "../data/utils";
@@ -35,6 +35,12 @@ export default function Dashboard() {
         }
     });
 
+    // The last period: between the two most recent finished counts
+    const closed = closedCounts();
+    const report = closed.length >= 2 ? varianceReport(closed.at(-2)!.id, closed.at(-1)!.id) : null;
+    const shelf = latest ? countTotals(latest.id) : null;
+    const unpriced = Math.max(report?.unpriced.length ?? 0, shelf?.unpriced ?? 0);   // counted or used, with no price
+
     // Only the things that actually need doing show up
     const todo = [
         belowPar > 0 && { to: "/orders", text: belowPar + (belowPar === 1 ? " item is" : " items are") + " below par", action: "Order" },
@@ -47,6 +53,11 @@ export default function Dashboard() {
         },
         openCounts.length > 0 && { to: "/inventory/" + openCounts[0].id, text: openCounts.length + (openCounts.length === 1 ? " count is" : " counts are") + " still open", action: "Finish" },
         missing.length > 0 && { to: "/recipes", text: missing.length + (missing.length === 1 ? " recipe is" : " recipes are") + " missing prices", action: "Fix" },
+        unpriced > 0 && {
+            to: "/products",
+            text: plural(unpriced, "product") + " you count or use " + (unpriced === 1 ? "has" : "have") + " no price, so costs look lower than they are",
+            action: "Add"
+        },
         overTarget.length > 0 && {
             to: "/recipes/" + overTarget[0].id,
             text: (overTarget.length === 1 ? overTarget[0].name + " is" : overTarget.length + " recipes are") + " over target cost",
@@ -69,9 +80,6 @@ export default function Dashboard() {
         })
     ].filter((t) => t !== false);
 
-    // The last period: between the two most recent finished counts
-    const closed = closedCounts();
-    const report = closed.length >= 2 ? varianceReport(closed.at(-2)!.id, closed.at(-1)!.id) : null;
     const hasSales = report !== null && report.salesReports > 0;
     const missingDollars = report === null ? 0
         : report.rows.reduce((sum, r) => sum + (r.unitCost !== null && r.variance > 0 ? r.variance * r.unitCost : 0), 0);
@@ -81,8 +89,8 @@ export default function Dashboard() {
     const tiles = [
         {
             label: "Pour cost", to: "/reports",
-            value: hasSales && report!.pourCost !== null ? formatPercent(report!.pourCost) : "—",
-            note: hasSales && report!.idealPourCost !== null ? "should be " + formatPercent(report!.idealPourCost) : "needs 2 counts + sales",
+            value: hasSales && report!.pourCost !== null ? atLeast(report!.pourCost, report!.unpriced.length === 0, formatPercent) : "—",
+            note: hasSales && report!.idealPourCost !== null ? "should be " + atLeast(report!.idealPourCost, report!.unpriced.length === 0, formatPercent) : "needs 2 counts + sales",
             bad: hasSales && report!.pourCost !== null && report!.idealPourCost !== null && report!.pourCost - report!.idealPourCost > 0.02
         },
         {
@@ -99,7 +107,7 @@ export default function Dashboard() {
         },
         {
             label: "On the shelf", to: "/inventory",
-            value: latest ? formatMoney(countTotals(latest.id).value) : "—",
+            value: shelf ? shelfValue(shelf) : "—",
             note: latest ? "counted " + shortDay(latest.countedAt) : "no finished count yet",
             bad: false
         }

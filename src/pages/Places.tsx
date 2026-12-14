@@ -11,7 +11,7 @@ import { placeData, placesIManage } from "../cloud/places";
 import { placeNumbers, type PlaceNumbers } from "../data/placeCompare";
 import { businessDay } from "../data/tonight";
 import { useDb } from "../data/storage";
-import { formatMoney, formatPercent } from "../data/utils";
+import { AT_LEAST_NOTE, atLeast, formatMoney, formatPercent } from "../data/utils";
 
 type Row = { id: string; name: string; numbers: PlaceNumbers | null; failed: boolean };
 
@@ -58,9 +58,9 @@ export default function Places() {
         );
     }
 
-    // The best value in each column (only when at least two places have one)
+    // The best value in each column (only when at least two places have one; a number with a price missing can't win)
     function best(key: keyof PlaceNumbers, better: "high" | "low"): number | null {
-        const values = rows.map((r) => r.numbers?.[key]).filter((v): v is number => typeof v === "number");
+        const values = rows.map((r) => r.numbers?.partial.includes(key) ? null : r.numbers?.[key]).filter((v): v is number => typeof v === "number");
         if (values.length < 2 || Math.max(...values) === Math.min(...values)) return null;   // a tie isn't a winner
         return better === "high" ? Math.max(...values) : Math.min(...values);
     }
@@ -92,12 +92,13 @@ export default function Places() {
                                 </td>
                                 {COLUMNS.map((c) => {
                                     const value = row.numbers?.[c.key];
-                                    const top = best(c.key, c.better);
+                                    const complete = row.numbers === null || !row.numbers.partial.includes(c.key);
+                                    const top = complete ? best(c.key, c.better) : null;
                                     return (
                                         <td key={c.key} className={"num" + (typeof value === "number" && value === top ? " best" : "")}>
                                             {row.failed ? <span className="muted">couldn't load</span>
                                                 : row.numbers === null ? <span className="muted">…</span>
-                                                : typeof value === "number" ? c.show(value) : <span className="muted">—</span>}
+                                                : typeof value === "number" ? atLeast(value, complete || c.key === "missing", c.show) : <span className="muted">—</span>}
                                         </td>
                                     );
                                 })}
@@ -106,6 +107,7 @@ export default function Places() {
                     </tbody>
                 </table>
             </div>
+            {rows.some((r) => r.numbers !== null && r.numbers.partial.length > 0) && <p className="muted small">{AT_LEAST_NOTE}</p>}
             <p className="muted small">
                 <span className="best-key">Green</span> is the best in each column. Send a recipe to your other locations from its page, with the
                 <svg className="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7" /></svg> button.

@@ -65,6 +65,11 @@ export function orderTotal(orderId: string): number {
     return total;
 }
 
+// Does every item on the order have a price? (IF not, the total is "at least")
+export function orderPriced(orderId: string): boolean {
+    return db.orderLines.every((line) => line.orderId !== orderId || currentPrice(line.purchaseUnitId) > 0);
+}
+
 
 // ===== Suggestions from pars =====
 

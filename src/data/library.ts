@@ -11,7 +11,7 @@
 import { db, commit } from "./storage";
 import { findById, makeId, now } from "./utils";
 import { addPrice } from "./prices";
-import { houseSource, sourceCostPerUnit, sourceUnit, sourcesFor, type Source } from "./costing";
+import { beats, houseSource, knownCostPerUnit, sourceUnit, sourcesFor, type KnownCost, type Source } from "./costing";
 import { displayUnitFor } from "./units";
 import { getOrCreateIngredient } from "./actions";
 import type { Format, Ingredient, PriceEntry, Product, PurchaseUnit, Vendor } from "./types";
@@ -325,30 +325,32 @@ export interface IngredientCost {
     cost: number;          // per `unit`
     unit: string;          // "fl oz", "lb", "each"
     isHouse: boolean;      // true = the house choice, false = cheapest (an estimate)
+    complete: boolean;     // false = made in-house from something with no price, so it's at least this much
 }
 
-// The ingredient's house source cost, ELSE its cheapest source, or null if nothing can be priced
+// The ingredient's house source cost, ELSE its cheapest source, or null if it can't be priced
+//     IF the house choice has no price, null: recipes use the house choice, so another vendor's price would mislead
 //     Costs are shown per display unit ("fl oz" for anything liquid)
 export function ingredientCost(ingredient: Ingredient): IngredientCost | null {
     const house = houseSource(ingredient);
     if (house !== null) {
         const unit = displayUnitFor(sourceUnit(house));
-        const cost = safeCost(house, unit, ingredient.id);
-        if (cost !== null) return { source: house, cost, unit, isHouse: true };
+        const known = safeCost(house, unit, ingredient.id);
+        return known === null ? null : { source: house, ...known, unit, isHouse: true };
     }
     let best: IngredientCost | null = null;
     for (const source of sourcesFor(ingredient.id)) {
         const unit: string = best?.unit ?? displayUnitFor(sourceUnit(source));
-        const cost = safeCost(source, unit, ingredient.id);
-        if (cost !== null && (best === null || cost < best.cost)) best = { source, cost, unit, isHouse: false };
+        const known = safeCost(source, unit, ingredient.id);
+        if (known !== null && beats(known, best)) best = { source, ...known, unit, isHouse: false };
     }
     return best;
 }
 
 // A source's cost, or null instead of crashing if a recipe loop sneaks in
-export function safeCost(source: Source, unit: string, ingredientId: string): number | null {
+export function safeCost(source: Source, unit: string, ingredientId: string): KnownCost | null {
     try {
-        return sourceCostPerUnit(source, unit, ingredientId);
+        return knownCostPerUnit(source, unit, ingredientId);
     } catch {
         return null;
     }

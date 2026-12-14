@@ -11,7 +11,7 @@ import { db as currentDb, useDb } from "../data/storage";
 import { closedCounts, varianceReport, type VarianceReport as Report } from "../data/variance";
 import { formatLabel, unitWord } from "../data/inventory";
 import { download, toCsv } from "../data/csv";
-import { findById, formatAmount, formatDate, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatAmount, formatDate, formatMoney, formatPercent } from "../data/utils";
 import { ArtNumbers } from "../components/HeaderArt";
 
 // A product is flagged when more than 5% of what was used is unaccounted for (and it's worth more than $5)
@@ -94,15 +94,26 @@ function ReportBody({ report }: { report: Report }) {
                 </section>
             )}
 
+            {report.unpriced.length > 0 && (
+                <section className="card warn-box">
+                    The $ numbers leave out {report.unpriced.length === 1 ? "a product" : report.unpriced.length + " products"} with no price yet, so pour cost is really higher:{" "}
+                    {report.unpriced.slice(0, 5).map((id, i) => {
+                        const format = findById(db.formats, id)!;
+                        return <span key={id}>{i > 0 && ", "}<Link to={"/products/" + format.productId}>{formatLabel(format)}</Link></span>;
+                    })}
+                    {report.unpriced.length > 5 && " and " + (report.unpriced.length - 5) + " more"}.
+                </section>
+            )}
+
             <div className="stat-row">
                 <div className="stat">
                     <span className="stat-label">Pour cost</span>
-                    <span className="stat-value">{report.pourCost === null ? "—" : formatPercent(report.pourCost)}</span>
+                    <span className="stat-value">{report.pourCost === null ? "—" : atLeast(report.pourCost, report.unpriced.length === 0, formatPercent)}</span>
                     <span className="stat-ratio">what was used ÷ sales</span>
                 </div>
                 <div className="stat">
                     <span className="stat-label">Ideal pour cost</span>
-                    <span className="stat-value">{report.idealPourCost === null ? "—" : formatPercent(report.idealPourCost)}</span>
+                    <span className="stat-value">{report.idealPourCost === null ? "—" : atLeast(report.idealPourCost, report.unpriced.length === 0, formatPercent)}</span>
                     <span className="stat-ratio">if every pour were perfect</span>
                 </div>
                 <div className={"stat" + (missing > FLAG_DOLLARS ? " warn" : "")}>
@@ -172,7 +183,7 @@ function ReportBody({ report }: { report: Report }) {
                                             {formatAmount(round(row.variance))}
                                             {row.actual > 0 && <div className="small">{formatPercent(share)}</div>}
                                         </td>
-                                        <td className={"num" + (flagged ? " warn" : "")}>{dollars === null ? "—" : formatMoney(dollars)}</td>
+                                        <td className={"num" + (flagged ? " warn" : "")}>{dollars === null ? <span className="muted">no price</span> : formatMoney(dollars)}</td>
                                     </tr>
                                 );
                             })}

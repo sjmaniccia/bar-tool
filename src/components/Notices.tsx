@@ -38,7 +38,7 @@ import { summarize } from "../data/costing";
 import { hiddenHolidays, upcomingHolidays, whenLabel } from "../data/holidays";
 import { eventFor } from "../data/events";
 import { isRecipesOnly } from "../data/place";
-import { findById, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatMoney, formatPercent } from "../data/utils";
 import { useMemberNames } from "../cloud/names";
 
 export interface Notice {
@@ -194,8 +194,8 @@ export function useNotices({ staff, onInvite, team }: {
             if (!fresh("cost-" + recipe.id + "-" + today)) continue;
             const s = summarize(recipe);
             list.push({
-                id: "cost-" + recipe.id, icon: ICON.cost, tone: "plain", title: recipe.name + " costs " + formatPercent(s.ingredientRatio ?? 0),
-                sub: formatMoney(Math.ceil(s.suggestedPrice)) + " would fix it",
+                id: "cost-" + recipe.id, icon: ICON.cost, tone: "plain", title: recipe.name + " costs " + atLeast(s.ingredientRatio ?? 0, s.complete, formatPercent),
+                sub: s.complete ? formatMoney(Math.ceil(s.suggestedPrice)) + " would fix it" : "No price yet for " + s.missing[0] + ", so it could be more",
                 action: { label: "Later", run: () => dealt("cost-" + recipe.id + "-" + today) }, open: () => navigate("/recipes/" + recipe.id)
             });
         }

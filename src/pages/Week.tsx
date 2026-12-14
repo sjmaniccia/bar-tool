@@ -16,7 +16,7 @@ import { weekSummary } from "../data/wrap";
 import { hiddenHolidays, whenLabel } from "../data/holidays";
 import IgnoreHoliday from "../components/IgnoreHoliday";
 import { businessDay } from "../data/tonight";
-import { formatDate, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, plural, formatDate, formatMoney, formatPercent } from "../data/utils";
 import { planHoliday } from "./Events";
 import { priceChanges } from "../data/alerts";
 import PriceChanges from "../components/PriceChanges";
@@ -54,13 +54,15 @@ export default function Week() {
 
             <div className="event-stats">
                 <div className="stat"><span>Sales</span><strong>{week.salesDays > 0 ? formatMoney(week.sales) : "—"}</strong></div>
-                <div className="stat"><span>Pour cost</span><strong>{week.pourCost !== null ? formatPercent(week.pourCost) : "—"}</strong></div>
+                <div className="stat"><span>Pour cost</span><strong>{week.pourCost !== null ? atLeast(week.pourCost, week.unpriced === 0, formatPercent) : "—"}</strong></div>
                 <div className="stat"><span>Missing</span><strong>{week.missing !== null ? formatMoney(Math.max(0, week.missing)) : "—"}</strong></div>
-                <div className="stat"><span>Wasted</span><strong>{formatMoney(week.wasted)}</strong></div>
+                <div className="stat"><span>Wasted</span><strong>{atLeast(week.wasted, week.wasteUnpriced === 0)}</strong></div>
             </div>
             <p className="muted small">
                 {week.salesDays > 0 ? "Sales from " + week.salesDays + (week.salesDays === 1 ? " day" : " days") + " of reports. " : "No sales reports this week: connect Toast or Square on Sales. "}
                 {week.countedOn ? "Pour cost and missing are from the counts up to " + formatDate(week.countedOn) + "." : "Pour cost and missing need two counts."}
+                {week.unpriced > 0 && " " + plural(week.unpriced, "product") + " in those counts " + (week.unpriced === 1 ? "has" : "have") + " no price, so both leave " + (week.unpriced === 1 ? "it" : "them") + " out."}
+                {week.wasteUnpriced > 0 && " Wasted leaves out " + (week.wasteUnpriced === 1 ? "1 entry" : week.wasteUnpriced + " entries") + " with no price."}
             </p>
 
             {week.topSellers.length > 0 && (

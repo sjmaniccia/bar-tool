@@ -7,11 +7,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
-import { deleteOrder, orderTotal, receiveOrder, setOrderQuantity, setOrderStatus, updateOrder } from "../data/purchasing";
+import { deleteOrder, orderPriced, orderTotal, receiveOrder, setOrderQuantity, setOrderStatus, updateOrder } from "../data/purchasing";
 import { buyName, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { currentPrice } from "../data/prices";
-import { findById, formatDate, formatMoney } from "../data/utils";
+import { atLeast, findById, formatDate, formatMoney } from "../data/utils";
 import type { PurchaseUnit } from "../data/types";
 import AmountInput from "../components/AmountInput";
 import TextInput from "../components/TextInput";
@@ -89,7 +89,7 @@ export default function OrderDetail() {
                     <div className="tags">
                         <Status status={order.status} />
                         <span className="tag">{formatDate(order.createdAt)}</span>
-                        <span className="tag house">{formatMoney(orderTotal(order.id))}</span>
+                        <span className="tag house">{atLeast(orderTotal(order.id), orderPriced(order.id))}</span>
                     </div>
                 </div>
                 <div className="button-row">
@@ -126,7 +126,7 @@ export default function OrderDetail() {
                                                     onSave={(v) => setOrderQuantity(order.id, unit.id, v ?? 0)} />
                                                 : line.quantity}</td>
                                             <td className="num">{price > 0 ? formatMoney(price) : "—"}</td>
-                                            <td className="num">{formatMoney(price * line.quantity)}</td>
+                                            <td className="num">{price > 0 ? formatMoney(price * line.quantity) : "no price yet"}</td>
                                             {draft && <td className="num"><button className="danger icon-button" aria-label="Remove"
                                                 onClick={() => setOrderQuantity(order.id, unit.id, 0)}>✕</button></td>}
                                         </tr>

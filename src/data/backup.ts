@@ -97,15 +97,16 @@ export function countCsv(countId: string): string {
 }
 
 // Every recipe with its cost and margin
+//     IF an ingredient has no price, the cost columns stay blank (a spreadsheet would average a number that's too low)
 export function recipesCsv(): string {
     const rows: (string | number | null)[][] = [["Recipe", "Type", "Cost per serving", "Menu price", "Cost %", "Target %", "Profit", "Missing prices"]];
     for (const recipe of [...db.recipes].sort((a, b) => a.name.localeCompare(b.name))) {
         const s = summarize(recipe);
         rows.push([
-            recipe.name, recipe.type, round(s.totalCost), recipe.menuPrice,
-            s.totalRatio === null ? null : round(s.totalRatio * 100),
+            recipe.name, recipe.type, s.complete ? round(s.totalCost) : null, recipe.menuPrice,
+            s.totalRatio === null || !s.complete ? null : round(s.totalRatio * 100),
             round(s.targetCost * 100),
-            s.profit === null ? null : round(s.profit),
+            s.profit === null || !s.complete ? null : round(s.profit),
             s.missing.join("; ")
         ]);
     }

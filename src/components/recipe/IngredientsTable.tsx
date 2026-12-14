@@ -8,11 +8,11 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Recipe, RecipeLine } from "../../data/types";
 import { db } from "../../data/storage";
-import { findById, formatMoney, parseAmount } from "../../data/utils";
+import { atLeast, findById, formatMoney, parseAmount } from "../../data/utils";
 import { PURCHASE_UNITS, displayUnitFor, familyOf, unitsInFamily } from "../../data/units";
 import {
-    lineIngredientCost, lineLaborCost, sourceForLine, sourcesFor, sourceKey, sourceName, sourceUnit,
-    usesRecipe, ingredientMakesLoop
+    lineKnownCost, lineLaborCost, sourceForLine, sourcesFor, sourceKey, sourceName, sourceUnit,
+    usesRecipe, ingredientMakesLoop, whyNoCost
 } from "../../data/costing";
 import { addLine, findIngredientByName, getOrCreateIngredient, removeLine, setLineChoice, updateLine } from "../../data/actions";
 import AmountInput from "../AmountInput";
@@ -42,7 +42,9 @@ const REASON_TEXT = {
 function LineRow({ line }: { line: RecipeLine }) {
     const ingredient = findById(db.ingredients, line.ingredientId);
     const sub = findById(db.recipes, line.subRecipeId);
-    const cost = lineIngredientCost(line);
+    const known = lineKnownCost(line);
+    const cost = known?.cost ?? null;
+    const why = whyNoCost(line);
     const labor = lineLaborCost(line);
     const sources = ingredient ? sourcesFor(ingredient.id) : [];
     const pick = ingredient ? sourceForLine(line) : null;
@@ -51,8 +53,14 @@ function LineRow({ line }: { line: RecipeLine }) {
     let sourceNote = "";
     if (ingredient && sources.length === 0) {
         sourceNote = "No products yet";
-    } else if (ingredient && cost === null && pick) {
-        sourceNote = "Needs a conversion from " + line.unit + " to " + sourceUnit(pick.source);
+    } else if (cost === null && line.unit === "") {
+        sourceNote = "Needs an amount";
+    } else if (why === "price") {
+        sourceNote = "No price yet";
+    } else if (why === "conversion") {
+        // Nothing converts: name the unit of the first thing it could come from
+        const from = pick?.source ?? sources[0];
+        sourceNote = "Needs a conversion" + (from ? " from " + line.unit + " to " + sourceUnit(from) : "");
     } else if (pick) {
         sourceNote = REASON_TEXT[pick.reason];
     }
@@ -99,12 +107,12 @@ function LineRow({ line }: { line: RecipeLine }) {
                 ) : pick ? (
                     <span>{sourceName(pick.source)}</span>
                 ) : null}
-                {sourceNote && <div className={"small " + (cost === null && ingredient ? "warn" : "muted")}>
+                {sourceNote && <div className={"small " + (cost === null ? "warn" : "muted")}>
                     {pick && sources.length > 1 ? sourceName(pick.source) + " · " : ""}{sourceNote}
                 </div>}
             </td>
             <td className="num labor" data-label="Labor">{labor > 0 ? formatMoney(labor) : "—"}</td>
-            <td className="num cost" data-label="Cost">{cost === null ? <span className="warn">—</span> : formatMoney(cost)}</td>
+            <td className="num cost" data-label="Cost">{cost === null ? <span className="warn">—</span> : atLeast(cost, known!.complete)}</td>
             <td className="remove no-print">
                 <button className="icon-button danger" aria-label="Remove" title="Remove" onClick={() => removeLine(line.id)}>✕</button>
             </td>

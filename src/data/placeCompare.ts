@@ -18,20 +18,27 @@ export interface PlaceNumbers {
     onShelf: number | null;
     overTarget: number;
     recipes: number;
+    partial: (keyof PlaceNumbers)[];    // numbers that leave out something with no price ("at least")
 }
 
 export function placeNumbers(data: Database, today: string): PlaceNumbers {
     return withData(data, () => {
         const week = weekSummary(today);
         const latest = latestClosedCount();
+        const shelf = latest ? countTotals(latest.id) : null;
+        const partial: (keyof PlaceNumbers)[] = [];
+        if (week.unpriced > 0) partial.push("pourCost", "missing");
+        if (week.wasteUnpriced > 0) partial.push("wasted");
+        if (shelf !== null && shelf.unpriced > 0) partial.push("onShelf");
         return {
             sales: week.salesDays > 0 ? week.sales : null,
             pourCost: week.pourCost,
             missing: week.missing === null ? null : Math.max(0, week.missing),
             wasted: week.wasted,
-            onShelf: latest ? countTotals(latest.id).value : null,
+            onShelf: shelf === null ? null : shelf.value,
             overTarget: recipesOverTarget().length,
-            recipes: data.recipes.filter((r) => !r.archived).length
+            recipes: data.recipes.filter((r) => !r.archived).length,
+            partial
         };
     });
 }

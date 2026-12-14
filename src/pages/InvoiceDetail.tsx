@@ -16,7 +16,7 @@ import {
 import { buyName, isSupply, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { currentPrice } from "../data/prices";
-import { findById, formatDate, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatDate, formatMoney, formatPercent } from "../data/utils";
 import type { PurchaseUnit } from "../data/types";
 import AmountInput from "../components/AmountInput";
 import TextInput from "../components/TextInput";
@@ -106,8 +106,8 @@ export default function InvoiceDetail() {
                                 {impact.map((c) => (
                                     <li key={c.recipe.id}>
                                         <Link to={"/recipes/" + c.recipe.id}>{c.recipe.name}</Link>
-                                        <span className={c.after > c.before ? "warn" : "good"}>{formatMoney(c.before)} → {formatMoney(c.after)}</span>
-                                        {c.ratio !== null && <span className="muted">{formatPercent(c.ratio)} of price</span>}
+                                        <span className={c.after > c.before ? "warn" : "good"}>{atLeast(c.before, c.complete)} → {atLeast(c.after, c.complete)}</span>
+                                        {c.ratio !== null && <span className="muted">{atLeast(c.ratio, c.complete, formatPercent)} of price</span>}
                                         {c.overTarget && <span className="tag warn-tag">over target</span>}
                                     </li>
                                 ))}
