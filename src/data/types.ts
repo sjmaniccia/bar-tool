@@ -325,6 +325,7 @@ export interface SalesImport {
     startDate: string;     // first day the report covers
     endDate: string;       // last day it covers
     importedAt: string;
+    split?: "night" | "joined" | "kept";   // Square days: how this one was cut (data/registerDays.ts; missing = at midnight)
 }
 
 // One item from the report: "Daiquiri, 214 sold, $2,354"

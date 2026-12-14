@@ -7,12 +7,9 @@
 //     TOAST    no approval page: the owner pastes read-only keys from Toast Web once
 //              (Standard API access, orders:read and menus:read), and the server keeps them
 //
-//     SYNC   fetch from the day after the newest FINISHED Square day through today,
-//            the first time the last 14 days. Each day becomes its own sales import
-//            ("Square 2026-11-20"), so the Variance report can place each day between
-//            the right two counts.
-//            A day imported while it was still going (today) isn't finished, so the
-//            next sync fetches it again and replaces it with the full day.
+//     SYNC   fetch the days that are missing, through today. Each day becomes its own sales
+//            report ("Square 2026-11-20"), so the Variance report can place each day between
+//            the right two counts. Which days, and how they're saved: data/registerDays.ts
 //
 //     SWITCHED   a sync belongs to the location it was started for. IF another one is open when
 //                the answer comes back, nothing is saved: those days are fetched again next time
@@ -21,13 +18,10 @@
 import { isNative, WEB_ADDRESS } from "../native";
 import { supabase } from "./client";
 import { whenLoaded } from "./session";
-import { db } from "../data/storage";
-import { deleteSalesImport, importSales } from "../data/variance";
-import { today } from "../data/utils";
-import { businessDay } from "../data/tonight";
+import { mergeDays, planSync, REGISTER_NAMES, saveDays, squareWindows, type Register, type RegisterDay } from "../data/registerDays";
 
-export type Provider = "square" | "toast";
-const NAMES: Record<Provider, string> = { square: "Square", toast: "Toast" };
+export type Provider = Register;
+const NAMES = REGISTER_NAMES;
 
 export interface PosStatus {
     provider: string;
@@ -36,10 +30,6 @@ export interface PosStatus {
     lastSyncedAt: string | null;
     lastError: string | null;
 }
-
-const prefix = (provider: Provider) => NAMES[provider] + " ";     // "Square 2026-11-20", "Toast 2026-11-20"
-const FIRST_SYNC_DAYS = 14;
-const MAX_DAYS_PER_SYNC = 31;
 
 // Is Square (or Toast) connected for this place? (null = not connected)
 export async function squareStatus(placeId: string): Promise<PosStatus | null> {
@@ -88,48 +78,6 @@ export async function connectToast(placeId: string, keys: ToastKeys): Promise<st
     return result.ok ? null : result.error;
 }
 
-// "2026-11-20" + 1 -> "2026-11-21" (done in UTC so clocks changing can't skip a day)
-export function addDays(date: string, days: number): string {
-    return new Date(Date.parse(date + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
-}
-
-// The local calendar day of a moment: "2026-11-21T03:00:00Z" -> "2026-11-20" in New York
-export function localDate(iso: string): string {
-    const d = new Date(iso);
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-
-export interface ImportedDay {
-    day: string;           // the day the sales are for
-    importedOn: string;    // the local day it was imported
-}
-
-// A day is finished once it was imported on a LATER day (the bar had closed by then)
-export function isFinished(d: ImportedDay): boolean {
-    return d.importedOn > d.day;
-}
-
-// Which days to fetch
-//     start = the day after the newest finished day, or 14 days ago the first time
-//     end   = today, but at most 31 days after start (a long gap takes a few syncs)
-export function daysToSync(todayDate: string, imported: ImportedDay[]): { start: string; end: string } {
-    const newest = imported.filter(isFinished).reduce((a, d) => (d.day > a ? d.day : a), "");
-    const start = newest ? addDays(newest, 1) : addDays(todayDate, -FIRST_SYNC_DAYS);
-    const cap = addDays(start, MAX_DAYS_PER_SYNC - 1);
-    return { start, end: cap < todayDate ? cap : todayDate };
-}
-
-// The days already brought in from a register, and the day each was brought in on
-//     Toast counts in business days (a 1am import is still that night), Square in calendar days
-export function posDays(provider: Provider = "square"): ImportedDay[] {
-    const on = (iso: string) => provider === "toast" ? businessDay(new Date(iso)) : localDate(iso);
-    return db.salesImports
-        .filter((i) => i.name.startsWith(prefix(provider)))
-        .map((i) => ({ day: i.startDate, importedOn: on(i.importedAt) }));
-}
-
-export const squareDays = () => posDays("square");
-
 // Should the page sync by itself? Only if this browser hasn't tried for this location in the
 // last hour (remembering the TRY, not the result, so a day with no sales can't cause a loop)
 const lastTryKey = (placeId: string, provider: Provider) => "agave." + provider + "LastTry." + placeId;
@@ -158,10 +106,9 @@ export interface SyncResult {
     message: string;
 }
 
-// Fetch the missing days from Square (or Toast) and add each as a sales import
-//     FOR each day Square returns:
-//         IF it's already in and finished -> skip it
-//         IF it's in but wasn't finished (imported that same day) -> replace it
+// Fetch the missing days from Square (or Toast) and save each as a sales report
+//     IF Square doesn't have all the sales an old report has -> that report is kept,
+//         and the sync runs once more for the days after it
 // Only one sync at a time for each location: a second call while one is running gets the same result
 const running = new Map<string, Promise<SyncResult | string>>();
 
@@ -183,40 +130,32 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
     rememberTry(placeId, provider);
     // The days to ask for come from this location's own sales, so wait for them
     if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
-    const PREFIX = prefix(provider);
     const name = NAMES[provider];
-    // Toast's days are business days (before 5am it's still last night)
-    const range = daysToSync(provider === "toast" ? businessDay() : today(), posDays(provider));
-    const toFinished = (day: string, importedAt: string) => ({ day, importedOn: provider === "toast" ? businessDay(new Date(importedAt)) : localDate(importedAt) });
+    for (let tries = 0; tries < 2; tries++) {
+        const plan = planSync(provider);
+        // Toast takes days; Square takes moments (two lots IF the clocks changed in between)
+        const asks: Record<string, unknown>[] = provider === "toast" ? [{ start: plan.start, end: plan.end }] : squareWindows(plan);
+        const answers: RegisterDay[][] = [];
+        let orders = 0;
+        for (const ask of asks) {
+            const result = await callFunction(provider, { action: "sync", barId: placeId, ...ask });
+            if (!result.ok) return result.error;
+            const data = result.data as { days: RegisterDay[]; orders: number };
+            answers.push(data.days);
+            orders += data.orders;
+        }
 
-    // Square: local midnight at the start of the first day, to local midnight after the last day
-    // Toast: just the business days
-    const [y1, m1, d1] = range.start.split("-").map(Number);
-    const [y2, m2, d2] = addDays(range.end, 1).split("-").map(Number);
-    const result = await callFunction(provider, provider === "toast" ? { action: "sync", barId: placeId, start: range.start, end: range.end } : {
-        action: "sync", barId: placeId,
-        start: new Date(y1, m1 - 1, d1).toISOString(),
-        end: new Date(y2, m2 - 1, d2).toISOString(),
-        offsetMinutes: -new Date().getTimezoneOffset()
-    });
-    if (!result.ok) return result.error;
-
-    // That took a few seconds: is this still the location on screen?
-    if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
-    const { days, orders } = result.data as { days: { date: string; rows: { itemName: string; quantity: number; revenue: number }[] }[]; orders: number };
-    let added = 0;
-    for (const day of days) {
-        const existing = db.salesImports.find((i) => i.name === PREFIX + day.date);
-        if (existing && isFinished(toFinished(day.date, existing.importedAt))) continue;
-        if (existing) deleteSalesImport(existing.id);
-        if (day.rows.length === 0) continue;
-        importSales(PREFIX + day.date, day.date, day.date, day.rows);
-        added++;
+        // That took a few seconds: is this still the location on screen?
+        if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
+        const saved = saveDays(provider, plan, mergeDays(answers));
+        if (saved === "short") continue;
+        const message = saved.added === 0
+            ? "No " + name + " sales from " + plan.start + " to " + plan.end + "."
+            : "Updated " + saved.added + (saved.added === 1 ? " day" : " days") + " of " + name + " sales (" + orders + " orders), through today so far."
+                + (saved.redone ? " Sales after midnight now count on the night before." : "");
+        return { days: saved.added, orders, message };
     }
-    const message = added === 0
-        ? "No " + name + " sales from " + range.start + " to " + range.end + "."
-        : "Updated " + added + (added === 1 ? " day" : " days") + " of " + name + " sales (" + orders + " orders), through today so far.";
-    return { days: added, orders, message };
+    return "Couldn't update " + name + " sales. Try Sync now again.";
 }
 
 // Call the server function; turn its errors into a message

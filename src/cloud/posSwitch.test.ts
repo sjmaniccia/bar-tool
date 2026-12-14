@@ -210,7 +210,7 @@ test("there and back, with the data still loading: a day that's already in isn't
 
 test("a sync started before the location has loaded waits, then asks only for the missing days", async () => {
     const app = await openAnchor();
-    server.rows["bar-b"] = [{ kind: "salesImports", id: "b1", deleted: false, data: { id: "b1", name: "Square 2026-11-19", startDate: "2026-11-19", endDate: "2026-11-19", importedAt: "2026-11-20T18:00:00Z" } }];
+    server.rows["bar-b"] = [{ kind: "salesImports", id: "b1", deleted: false, data: { id: "b1", name: "Square 2026-11-19", startDate: "2026-11-19", endDate: "2026-11-19", importedAt: "2026-11-20T18:00:00Z", split: "night" } }];
     let letLoad = () => {};
     server.holdLoading = new Promise((resolve) => { letLoad = resolve; });
     void app.switchPlace("bar-b");
@@ -219,7 +219,7 @@ test("a sync started before the location has loaded waits, then asks only for th
     expect(server.calls.length).toBe(0);
     letLoad();
     await wait();
-    expect(server.calls[0].body.start).toBe(new Date(2026, 10, 20).toISOString());
+    expect(server.calls[0].body.start).toBe(new Date(2026, 10, 20, 5).toISOString());
     server.calls[0].answer({ days: [], orders: 0 });
     await sync;
 });
@@ -245,4 +245,37 @@ test("an error from Square is still shown, and isn't tried again for an hour", a
     server.calls[0].fail();
     expect(await sync).toContain("Square is down");
     expect(app.syncDue("bar-a")).toBe(false);
+});
+
+test("IF the clocks changed in between, Square is asked in parts and it's all saved as one answer", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    vi.setSystemTime(new Date("2026-11-03T18:00:00"));
+    const app = await openAnchor();
+    const sync = app.syncSquare("bar-a");
+    await wait();
+    server.calls[0].answer(day("2026-10-31", "Daiquiri"));
+    await wait();
+    expect(server.calls.map((c) => c.body.offsetMinutes)).toEqual([-540, -600]);
+    expect(server.calls[1].body.start).toBe(server.calls[0].body.end);       // no gap
+    server.calls[1].answer(day("2026-10-31", "Daiquiri"));                   // 4am to 5am, the extra hour
+    expect(await sync).toMatchObject({ days: 1, orders: 2 });
+    await wait();
+    const lines = server.rows["bar-a"].filter((r) => r.kind === "salesLines" && !r.deleted);
+    expect(lines.map((r) => r.data!.quantity)).toEqual([6]);
+    vi.unstubAllEnvs();
+});
+
+test("IF one part fails, nothing is saved", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    vi.setSystemTime(new Date("2026-11-03T18:00:00"));
+    const app = await openAnchor();
+    const sync = app.syncSquare("bar-a");
+    await wait();
+    server.calls[0].answer(day("2026-10-31", "Daiquiri"));
+    await wait();
+    server.calls[1].fail();
+    expect(typeof await sync).toBe("string");
+    await wait();
+    expect(salesAt("bar-a")).toEqual(NONE);
+    vi.unstubAllEnvs();
 });

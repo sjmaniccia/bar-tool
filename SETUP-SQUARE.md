@@ -68,6 +68,7 @@ It rings up 5 fake sales (Daiquiris, Margaritas, Lager Pints) with Square's test
 1. Open Agave (localhost:5173 or the live site), signed in as an owner or manager.
 2. **Sales** → **Connect Square** → approve on Square's page → you land back on Sales.
 3. It syncs right away: a report per day appears, "Square 2026-11-21", with today so far.
+   A day runs 5am to 5am, so a 1am drink counts on the night before.
    **Sync now** fetches again; it also syncs by itself when you open Sales (at most hourly).
 
 ## Going live with a real Square account later

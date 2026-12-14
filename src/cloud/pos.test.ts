@@ -2,7 +2,7 @@
 // Checks which days a Square sync asks for.
 
 import { describe, expect, test } from "vitest";
-import { addDays, daysToSync, isFinished } from "./pos";
+import { addDays, daysToSync, isFinished } from "../data/registerDays";
 
 describe("square sync days", () => {
     const done = (day: string) => ({ day, importedOn: addDays(day, 1) });   // imported the next morning
