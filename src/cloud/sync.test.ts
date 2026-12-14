@@ -26,8 +26,8 @@ class FakeServer {
                 if (!this.online) throw new Error("offline");
                 return [...this.rows.values()].sort((a, b) => a.seq - b.seq).map((r) => structuredClone(r));
             },
-            push: async (_placeId: string, changes: Change[]) => {
-                if (this.wait) await this.wait;
+            push: async (_placeId: string, changes: Change[], signal?: AbortSignal) => {
+                if (this.wait) await Promise.race([this.wait, new Promise((_, stop) => signal?.addEventListener("abort", () => stop(new Error("given up"))))]);
                 if (!this.online) throw new Error("offline");
                 if (changes.some(this.refuses)) throw new RefusedError("Only a manager can do that");   // all or nothing, like the real one
                 for (const c of changes) {
@@ -254,6 +254,86 @@ describe("switching locations while a save is still sending", () => {
         await sending;
         expect(p.disk.size).toBe(0);
     });
+});
+
+test("an old answer that arrives late doesn't replace a newer one", async () => {
+    const server = new FakeServer();
+    const a = device(server);
+    await a.engine.start();
+    await a.edit((d) => Object.assign(d, sampleData()));
+    // One fetch gets its answer ready, but it's held up on the way
+    const transport = (a.engine as unknown as { transport: Transport }).transport;
+    const fetchAll = transport.fetchAll;
+    let arrive = () => {};
+    transport.fetchAll = async (id) => {
+        const rows = await fetchAll(id);
+        await new Promise<void>((done) => { arrive = done; });
+        return rows;
+    };
+    const late = a.engine.refresh();
+    await Promise.resolve();
+    transport.fetchAll = fetchAll;
+    // Someone else's change, and no live connection to bring it
+    const row = server.rows.get("recipes/" + a.data.recipes[0].id)!;
+    server.rows.set("recipes/" + row.id, { ...row, data: { ...row.data, menuPrice: 14 } });
+    await a.engine.refresh();
+    await new Promise((done) => setTimeout(done, 0));
+    arrive();
+    await late;
+    expect(a.data.recipes[0].menuPrice).toBe(14);
+    a.engine.stop();
+});
+
+for (const live of [true, false]) test("a change made while a fetch is on its way isn't undone by its answer, live updates " + (live ? "on" : "off"), async () => {
+    const server = new FakeServer();
+    const a = device(server);
+    await a.engine.start();
+    await a.edit((d) => Object.assign(d, sampleData()));
+    const b = device(server);
+    await b.engine.start();
+    const order = a.data.recipes.map((r) => r.id);
+    const gone = a.data.wasteEntries[0];
+    // The answer is made now, and arrives after the changes below
+    const transport = (a.engine as unknown as { transport: Transport }).transport;
+    const fetchAll = transport.fetchAll;
+    let arrive = () => {};
+    transport.fetchAll = async (id) => {
+        const rows = await fetchAll(id);
+        await new Promise<void>((done) => { arrive = done; });
+        return rows;
+    };
+    if (!live) server.listeners = [];
+    const fetching = a.engine.refresh();
+    await new Promise((done) => setTimeout(done, 0));
+    await a.edit((d) => { d.recipes[0].menuPrice = 14; });
+    await a.edit((d) => { d.wasteEntries = [...d.wasteEntries.slice(1), { ...gone, id: "new-waste" }]; });
+    await b.edit((d) => { d.recipes[1].menuPrice = 16; });
+    arrive();
+    await fetching;
+    expect(a.data.recipes[0].menuPrice).toBe(14);
+    if (live) expect(a.data.recipes[1].menuPrice).toBe(16);
+    expect(a.data.recipes.map((r) => r.id)).toEqual(order);
+    expect(a.data.wasteEntries.some((w) => w.id === gone.id)).toBe(false);
+    expect(a.data.wasteEntries.some((w) => w.id === "new-waste")).toBe(true);
+    expect(a.engine.status).toMatchObject({ state: "saved", pending: 0 });
+    a.engine.stop(); b.engine.stop();
+});
+
+test("reconnecting gives up on a stuck send, sends again, and listens only once", async () => {
+    const server = new FakeServer();
+    const a = device(server);
+    await a.engine.start();
+    await a.edit((d) => Object.assign(d, sampleData()));
+    server.wait = new Promise(() => {});                // this one never gets an answer
+    const stuck = a.edit((d) => { d.recipes[0].menuPrice = 14; });
+    await Promise.resolve();
+    server.wait = null;
+    await a.engine.reconnect();
+    await stuck;
+    expect(server.rows.get("recipes/" + a.data.recipes[0].id)!.data!.menuPrice).toBe(14);
+    expect(a.engine.status).toMatchObject({ state: "saved", pending: 0 });
+    expect(server.listeners.length).toBe(1);
+    a.engine.stop();
 });
 
 describe("a change the server refuses", () => {

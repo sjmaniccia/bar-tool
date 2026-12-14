@@ -57,12 +57,13 @@ export const supabaseTransport: Transport = {
     },
 
     // Insert or update each changed record; deletes are marked, not removed
-    async push(placeId, changes: Change[]) {
+    async push(placeId, changes: Change[], signal) {
         for (let i = 0; i < changes.length; i += CHUNK) {
             const rows = changes.slice(i, i + CHUNK).map((c) => ({
                 bar_id: placeId, kind: c.kind, id: c.id, data: c.data, deleted: c.data === null
             }));
-            const { error } = await supabase!.from("records").upsert(rows, { onConflict: "bar_id,kind,id" });
+            const send = supabase!.from("records").upsert(rows, { onConflict: "bar_id,kind,id" });
+            const { error } = await (signal ? send.abortSignal(signal) : send);
             if (error) throw refusalFrom(error) ?? error;
         }
     },

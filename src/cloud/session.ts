@@ -99,6 +99,8 @@ export function currentSession(): Session {
 
 // ===== Starting up =====
 
+const SLOW_AFTER = 3000;     // ms to wait for the server before opening the saved copy
+
 // Run once when the app opens
 //     IF no server is set up, or the person chose the demo -> local mode
 //     ELSE check for a signed-in person, and watch for sign-ins and sign-outs
@@ -134,6 +136,13 @@ export function startSession() {
     });
     // Plainly no connection (the walk-in): don't wait for the sign-in check, open the saved copy now
     if (typeof navigator !== "undefined" && navigator.onLine === false) openSavedCopy();
+    // One bar of signal: the phone thinks it's online, but answers can take minutes
+    //     IF still waiting after a few seconds -> open the saved copy. The late answer is picked up
+    //     behind the screen (checkAccess), or wipes the copy if they turn out to be signed out.
+    //     NOT for someone who tapped an invite or email link: that link is what they came for
+    else if (!location.search.includes("code=")) setTimeout(() => {
+        if (session.mode === "loading" && !recovering && read(JOIN_KEY) === null) openSavedCopy();
+    }, SLOW_AFTER);
     onAppLink((link) => void openedFromAppLink(link));
     // Remove ?code=... from the address once the email link has signed someone in
     //     IF nobody got signed in by it -> the link was opened in a different browser
@@ -241,12 +250,18 @@ async function signedIn(user: User, fresh = false) {
 }
 
 async function openAccount(user: User, fresh: boolean) {
+    openedOffline = false;      // TRUE again below means: the saved copy opened while we waited
     set({ mode: "loading", email: user.email ?? "", userId: user.id, name: nameFrom(user), invite: null, profile: profileOf(user) });
     askProfile = needsProfile(user);
     setMe(user.id);
     await supabase!.rpc("accept_invites");
     if (recovering) return;
     const places = await loadPlaces();      // first: with no connection this stops here, so an invite isn't mistaken for a dead one
+    if (openedOffline) {
+        set({ email: user.email ?? "", name: nameFrom(user), profile: profileOf(user) });
+        await checkAccess();
+        return;
+    }
     const joinCode = read(JOIN_KEY);
     if (joinCode) {
         const link = await peekInviteLink(joinCode);
@@ -357,6 +372,7 @@ export async function declineInvite() {
 async function choosePlace(fresh: boolean) {
     const places = await loadPlaces();
     if (recovering) return;
+    if (openedOffline) return checkAccess();        // the saved copy opened while we waited
     // Places I was removed from while the app was closed: wipe their copies from this device
     const lost = forgetPlacesNotIn(places);
     if (lost) set({ notice: "You no longer have access to a location you were in, so its recipes and info were removed from this device." });
@@ -579,10 +595,17 @@ export async function checkAccess(): Promise<void> {
         }
         return;
     }
-    // Still in: pick up a changed role (a manager made staff sees less right away),
-    // or start live updates after opening with no connection
-    if (open !== null && still !== null && (still.role !== open.role || openedOffline)) {
-        openedOffline = false;
+    // Still in, and opened from the saved copy: start syncing without touching the screen
+    //     (they may be in the middle of typing a count)
+    const wasOffline = openedOffline;
+    openedOffline = false;
+    if (wasOffline && still !== null && still.role === open?.role) {
+        set({ places, place: still });
+        await engine?.reconnect();
+        return;
+    }
+    // Still in: pick up a changed role (a manager made staff sees less right away)
+    if (open !== null && still !== null && still.role !== open.role) {
         set({ places });
         await openPlace(still);
         return;

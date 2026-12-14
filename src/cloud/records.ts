@@ -104,6 +104,21 @@ export function snapshotOfRows(rows: RemoteRow[]): Snapshot {
     return snap;
 }
 
+// A fetch takes a while. Rows that were sent or arrived live meanwhile (`newer`) can be older
+// in the answer than what we already know, so use what we know (base) for those.
+//     Rows keep their place in the list; ones the answer doesn't have yet go at the end
+export function keepNewer(rows: RemoteRow[], base: Snapshot, newer: Set<string>): RemoteRow[] {
+    if (newer.size === 0) return rows;
+    const missing = new Set(newer);
+    const known = (kind: string, id: string): RemoteRow => {
+        const json = base.get(recordKey(kind, id));
+        return { kind, id, data: json === undefined ? null : JSON.parse(json), deleted: json === undefined };
+    };
+    const result = rows.map((row) => missing.delete(recordKey(row.kind, row.id)) ? known(row.kind, row.id) : row);
+    for (const key of missing) result.push(known(key.slice(0, key.indexOf("/")), key.slice(key.indexOf("/") + 1)));
+    return result;
+}
+
 // Start from the server's copy, then put this device's unsent changes on top.
 // Used when opening the app, and when coming back online.
 //     pending = what this device changed since it last heard from the server

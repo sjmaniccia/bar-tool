@@ -15,7 +15,7 @@
 // The network part is a Transport, so tests can swap in a fake server.
 
 import type { Database } from "../data/types";
-import { applyRemote, diff, rebase, recordKey, revert, snapshot, stable, withChanges, type Change, type RemoteRow, type Snapshot } from "./records";
+import { applyRemote, diff, keepNewer, rebase, recordKey, revert, snapshot, stable, withChanges, type Change, type RemoteRow, type Snapshot } from "./records";
 import { familyBlocked } from "./familyRules";
 import { isRecipesOnly } from "../data/place";
 
@@ -23,7 +23,8 @@ export type Role = "owner" | "manager" | "staff";
 
 export interface Transport {
     fetchAll(placeId: string): Promise<RemoteRow[]>;
-    push(placeId: string, changes: Change[]): Promise<void>;
+    // signal: give up on this send (the same changes are about to be sent again)
+    push(placeId: string, changes: Change[], signal?: AbortSignal): Promise<void>;
     // Calls onRow for each change from the server. onLive(true) when connected.
     // Returns a function that disconnects.
     subscribe(placeId: string, onRow: (row: RemoteRow) => void, onLive: (live: boolean) => void): () => void;
@@ -86,6 +87,10 @@ export class SyncEngine {
     private stopped = false;
     private unsubscribe: (() => void) | null = null;
     private wasLive = false;
+    private asked = 0;                      // numbers each fetch, so an old answer can't replace a newer one
+    private answered = 0;
+    private sending: AbortController | null = null;
+    private fetching = new Set<Set<string>>();     // for each fetch on its way: rows that changed on the server since it was asked
     private opened = false;                 // this device's copy has been looked for
     private complete = false;               // base is a whole copy, not the first few rows to arrive
     private unsentKeys = new Set<string>(); // the rows in the saved list of unsent changes
@@ -126,11 +131,26 @@ export class SyncEngine {
         }
         if (early.length > 0) this.keepUnsent();
         this.onOpened();
+        this.listen();
+        await this.refresh();
+    }
+
+    private listen() {
+        this.unsubscribe?.();
+        this.wasLive = false;
         this.unsubscribe = this.transport.subscribe(this.placeId, (row) => this.receive(row), (live) => {
             // WHEN the live connection comes back after a drop, catch up on what was missed
             if (live && this.wasLive === false && this.status.state !== "loading") void this.refresh();
             this.wasLive = live;
         });
+    }
+
+    // There's a working connection now: start over with it, keeping what's on screen
+    //     A send or fetch stuck on the old connection isn't waited for
+    async reconnect() {
+        if (this.stopped || !this.opened) return;       // still opening: start() is about to connect
+        this.sending?.abort();
+        this.listen();
         await this.refresh();
     }
 
@@ -142,10 +162,14 @@ export class SyncEngine {
 
     // Fetch everything from the server and put this device's unsent changes on top
     async refresh() {
+        const turn = ++this.asked;
+        const newer = new Set<string>();
+        this.fetching.add(newer);
         try {
             const rows = await this.transport.fetchAll(this.placeId);
-            if (this.stopped) return;
-            const result = rebase(this.port.get(), this.base, rows);
+            if (this.stopped || turn < this.answered) return;
+            this.answered = turn;
+            const result = rebase(this.port.get(), this.base, keepNewer(rows, this.base, newer));
             this.base = result.base;
             this.complete = true;
             this.port.show(result.data);
@@ -153,9 +177,11 @@ export class SyncEngine {
             this.keepBase();
             await this.push();
         } catch (error) {
-            if (this.stopped) return;
+            if (this.stopped || turn < this.answered) return;
             this.setStatus("offline", "Working offline." + (this.unsentSafe ? " Changes are saved on this device." : ""), error);
             this.retryLater();
+        } finally {
+            this.fetching.delete(newer);
         }
     }
 
@@ -281,7 +307,8 @@ export class SyncEngine {
         while (batches.length > 0 && !this.stopped) {
             const batch = batches.shift()!;
             try {
-                await this.transport.push(this.placeId, batch);
+                this.sending = new AbortController();
+                await this.transport.push(this.placeId, batch, this.sending.signal);
             } catch (error) {
                 if (!(error instanceof RefusedError)) throw error;
                 if (batch.length === 1) {
@@ -302,6 +329,7 @@ export class SyncEngine {
                 const key = recordKey(change.kind, change.id);
                 if (change.data === null) this.base.delete(key);
                 else this.base.set(key, stable(change.data));
+                for (const newer of this.fetching) newer.add(key);
             }
             this.keepUnsent();      // first: what's been sent must never be sent again later
             this.keepBase();
@@ -314,6 +342,7 @@ export class SyncEngine {
         if (this.stopped || !this.opened) return;       // still opening: refresh() fetches it
         const data = this.port.get();
         if (applyRemote(data, this.base, row)) this.port.show(data);
+        for (const newer of this.fetching) newer.add(recordKey(row.kind, row.id));
         if (this.unsentKeys.has(recordKey(row.kind, row.id))) this.keepUnsent();     // it may have been our own, arriving
         this.keepBase();
     }
