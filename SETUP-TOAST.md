@@ -3,6 +3,9 @@
 Toast sales come into Agave by themselves, one sales report per business day, matched to
 your recipes. Agave only reads: it can't change anything in Toast.
 
+A refund comes off the sales of the night the drink was sold, and the drink still counts as
+poured. One made after Agave has fetched the finished night (usually the next day) is missed.
+
 Toast has no "approve Agave" page like Square. Each restaurant makes its own read-only
 keys in Toast Web and pastes them into Agave once. Agave's server checks them with Toast
 and keeps them locked away (`pos_connections`, which the app can't read).

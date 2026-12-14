@@ -8,7 +8,7 @@
 //                 (planned = it has an event; it asks until it does, or until it's skipped)
 
 import { db } from "./storage";
-import { closedCounts, varianceReport, wasteTotal } from "./variance";
+import { closedCounts, netSales, varianceReport, wasteTotal } from "./variance";
 import { upcomingHolidays, type Hidden, type Upcoming } from "./holidays";
 import { eventFor } from "./events";
 import type { Database, EventPlan } from "./types";
@@ -43,10 +43,10 @@ export function weekSummary(today: string, hide: Hidden = { skipped: [], never: 
     let sales = 0;
     for (const line of data.salesLines) {
         if (!ids.has(line.importId)) continue;
-        sales += line.revenue;
+        sales += netSales(line);
         const row = byItem.get(line.itemName) ?? { name: line.itemName, quantity: 0, revenue: 0 };
         row.quantity += line.quantity;
-        row.revenue += line.revenue;
+        row.revenue += netSales(line);
         byItem.set(line.itemName, row);
     }
     const days = new Set<string>();
@@ -71,7 +71,7 @@ export function weekSummary(today: string, hide: Hidden = { skipped: [], never: 
 
     return {
         from, to, sales, salesDays: days.size,
-        topSellers: [...byItem.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5),
+        topSellers: [...byItem.values()].filter((r) => r.quantity !== 0 || r.revenue > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5),
         pourCost, missing, countedOn, unpriced, wasted: waste.value, wasteUnpriced: waste.unpriced, eventsAhead, holiday
     };
 }

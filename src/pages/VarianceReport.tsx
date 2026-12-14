@@ -129,7 +129,7 @@ function ReportBody({ report }: { report: Report }) {
                 <div className="stat">
                     <span className="stat-label">Sales</span>
                     <span className="stat-value">{formatMoney(report.sales)}</span>
-                    <span className="stat-ratio">{report.salesReports} {report.salesReports === 1 ? "report" : "reports"}</span>
+                    <span className="stat-ratio">{report.salesReports} {report.salesReports === 1 ? "report" : "reports"}{report.refunds > 0 && ", after " + formatMoney(report.refunds) + " refunded"}</span>
                 </div>
             </div>
 

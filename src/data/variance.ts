@@ -28,6 +28,27 @@ export interface ParsedSale {
     itemName: string;
     quantity: number;
     revenue: number;
+    refunded?: number;     // $ given back
+}
+
+// ===== Refunds =====
+// Only the money comes off. A refunded drink was poured, so it still counts as sold: taking it
+// away would make its liquor look missing. The money is kept apart from revenue so a drink's
+// price (revenue ÷ sold) stays right on the menu report.
+
+// The $ a line really brought in
+export function netSales(line: SalesLine): number {
+    return line.revenue - (line.refunded ?? 0);
+}
+
+// Only a refund, nothing sold (its sale was on another day, or no item was picked)
+export function isRefundOnly(line: SalesLine): boolean {
+    return line.quantity === 0 && line.revenue === 0 && (line.refunded ?? 0) > 0;
+}
+
+// Should someone match it to a recipe? (a refund on its own used nothing, so no)
+export function needsMatch(line: SalesLine): boolean {
+    return line.recipeId === null && !isIgnored(line) && !isRefundOnly(line);
 }
 
 // The recipe a POS item name goes to: a remembered link, ELSE a recipe with the same name, ELSE null
@@ -168,7 +189,8 @@ export interface VarianceReport {
     theoreticalValue: number;   // what the sales should have used
     wasteValue: number;
     varianceValue: number;      // $ missing (positive) or extra (negative)
-    sales: number;              // $ revenue in the period
+    sales: number;              // $ revenue in the period, after refunds
+    refunds: number;            // $ given back in the period
     pourCost: number | null;    // usedValue ÷ sales
     idealPourCost: number | null;   // theoreticalValue ÷ sales
     unmatchedSales: number;     // POS items sold but not matched to a recipe
@@ -222,6 +244,7 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
     // Theoretical usage from sales reports that end in the period
     const theoretical = emptyUsage();
     let sales = 0;
+    let refunds = 0;
     let unmatchedSales = 0;
     let salesReports = 0;
     const splitReports: string[] = [];
@@ -232,7 +255,9 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
         salesReports++;
         for (const line of db.salesLines.filter((l) => l.importId === report.id)) {
             if (isIgnored(line)) continue;
-            sales += line.revenue;
+            sales += netSales(line);
+            refunds += line.refunded ?? 0;
+            if (isRefundOnly(line)) continue;
             const recipe = findById(db.recipes, line.recipeId);
             if (recipe === null) {
                 unmatchedSales++;
@@ -282,6 +307,7 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
         wasteValue,
         varianceValue: usedValue - theoreticalValue - wasteValue,
         sales,
+        refunds,
         pourCost: sales > 0 ? usedValue / sales : null,
         idealPourCost: sales > 0 ? theoreticalValue / sales : null,
         unmatchedSales,

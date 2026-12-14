@@ -336,6 +336,7 @@ export interface SalesLine {
     quantity: number;
     revenue: number;
     recipeId: string | null;   // matched recipe, null = not matched (or ignored)
+    refunded?: number;     // $ given back (not taken off revenue; netSales in variance.ts does that)
 }
 
 // Remembers how a POS item name matches a recipe, so the next import matches itself

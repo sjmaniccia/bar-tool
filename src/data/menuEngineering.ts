@@ -99,7 +99,7 @@ function soldByRecipe(today: string, days: number, data: Database) {
 // The matrix for one recipe type
 //     FOR each recipe of that type that sold
 //         IF an ingredient has no price, leave it out (it would look more profitable than it is)
-//         price = revenue ÷ sold (or the menu price if the POS sent no $)
+//         price = revenue ÷ sold (or the menu price if the POS sent no $); refunds don't lower it
 //         margin = price - cost per serving
 //     popular line = 70% × (1 ÷ items); margin line = Σ(margin × sold) ÷ Σ sold
 //     sort each item into its quadrant

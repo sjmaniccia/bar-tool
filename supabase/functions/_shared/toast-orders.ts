@@ -9,7 +9,24 @@
 //             add its quantity and money to that day's total for that item
 //     Money = Toast's "price": after discounts, with modifiers, before tax (matches net sales)
 //
-// FIXME: refunds aren't subtracted yet (same as Square).
+//     REFUNDS    Toast keeps these on the original order, so they count on the night of the sale.
+//                Only the money comes off (refunded). The quantity sold stays, because the drink
+//                was poured, and Toast doesn't say how many of them were refunded anyway.
+//                Money given back without picking an item gets its own row (see noItemRefund).
+//
+// FIXME: a refund made after the night was brought in is missed. Toast can't list orders by refund date.
+
+// Money given back for one item (dollars). refundAmount includes its modifiers, not tax
+export interface ToastRefundDetails {
+    refundAmount?: number;
+    taxRefundAmount?: number;
+}
+
+export interface ToastPayment {
+    amount?: number;            // without the tip
+    paymentStatus?: string;
+    refund?: { refundAmount?: number } | null;     // without the tip
+}
 
 export interface ToastSelection {
     displayName?: string;
@@ -17,12 +34,18 @@ export interface ToastSelection {
     price?: number;             // dollars, after discounts, before tax
     voided?: boolean;
     selectionType?: string;     // NONE, OPEN_ITEM, TOAST_CARD_SELL, ...
+    refundDetails?: ToastRefundDetails | null;
+    modifiers?: ToastSelection[];
 }
 
 export interface ToastCheck {
     voided?: boolean;
     deleted?: boolean;
     selections?: ToastSelection[];
+    amount?: number;            // before tax and tip
+    taxAmount?: number;
+    payments?: ToastPayment[];
+    appliedServiceCharges?: { refundDetails?: ToastRefundDetails | null }[];
 }
 
 export interface ToastOrder {
@@ -36,8 +59,12 @@ export interface ToastOrder {
 export interface SaleRow {
     itemName: string;
     quantity: number;
-    revenue: number;    // dollars
+    revenue: number;    // dollars, before refunds
+    refunded?: number;  // dollars given back (missing = none)
 }
+
+// The row for money given back without saying which item (the app knows this name too, variance.ts)
+export const NO_ITEM = "Refund (no item)";
 
 export interface DaySales {
     date: string;       // "2026-11-20", the bar's business day
@@ -57,6 +84,46 @@ export function businessDay(date: number): string {
 // "2026-11-20" -> "20261120"
 export function toastDate(day: string): string {
     return day.replaceAll("-", "");
+}
+
+// What was given back for one item: before tax, and with it
+//     IF the item itself has no refund -> add up its modifiers' (an add-on refunded by itself)
+function itemRefund(line: ToastSelection): { money: number; withTax: number } {
+    const details = line.refundDetails ? [line.refundDetails] : (line.modifiers ?? []).map((m) => m.refundDetails);
+    let money = 0, tax = 0;
+    for (const d of details) {
+        money += d?.refundAmount ?? 0;
+        tax += d?.taxRefundAmount ?? 0;
+    }
+    return { money, withTax: money + tax };
+}
+
+// Money given back on a check without picking an item, before tax
+//     given back = what the payments refunded, less what's already on items and service charges
+//     IF an item was voided and its money returned, that sale is already left out, so it can't
+//     come off again: never more than (what the check says is owed) - (what the bar kept)
+const NOT_PAID = new Set(["VOIDED", "PROCESSING_VOID", "CANCELLED", "DENIED", "ERROR", "ERROR_NETWORK"]);
+
+function noItemRefund(check: ToastCheck): number {
+    const payments = (check.payments ?? []).filter((p) => !NOT_PAID.has(p.paymentStatus ?? ""));
+    const paid = payments.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+    const givenBack = payments.reduce((sum, p) => sum + (p.refund?.refundAmount ?? 0), 0);
+    if (givenBack <= 0 || check.amount === undefined) return 0;
+    let explained = 0;
+    for (const line of check.selections ?? []) if (!line.voided) explained += itemRefund(line).withTax;
+    for (const charge of check.appliedServiceCharges ?? []) {
+        explained += (charge.refundDetails?.refundAmount ?? 0) + (charge.refundDetails?.taxRefundAmount ?? 0);
+    }
+    const total = check.amount + (check.taxAmount ?? 0);
+    const left = Math.min(givenBack - explained, total - explained - (paid - givenBack));
+    if (left < 0.005 || total <= 0) return 0;
+    return left * check.amount / total;
+}
+
+function toCents(row: SaleRow): SaleRow {
+    const rounded = { ...row, revenue: Math.round(row.revenue * 100) / 100 };
+    if (row.refunded !== undefined) rounded.refunded = Math.round(row.refunded * 100) / 100;
+    return rounded;
 }
 
 // Group every order's items by business day, then by item name
@@ -85,7 +152,15 @@ export function salesByDay(orders: ToastOrder[]): DaySales[] {
                 const row = day.items.get(name) ?? { itemName: name, quantity: 0, revenue: 0 };
                 row.quantity += line.quantity ?? 0;
                 row.revenue += line.price ?? 0;
+                const { money } = itemRefund(line);
+                if (money > 0) row.refunded = (row.refunded ?? 0) + money;
                 day.items.set(name, row);
+            }
+            const other = noItemRefund(check);
+            if (other > 0) {
+                const row = day.items.get(NO_ITEM) ?? { itemName: NO_ITEM, quantity: 0, revenue: 0 };
+                row.refunded = (row.refunded ?? 0) + other;
+                day.items.set(NO_ITEM, row);
             }
         }
     }
@@ -94,7 +169,7 @@ export function salesByDay(orders: ToastOrder[]): DaySales[] {
         .map(([date, day]) => ({
             date,
             orders: day.orders,
-            rows: [...day.items.values()].map((r) => ({ ...r, revenue: Math.round(r.revenue * 100) / 100 }))
+            rows: [...day.items.values()].map(toCents)
         }));
 }
 

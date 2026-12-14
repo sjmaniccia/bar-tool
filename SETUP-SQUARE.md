@@ -61,7 +61,8 @@ Square → your app → **Credentials** → copy the **Sandbox access token**. T
 SQUARE_SANDBOX_TOKEN=paste-it-here node supabase/square-test-sales.mjs
 ```
 
-It rings up 5 fake sales (Daiquiris, Margaritas, Lager Pints) with Square's test card.
+It rings up 5 fake sales (Daiquiris, Margaritas, Lager Pints) with Square's test card, and
+refunds $5 of the last one.
 
 ## 6. Connect and sync (Agave)
 
@@ -69,6 +70,7 @@ It rings up 5 fake sales (Daiquiris, Margaritas, Lager Pints) with Square's test
 2. **Sales** → **Connect Square** → approve on Square's page → you land back on Sales.
 3. It syncs right away: a report per day appears, "Square 2026-11-21", with today so far.
    A day runs 5am to 5am, so a 1am drink counts on the night before.
+   A refund comes off that day's sales. The drink still counts as poured.
    **Sync now** fetches again; it also syncs by itself when you open Sales (at most hourly).
 
 ## Going live with a real Square account later

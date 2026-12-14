@@ -72,4 +72,54 @@ describe("toast orders", () => {
         expect(isGuid("a1b2c3d4-e5f6-4a1b-8c2d-123456789abc")).toBe(true);
         expect(isGuid("not-a-guid")).toBe(false);
     });
+
+    describe("refunds", () => {
+        // Two $12 daiquiris and a $6 lager, $3 tax, paid in full
+        const rows = (check: Partial<NonNullable<ToastOrder["checks"]>[number]>) => salesByDay([{ businessDate: 20261120, checks: [{
+            amount: 30, taxAmount: 3, payments: [{ amount: 33 }],
+            selections: [{ displayName: "Daiquiri", quantity: 2, price: 24 }, { displayName: "Lager", quantity: 1, price: 6 }], ...check
+        }] }])[0].rows;
+        const SOLD = [{ itemName: "Daiquiri", quantity: 2, revenue: 24 }, { itemName: "Lager", quantity: 1, revenue: 6 }];
+
+        test("one item: the money is noted before tax, once, and the drinks still count as sold", () => {
+            expect(rows({
+                payments: [{ amount: 33, refund: { refundAmount: 13.2 } }],
+                selections: [{ displayName: "Daiquiri", quantity: 2, price: 24, refundDetails: { refundAmount: 12, taxRefundAmount: 1.2 } }, { displayName: "Lager", quantity: 1, price: 6 }]
+            })).toEqual([{ ...SOLD[0], refunded: 12 }, SOLD[1]]);
+        });
+
+        test("just an amount, with no item, gets its own row, before tax", () => {
+            expect(rows({ payments: [{ amount: 33, refund: { refundAmount: 11 } }] })).toEqual([...SOLD, { itemName: "Refund (no item)", quantity: 0, revenue: 0, refunded: 10 }]);
+        });
+
+        test("an item voided and its money returned isn't taken off twice", () => {
+            expect(rows({
+                amount: 24, taxAmount: 2.4,
+                payments: [{ amount: 33, refund: { refundAmount: 6.6 } }],
+                selections: [{ displayName: "Daiquiri", quantity: 2, price: 24 }, { displayName: "Lager", quantity: 1, price: 6, voided: true }]
+            })).toEqual([SOLD[0]]);
+        });
+
+        test("a service charge given back isn't a drink refund", () => {
+            expect(rows({
+                amount: 35, taxAmount: 3,
+                payments: [{ amount: 38, refund: { refundAmount: 5 } }], appliedServiceCharges: [{ refundDetails: { refundAmount: 5 } }]
+            })).toEqual(SOLD);
+        });
+
+        test("a card that was declined, then paid another way", () => {
+            expect(rows({ payments: [{ amount: 33, paymentStatus: "DENIED" }, { amount: 33 }] })).toEqual(SOLD);
+        });
+
+        test("an add-on refunded by itself comes off its drink", () => {
+            expect(rows({
+                payments: [{ amount: 33, refund: { refundAmount: 2.2 } }],
+                selections: [{ displayName: "Daiquiri", quantity: 2, price: 24, modifiers: [{ displayName: "Float", refundDetails: { refundAmount: 2, taxRefundAmount: 0.2 } }] }, { displayName: "Lager", quantity: 1, price: 6 }]
+            })[0]).toEqual({ ...SOLD[0], refunded: 2 });
+        });
+
+        test("null refund fields are fine", () => {
+            expect(rows({ payments: [{ amount: 33, refund: null }], selections: [{ displayName: "Daiquiri", quantity: 2, price: 24, refundDetails: null }] })).toEqual([SOLD[0]]);
+        });
+    });
 });

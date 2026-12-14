@@ -46,4 +46,41 @@ describe("square orders", () => {
         ]);
         expect(days[1].rows).toEqual([{ itemName: "Daiquiri", quantity: 1, revenue: 11 }]);
     });
+
+    describe("refunds", () => {
+        const sale: SquareOrder = { state: "COMPLETED", closed_at: "2026-11-20T23:00:00Z", line_items: [{ name: "Daiquiri", quantity: "2", gross_sales_money: { amount: 2400 } }] };
+        const back = (closed_at: string, more: Partial<SquareOrder> = {}): SquareOrder => ({
+            state: "COMPLETED", closed_at, refunds: [{ status: "COMPLETED" }],
+            returns: [{ return_line_items: [{ name: "Daiquiri", variation_name: "Regular", item_type: "ITEM", gross_return_money: { amount: 1200 }, total_discount_money: { amount: 200 } }] }], ...more
+        });
+
+        test("the money is noted, the drink still counts as sold, and it isn't another order", () => {
+            expect(salesByDay([sale, back("2026-11-21T01:00:00Z")], NEW_YORK)).toEqual([
+                { date: "2026-11-20", orders: 1, rows: [{ itemName: "Daiquiri", quantity: 2, revenue: 24, refunded: 10 }] }
+            ]);
+        });
+
+        test("one given on a later day counts on that day", () => {
+            const days = salesByDay([sale, back("2026-11-23T20:00:00Z")], NEW_YORK);
+            expect(days[0].rows).toEqual([{ itemName: "Daiquiri", quantity: 2, revenue: 24 }]);
+            expect(days[1]).toEqual({ date: "2026-11-23", orders: 0, rows: [{ itemName: "Daiquiri", quantity: 0, revenue: 0, refunded: 10 }] });
+        });
+
+        test("a swap: the new drink is sold, the old one is refunded", () => {
+            const swap = back("2026-11-21T01:00:00Z", { line_items: [{ name: "Lager", quantity: "1", gross_sales_money: { amount: 600 } }] });
+            expect(salesByDay([swap], NEW_YORK)[0]).toEqual({
+                date: "2026-11-20", orders: 1,
+                rows: [{ itemName: "Lager", quantity: 1, revenue: 6 }, { itemName: "Daiquiri", quantity: 0, revenue: 0, refunded: 10 }]
+            });
+        });
+
+        test("just an amount, with no item, gets its own row", () => {
+            const amount = back("2026-11-21T01:00:00Z", { returns: [{ return_line_items: [{ item_type: "CUSTOM_AMOUNT", gross_return_money: { amount: 500 }, total_discount_money: { amount: 0 } }] }] });
+            expect(salesByDay([amount], NEW_YORK)[0].rows).toEqual([{ itemName: "Refund (no item)", quantity: 0, revenue: 0, refunded: 5 }]);
+        });
+
+        test("one that was turned down changes nothing", () => {
+            expect(salesByDay([sale, back("2026-11-21T01:00:00Z", { refunds: [{ status: "FAILED" }] })], NEW_YORK)[0].rows).toEqual([{ itemName: "Daiquiri", quantity: 2, revenue: 24 }]);
+        });
+    });
 });

@@ -9,6 +9,7 @@
 //     FOR each fake sale:
 //         create an order with drinks named like the sample recipes
 //         pay for it with Square's test card, so it counts as a completed sale
+//     Give $5 back on the last one, so there's a refund to check too
 
 const TOKEN = process.env.SQUARE_SANDBOX_TOKEN;
 const BASE = "https://connect.squareupsandbox.com";
@@ -43,6 +44,7 @@ const { locations } = await square("GET", "/v2/locations");
 const location = locations.find((l) => l.status === "ACTIVE") ?? locations[0];
 console.log("Ringing up " + SALES.length + " test sales at " + location.name + "...");
 
+let lastPayment = null;
 for (const items of SALES) {
     const { order } = await square("POST", "/v2/orders", {
         idempotency_key: crypto.randomUUID(),
@@ -53,7 +55,7 @@ for (const items of SALES) {
             }))
         }
     });
-    await square("POST", "/v2/payments", {
+    const { payment } = await square("POST", "/v2/payments", {
         idempotency_key: crypto.randomUUID(),
         source_id: "cnon:card-nonce-ok",     // Square's always-approved test card
         amount_money: order.total_money,
@@ -61,6 +63,7 @@ for (const items of SALES) {
         location_id: location.id,
         autocomplete: true
     });
+    lastPayment = payment;
     // A fully paid order usually completes by itself; make sure it did
     const { order: paid } = await square("GET", "/v2/orders/" + order.id);
     if (paid.state !== "COMPLETED") {
@@ -68,4 +71,12 @@ for (const items of SALES) {
     }
     console.log("  " + items.map(([n, q]) => q + " " + n).join(", "));
 }
+
+await square("POST", "/v2/refunds", {
+    idempotency_key: crypto.randomUUID(),
+    payment_id: lastPayment.id,
+    amount_money: { amount: 500, currency: "USD" },
+    reason: "Agave test refund"
+});
+console.log("  $5.00 refunded on the last one");
 console.log("Done. In Agave, go to Sales and click Sync now.");

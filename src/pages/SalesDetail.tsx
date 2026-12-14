@@ -1,11 +1,12 @@
 // ===== SalesDetail.tsx =====
 // One imported sales report: match each POS item to a recipe.
 // A match is remembered by name, so next week's import matches itself.
+// Refunds get one line at the bottom, only when there are some.
 // "Ignore" is for things that aren't drinks or dishes (gift cards, merch, service fees).
 
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
-import { deleteSalesImport, isIgnored, linkPosItem } from "../data/variance";
+import { deleteSalesImport, isIgnored, isRefundOnly, linkPosItem, needsMatch, netSales } from "../data/variance";
 import { findById, formatDate, formatMoney } from "../data/utils";
 
 export default function SalesDetail() {
@@ -24,12 +25,16 @@ export default function SalesDetail() {
     }
 
     // Unmatched first, then by most sold
-    const lines = db.salesLines
-        .filter((l) => l.importId === report.id)
+    const all = db.salesLines.filter((l) => l.importId === report.id);
+    const lines = all
+        .filter((l) => !isRefundOnly(l))
         .sort((a, b) => Number(a.recipeId !== null || isIgnored(a)) - Number(b.recipeId !== null || isIgnored(b)) || b.quantity - a.quantity);
-    const unmatched = lines.filter((l) => l.recipeId === null && !isIgnored(l)).length;
+    const unmatched = lines.filter(needsMatch).length;
     const recipes = db.recipes.filter((r) => r.type !== "Prep").sort((a, b) => a.name.localeCompare(b.name));
-    const total = lines.filter((l) => !isIgnored(l)).reduce((s, l) => s + l.revenue, 0);
+    const counted = all.filter((l) => !isIgnored(l));
+    const total = counted.reduce((s, l) => s + netSales(l), 0);
+    const refunds = counted.filter((l) => (l.refunded ?? 0) > 0).sort((a, b) => b.refunded! - a.refunded!);
+    const refunded = refunds.reduce((s, l) => s + l.refunded!, 0);
 
     return (
         <div className="page">
@@ -78,10 +83,18 @@ export default function SalesDetail() {
                                     </tr>
                                 );
                             })}
+                            {refunded > 0 && (
+                                <tr>
+                                    <td colSpan={2}><strong>Refunds</strong><div className="muted small">{refunds.map((l) => l.itemName + " " + formatMoney(l.refunded!)).join(", ")}</div></td>
+                                    <td className="num">{formatMoney(-refunded)}</td>
+                                    <td></td>
+                                </tr>
+                            )}
                         </tbody>
                     </table>
                 </div>
             </section>
+            {refunded > 0 && <p className="muted small">Refunds come off sales, but the drinks still count as poured.</p>}
             <p className="muted small">No recipe for an item yet? <Link to="/recipes">Create it</Link>, then match it here.</p>
         </div>
     );

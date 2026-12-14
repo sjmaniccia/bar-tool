@@ -11,7 +11,7 @@ import { useSession } from "../cloud/session";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { findColumn, parseCsv, parseMoney } from "../data/csv";
-import { deleteSalesImport, importSales, isIgnored, type ParsedSale } from "../data/variance";
+import { deleteSalesImport, importSales, isIgnored, isRefundOnly, needsMatch, netSales, type ParsedSale } from "../data/variance";
 import { formatDate, formatMoney, today } from "../data/utils";
 import SquareCard from "../components/SquareCard";
 import ToastCard from "../components/ToastCard";
@@ -137,13 +137,13 @@ export default function SalesList() {
                         <tbody>
                             {imports.map((imp) => {
                                 const lines = db.salesLines.filter((l) => l.importId === imp.id);
-                                const unmatched = lines.filter((l) => l.recipeId === null && !isIgnored(l)).length;
+                                const unmatched = lines.filter(needsMatch).length;
                                 return (
                                     <tr key={imp.id} className="clickable" onClick={() => navigate("/sales/" + imp.id)}>
                                         <td><Link to={"/sales/" + imp.id} onClick={(e) => e.stopPropagation()}>{imp.name}</Link></td>
                                         <td>{formatDate(imp.startDate)} to {formatDate(imp.endDate)}</td>
-                                        <td className="num">{lines.length}</td>
-                                        <td className="num">{formatMoney(lines.filter((l) => !isIgnored(l)).reduce((s, l) => s + l.revenue, 0))}</td>
+                                        <td className="num">{lines.filter((l) => !isRefundOnly(l)).length}</td>
+                                        <td className="num">{formatMoney(lines.filter((l) => !isIgnored(l)).reduce((s, l) => s + netSales(l), 0))}</td>
                                         <td className={"num" + (unmatched > 0 ? " warn" : "")}>{unmatched}</td>
                                         <td className="num"><button className="danger icon-button" aria-label="Delete import"
                                             onClick={(e) => { e.stopPropagation(); if (confirm("Delete this sales report?")) deleteSalesImport(imp.id); }}>✕</button></td>

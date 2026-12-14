@@ -187,7 +187,8 @@ async function sync(db: SupabaseClient, req: Request, body: { barId: string; sta
 
         await db.from("pos_connections").update({ last_synced_at: new Date().toISOString(), last_error: null })
             .eq("bar_id", body.barId).eq("provider", "square");
-        return json({ days: salesByDay(orders, body.offsetMinutes), orders: orders.length });
+        const days = salesByDay(orders, body.offsetMinutes);
+        return json({ days, orders: days.reduce((sum, d) => sum + d.orders, 0) });
     } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         await db.from("pos_connections").update({ last_error: message }).eq("bar_id", body.barId).eq("provider", "square");
