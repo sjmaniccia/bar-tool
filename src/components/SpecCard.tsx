@@ -51,7 +51,7 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false, 
                 {recipe.glass && <span><span className="field-label">{t("Glass")}</span> {cookWords(recipe, recipe.glass)}</span>}
                 {recipe.garnish && <span><span className="field-label">{t("Garnish")}</span> {cookWords(recipe, recipe.garnish)}</span>}
             </div>
-            {canGrid && <GridSwitch grid={grid} drink={recipe.type === "Cocktail"} />}
+            {canGrid && <GridSwitch grid={grid} />}
             {asGrid && (
                 <div className="no-print">
                     <RecipeGrid grid={grid} step={(s) => stepText(shownDirections(grid.steps[s]))}

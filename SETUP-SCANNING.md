@@ -141,6 +141,10 @@ one of yours (no tag), a close match to check (**check**), or a **new** ingredie
 Recipes you already have start un-ticked. **Save** adds the ticked ones, prep recipes
 (syrups, infusions) first, so the cocktails that use them get their cost.
 
+**Make a grid:** on a food recipe, **Make a grid** sends its ingredients and directions to the same
+`scan-recipes` function to be sorted. Each try uses one recipe page. This also needs `scan-recipes`
+deployed again (step 2 above), and there's no SQL to run.
+
 **Typing one in Spanish:** when Agave is set to Spanish, **+** opens one box to type the whole
 recipe in. The same `scan-recipes` function reads it and saves it in English, with the cook's own
 words beside it. Each one read uses one recipe page, and so does each small fix typed in Spanish.

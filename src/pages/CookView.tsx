@@ -3,7 +3,7 @@
 // tap ingredients off as they go in, one step at a time with timers, and the screen stays on.
 //     #/recipes/<id>/cook          one batch
 //     #/recipes/<id>/cook?x=1.5    1½ batches (the prep list links like this)
-// Drinks can also be a grid (components/recipe/RecipeGrid.tsx), with the same tapping and timers.
+// A recipe with a grid can be shown that way (components/recipe/RecipeGrid.tsx), with the same tapping and timers.
 // Replaces the prep binder: prop a tablet on the shelf and cook from it.
 
 import { useEffect, useRef, useState } from "react";
@@ -167,7 +167,7 @@ export default function CookView() {
                 </div>
             )}
 
-            <GridSwitch grid={grid} drink={recipe.type === "Cocktail"} />
+            <GridSwitch grid={grid} />
 
             {asGrid && (
                 <section>

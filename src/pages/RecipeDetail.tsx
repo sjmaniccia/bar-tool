@@ -26,6 +26,7 @@ import AmountInput from "../components/AmountInput";
 import RecipePhoto from "../components/recipe/RecipePhoto";
 import RecipeLines, { LineWords } from "../components/recipe/RecipeLines";
 import RecipeGrid, { GridSwitch, stepText } from "../components/recipe/RecipeGrid";
+import GridMaker from "../components/recipe/GridMaker";
 import RecipeTitle from "../components/recipe/RecipeTitle";
 import PencilIcon from "../components/PencilIcon";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
@@ -192,6 +193,7 @@ export default function RecipeDetail() {
 
             {/* The recipe itself, the way staff see it; preps link to their own recipe */}
             {!empty && <SpecCard recipe={recipe} hideName linkPreps canGrid />}
+            {!empty && <GridMaker recipe={recipe} />}
 
             {/* Everything else, folded: tap to open (each remembers if you leave it open) */}
             <Disclosure id="ingredients" title="Ingredients and products" value={empty ? "Add some" : lines.length + (lines.length === 1 ? " ingredient" : " ingredients")} defaultOpen={empty}>
@@ -330,7 +332,8 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
             </div>
 
             {/* In the grid there's nothing to edit: switch back to the list for the pencils. Printing is always the list */}
-            <GridSwitch grid={grid} drink={recipe.type === "Cocktail"} />
+            <GridSwitch grid={grid} />
+            {canEdit && <GridMaker recipe={recipe} />}
             {asGrid && (
                 <section className="card no-print">
                     <RecipeGrid grid={grid} step={(s) => stepText(shownDirections(grid.steps[s]))}

@@ -16,6 +16,7 @@ import { supabase } from "./client";
 import { language } from "../language";
 import type { ScannedInvoice } from "../data/invoiceScan";
 import type { ScannedRecipe } from "../data/recipeScan";
+import type { SortedStep } from "../data/foodGrid";
 
 export type ScanKind = "invoice" | "recipe";
 export const MAX_RECIPE_PAGES = 30;     // photos chosen at once (each is read on its own)
@@ -126,8 +127,19 @@ export async function readTypedRecipe(placeId: string, typed: string): Promise<R
     return reply.ok ? { ok: true, recipes: reply.data.recipes, warnings: reply.warnings, usage: reply.usage } : reply;
 }
 
+export type SortReply =
+    | { ok: true; steps: SortedStep[]; split: boolean; usage: ScanUsage | null }
+    | { ok: false; error: string; usage: ScanUsage | null };
+
+// A recipe's ingredients and directions -> its steps, sorted for a grid (data/foodGrid.ts checks them)
+//     uses one recipe page from the same allowance as a photo
+export async function sortSteps(placeId: string, ingredients: string[], directions: string): Promise<SortReply> {
+    const reply = await callScanner<{ steps: SortedStep[]; split: boolean }>("scan-recipes", placeId, { grid: { ingredients, directions } });
+    return reply.ok ? { ok: true, steps: reply.data.steps ?? [], split: reply.data.split === true, usage: reply.usage } : reply;
+}
+
 // Call a scanning function -> its answer, or a message saying what went wrong
-async function callScanner<T>(name: string, placeId: string, send: ScanPage[] | { typed: string; language: string })
+async function callScanner<T>(name: string, placeId: string, send: ScanPage[] | { typed: string; language: string } | { grid: { ingredients: string[]; directions: string } })
     : Promise<{ ok: true; data: T; warnings: string[]; usage: ScanUsage | null } | { ok: false; error: string; usage: ScanUsage | null }> {
     const { data, error } = await supabase!.functions.invoke(name, { body: { barId: placeId, ...(Array.isArray(send) ? { images: send } : send) } });
     if (!error) {

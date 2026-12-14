@@ -1,12 +1,12 @@
 // ===== RecipeGrid.tsx =====
 // A drink laid out as a grid: ingredients down the side, steps left to right, each step's box as
 // tall as the ingredients it uses. data/grid.ts works out the boxes; this only draws them.
-//     GridSwitch   the list / grid button (nothing when a recipe can't be a grid)
+//     GridSwitch   the list / grid button (nothing when a recipe has no grid)
 //     RecipeGrid   the grid. On the full-screen page, ingredients and steps can be tapped off
 // It's a real table, so a screen reader can read it, and wide ones slide sideways under the
-// ingredients, which stay put.
+// ingredients, which stay put, with a line above saying there are more steps to slide to.
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { gridGaps, type Grid } from "../../data/grid";
 import { setRecipeStyle, useRecipeStyle } from "../../recipeStyle";
 import { t } from "../../language";
@@ -14,10 +14,10 @@ import { t } from "../../language";
 const LIST_ICON = "M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01";
 const GRID_ICON = "M4 5h16v14H4z M12 5v14 M4 12h8 M16 5v14";
 
-//     style is the grid but this drink can't be one -> say so, so nobody thinks it's broken
-export function GridSwitch({ grid, drink }: { grid: Grid | null; drink: boolean }) {
+//     someone who likes the grid opens a recipe without one -> say so, so nobody thinks it's broken
+export function GridSwitch({ grid }: { grid: Grid | null }) {
     const style = useRecipeStyle();
-    if (grid === null) return style === "grid" && drink ? <p className="muted small no-print grid-none">{t("This one only comes as a list.")}</p> : null;
+    if (grid === null) return style === "grid" ? <p className="muted small no-print grid-none">{t("No grid for this one yet.")}</p> : null;
     return (
         <div className="segmented grid-switch no-print" role="group" aria-label={t("Recipe layout")}>
             {([["list", t("List"), LIST_ICON], ["grid", t("Grid"), GRID_ICON]] as const).map(([value, label, icon]) => (
@@ -40,12 +40,39 @@ export default function RecipeGrid({ grid, ingredient, step, big = false }: {
     const gaps = gridGaps(grid);
     // Three steps across still fit a phone, in smaller type; more than that slides sideways
     const tight = grid.columns > 2;
+    // A column with a long step in it ("Simmer until the sauce coats a spoon...") gets more room
+    //     and every column is wide enough for its longest word, so words don't break in half
+    const widths = Array.from({ length: grid.columns }, (_, i) => {
+        const steps = grid.boxes.filter((b) => b.column === i + 1).flatMap((b) => b.steps.map((s) => grid.steps[s]));
+        const longestWord = Math.max(...steps.flatMap((text) => text.split(/[\s-]+/)).map((word) => word.length));
+        return Math.max(steps.some((text) => text.length > 60) ? 140 : big ? 76 : 70, Math.ceil(longestWord * (big ? 8.8 : 8.2)) + (big ? 20 : 12));
+    });
+
+    // Are there steps past the right edge?
+    const slider = useRef<HTMLDivElement>(null);
+    const [more, setMore] = useState<"fits" | "more" | "end">("fits");
+    useEffect(() => {
+        const el = slider.current;
+        if (el === null) return;
+        const look = () => setMore(el.scrollWidth <= el.clientWidth + 2 ? "fits" : el.scrollLeft + el.clientWidth < el.scrollWidth - 8 ? "more" : "end");
+        look();
+        el.addEventListener("scroll", look, { passive: true });
+        const resized = new ResizeObserver(look);
+        resized.observe(el);
+        return () => {
+            el.removeEventListener("scroll", look);
+            resized.disconnect();
+        };
+    }, [grid.columns, big]);
+
     return (
-        <div className={"recipe-grid" + (big ? " big" : "") + (tight ? " tight" : "")}>
-            <table style={{ minWidth: 92 + grid.columns * (big ? 76 : 70) }}>
+        <>
+        {more !== "fits" && <p className={"grid-more small" + (more === "end" ? " end" : "")} aria-hidden={more === "end"}>{t("Slide for more steps →")}</p>}
+        <div ref={slider} className={"recipe-grid" + (big ? " big" : "") + (tight ? " tight" : "")}>
+            <table style={{ minWidth: 96 + widths.reduce((sum, w) => sum + w, 0) }}>
                 <colgroup>
-                    <col style={{ width: grid.columns === 1 ? "58%" : grid.columns === 2 ? "40%" : "31%" }} />
-                    {Array.from({ length: grid.columns }, (_, i) => <col key={i} />)}
+                    <col style={{ width: tight ? 96 : grid.columns === 1 ? "58%" : grid.columns === 2 ? "40%" : "31%" }} />
+                    {widths.map((w, i) => <col key={i} style={tight ? { width: w } : undefined} />)}
                 </colgroup>
                 <tbody>
                     {/* First, before anything goes in: straight across the top */}
@@ -70,6 +97,7 @@ export default function RecipeGrid({ grid, ingredient, step, big = false }: {
                 </tbody>
             </table>
         </div>
+        </>
     );
 }
 

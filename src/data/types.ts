@@ -107,7 +107,15 @@ export interface Recipe {
     sellLine?: string;                    // how a server describes it to a guest, in one or two sentences (data/selling.ts)
     pairsWith?: string[];                 // recipe ids to suggest with it ("try it with the fish tacos")
     spanish?: Record<string, string>;     // typed in Spanish: English words -> the cook's own (data/cookWords.ts)
+    grid?: GridStep[];                    // its steps sorted into a grid, checked by a manager (data/foodGrid.ts); missing = none
     copiedFrom?: { placeId: string; recipeId: string };   // sent from another location; sending again updates it (data/placeCopy.ts)
+}
+
+// One step of a saved grid (data/foodGrid.ts)
+export interface GridStep {
+    text: string;           // word for word from the directions
+    uses: string[];         // the ingredients that go in here, by name (foodGrid.ts lineRef)
+    takes: number[];        // earlier steps whose result goes in here (0 = the first step)
 }
 
 // What staff learn from a recipe, so a change can be shown: "Lime ¾ → 1 oz"

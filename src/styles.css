@@ -3069,3 +3069,20 @@ button.header-week-day { cursor: pointer; }
 .recipe-grid.big.tight th, .recipe-grid.big.tight td { padding: 3px 2px; font-size: var(--fs-body); }
 .recipe-grid.tight .cook-timer { padding: 6px 8px; font-size: var(--fs-md); gap: 4px; }
 .recipe-grid td { padding-left: 5px; padding-right: 5px; }
+
+/* Making and checking a food grid (components/recipe/GridMaker.tsx) */
+.grid-maker { justify-self: start; }
+.grid-maker > p { margin: 4px 0 0; }
+.grid-check { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.grid-check > p, .grid-check .recipe-grid { margin: 0; }
+.grid-doubts { margin: 0; padding: 10px 14px 10px 30px; border-radius: var(--radius-sm); font-size: var(--fs-md); }
+.grid-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.grid-step-row { width: 100%; display: grid; grid-template-columns: 24px 1fr; gap: 8px; text-align: left; padding: 10px 12px; min-height: 48px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); font-weight: 400; white-space: normal; }
+.grid-step-row:hover { background: var(--hover); color: var(--text); }
+.grid-step-row .muted { display: block; }
+.grid-picks { display: grid; gap: 2px; padding: 8px 12px 10px 44px; }
+.grid-picks .check-row { min-height: 40px; align-items: center; }
+.grid-picks input { accent-color: var(--accent); }
+.grid-more { margin: 0 0 6px; text-align: right; font-weight: 600; color: var(--accent); }
+.grid-more.end { visibility: hidden; }
+.cook { grid-template-columns: minmax(0, 1fr); }

@@ -17,10 +17,10 @@
 //         BUT NOT something that clearly goes elsewhere: soda in a shaker, a cherry, a "top" -> stop
 //     at the end every ingredient has to be used, and everything has to end up in one glass -> else stop
 // "Stop" means no grid: the screen shows the normal list.
-// FIXME: food. Cooking steps are too varied for rules, so those always show the list for now.
+// Food is too varied for rules: Claude sorts it once, a manager checks it, and it's saved (foodGrid.ts).
 
 import { cookWords } from "./cookWords";
-import { findById } from "./utils";
+import { checkSteps, foodLines } from "./foodGrid";
 import type { Database, Recipe } from "./types";
 
 export interface GridLine {
@@ -83,7 +83,7 @@ const WORDS = new Set((
 ).split(" "));
 
 // Words that describe an ingredient but can't name one alone: "until cold" isn't "Cold brew"
-const WEAK = new Set("a the of and or fresh freshly cold hot warm chilled dry sweet large small big whole half crushed ground house homemade white black red green light dark aged old extra leaf leave top".split(" "));
+export const WEAK = new Set("a the of and or fresh freshly cold hot warm chilled dry sweet large small big whole half crushed ground house homemade white black red green light dark aged old extra leaf leave top".split(" "));
 
 // What can be left off a name without it being a different thing: "mint" is "Mint leaves"
 const DRINKABLE = /^(juice|syrup|liqueur|bitter|gin|rum|vodka|tequila|mezcal|whiskey|bourbon|rye|scotch|brandy|cognac|vermouth|wine|soda|water|cordial|puree|nectar|schnapps|beer|ale|tonic|cola|cream|milk|oil|extract|shrub|amaro|sherry|port|tea|coffee|infusion|foam)$/;
@@ -106,7 +106,7 @@ const SAME_THING = /^(heavy|whipped|whipping|double|white|club|still|filtered)$/
 const FLAVORS = /^(lime|lemon|orange|grapefruit|pineapple|cranberry|cherry|apple|pear|peach|apricot|strawberry|raspberry|blackberry|blueberry|cucumber|ginger|mint|basil|coconut|vanilla|coffee|chocolate|cacao|cinnamon|elderflower|passionfruit|mango|banana|watermelon|pomegranate|fig|plum|almond|hazelnut|jalapeno|jalapeño|chili|chile|tomato|celery|rosemary|thyme|lavender|rose|hibiscus|tamarind|guava|agave)$/;
 
 // "Limes" -> "lime", "Peychaud's" -> "peychaud", "whisky" -> "whiskey"
-function plain(word: string): string {
+export function plain(word: string): string {
     const w = word.toLowerCase().replace(/[’']s$/, "").replace(/[’']/g, "");
     if (w === "whisky") return "whiskey";
     if (w === "leaves") return "leave";
@@ -114,7 +114,7 @@ function plain(word: string): string {
     return w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w;
 }
 
-const wordsOf = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}’']*/gu) ?? [];
+export const wordsOf = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}’']*/gu) ?? [];
 const KNOWN = new Set([...WORDS].flatMap((w) => [w, plain(w)]));
 
 
@@ -422,17 +422,20 @@ export function gridOf(lines: GridLine[], directions: string): Grid | null {
 }
 
 // A recipe's grid, or null when it's best read as a list
-//     only drinks for now, and every ingredient has to still exist
+//     every ingredient has to still exist
+//     a grid a manager checked and saved comes first; it's checked against the recipe every time,
+//         so if the directions or ingredients changed since, it's gone until someone makes a new one
+//     ELSE a drink goes by the rules above, and anything else is a list
 //     IF someone's reading the cook's own Spanish directions -> the list: the steps are sorted in English
 export function recipeGrid(recipe: Recipe, db: Database): Grid | null {
-    if (recipe.type !== "Cocktail" || cookWords(recipe, recipe.directions) !== recipe.directions) return null;
-    const lines: GridLine[] = [];
-    for (const line of db.recipeLines.filter((l) => l.recipeId === recipe.id)) {
-        const name = line.ingredientId !== null ? findById(db.ingredients, line.ingredientId)?.name : findById(db.recipes, line.subRecipeId)?.name;
-        if (!name) return null;
-        lines.push({ id: line.id, name, note: line.note });
+    if (cookWords(recipe, recipe.directions) !== recipe.directions) return null;
+    const lines = foodLines(recipe, db);
+    if (lines === null) return null;
+    if (recipe.grid) {
+        const saved = checkSteps(lines, recipe.directions, recipe.grid);
+        if (saved.ok) return saved.grid;
     }
-    return gridOf(lines, recipe.directions);
+    return recipe.type === "Cocktail" ? gridOf(lines, recipe.directions) : null;
 }
 
 // The empty spots: rows still waiting for a box further right ("soda" while the rest is shaken)

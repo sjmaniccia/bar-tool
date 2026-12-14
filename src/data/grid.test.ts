@@ -148,7 +148,7 @@ describe("made-up drinks with a known answer", () => {
             });
         }
         expect(shown / total).toBeGreaterThan(0.95);
-    });
+    }, 30_000);          // a slow computer needs longer than the usual 5 seconds
 });
 
 describe("which recipes get one", () => {

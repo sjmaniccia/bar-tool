@@ -51,8 +51,8 @@ function phrasesIn(file: string): string[] {
 function listedWords(): string[] {
     const labels = [files["./components/Layout.tsx"], files["./pages/RecipesHome.tsx"]]
         .flatMap((source) => [...source.matchAll(/\blabel: ("(?:[^"\\\n]|\\.)*")/g)].map((m) => unquote(m[1])));
-    const parts = [files["./components/TrainingParts.tsx"], files["./components/SellPractice.tsx"]]
-        .flatMap((source) => [...source.matchAll(/const (?:PART_NAMES|ASK)\b[^=]*= \{([^}]*)\}/g)])
+    const parts = [files["./components/TrainingParts.tsx"], files["./components/SellPractice.tsx"], files["./components/recipe/GridMaker.tsx"]]
+        .flatMap((source) => [...source.matchAll(/const (?:PART_NAMES|ASK|WHY)\b[^=]*= \{([^}]*)\}/g)])
         .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote)).filter((text) => text !== "");
     return [...labels, ...parts, ...ALLERGENS, ...CLASSIC_STYLES, "Cocktail", "Dish", "Beer", "Prep", "US", "Metric",
         "check", "new", "A close match. Make sure it's the right ingredient.", "Not in Agave yet. It'll be added when you save.",

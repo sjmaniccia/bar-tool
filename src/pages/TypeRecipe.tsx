@@ -9,7 +9,7 @@
 //     4. SAVE    the English is the recipe (costing, search, training); the Spanish is kept with it
 // No signal, at the limit, or just prefer the form? "Use the form instead" is always there.
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { readFixes } from "../cloud/readWords";
@@ -22,6 +22,7 @@ import { createRecipe } from "../data/actions";
 import { keepTyping, savedTyping } from "../data/typed";
 import { celebrate, toast } from "../feedback";
 import { t } from "../language";
+import { useOnline } from "../useOnline";
 
 const LONGEST = 6000;       // the server's limit too (recipe-scan.ts MAX_TYPED)
 
@@ -132,19 +133,4 @@ export default function TypeRecipe() {
             <p className="muted small">{t("What you type goes to Agave's server and to Claude (Anthropic) to be read.")}</p>
         </div>
     );
-}
-
-// Is there a connection right now? Updates the moment it changes
-function useOnline(): boolean {
-    const [online, setOnline] = useState(() => navigator.onLine);
-    useEffect(() => {
-        const update = () => setOnline(navigator.onLine);
-        window.addEventListener("online", update);
-        window.addEventListener("offline", update);
-        return () => {
-            window.removeEventListener("online", update);
-            window.removeEventListener("offline", update);
-        };
-    }, []);
-    return online;
 }

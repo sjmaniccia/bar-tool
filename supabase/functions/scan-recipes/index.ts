@@ -7,12 +7,16 @@
 //       or {barId, typed: "Salsa verde. 1 kg de tomatillo...", language: "es"}   (one recipe, typed in)
 //     -> {recipes, warnings, usage}   see _shared/recipe-scan.ts for the shape
 //
+//     POST {barId, grid: {ingredients: ["2 cups flour"...], directions}}   (sort a saved recipe's steps)
+//     -> {steps, split, usage}        see _shared/recipe-grid.ts
+//
 //     CHECK, CLAIM a recipe page, ASK Claude   (_shared/scan-server.ts)
 //     CLEAN the answer (amounts, units) and send it back
 // Nothing is saved here: the app shows the recipes for review first.
 // FIXME: cut out each recipe's picture and keep it in Supabase Storage.
 
 import { allowed, askClaude, claimScan, CORS, env, json, readImages } from "../_shared/scan-server.ts";
+import { cleanSteps, GRID_TOOL, gridInstructions, readGridRequest } from "../_shared/recipe-grid.ts";
 import { cleanRecipes, MAX_TYPED, RECIPE_INSTRUCTIONS, RECIPE_TOOL, typedInstructions } from "../_shared/recipe-scan.ts";
 
 Deno.serve(async (req) => {
@@ -23,6 +27,19 @@ Deno.serve(async (req) => {
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
         const userId = await allowed(req, body.barId, "recipes");
         if (userId instanceof Response) return userId;
+
+        // "Make a grid": text only, one recipe page from the same allowance
+        if (body.grid !== undefined) {
+            const ask = readGridRequest(body.grid);
+            if (typeof ask === "string") return json({ error: ask }, 400);
+            if (!env("ANTHROPIC_API_KEY")) return json({ error: "Scanning isn't set up yet: add ANTHROPIC_API_KEY in Supabase secrets." }, 500);
+            const usage = await claimScan(body.barId, userId, 1, "recipe");
+            if (usage instanceof Response) return usage;
+            const answer = await askClaude([], GRID_TOOL, gridInstructions(ask), 6000, usage.scan_id!, "steps");
+            if (answer instanceof Response) return answer;
+            if (answer.cutOff) return json({ error: "That recipe is too long for a grid.", usage }, 422);
+            return json({ ...cleanSteps(answer.input), usage });
+        }
 
         // Typed text needs no photo; it uses one recipe page from the same allowance
         const typed = typeof body.typed === "string" ? body.typed.trim() : null;
