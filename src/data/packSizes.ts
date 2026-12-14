@@ -78,7 +78,7 @@ export function fixPack(unitId: string, size: number) {
     }
     if (!db.purchaseUnits.some((u) => u.formatId === unit.formatId && u.unitAmount === wrong)) {
         for (const line of db.countLines) {
-            if (line.formatId === unit.formatId && line.caseSize === wrong) line.caseSize = caseSize(unit.formatId);
+            if (line.formatId === unit.formatId && line.caseSize === wrong) line.caseSize = size;
         }
     }
     commit();

@@ -47,6 +47,7 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
         }
         const added: Ingredient = { id: makeId(), name: mine.name, housePurchaseUnitId: null, houseRecipeId: null };
         if (mine.allergens) added.allergens = [...mine.allergens];
+        if (mine.noCost) added.noCost = true;
         ingredients.push(added);
         ingredientMap.set(sourceId, added.id);
         plan.newIngredients.push(added.name);

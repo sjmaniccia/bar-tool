@@ -2,6 +2,7 @@
 // One ingredient:
 //     sources       every product you can buy for it and every prep that makes it,
 //                   with its cost; pick the house choice here
+//     don't cost    for water and ice: recipes count it as $0
 //     conversions   e.g. 1 each (lime) = 1 fl oz of juice, for units that can't convert on their own
 //     used in       the recipes that call for it
 
@@ -13,7 +14,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
     addConversion, deleteIngredient, ingredientCost, recipesUsingIngredient, removeConversion,
-    safeCost, setHouseSource, updateIngredient
+    safeCost, setHouseSource, setNoCost, updateIngredient
 } from "../data/library";
 import { houseSource, productOf, sourceKey, sourceName, sourceUnit, sourcesFor } from "../data/costing";
 import { PURCHASE_UNITS, displayUnitFor } from "../data/units";
@@ -56,7 +57,8 @@ export default function IngredientDetail() {
                 <div>
                     <h1>{ingredient.name}</h1>
                     <div className="tags">
-                        {best && <span className="tag house">{formatMoney(best.cost)} / {best.unit}</span>}
+                        {ingredient.noCost ? <span className="tag">not costed</span>
+                            : best && <span className="tag house">{formatMoney(best.cost)} / {best.unit}</span>}
                         <span className="tag">{sources.length} {sources.length === 1 ? "source" : "sources"}</span>
                     </div>
                 </div>
@@ -67,6 +69,16 @@ export default function IngredientDetail() {
                 <h2>Name</h2>
                 <TextInput value={ingredient.name} required onSave={(name) => updateIngredient(ingredient.id, { name })} />
                 <p className="muted small">Renaming changes it in every recipe that uses it.</p>
+            </section>
+
+            <section className="card">
+                <label className="switch-row bare">
+                    <span><strong>Don't cost this</strong>
+                        <span className="muted small">For free things like water and ice. Every recipe counts it as $0 and stops asking for a price.</span>
+                    </span>
+                    <input type="checkbox" role="switch" className="switch" checked={ingredient.noCost === true} aria-label="Don't cost this"
+                        onChange={(e) => setNoCost(ingredient.id, e.target.checked)} />
+                </label>
             </section>
 
             <AllergenPicker ingredient={ingredient} />

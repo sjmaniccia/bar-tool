@@ -48,9 +48,31 @@ export function caseSize(formatId: string): number {
     return size;
 }
 
+// Every case size this format comes in today, smallest first: [6, 12] when two vendors pack it differently
+export function caseSizes(formatId: string): number[] {
+    const sizes = new Set(db.purchaseUnits.filter((u) => u.formatId === formatId && u.unitAmount > 1).map((u) => u.unitAmount));
+    return [...sizes].sort((a, b) => a - b);
+}
+
+// The case size to start on when cases get typed (it can be changed right there)
+//     IF it only comes in one size, that
+//     ELSE the size used for it elsewhere in this count, ELSE in the last finished count
+//     ELSE the biggest
+export function startingCase(countId: string, formatId: string): number {
+    const sizes = caseSizes(formatId);
+    if (sizes.length > 1) {
+        for (const id of [countId, latestClosedCount()?.id]) {
+            const line = db.countLines.filter((l) => l.countId === id && l.formatId === formatId && l.cases > 0 && sizes.includes(countedCase(l))).at(-1);
+            if (line) return countedCase(line);
+        }
+    }
+    return caseSize(formatId);
+}
+
 // What one unit of a format (one bottle, one bag) costs, or null if there's no price
 //     IF the ingredient's house choice is one of this format's purchase units, use its price
 //     ELSE use the cheapest per-unit price among this format's purchase units
+//     IF there's no price and its ingredient is marked "don't cost this", $0
 export function unitCost(formatId: string): number | null {
     const format = findById(db.formats, formatId);
     if (format === null) return null;
@@ -65,7 +87,7 @@ export function unitCost(formatId: string): number | null {
         if (ingredient !== null && ingredient.housePurchaseUnitId === unit.id) return perUnit;
         if (best === null || perUnit < best) best = perUnit;
     }
-    return best;
+    return best ?? (ingredient?.noCost ? 0 : null);
 }
 
 // "Island White Rum · 1000 ml bottle"
@@ -112,11 +134,11 @@ export function findCountLine(countId: string, areaId: string | null, formatId: 
 // Save what was counted
 //     IF both are zero, remove the line (nothing there)
 //     ELSE update the line, or add one
-//     Cases remember how many were in them: today's size the first time they're typed, and that
-//         size from then on (so correcting last month's count doesn't use this month's case)
-export function setCount(countId: string, areaId: string | null, formatId: string, cases: number, units: number) {
+//     Cases remember how many were in them: the size picked (or startingCase) the first time they're
+//         typed, and that size from then on (so correcting last month's count doesn't use this month's case)
+export function setCount(countId: string, areaId: string | null, formatId: string, cases: number, units: number, picked?: number) {
     const line = findCountLine(countId, areaId, formatId);
-    const size = cases === 0 ? undefined : line !== null && line.cases > 0 ? countedCase(line) : caseSize(formatId);
+    const size = cases === 0 ? undefined : line !== null && line.cases > 0 ? countedCase(line) : picked ?? startingCase(countId, formatId);
     if (cases === 0 && units === 0) {
         if (line !== null) db.countLines = db.countLines.filter((l) => l !== line);
     } else if (line !== null) {
@@ -134,9 +156,9 @@ export function countedCase(line: CountLine): number {
     return line.caseSize ?? caseSize(line.formatId);
 }
 
-// The case changed while a count was still open, and these cases are the new ones
-export function switchToTodaysCase(line: CountLine) {
-    line.caseSize = caseSize(line.formatId);
+// These cases are a different size: the other vendor's, or the case changed while the count was open
+export function switchCase(line: CountLine, size: number) {
+    line.caseSize = size;
     commit();
 }
 

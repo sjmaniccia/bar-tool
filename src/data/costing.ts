@@ -11,6 +11,7 @@
 // NO PRICE IS NOT $0. A product nobody has priced yet costs "unknown" (null), never free:
 //     it can't win "cheapest", and any recipe using it is marked not complete.
 //     A recipe that isn't complete costs AT LEAST what's shown (screens write "$1.32+").
+//     The one exception: an ingredient someone marked "don't cost this" (water, ice) really is $0.
 
 import { db } from "./storage";
 import { currentPrice } from "./prices";
@@ -215,11 +216,18 @@ export function linesFor(recipeId: string): RecipeLine[] {
     return db.recipeLines.filter((line) => line.recipeId === recipeId);
 }
 
+// Did someone say not to cost this line's ingredient? (water, ice: $0 on purpose, not a missing price)
+export function isNotCosted(line: RecipeLine): boolean {
+    return findById(db.ingredients, line.ingredientId)?.noCost === true;
+}
+
 // The in-house recipe behind a line (a sub-recipe line, or an ingredient made in-house), or null
+//     IF the line isn't costed, null: the labor and prices behind it don't count either
 function recipeBehindLine(line: RecipeLine): Recipe | null {
     if (line.subRecipeId !== null) {
         return findById(db.recipes, line.subRecipeId);
     }
+    if (isNotCosted(line)) return null;
     const pick = sourceForLine(line);
     return pick !== null && pick.source.kind === "recipe" ? pick.source.recipe : null;
 }
@@ -238,8 +246,9 @@ function lineSource(line: RecipeLine, inProgress: Set<string>): Source | null {
     return sub === null ? null : { kind: "recipe", recipe: sub };
 }
 
-// Ingredient cost of one line, or null if it can't be priced yet
+// Ingredient cost of one line, or null if it can't be priced yet ($0 if it isn't costed)
 export function lineKnownCost(line: RecipeLine, inProgress = new Set<string>()): KnownCost | null {
+    if (isNotCosted(line)) return { cost: 0, complete: true };
     const source = lineSource(line, inProgress);
     if (source === null) return null;
     const perUnit = knownCostPerUnit(source, line.unit, line.ingredientId, inProgress);

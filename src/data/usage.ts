@@ -8,9 +8,10 @@
 //     a prep you make     -> share of the prep's batch, then do the same for ITS lines
 //     a sub-recipe        -> same as a prep
 // A recipe inside itself would loop forever, so it's tracked and skipped.
+// An ingredient marked "don't cost this" (water) is fine with nothing to follow. IF it has a product, it's still counted.
 
 import { db } from "./storage";
-import { convertFor, formatOf, linesFor, sourceForLine } from "./costing";
+import { convertFor, formatOf, isNotCosted, linesFor, sourceForLine } from "./costing";
 import { convert } from "./units";
 import { findById } from "./utils";
 import type { Recipe } from "./types";
@@ -57,8 +58,10 @@ export function addRecipeUsage(recipeId: string, batches: number, into: UsageRes
 
         const ingredient = findById(db.ingredients, line.ingredientId);
         const picked = sourceForLine(line, inProgress);
+        // Nothing to follow: worth mentioning, UNLESS it isn't costed anyway
+        const cantTrace = () => { if (!isNotCosted(line)) into.problems.add(ingredient?.name ?? "?"); };
         if (picked === null) {
-            into.problems.add(ingredient?.name ?? "?");
+            cantTrace();
             continue;
         }
 
@@ -69,14 +72,14 @@ export function addRecipeUsage(recipeId: string, batches: number, into: UsageRes
             const inBottleUnit = convertFor(line.ingredientId, amount, line.unit, format.sizeUnit);
             const usable = format.unitSize * (format.yieldPercent / 100);
             if (inBottleUnit === null || usable <= 0) {
-                into.problems.add(ingredient?.name ?? "?");
+                cantTrace();
                 continue;
             }
             into.units.set(format.id, (into.units.get(format.id) ?? 0) + inBottleUnit / usable);
         } else {
             // A prep you make: its share of a batch, then its own lines
             const share = shareOfBatch(line.ingredientId, amount, line.unit, picked.source.recipe);
-            if (share === null) into.problems.add(ingredient?.name ?? "?");
+            if (share === null) cantTrace();
             else addRecipeUsage(picked.source.recipe.id, share, into, inProgress);
         }
     }

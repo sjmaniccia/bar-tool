@@ -67,11 +67,12 @@ export default function IngredientsList() {
                                         <tr key={ingredient.id} className="clickable" onClick={() => navigate("/ingredients/" + ingredient.id)}>
                                             <td><Link to={"/ingredients/" + ingredient.id} onClick={(e) => e.stopPropagation()}>{ingredient.name}</Link></td>
                                             <td className="small">
-                                                {cost === null
+                                                {ingredient.noCost ? <span className="tag">not costed</span>
+                                                    : cost === null
                                                     ? <span className="tag warn-tag">{sources > 0 ? "no price yet" : "no source yet"}</span>
                                                     : <>{sourceName(cost.source)} <span className={"tag" + (cost.isHouse ? " house" : "")}>{cost.isHouse ? "house" : "cheapest"}</span></>}
                                             </td>
-                                            <td className="num">{cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + cost.unit}</td>
+                                            <td className="num">{ingredient.noCost ? "$0" : cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + cost.unit}</td>
                                             <td className="num hide-phone">{sources}</td>
                                             <td className="num hide-phone">{used === 0 ? "—" : used + (used === 1 ? " recipe" : " recipes")}</td>
                                         </tr>

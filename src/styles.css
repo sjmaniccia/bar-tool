@@ -715,6 +715,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .tab:hover { background: transparent; color: var(--text); }
 .tab.active { color: var(--text); border-bottom-color: var(--gilt); }
+/* "case of [6]", when it comes in more than one size */
+.case-pick { display: flex; align-items: center; gap: 6px; margin-top: 4px; white-space: nowrap; }
+.case-pick select { width: auto; }
 .count-sheet tr.counted td:first-child { box-shadow: inset 3px 0 0 var(--gilt); }
 
 /* Dashboard to-do list */

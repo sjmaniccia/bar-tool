@@ -12,8 +12,9 @@ import { atLeast, findById, formatMoney, parseAmount } from "../../data/utils";
 import { PURCHASE_UNITS, displayUnitFor, familyOf, unitsInFamily } from "../../data/units";
 import {
     lineKnownCost, lineLaborCost, sourceForLine, sourcesFor, sourceKey, sourceName, sourceUnit,
-    usesRecipe, ingredientMakesLoop, whyNoCost
+    usesRecipe, ingredientMakesLoop, isNotCosted, whyNoCost
 } from "../../data/costing";
+import { setNoCost } from "../../data/library";
 import { addLine, findIngredientByName, getOrCreateIngredient, removeLine, setLineChoice, updateLine } from "../../data/actions";
 import AmountInput from "../AmountInput";
 import { unitLabel } from "../../data/lineText";
@@ -48,10 +49,13 @@ function LineRow({ line }: { line: RecipeLine }) {
     const labor = lineLaborCost(line);
     const sources = ingredient ? sourcesFor(ingredient.id) : [];
     const pick = ingredient ? sourceForLine(line) : null;
+    const notCosted = isNotCosted(line);
 
     // What's shown under the source picker
     let sourceNote = "";
-    if (ingredient && sources.length === 0) {
+    if (notCosted) {
+        sourceNote = "Not costed";
+    } else if (ingredient && sources.length === 0) {
         sourceNote = "No products yet";
     } else if (cost === null && line.unit === "") {
         sourceNote = "Needs an amount";
@@ -110,6 +114,12 @@ function LineRow({ line }: { line: RecipeLine }) {
                 {sourceNote && <div className={"small " + (cost === null ? "warn" : "muted")}>
                     {pick && sources.length > 1 ? sourceName(pick.source) + " · " : ""}{sourceNote}
                 </div>}
+                {/* Nothing to buy it as: maybe it's free. (IF it has a product, the fix is a price, so this isn't offered) */}
+                {ingredient && (notCosted || sources.length === 0) && (
+                    <button type="button" className="link-button small no-print" onClick={() => setNoCost(ingredient.id, !notCosted)}>
+                        {notCosted ? "Cost it" : "Free, like water? Don't cost it"}
+                    </button>
+                )}
             </td>
             <td className="num labor" data-label="Labor">{labor > 0 ? formatMoney(labor) : "—"}</td>
             <td className="num cost" data-label="Cost">{cost === null ? <span className="warn">—</span> : atLeast(cost, known!.complete)}</td>

@@ -26,6 +26,7 @@ export interface Ingredient {
     housePurchaseUnitId: string | null;   // the bar's chosen way to buy it...
     houseRecipeId: string | null;         // ...or the in-house recipe that makes it
     allergens?: string[];                 // confirmed by a manager; missing = guessed from the name (data/allergens.ts)
+    noCost?: boolean;                     // water, ice: recipes count it as $0 and don't ask for a price (data/costing.ts)
 }
 
 // e.g. Lemon: 1 each = 0.25 lb

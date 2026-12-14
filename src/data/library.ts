@@ -282,6 +282,11 @@ export function updateIngredient(ingredientId: string, changes: Partial<Ingredie
     commit();
 }
 
+// "Don't cost this" (water, ice): recipes count it as $0 and stop asking for a price
+export function setNoCost(ingredientId: string, noCost: boolean) {
+    updateIngredient(ingredientId, { noCost: noCost || undefined });
+}
+
 // Set the house source: "unit:<id>", "recipe:<id>", or "" for none (cheapest is used)
 export function setHouseSource(ingredientId: string, key: string) {
     const [kind, id] = key.split(":");

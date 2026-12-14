@@ -9,13 +9,14 @@
 //     BARCODES       a scanner types the code into search + Enter -> adds one of that product here
 //     CAMERA         same thing with the phone camera
 //     NEW BARCODE    pick which bottle it is, once; after that it just scans
+//     CASE SIZE      IF it comes in cases of 6 and 12, pick which one you're counting
 
 import { Fragment, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
-    caseSize, countedCase, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
-    setCount, shelfValue, unitCost, unitWord, updateCount, switchToTodaysCase
+    caseSize, caseSizes, countedCase, countTimeLabel, countTotals, deleteCount, findCountLine, finishCount, formatLabel, guessCountTime, lineUnits, notCounted,
+    setCount, shelfValue, startingCase, switchCase, unitCost, unitWord, updateCount
 } from "../data/inventory";
 import { answerArrival, deliveredOn } from "../data/deliveries";
 import { FAMILIES } from "../data/library";
@@ -229,7 +230,13 @@ function CountRow({ countId, areaId, format, total, locked, flash, pickerOpen, o
     const line = findCountLine(countId, areaId, format.id);
     const today = caseSize(format.id);
     const cases = line?.cases ?? 0;
-    const size = line !== null && cases > 0 ? countedCase(line) : today;   // what was in a case when it was counted
+    // What's in a case: what it was when counted, ELSE the size just picked, ELSE the likely one
+    const [picked, setPicked] = useState<number | null>(null);
+    const sizes = caseSizes(format.id);
+    const size = line !== null && cases > 0 ? countedCase(line)
+        : picked !== null && sizes.includes(picked) ? picked : startingCase(countId, format.id);
+    const choices = sizes.includes(size) ? sizes : [...sizes, size].sort((a, b) => a - b);   // an old size stays on the list
+    const canPick = !locked && sizes.length > 1;
     const units = line?.units ?? 0;
     const word = unitWord(format);
     // Split loose units into full bottles + the open one: 3.4 -> 3 full, 0.4 open
@@ -238,22 +245,35 @@ function CountRow({ countId, areaId, format, total, locked, flash, pickerOpen, o
     // Only liquids come in partial bottles (not "each" limes)
     const pourable = familyOf(format.sizeUnit) === "volume";
 
+    // IF cases are already typed, change what they hold
+    // Remember the pick either way, for the next cases typed here
+    function pickSize(next: number) {
+        setPicked(next);
+        if (line !== null && cases > 0) switchCase(line, next);
+    }
+
     return (
         <Fragment>
         <tr className={(line ? "counted" : "") + (flash ? " just-scanned" : "")}>
             <td>
                 <strong>{formatLabel(format)}</strong>
-                {size > 1 && <div className="muted small">case = {size} {word}s</div>}
+                {canPick ? (
+                    <label className="case-pick muted small">case of
+                        <select value={size} aria-label={"Case size of " + formatLabel(format)} onChange={(e) => pickSize(Number(e.target.value))}>
+                            {choices.map((n) => <option key={n} value={n}>{formatAmount(n)}</option>)}
+                        </select>
+                    </label>
+                ) : size > 1 && <div className="muted small">case = {size} {word}s</div>}
                 {/* The case changed while this count was open: were these the new ones? */}
-                {!locked && line !== null && size !== today && (
-                    <button className="link-button small" onClick={() => switchToTodaysCase(line)}>Cases hold {today} now. Use {today}</button>
+                {!locked && !canPick && line !== null && size !== today && (
+                    <button className="link-button small" onClick={() => switchCase(line, today)}>Cases hold {today} now. Use {today}</button>
                 )}
             </td>
             <td>
                 {size === 1 ? <span className="muted">—</span>
                     : locked ? formatAmount(cases)
                     : <AmountInput value={line ? cases : null} allowBlank placeholder="0" className="qty-input" ariaLabel="Cases"
-                        onSave={(v) => setCount(countId, areaId, format.id, v ?? 0, units)} />}
+                        onSave={(v) => setCount(countId, areaId, format.id, v ?? 0, units, size)} />}
             </td>
             <td>
                 {/* A finished count is shown, not edited (Reopen it to change) */}

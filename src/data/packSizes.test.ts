@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "./storage";
 import { sampleData } from "./sampleData";
-import { countTotals, createCount, findCountLine, lineUnits, setCount, switchToTodaysCase, unitCost } from "./inventory";
+import { caseSizes, countTotals, createCount, findCountLine, finishCount, lineUnits, setCount, startingCase, switchCase, unitCost } from "./inventory";
 import { addPurchaseUnit, deletePurchaseUnit } from "./library";
 import { priceChanges } from "./alerts";
 import { changePack, fixPack, packOf, sizeMatters } from "./packSizes";
@@ -78,7 +78,7 @@ describe("the vendor changes the case", () => {
         setCount(id, "a-dry", "f-rum", 1, 3);
         expect(countTotals(id).units.get("f-rum")).toBe(15);
         setCount(id, "a-dry", "f-rum", 2, 3);
-        switchToTodaysCase(findCountLine(id, "a-dry", "f-rum")!);
+        switchCase(findCountLine(id, "a-dry", "f-rum")!, 6);
         expect(countTotals(id).units.get("f-rum")).toBe(15);
         setCount(id, "a-dry", "f-rum", 3, 3);
         expect(countTotals(id).units.get("f-rum")).toBe(21);
@@ -125,6 +125,64 @@ describe("other things that change the biggest case", () => {
     test("deleting the only case", () => {
         expect(deletePurchaseUnit("pu-limejuice")).toBe(true);
         expect(counted("f-limejuice")).toEqual([6, 6]);
+    });
+});
+
+describe("two vendors, two case sizes", () => {
+    // Southern sells cases of 12, RNDC cases of 6
+    beforeEach(() => {
+        db.purchaseUnits.push({ ...findById(db.purchaseUnits, RUM)!, id: "pu-six", vendorId: "v-rndc", unitAmount: 6 });
+    });
+
+    test("the sizes to pick from: each once, no singles", () => {
+        db.purchaseUnits.push({ ...findById(db.purchaseUnits, RUM)!, id: "pu-also-12" });
+        expect(caseSizes("f-rum")).toEqual([6, 12]);
+        expect(caseSizes("f-lager")).toEqual([]);
+    });
+
+    test("cases count at the size picked, and keep it", () => {
+        const id = createCount();
+        setCount(id, "a-dry", "f-rum", 2, 1, 6);
+        expect(countTotals(id).units.get("f-rum")).toBe(13);
+        setCount(id, "a-dry", "f-rum", 3, 1);
+        expect(countTotals(id).units.get("f-rum")).toBe(19);
+        switchCase(findCountLine(id, "a-dry", "f-rum")!, 12);
+        expect(countTotals(id).units.get("f-rum")).toBe(37);
+        expect(counted("f-rum")).toEqual([18, 15.4]);
+    });
+
+    test("each area can hold a different size", () => {
+        const id = createCount();
+        setCount(id, "a-dry", "f-rum", 1, 0, 6);
+        setCount(id, "a-walkin", "f-rum", 1, 0, 12);
+        expect(countTotals(id).units.get("f-rum")).toBe(18);
+    });
+
+    test("it starts on the size used last: in this count, then the last finished one, then the biggest", () => {
+        const first = createCount();
+        expect(startingCase(first, "f-rum")).toBe(12);
+        setCount(first, "a-dry", "f-rum", 1, 0, 6);
+        expect(startingCase(first, "f-rum")).toBe(6);
+        setCount(first, "a-walkin", "f-rum", 1, 0);          // no size picked there
+        expect(countTotals(first).units.get("f-rum")).toBe(12);
+        finishCount(first, "2026-11-16", "open");
+        expect(startingCase(createCount(), "f-rum")).toBe(6);
+    });
+
+    test("a size nobody sells anymore isn't where it starts", () => {
+        const id = createCount();
+        setCount(id, "a-dry", "f-rum", 1, 0, 6);
+        changePack("pu-six", 8);
+        expect(startingCase(id, "f-rum")).toBe(12);
+        expect(countTotals(id).units.get("f-rum")).toBe(6);
+    });
+
+    test("fixing one vendor's typo fixes the cases counted at that size, to that size", () => {
+        const id = createCount();
+        setCount(id, "a-dry", "f-rum", 2, 0, 6);
+        fixPack("pu-six", 8);
+        expect(countTotals(id).units.get("f-rum")).toBe(16);
+        expect(counted("f-rum")).toEqual([18, 15.4]);
     });
 });
 

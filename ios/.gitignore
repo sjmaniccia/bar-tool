@@ -11,3 +11,5 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+# Copies iCloud makes of it ("config 2.xml")
+App/App/config *.xml
