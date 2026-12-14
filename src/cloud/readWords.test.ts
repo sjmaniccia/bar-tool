@@ -41,6 +41,16 @@ describe("directions and notes", () => {
         expect(daiquiri().spanish).toEqual({ "Shake 12 seconds.": "Agita 12 segundos." });
     });
 
+    test("words added by someone else while it's being read aren't lost", async () => {
+        server.answer = { directions: "Shake 12 seconds." };
+        const before = daiquiri();
+        const saving = saveRecipeWords(before, "directions", "Agita 12 segundos.");
+        // A sync swaps in fresh copies meanwhile
+        db.recipes = db.recipes.map((r) => (r.id === before.id ? { ...r, spanish: { "Lime juice": "Jugo de limón" } } : r));
+        await saving;
+        expect(daiquiri().spanish).toEqual({ "Lime juice": "Jugo de limón", "Shake 12 seconds.": "Agita 12 segundos." });
+    });
+
     test("can't be read: kept as typed, and it says so", async () => {
         await saveRecipeWords(daiquiri(), "directions", "Agita 12 segundos.");
         expect(daiquiri().directions).toBe("Agita 12 segundos.");

@@ -6,6 +6,8 @@
 //
 // Call it is a sheet with one box: type what you want, the way you'd say it behind the bar
 // ("gim", "86 limes", "spilled tito's", "count"), and the best matches come up (data/callIt.ts).
+// FIXME: the pages and "86 it for tonight" lines that come up, and typing in Spanish ("tiré", "pedido"),
+// come with the Tonight, 86 and waste step (data/callIt.ts).
 // Before typing it shows shortcuts: Invite your team, Scan or add (the old +), 86 something...
 
 import { useEffect, useRef, useState } from "react";
@@ -15,6 +17,7 @@ import { callIt, type Hit } from "../data/callIt";
 import { matchParts } from "../data/wasteSearch";
 import { addEightySix } from "../data/tonight";
 import { toast } from "../feedback";
+import { t } from "../language";
 import { NoticeStrip, useNotices } from "./Notices";
 
 const ICON = {
@@ -95,7 +98,7 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
     function run(hit: Hit) {
         if (hit.kind === "86") {
             addEightySix(hit.name);
-            toast("86'd: " + hit.name, { sub: "It's on tonight's 86 list", sound: "success" });
+            toast(t("86'd: {what}", { what: hit.name }), { sub: t("It's on tonight's 86 list"), sound: "success" });
         }
         else if (hit.kind === "waste") navigate("/waste", { state: { pick: hit.item } });
         else if (hit.kind === "recipe") navigate("/recipes/" + hit.id);
@@ -120,23 +123,23 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
             {open && <div className="callit-backdrop" onClick={close} />}
             <div className={"callit no-print" + (open ? " open" : "")}>
                 {open ? (
-                    <div className="callit-panel" role="listbox" aria-label="Matches">
+                    <div className="callit-panel" role="listbox" aria-label={t("Matches")}>
                         {typed.trim() === "" ? (
                             <>
                                 <div className="callit-starters">
                                     {onInvite && (
-                                        <button className="callit-chip invite" onClick={invite}><Icon d={ICON.invite} size={18} /> Invite your team</button>
+                                        <button className="callit-chip invite" onClick={invite}><Icon d={ICON.invite} size={18} /> {t("Invite your team")}</button>
                                     )}
                                     {!staff && (
-                                        <button className="callit-chip add" onClick={add}><Icon d={ICON.camera} size={18} /> Scan or add</button>
+                                        <button className="callit-chip add" onClick={add}><Icon d={ICON.camera} size={18} /> {t("Scan or add")}</button>
                                     )}
                                     {starters.map((s) => (
-                                        <button key={s} className="callit-chip" onClick={() => { if (s === "practice" || s === "preshift") { close(); navigate(s === "practice" ? "/training" : "/tonight"); } else { setTyped(s); box.current?.focus(); } }}>{STARTER_LABELS[s]}</button>
+                                        <button key={s} className="callit-chip" onClick={() => { if (s === "practice" || s === "preshift") { close(); navigate(s === "practice" ? "/training" : "/tonight"); } else { setTyped(s); box.current?.focus(); } }}>{t(STARTER_LABELS[s])}</button>
                                     ))}
                                 </div>
                             </>
                         ) : hits.length === 0 ? (
-                            <p className="callit-none">Nothing called “{typed.trim()}”. Try a drink, a bottle or a vendor.</p>
+                            <p className="callit-none">{t("Nothing called “{what}”. Try a drink, a bottle or a vendor.", { what: typed.trim() })}</p>
                         ) : hits.map((hit, i) => (
                             <button key={hit.kind + hit.name + i} role="option" aria-selected={i === active}
                                 className={"callit-hit" + (i === active ? " active" : "") + (hit.kind === "86" ? " out" : "")}
@@ -156,10 +159,10 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
                 {open && <div className="callit-row">
                     <label className="callit-box">
                         <Icon d={ICON.search} size={20} />
-                        <input ref={box} value={typed} placeholder="Call it… “gimlet”, “86 limes”"
-                            aria-label="Call it" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+                        <input ref={box} value={typed} placeholder={t("Call it… “gimlet”, “86 limes”")}
+                            aria-label={t("Call it")} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
                             onFocus={() => setOpen(true)} onChange={(e) => { setTyped(e.target.value); setActive(0); }} onKeyDown={key} />
-                        <button className="callit-cancel" onClick={close}>Cancel</button>
+                        <button className="callit-cancel" onClick={close}>{t("Cancel")}</button>
                     </label>
                 </div>}
             </div>

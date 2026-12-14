@@ -12,6 +12,7 @@ import { addWords } from "../data/cookWords";
 import { directionsToUS } from "../data/measure";
 import { draftLineName, tidyName, type RecipeDraft, type RecipeDraftLine } from "../data/recipeScan";
 import { db } from "../data/storage";
+import { findById } from "../data/utils";
 import type { Recipe } from "../data/types";
 import { toast } from "../feedback";
 import { language, t } from "../language";
@@ -27,6 +28,9 @@ function readingAt(): string | null {
 
 const asTyped = () => toast(t("Saved the way you typed it"), { sub: t("It couldn't be put in English right now."), tone: "warn" });
 
+// Metric amounts and °C in directions, in US measurements (unless this person uses metric)
+const inUS = (words: string, type: Recipe["type"]) => (measures() === "us" ? directionsToUS(words, type === "Cocktail") : words);
+
 // Save directions or notes
 export async function saveRecipeWords(recipe: Recipe, part: "directions" | "description", typed: string) {
     const placeId = readingAt();
@@ -38,9 +42,10 @@ export async function saveRecipeWords(recipe: Recipe, part: "directions" | "desc
         asTyped();
         return updateRecipe(recipe.id, { [part]: typed });
     }
-    const toUs = (words: string) => (measures() === "us" ? directionsToUS(words, recipe.type === "Cocktail") : words);
-    const spanish = { ...recipe.spanish };
-    delete spanish[recipe[part].trim()];
+    const toUs = (words: string) => inUS(words, recipe.type);
+    const now = findById(db.recipes, recipe.id) ?? recipe;      // it may have changed while we waited
+    const spanish = { ...now.spanish };
+    delete spanish[now[part].trim()];
     addWords(spanish, toUs(english), toUs(typed));
     updateRecipe(recipe.id, { [part]: toUs(english), spanish });
 }
@@ -78,7 +83,7 @@ export async function readIngredient(recipe: Recipe, typed: { name: string; note
         return { name, note };
     }
     const saved = { name: getOrCreateIngredient(read.name).name, note: read.note };
-    const spanish = { ...recipe.spanish };
+    const spanish = { ...(findById(db.recipes, recipe.id) ?? recipe).spanish };      // it may have changed while we waited
     addWords(spanish, saved.name, tidyName(name));
     addWords(spanish, saved.note, note);
     updateRecipe(recipe.id, { spanish });
@@ -118,14 +123,14 @@ export async function readFixes(draft: RecipeDraft): Promise<RecipeDraft> {
     const before = draft.english?.directions ?? draft.directions;
     if (typed !== "" && typed !== before.trim()) {
         const reply = await readTypedRecipe(placeId, draft.name + "\nInstrucciones: " + typed).catch(() => null);
-        const english = reply?.ok ? reply.recipes[0]?.directions ?? "" : "";
+        const english = inUS(reply?.ok ? reply.recipes[0]?.directions ?? "" : "", draft.type);
         if (english === "") missed = true;
         else {
             const none = { glass: "", garnish: "", description: "" };
             fixed = {
                 ...fixed, directions: english,
                 english: { ...(draft.english ?? none), directions: english },
-                written: { ...(draft.written ?? none), directions: typed }
+                written: { ...(draft.written ?? none), directions: inUS(typed, draft.type) }
             };
         }
     }

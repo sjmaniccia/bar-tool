@@ -14,6 +14,7 @@ import { prepRows, prepState } from "./prep";
 import { businessDay } from "./tonight";
 import { byCountTime } from "./inventory";
 import { upcomingHolidays } from "./holidays";
+import { t } from "../language";
 import type { Database, EventPlan, Invoice, Order, StockCount } from "./types";
 
 export function prepLeft(data: Database, day = businessDay()): { left: number; total: number; next: string[] } {
@@ -81,10 +82,10 @@ export function weekDays(data: Database, day = businessDay(), notesToday = 0): W
         const date = isoDay(d);
         const what = [
             ...data.events.filter((e) => e.date === date).map((e) => e.name),
-            ...holidays.filter((h) => h.date === date).map((h) => h.holiday.name),
-            ...(date === day && notesToday > 0 ? [notesToday + (notesToday === 1 ? " pre-shift note" : " pre-shift notes")] : [])
+            ...holidays.filter((h) => h.date === date).map((h) => t(h.holiday.name)),
+            ...(date === day && notesToday > 0 ? [t(notesToday === 1 ? "{n} pre-shift note" : "{n} pre-shift notes", { n: notesToday })] : [])
         ];
-        return { date, letter: "SMTWTFS"[i], day: d.getDate(), today: date === day, past: date < day, what };
+        return { date, letter: t("SMTWTFS")[i], day: d.getDate(), today: date === day, past: date < day, what };
     });
 }
 

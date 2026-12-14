@@ -104,7 +104,7 @@ export function useLanguage(): Language {
 // The words to show
 //     LOOK UP the Spanish (none yet -> keep the English), THEN fill in the {blanks}
 export function t(text: string, values: Record<string, string | number> = {}): string {
-    const words = language() === "es" ? SPANISH[text] ?? text : text;
+    const words = language() === "es" ? (Object.hasOwn(SPANISH, text) ? SPANISH[text] : text) : text;
     return words.replace(/\{(\w+)\}/g, (blank, name: string) => String(values[name] ?? blank));
 }
 

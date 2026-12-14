@@ -16,6 +16,9 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { createPortal } from "react-dom";
+import { t } from "../language";
+import { BoldName } from "./Phrase";
+import { plainError } from "../cloud/plainErrors";
 
 function Icon({ d, size = 22 }: { d: string; size?: number }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -25,7 +28,7 @@ import { inviteLinkFor, inviteText, replaceInviteLink, showCode, textLink, type 
 import type { Role } from "../cloud/sync";
 import { useRecipesOnly } from "../data/place";
 import ConfirmRole from "./ConfirmRole";
-import { canRun, useManagerTitle } from "../cloud/roles";
+import { aLevel, canRun, useManagerTitle } from "../cloud/roles";
 
 export default function InviteCard({ compact = false }: { compact?: boolean }) {
     const session = useSession();
@@ -53,7 +56,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
         setError("");
         void inviteLinkFor(placeId, role).then((result) => {
             if (!current) return;
-            if (typeof result === "string") setError(result);
+            if (typeof result === "string") setError(plainError(result));
             else setLink(result);
         });
         return () => { current = false; };
@@ -74,15 +77,15 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     }, [full]);
 
     if (!placeId) {
-        return <p className="muted">Sign in to invite your team. The demo stays on this device.</p>;
+        return <p className="muted">{t("Sign in to invite your team. The demo stays on this device.")}</p>;
     }
 
     async function share() {
         if (!link) return;
-        const text = inviteText(session.place?.name ?? "our team", link);
+        const text = inviteText(session.place?.name ?? t("our team"), link);
         if (navigator.share) {
             try {
-                await navigator.share({ title: "Join " + session.place?.name + " on Agave", text });
+                await navigator.share({ title: t("Join {place} on Agave", { place: session.place?.name ?? t("our team") }), text });
                 return;
             } catch { /* closed the share sheet */ return; }
         }
@@ -91,7 +94,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch {
-            prompt("Copy this link:", link.url);
+            prompt(t("Copy this link:"), link.url);
         }
     }
 
@@ -99,7 +102,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     function textTo(event: React.FormEvent) {
         event.preventDefault();
         if (!link || number.replace(/[^0-9]/g, "").length < 7) return;
-        location.href = textLink(number, inviteText(session.place?.name ?? "our team", link));
+        location.href = textLink(number, inviteText(session.place?.name ?? t("our team"), link));
         setNumber("");
         setTyping(false);
     }
@@ -114,73 +117,73 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
     }
 
     async function fresh() {
-        if (!link || !confirm("Turn off this link and make a new one? Anyone with the old one can't join with it anymore.")) return;
+        if (!link || !confirm(t("Turn off this link and make a new one? Anyone with the old one can't join with it anymore."))) return;
         const result = await replaceInviteLink(placeId!, link);
-        if (typeof result === "string") setError(result);
+        if (typeof result === "string") setError(plainError(result));
         else setLink(result);
     }
 
     return (
         <div className={"invite-card" + (compact ? " compact" : "") + (role === "manager" && !recipesOnly ? " manager-link" : "")}>
             {askManager && (
-                <ConfirmRole who={null} level="manager" title={title} place={session.place?.name ?? "this location"}
+                <ConfirmRole who={null} level="manager" title={title} place={session.place?.name ?? t("this location")}
                     onConfirm={() => { setRole("manager"); setAskManager(false); }} onCancel={() => setAskManager(false)} />
             )}
             {hires && !recipesOnly && (
-                <div className="invite-roles" role="radiogroup" aria-label="They join as">
-                    <button role="radio" aria-checked={role === "staff"} className={role === "staff" ? "active" : ""} onClick={() => setRole("staff")}>Staff</button>
-                    <button role="radio" aria-checked={role === "manager"} className={role === "manager" ? "active" : ""} onClick={() => role !== "manager" && setAskManager(true)}>{title}</button>
+                <div className="invite-roles" role="radiogroup" aria-label={t("They join as")}>
+                    <button role="radio" aria-checked={role === "staff"} className={role === "staff" ? "active" : ""} onClick={() => setRole("staff")}>{t("Staff")}</button>
+                    <button role="radio" aria-checked={role === "manager"} className={role === "manager" ? "active" : ""} onClick={() => role !== "manager" && setAskManager(true)}>{t(title)}</button>
                 </div>
             )}
             <p className="muted small invite-about">
                 {recipesOnly
-                    ? "They make an account and they're in. They can add recipes and change their own; for anyone else's, they make their own version."
+                    ? t("They make an account and they're in. They can add recipes and change their own; for anyone else's, they make their own version.")
                     : role === "staff"
-                    ? "They make an account and they're in as staff: recipes and specs, training, the prep list and logging waste. Never costs."
-                    : title + " link: whoever opens it joins as a " + title.toLowerCase() + ", with costs, invoices, orders and sales."}
+                    ? t("They make an account and they're in as staff: recipes and specs, training, the prep list and logging waste. Never costs.")
+                    : t("{title} link: whoever opens it joins as {role}, with costs, invoices, orders and sales.", { title: t(title), role: aLevel("manager", title) })}
             </p>
             <div className="invite-actions">
                 <button type="button" className="invite-action" disabled={!qr} onClick={() => setFull(true)}>
                     <Icon d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2h-2z M14 18h2v2h-2z M18 18h2v2h-2z M6.5 6.5h1v1h-1z M16.5 6.5h1v1h-1z M6.5 16.5h1v1h-1z" size={26} />
-                    <span><strong>Show QR code</strong><span className="muted small">They scan it with their camera</span></span>
+                    <span><strong>{t("Show QR code")}</strong><span className="muted small">{t("They scan it with their camera")}</span></span>
                 </button>
                 <button type="button" className="invite-action" disabled={!link} onClick={() => void share()}>
                     <Icon d="M4 5h16v11H9l-5 4z" size={26} />
-                    <span><strong>{copied ? "Link copied" : "Text a link"}</strong><span className="muted small">Messages, email, anything</span></span>
+                    <span><strong>{copied ? t("Link copied") : t("Text a link")}</strong><span className="muted small">{t("Messages, email, anything")}</span></span>
                 </button>
             </div>
             {typing ? (
                 <form className="invite-number" onSubmit={textTo}>
-                    <input type="tel" autoComplete="off" autoFocus value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Their phone number" aria-label="Their phone number" />
-                    <button type="submit" disabled={!link || number.replace(/[^0-9]/g, "").length < 7}>Text</button>
-                    <button type="button" className="link-button small" onClick={() => setTyping(false)}>Cancel</button>
+                    <input type="tel" autoComplete="off" autoFocus value={number} onChange={(e) => setNumber(e.target.value)} placeholder={t("Their phone number")} aria-label={t("Their phone number")} />
+                    <button type="submit" disabled={!link || number.replace(/[^0-9]/g, "").length < 7}>{t("Text")}</button>
+                    <button type="button" className="link-button small" onClick={() => setTyping(false)}>{t("Cancel")}</button>
                 </form>
             ) : (
-                <button type="button" className="link-button small invite-type-number" disabled={!link} onClick={() => setTyping(true)}>Type their number instead</button>
+                <button type="button" className="link-button small invite-type-number" disabled={!link} onClick={() => setTyping(true)}>{t("Type their number instead")}</button>
             )}
             {link?.shortCode && (
                 <div className="invite-code">
-                    <span className="muted small">Or they open Agave and type</span>
-                    <button type="button" className="invite-code-value" onClick={() => void copyCode()} title="Copy the code">
+                    <span className="muted small">{t("Or they open Agave and type")}</span>
+                    <button type="button" className="invite-code-value" onClick={() => void copyCode()} title={t("Copy the code")}>
                         {showCode(link.shortCode)}
                     </button>
-                    {codeCopied && <span className="muted small">Copied</span>}
+                    {codeCopied && <span className="muted small">{t("Copied")}</span>}
                 </div>
             )}
             {error && <p className="error" role="alert">{error}</p>}
             {link && (
                 <p className="muted small invite-foot">
-                    Works for 14 days{link.uses > 0 ? " · " + link.uses + " joined with it" : ""} ·{" "}
-                    <button className="link-button small" onClick={() => void fresh()}>New link</button>
+                    {t("Works for 14 days")}{link.uses > 0 ? " · " + t("{n} joined with it", { n: link.uses }) : ""} ·{" "}
+                    <button className="link-button small" onClick={() => void fresh()}>{t("New link")}</button>
                 </p>
             )}
             {full && qr && createPortal(
-                <div className="qr-full" role="dialog" aria-modal="true" aria-label="QR code to join" onClick={() => setFull(false)}>
-                    <img src={qr} alt={"QR code to join " + session.place?.name} />
-                    <strong>Join {session.place?.name}</strong>
-                    <span>Point your phone's camera here</span>
-                    {link?.shortCode && <span className="qr-code-text">or type <strong>{showCode(link.shortCode)}</strong></span>}
-                    <button type="button" className="secondary">Done</button>
+                <div className="qr-full" role="dialog" aria-modal="true" aria-label={t("QR code to join")} onClick={() => setFull(false)}>
+                    <img src={qr} alt={t("QR code to join")} />
+                    <strong>{t("Join {place}", { place: session.place?.name ?? "" })}</strong>
+                    <span>{t("Point your phone's camera here")}</span>
+                    {link?.shortCode && <span className="qr-code-text"><BoldName text={t("or type {code}")} name={showCode(link.shortCode)} /></span>}
+                    <button type="button" className="secondary">{t("Done")}</button>
                 </div>,
                 document.body
             )}

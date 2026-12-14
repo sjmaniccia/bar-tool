@@ -327,7 +327,7 @@ function LanguageScreen() {
                 ))}
             </div>
             <p className="muted small">{t("Only for you, on this device. Everyone on your team picks their own.")}</p>
-            {now === "es" && <p className="muted small">{t("Training and recipes are in Spanish so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
+            {now === "es" && <p className="muted small">{t("Signing in, Home, training and recipes are in Spanish so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
         </div>
     );
 }

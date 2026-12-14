@@ -90,6 +90,41 @@ describe("inside directions", () => {
         expect(directionsToUS(once)).toBe(once);            // safe to run twice
     });
 
+    test("fractions, commas and ranges come out right", () => {
+        expect(directionsToUS("Agrega 1/2 litro de agua")).toBe("Agrega 17 fl oz (1/2 litro) de agua");
+        expect(directionsToUS("Agrega ½ litro de agua")).toBe("Agrega 17 fl oz (½ litro) de agua");
+        expect(directionsToUS("Usa 1 1/2 kg de masa")).toBe("Usa 3 1/4 lb (1 1/2 kg) de masa");
+        expect(directionsToUS("Agrega 1,5 L de caldo")).toBe("Agrega 51 fl oz (1,5 L) de caldo");
+        expect(directionsToUS("Agrega 1,500 ml de caldo")).toBe("Agrega 51 fl oz (1,500 ml) de caldo");
+        expect(directionsToUS("Agrega 200-250 ml")).toBe("Agrega 6 3/4-8 1/2 fl oz (200-250 ml)");
+        expect(directionsToUS("Hornea a 180-200°C")).toBe("Hornea a 355-390°F (180-200°C)");
+        expect(directionsToUS("Hornea a 180 a 200 °C")).toBe("Hornea a 355 a 390°F (180 a 200°C)");
+        expect(directionsToUS("Hornea a 180°C-200°C")).toBe("Hornea a 355-390°F (180-200°C)");
+        expect(directionsToUS("Congela a -18°C")).toBe("Congela a 0°F (-18°C)");
+        expect(directionsToUS("Agrega la sal, 100 g de azúcar")).toBe("Agrega la sal, 3 1/2 oz (100 g) de azúcar");
+    });
+
+    test("stays as typed when it could mean something else", () => {
+        for (const typed of ["Add 2 c flour", "Add 2 C sugar", "Porciones de 100 c/u", "Hornea a 180°C (350°F)", "Usa 1 litro y medio", "Usa 1 y 1/2 litro",
+            "Usa 1 kilo y 1/2", "Usa 1,250,000 g", "Congela a menos 18°C", "Agrega 400-500 g", "5 g/L de sal",
+            "2 - 180°C por 10 minutos", "40 - 200 ml de agua", "Congela de -18 a -20°C"]) expect(directionsToUS(typed)).toBe(typed);
+    });
+
+    test("running it twice never changes it again", () => {
+        for (const typed of ["Agrega 1/2 litro", "Hornea a 180-200°C", "Congela a -18°C", "Agrega 200 a 250 ml", "Usa 1,5 kg"]) {
+            const once = directionsToUS(typed);
+            expect(once).not.toBe(typed);
+            expect(directionsToUS(once)).toBe(once);
+        }
+    });
+
+    test("°F ranges and freezers in metric", () => {
+        setMeasures("metric");
+        expect(shownDirections("Bake at 350-375°F")).toBe("Bake at 175-190°C");
+        expect(shownDirections("Freeze at -10°F")).toBe("Freeze at -23°C");
+        expect(shownDirections("Bake at 355-390°F (180-200°C)")).toBe("Bake at 180-200°C");
+    });
+
     test("°F shows as °C in metric", () => {
         expect(shownDirections("Bake at 350°F")).toBe("Bake at 350°F");
         setMeasures("metric");

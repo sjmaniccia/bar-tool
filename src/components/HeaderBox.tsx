@@ -17,6 +17,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { mapPicture } from "../cloud/maps";
+import { dateStyle, t } from "../language";
 import type { WeekDay } from "../data/glance";
 
 const ICONS = {
@@ -87,7 +88,7 @@ export function HeaderMap({ lat, lng }: { lat: number; lng: number }) {
 export function HeaderWeek({ days, picked, onPick }: { days: WeekDay[]; picked?: string; onPick?: (date: string) => void }) {
     return (
         <span className="header-week" role={onPick ? undefined : "img"}
-            aria-label={onPick ? undefined : "This week: " + days.filter((d) => d.what.length > 0).map((d) => d.letter + " " + d.day + ", " + d.what.join(", ")).join("; ")}>
+            aria-label={onPick ? undefined : t("This week:") + " " + days.filter((d) => d.what.length > 0).map((d) => d.letter + " " + d.day + ", " + d.what.join(", ")).join("; ")}>
             {days.map((d) => {
                 const classes = "header-week-day" + (d.today ? " today" : "") + (d.past ? " past" : "") + (picked === d.date ? " picked" : "");
                 const inside = (
@@ -99,7 +100,7 @@ export function HeaderWeek({ days, picked, onPick }: { days: WeekDay[]; picked?:
                 );
                 return onPick
                     ? <button key={d.date} type="button" className={classes} aria-pressed={picked === d.date}
-                        aria-label={new Date(d.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + (d.what.length ? ": " + d.what.join(", ") : "")}
+                        aria-label={new Date(d.date + "T12:00:00").toLocaleDateString(dateStyle(), { weekday: "long", month: "long", day: "numeric" }) + (d.what.length ? ": " + d.what.join(", ") : "")}
                         onClick={() => onPick(d.date)}>{inside}</button>
                     : <span key={d.date} className={classes}>{inside}</span>;
             })}
@@ -115,9 +116,9 @@ export function HeaderCalendar() {
     const weeks = [-2, -1, 0, 1, 2].map((w) => Array.from({ length: 7 }, (_, d) => new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + w * 7 + d)));
     return (
         <span className="header-cal">
-            <span className="header-cal-month">{now.toLocaleDateString(undefined, { month: "long" })}</span>
+            <span className="header-cal-month">{now.toLocaleDateString(dateStyle(), { month: "long" })}</span>
             <span className="header-cal-grid">
-                {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={"h" + i} className="header-cal-head">{d}</span>)}
+                {t("SMTWTFS").split("").map((d, i) => <span key={"h" + i} className="header-cal-head">{d}</span>)}
                 {weeks.map((week, w) => week.map((day) => (
                     <span key={day.toISOString()} className={[
                         w === 0 || w === 4 ? "far" : "",

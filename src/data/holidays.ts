@@ -10,6 +10,8 @@
 //     IGNORING    "Skip this year" (that one date) or "Never remind me" (that day, every year),
 //                 kept per location on this device, and undoable from the event calendar
 
+import { t } from "../language";
+
 export interface Holiday {
     id: string;             // "stpatricks"
     name: string;
@@ -121,10 +123,10 @@ export function upcomingHolidays(today: string, days = 120, hide: Hidden = NOTHI
 
 // "in 3 weeks", "in 5 days", "tomorrow", "today"
 export function whenLabel(daysAway: number): string {
-    if (daysAway === 0) return "today";
-    if (daysAway === 1) return "tomorrow";
-    if (daysAway < 14) return "in " + daysAway + " days";
-    return "in " + Math.round(daysAway / 7) + " weeks";
+    if (daysAway === 0) return t("today");
+    if (daysAway === 1) return t("tomorrow");
+    if (daysAway < 14) return t("in {n} days", { n: daysAway });
+    return t("in {n} weeks", { n: Math.round(daysAway / 7) });
 }
 
 

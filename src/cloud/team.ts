@@ -5,6 +5,8 @@
 import { supabase } from "./client";
 import { refreshPlaces, rememberMyName } from "./session";
 import { isNative, WEB_ADDRESS } from "../native";
+import { plainError } from "./plainErrors";
+import { t } from "../language";
 import type { Role } from "./sync";
 
 export interface Member {
@@ -33,7 +35,7 @@ export async function listMembers(placeId: string): Promise<Member[]> {
 //     also kept on the account, for locations I join later
 export async function setMyName(name: string): Promise<string | null> {
     const { error } = await supabase!.rpc("set_my_name", { new_name: name });
-    if (error) return error.message;
+    if (error) return plainError(error.message);
     await supabase!.auth.updateUser({ data: { name: name.trim() } });
     rememberMyName(name);
     return null;
@@ -200,10 +202,10 @@ export function textLink(to: string, body: string): string {
     return "sms:" + number + "?&body=" + encodeURIComponent(body);
 }
 
-// What an invite text says
+// What an invite text says, in the sender's language (they see it before it goes)
 export function inviteText(placeName: string, link: InviteLink): string {
-    const code = link.shortCode ? " Or open Agave and type the code " + showCode(link.shortCode) + "." : "";
-    return "Join " + placeName + " on Agave: " + link.url + code;
+    const code = link.shortCode ? " " + t("Or open Agave and type the code {code}.", { code: showCode(link.shortCode) }) : "";
+    return t("Join {place} on Agave: {link}", { place: placeName, link: link.url }) + code;
 }
 
 // What a "way back in" text says: where to go and which account they used

@@ -12,6 +12,7 @@ import type { Role } from "./sync";
 import { useSession } from "./session";
 import { nudgeAlerts } from "./push";
 import { toast } from "../feedback";
+import { t } from "../language";
 
 export type Level = "owner" | "gm" | "manager" | "staff";
 export type ManagerTitle = "Manager" | "Shift lead";
@@ -29,6 +30,13 @@ export function canRun(who: { role: Role; gm?: boolean } | null | undefined): bo
 // "Owner", "GM", "Shift lead", "Staff"
 export function levelLabel(level: Level, title: ManagerTitle = "Manager"): string {
     return level === "owner" ? "Owner" : level === "gm" ? "GM" : level === "manager" ? title : "Staff";
+}
+
+// "a manager", "a shift lead", "a GM", "an owner": for sentences like "joins as a manager"
+export function aLevel(level: "owner" | "gm" | "manager", title: ManagerTitle = "Manager"): string {
+    if (level === "owner") return t("an owner");
+    if (level === "gm") return t("a GM");
+    return title === "Shift lead" ? t("a shift lead") : t("a manager");
 }
 
 // What this location calls its managers (the owner picks it in the location's settings)

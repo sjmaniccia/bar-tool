@@ -33,7 +33,8 @@ export function measureText(amount: number, unit: string): string {
 // What's being counted: "cloves", or "dientes" in Spanish (a word the list doesn't know stays as written)
 function countText(word: string, amount: number): string {
     const key = word.toLowerCase();
-    const spanish = language() === "es" ? SPANISH_COUNTS[key] ?? SPANISH_COUNTS[key.replace(/s$/, "")] : undefined;
+    const known = [key, key.replace(/s$/, "")].find((k) => Object.hasOwn(SPANISH_COUNTS, k));
+    const spanish = language() === "es" && known !== undefined ? SPANISH_COUNTS[known] : undefined;
     return spanish ? spanish[amount > 1 ? 1 : 0] : plural(word, amount);
 }
 

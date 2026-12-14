@@ -7,26 +7,28 @@
 // Says plainly what they'll be able to see and do, so a wrong tap is caught here, not later.
 
 import Sheet from "./Sheet";
-import { levelLabel, type Level, type ManagerTitle } from "../cloud/roles";
+import { t } from "../language";
+import { aLevel, type Level, type ManagerTitle } from "../cloud/roles";
 
 function can(level: "owner" | "gm" | "manager", title: ManagerTitle): string[] {
+    const manager = t(title).toLowerCase();
     return {
         manager: [
-            "See costs, invoices, orders and sales",
-            "Do counts, change recipes, and fix or remove waste entries",
-            "Draft orders for the GM to send",
-            "Invite and remove staff"
+            t("See costs, invoices, orders and sales"),
+            t("Do counts, change recipes, and fix or remove waste entries"),
+            t("Draft orders for the GM to send"),
+            t("Invite and remove staff")
         ],
         gm: [
-            "Everything a " + title.toLowerCase() + " can do",
-            "Send orders to vendors and set menu prices",
-            "Hire and remove " + title.toLowerCase() + "s and staff",
-            "Connect Toast, Square and 7shifts"
+            t("Everything a {manager} can do", { manager }),
+            t("Send orders to vendors and set menu prices"),
+            t("Hire and remove {manager}s and staff", { manager }),
+            t("Connect Toast, Square and 7shifts")
         ],
         owner: [
-            "Everything the GM can do",
-            "Make or remove GMs and owners",
-            "Rename, hand over or delete the location, and manage billing"
+            t("Everything the GM can do"),
+            t("Make or remove GMs and owners"),
+            t("Rename, hand over or delete the location, and manage billing")
         ]
     }[level];
 }
@@ -35,20 +37,19 @@ export default function ConfirmRole({ who, level, title = "Manager", place, onCo
     who: string | null; level: Level; title?: ManagerTitle; place: string; onConfirm: () => void; onCancel: () => void;
 }) {
     if (level === "staff") return null;
-    const word = levelLabel(level, title);
-    const a = (level === "owner" ? "an " : "a ") + word.toLowerCase().replace("gm", "GM");
+    const a = aLevel(level, title);
     return (
-        <Sheet title={who ? "Make " + who + " " + a + "?" : "Invite " + a + "?"} onClose={onCancel}>
+        <Sheet title={who ? t("Make {name} {role}?", { name: who, role: a }) : t("Invite {role}?", { role: a })} onClose={onCancel}>
             <p className="confirm-role-lead">
-                {who ? who + " will be able to:" : "Anyone who opens this link or types this code joins " + place + " as " + a + ", and can:"}
+                {who ? t("{name} will be able to:", { name: who }) : t("Anyone who opens this link or types this code joins {place} as {role}, and can:", { place, role: a })}
             </p>
             <ul className="confirm-role-list">
                 {can(level, title).map((line) => <li key={line}>{line}</li>)}
             </ul>
-            {!who && <p className="muted small">Only send it to someone you'd hand the keys to. You can turn the link off any time.</p>}
+            {!who && <p className="muted small">{t("Only send it to someone you'd hand the keys to. You can turn the link off any time.")}</p>}
             <div className="button-row">
-                <button onClick={onConfirm}>{who ? "Yes, make them " + a : "Yes, invite " + a}</button>
-                <button className="secondary" onClick={onCancel}>{who ? "Cancel" : "Keep it staff"}</button>
+                <button onClick={onConfirm}>{who ? t("Yes, make them {role}", { role: a }) : t("Yes, invite {role}", { role: a })}</button>
+                <button className="secondary" onClick={onCancel}>{who ? t("Cancel") : t("Keep it staff")}</button>
             </div>
         </Sheet>
     );

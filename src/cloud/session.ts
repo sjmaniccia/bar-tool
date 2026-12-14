@@ -22,6 +22,8 @@ import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
 import { db, deviceData, emptyData, commit, setSaveHook, showData } from "../data/storage";
 import { exampleData } from "../data/examples";
 import { peekInviteLink } from "./team";
+import { linkError, plainError } from "./plainErrors";
+import { t } from "../language";
 import { needsProfile, profileOf, type Profile } from "./profile";
 import type { Database } from "../data/types";
 
@@ -150,7 +152,7 @@ export function startSession() {
     //     than the one that asked (Supabase keeps half the key there) or it's expired
     if (location.search.includes("code=")) {
         void supabase!.auth.getSession().then(({ data }) => {
-            if (!data.session) set({ notice: "That link has to be opened on the same phone or browser where you asked for it, within an hour. Ask for a new one there." });
+            if (!data.session) set({ notice: t("That link has to be opened on the same phone or browser where you asked for it, within an hour. Ask for a new one there.") });
         });
         setTimeout(() => history.replaceState(null, "", location.pathname + location.hash), 2000);
     }
@@ -177,7 +179,7 @@ async function noSession(event: string) {
 //     IF there isn't one -> say so on the sign-in screen (nothing is wiped)
 function cantConnect() {
     if (session.mode === "ready" || recovering || openSavedCopy()) return;
-    set({ mode: "signed-out", notice: "Can't reach Agave right now. Check your connection, then open the app again." });
+    set({ mode: "signed-out", notice: t("Can't reach Agave right now. Check your connection, then open the app again.") });
 }
 
 // TRUE while showing the saved copy without having checked the sign-in (checkAccess clears it)
@@ -268,7 +270,7 @@ async function openAccount(user: User, fresh: boolean) {
         const link = await peekInviteLink(joinCode);
         if (link === null) {
             remove(JOIN_KEY);
-            set({ notice: "That invite link doesn't work anymore. Ask for a new one." });
+            set({ notice: t("That invite link doesn't work anymore. Ask for a new one.") });
         } else {
             // By its id, never its name: two locations can share one
             const already = places.find((b) => b.id === link.alreadyIn);
@@ -325,14 +327,15 @@ export async function acceptInvite(): Promise<string | null> {
     const invite = session.invite;
     if (!invite) return null;
     const { data, error } = await supabase!.rpc("join_with_link", { link_code: invite.code });
-    if (error) return error.message;
+    if (error) return plainError(error.message);
     remove(JOIN_KEY);
     const places = await loadPlaces();
     const place = places.find((b) => b.id === (data as string));
     set({ places, invite: null });
-    if (!place) return "Joined, but couldn't open it. Try signing in again.";
+    if (!place) return t("Joined, but couldn't open it. Try signing in again.");
     // The welcome shows once they're in (not over the "About you" step)
-    const welcome = place.role === "owner" ? "You're now the owner of " + place.name + "." : "You joined " + place.name + (place.recipeBook ? ". Welcome!" : ". Welcome to the team.");
+    const welcome = t(place.role === "owner" ? "You're now the owner of {place}."
+        : place.recipeBook ? "You joined {place}. Welcome!" : "You joined {place}. Welcome to the team.", { place: place.name });
     await afterInvite(async () => {
         set({ notice: welcome });
         await openPlace(place);
@@ -344,18 +347,18 @@ export async function acceptInvite(): Promise<string | null> {
 //     -> the "Join Shady's Corner?" question, same as opening the link; or a message saying what's wrong
 export async function joinWithCode(typed: string): Promise<string | null> {
     const text = typed.trim();
-    if (text === "") return "Type the code from your manager, or paste their link.";
+    if (text === "") return t("Type the code from your manager, or paste their link.");
     let code = text.match(/join=([0-9a-f]{64})/)?.[1] ?? (/^[0-9a-f]{64}$/.test(text) ? text : null);
     if (code === null) {
         const letters = text.replace(/[^A-Za-z0-9]/g, "");
-        if (letters.length !== 8) return "Codes are 8 letters and numbers, like KM7Q-2PXR.";
+        if (letters.length !== 8) return t("Codes are 8 letters and numbers, like KM7Q-2PXR.");
         const { data, error } = await supabase!.rpc("find_invite_code", { typed: letters });
-        if (error) return /function/.test(error.message) ? "Codes aren't set up yet. Ask for the link instead." : error.message;
-        if (!data) return "That code doesn't work. Check it with whoever sent it: codes stop working after 14 days.";
+        if (error) return /function/.test(error.message) ? t("Codes aren't set up yet. Ask for the link instead.") : plainError(error.message);
+        if (!data) return t("That code doesn't work. Check it with whoever sent it: codes stop working after 14 days.");
         code = data as string;
     }
     const link = await peekInviteLink(code);
-    if (link === null) return "That link doesn't work anymore. Ask for a new one.";
+    if (link === null) return t("That link doesn't work anymore. Ask for a new one.");
     write(JOIN_KEY, code);
     const { data } = await supabase!.auth.getUser();
     if (data.user) await signedIn(data.user);
@@ -376,7 +379,7 @@ async function choosePlace(fresh: boolean) {
     if (openedOffline) return checkAccess();        // the saved copy opened while we waited
     // Places I was removed from while the app was closed: wipe their copies from this device
     const lost = forgetPlacesNotIn(places);
-    if (lost) set({ notice: "You no longer have access to a location you were in, so its recipes and info were removed from this device." });
+    if (lost) set({ notice: t("You no longer have access to a location you were in, so its recipes and info were removed from this device.") });
     if (places.length === 0) {
         set({ mode: "no-place", places });
         return;
@@ -497,7 +500,7 @@ export function rememberMyName(name: string) {
 //     recipesOnly -> a family's recipes: starts empty with costing hidden (data/place.ts)
 export async function createPlace(name: string, startWith: StartWith, recipesOnly = false, personal = false): Promise<string | null> {
     const { data, error } = await supabase!.rpc("create_bar", { bar_name: name });
-    if (error) return error.message;
+    if (error) return plainError(error.message);
     const places = await loadPlaces();
     set({ places });
     const place = places.find((b) => b.id === data)!;
@@ -585,7 +588,7 @@ export async function checkAccess(): Promise<void> {
         setSaveHook(null);
         forgetCopy(open.id);
         showData(emptyData());
-        set({ notice: "You no longer have access to " + open.name + ", so its recipes and info were removed from this device." });
+        set({ notice: t("You no longer have access to {place}, so its recipes and info were removed from this device.", { place: open.name }) });
         const next = places[0] ?? null;
         if (next === null) {
             remove(PLACE_KEY);
@@ -677,14 +680,14 @@ async function openedFromAppLink(link: URL) {
     }
     const failed = link.searchParams.get("error_description");
     if (failed) {
-        set({ notice: friendly(failed) });
+        set({ notice: linkError(failed) });
         return;
     }
     const code = link.searchParams.get("code");
     if (!code) return;
     closeSafari();     // coming back from Apple, Google or Facebook
     const { error } = await supabase!.auth.exchangeCodeForSession(code);
-    if (error) set({ notice: "That link didn't work. It may have been used already, or it's over an hour old. Ask for a new one." });
+    if (error) set({ notice: t("That link didn't work. It may have been used already, or it's over an hour old. Ask for a new one.") });
 }
 
 // The name on an account: what they typed at sign-up, or what Apple, Google or Facebook gave us
@@ -721,14 +724,14 @@ export async function signInWith(provider: Provider): Promise<string | null> {
         provider,
         options: { redirectTo: returnAddress(), skipBrowserRedirect: isNative, scopes: provider === "facebook" ? "email" : undefined }
     });
-    if (error) return friendly(error.message);
+    if (error) return plainError(error.message);
     if (isNative && data.url) await openInSafari(data.url);
     return null;
 }
 
 export async function signIn(email: string, password: string): Promise<string | null> {
     const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password });
-    return error ? friendly(error.message) : null;
+    return error ? plainError(error.message) : null;
 }
 
 // Returns an error, or "confirm" if they need to click the email link first
@@ -737,18 +740,18 @@ export async function signUp(email: string, password: string, name = ""): Promis
     const { data, error } = await supabase!.auth.signUp({
         email: email.trim(), password, options: { emailRedirectTo: returnAddress(), data: { name: name.trim() } }
     });
-    if (error) return friendly(error.message);
+    if (error) return plainError(error.message);
     return data.session === null ? "confirm" : null;
 }
 
 export async function sendPasswordReset(email: string): Promise<string | null> {
     const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: returnAddress() });
-    return error ? friendly(error.message) : null;
+    return error ? plainError(error.message) : null;
 }
 
 export async function setNewPassword(password: string): Promise<string | null> {
     const { data, error } = await supabase!.auth.updateUser({ password });
-    if (error) return friendly(error.message);
+    if (error) return plainError(error.message);
     recovering = false;
     if (data.user) await signedIn(data.user);
     return null;
@@ -803,17 +806,6 @@ export function leaveDemo() {
         if (!data.session) set({ mode: "signed-out" });
     });
 }
-
-// Supabase's error messages, in plainer words
-function friendly(message: string): string {
-    if (/invalid login/i.test(message)) return "That email and password don't match.";
-    if (/email not confirmed/i.test(message)) return "Confirm your email first: click the link we sent you.";
-    if (/rate limit/i.test(message)) return "Too many emails sent for now. Try again in an hour.";
-    if (/password should be/i.test(message)) return "Use a password of at least 8 characters.";
-    if (/provider is not enabled|unsupported provider/i.test(message)) return "That sign-in isn't switched on yet. Use your email for now.";
-    return message;
-}
-
 
 // ===== localStorage, without crashing when it's blocked =====
 

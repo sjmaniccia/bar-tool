@@ -12,6 +12,8 @@ import { PURCHASE_UNITS } from "./data/units";
 import { SPANISH_UNITS } from "./spanish";
 import { buildQuiz, cardsFor } from "./data/training";
 import { drinkFamily, missedText, practiceLabel, recallMissed, specChanges, specKey, spotQuestion, twinOf } from "./data/practice";
+import { HOLIDAYS } from "./data/holidays";
+import { JOBS } from "./cloud/profile";
 import { timerOf } from "./data/cook";
 import { replaceAll } from "./data/storage";
 import { sampleData } from "./data/sampleData";
@@ -54,7 +56,18 @@ function listedWords(): string[] {
     const parts = [files["./components/TrainingParts.tsx"], files["./components/SellPractice.tsx"], files["./components/recipe/GridMaker.tsx"]]
         .flatMap((source) => [...source.matchAll(/const (?:PART_NAMES|ASK|WHY)\b[^=]*= \{([^}]*)\}/g)])
         .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote)).filter((text) => text !== "");
-    return [...labels, ...parts, ...ALLERGENS, ...CLASSIC_STYLES, "Cocktail", "Dish", "Beer", "Prep", "US", "Metric",
+    // Home's steps, the one-time tips, and Call it's starters
+    const home = [files["./pages/Home.tsx"], files["./components/CallIt.tsx"]]
+        .flatMap((source) => [...source.matchAll(/const (?:STEP_NAMES|LATER_NAMES|ROLE_NAMES|STARTER_LABELS)\b[^=]*= \{([^}]*)\}/g)])
+        .flatMap((m) => [...m[1].matchAll(/: ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
+    const tips = [files["./pages/Home.tsx"], files["./components/SetupTip.tsx"]]
+        .flatMap((source) => [...source.matchAll(/\{ id: "[^"]*", title: .*\}/g)])
+        .flatMap((m) => [...m[0].matchAll(/\b(?:title|body|text|action): ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
+    const holidays = HOLIDAYS.flatMap((h) => [h.name, h.idea]);
+    return [...labels, ...parts, ...home, ...tips, ...holidays, ...JOBS.map((job) => job.label),
+        "Shift lead", "the owner", "staff", "Address", "Continue",
+        "This invite link doesn't work anymore. Ask for a new one.", "You can't make that kind of invite link", "Keep your name under 60 characters",
+        ...ALLERGENS, ...CLASSIC_STYLES, "Cocktail", "Dish", "Beer", "Prep", "US", "Metric",
         "check", "new", "A close match. Make sure it's the right ingredient.", "Not in Agave yet. It'll be added when you save.",
         "ingredients", "amounts", "glass", "garnish", "spot the mistake"];
 }
@@ -95,12 +108,16 @@ describe("the Spanish list", () => {
 describe("finished screens", () => {
     const finished = ["./pages/Training.tsx", "./components/TrainingParts.tsx", "./components/SellPractice.tsx",
         "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/RecipesHome.tsx", "./pages/Classics.tsx",
-        "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx"];
+        "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx",
+        "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./components/SetupTip.tsx",
+        "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx"];
+    // The same in both languages: names, examples and the language link itself
+    const same = ["Agave", "Language / Idioma", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
     it.each(finished)("%s has no words outside t()", (path) => {
         const source = files[path].replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*.*?\*\/\}/gs, "");
         const inTags = [...source.matchAll(/(?<![=\s])>([^<>{}\n]*[A-Za-z]{2}[^<>{}\n]*)</g)].map((m) => m[1].trim()).filter((text) => !/[();=]/.test(text));
         const inLabels = [...source.matchAll(/\b(?:aria-label|title|placeholder|alt)="([^"]*[A-Za-z]{2}[^"]*)"/g)].map((m) => m[1]);
-        expect([...inTags, ...inLabels]).toEqual([]);
+        expect([...inTags, ...inLabels].filter((text) => !same.includes(text))).toEqual([]);
     });
 });
 
@@ -115,6 +132,14 @@ describe("picking a language", () => {
     it("shows English when there's no Spanish yet", () => {
         setLanguage("es");
         expect(t("Something brand new")).toBe("Something brand new");
+    });
+
+    it("a word JavaScript uses itself isn't taken for a phrase", () => {
+        setLanguage("es");
+        for (const word of ["constructor", "toString"]) {
+            expect(t(word)).toBe(word);
+            expect(amountText({ amount: 1, unit: "each", countWord: word, note: "" })).toBe("1 " + word);
+        }
     });
 
     it("a name with {braces} in it can't break a phrase", () => {

@@ -40,6 +40,7 @@ import { eventFor } from "../data/events";
 import { isRecipesOnly } from "../data/place";
 import { atLeast, findById, formatMoney, formatPercent } from "../data/utils";
 import { useMemberNames } from "../cloud/names";
+import { t } from "../language";
 
 export interface Notice {
     id: string;
@@ -123,8 +124,8 @@ export function useNotices({ staff, onInvite, team }: {
         if (note.createdBy === session.userId || iHeard("note:" + note.id, db)) continue;
         list.push({
             id: "note-" + note.id, icon: ICON.note, tone: "note", title: note.text,
-            sub: "Pre-shift · " + (names.get(note.createdBy) ?? "your manager"),
-            action: { label: "Heard!", run: () => markHeard("note:" + note.id) }, open: () => navigate("/tonight")
+            sub: t("Pre-shift · {name}", { name: names.get(note.createdBy) ?? t("your manager") }),
+            action: { label: t("Heard!"), run: () => markHeard("note:" + note.id) }, open: () => navigate("/tonight")
         });
     }
 
@@ -132,8 +133,8 @@ export function useNotices({ staff, onInvite, team }: {
     for (const item of eightySixed(db)) {
         if (item.createdBy === session.userId || iHeard("86:" + item.id, db)) continue;
         list.push({
-            id: "86-" + item.id, icon: ICON.out, tone: "out", title: item.name + " is 86'd",
-            sub: "Out for tonight", action: { label: "Heard!", run: () => markHeard("86:" + item.id) }, open: () => navigate("/tonight")
+            id: "86-" + item.id, icon: ICON.out, tone: "out", title: t("{what} is 86'd", { what: item.name }),
+            sub: t("Out for tonight"), action: { label: t("Heard!"), run: () => markHeard("86:" + item.id) }, open: () => navigate("/tonight")
         });
     }
 
@@ -143,15 +144,15 @@ export function useNotices({ staff, onInvite, team }: {
         const recipe = findById(db.recipes, card.id);
         if (!recipe || !needsRelearn(cardOf(card.id, undefined, db), recipe, db)) continue;
         list.push({
-            id: "spec-" + card.id, icon: ICON.spec, tone: "alert", title: card.name + " spec changed",
-            sub: "Take a look before service", action: { label: "Heard!", run: () => hearSpec(card.id) }, open: () => navigate("/recipes/" + card.id)
+            id: "spec-" + card.id, icon: ICON.spec, tone: "alert", title: t("{drink} spec changed", { drink: card.name }),
+            sub: t("Take a look before service"), action: { label: t("Heard!"), run: () => hearSpec(card.id) }, open: () => navigate("/recipes/" + card.id)
         });
     }
     if (staff && cards.length > 0 && fresh("practice-" + today)) {
         const due = practiceQueue(cards).length;
         if (due > 0) list.push({
-            id: "practice", icon: ICON.practice, tone: "plain", title: "Practice " + due + (due === 1 ? " drink" : " drinks"),
-            sub: "About a minute", action: { label: "Go", run: () => { dealt("practice-" + today); navigate("/training"); } },
+            id: "practice", icon: ICON.practice, tone: "plain", title: t(due === 1 ? "Practice {n} drink" : "Practice {n} drinks", { n: due }),
+            sub: t("About a minute"), action: { label: t("Go"), run: () => { dealt("practice-" + today); navigate("/training"); } },
             open: () => { dealt("practice-" + today); navigate("/training"); }
         });
     }
@@ -160,9 +161,9 @@ export function useNotices({ staff, onInvite, team }: {
     for (const a of alerts.slice(0, 3)) {
         const heard = () => { markSeen(placeId, a.at); setAlerts((now) => now.filter((x) => x.at > a.at)); };
         list.push({
-            id: "price-" + a.id, icon: ICON.price, tone: "alert", title: a.recipeName + " is now " + money(a.newPrice),
-            sub: "Was " + money(a.oldPrice) + " · changed by " + a.byName,
-            action: { label: "Heard!", run: heard }, open: () => { heard(); navigate("/recipes/" + a.recipeId); }
+            id: "price-" + a.id, icon: ICON.price, tone: "alert", title: t("{drink} is now {price}", { drink: a.recipeName, price: money(a.newPrice) }),
+            sub: t("Was {price} · changed by {name}", { price: money(a.oldPrice), name: a.byName }),
+            action: { label: t("Heard!"), run: heard }, open: () => { heard(); navigate("/recipes/" + a.recipeId); }
         });
     }
 
@@ -170,12 +171,12 @@ export function useNotices({ staff, onInvite, team }: {
     if (onInvite && team && team.waiting > 0) {
         list.push({
             id: "invites", icon: ICON.invite, tone: "alert",
-            title: team.waiting === 1 ? "1 person hasn't joined" : team.waiting + " people haven't joined",
-            sub: "Text them the link again", action: { label: "Text again", run: onInvite }, open: onInvite
+            title: t(team.waiting === 1 ? "{n} person hasn't joined" : "{n} people haven't joined", { n: team.waiting }),
+            sub: t("Text them the link again"), action: { label: t("Text again"), run: onInvite }, open: onInvite
         });
     }
     else if (onInvite && team && team.joined === 1) {
-        list.push({ id: "invites", icon: ICON.invite, tone: "alert", title: "Just you so far", sub: "Bring your team in", action: { label: "Invite", run: onInvite }, open: onInvite });
+        list.push({ id: "invites", icon: ICON.invite, tone: "alert", title: t("Just you so far"), sub: t("Bring your team in"), action: { label: t("Invite"), run: onInvite }, open: onInvite });
     }
 
     if (!staff) {
@@ -183,20 +184,20 @@ export function useNotices({ staff, onInvite, team }: {
         const waiting = db.invoices.filter((i) => i.status !== "approved");
         if (waiting.length > 0) list.push({
             id: "invoices", icon: ICON.invoice, tone: "plain",
-            title: waiting.length === 1 ? "1 invoice to approve" : waiting.length + " invoices to approve",
-            sub: "Prices update when you do", open: () => navigate(waiting.length === 1 ? "/invoices/" + waiting[0].id : "/invoices")
+            title: t(waiting.length === 1 ? "{n} invoice to approve" : "{n} invoices to approve", { n: waiting.length }),
+            sub: t("Prices update when you do"), open: () => navigate(waiting.length === 1 ? "/invoices/" + waiting[0].id : "/invoices")
         });
         const counting = db.stockCounts.find((c) => c.status === "open");
-        if (counting) list.push({ id: "count", icon: ICON.count, tone: "plain", title: "Finish " + counting.name, sub: "Pick up where you left off", open: () => navigate("/inventory/" + counting.id) });
+        if (counting) list.push({ id: "count", icon: ICON.count, tone: "plain", title: t("Finish {what}", { what: counting.name }), sub: t("Pick up where you left off"), open: () => navigate("/inventory/" + counting.id) });
 
         // Costs running high
         for (const recipe of recipesOverTarget().slice(0, 2)) {
             if (!fresh("cost-" + recipe.id + "-" + today)) continue;
             const s = summarize(recipe);
             list.push({
-                id: "cost-" + recipe.id, icon: ICON.cost, tone: "plain", title: recipe.name + " costs " + atLeast(s.ingredientRatio ?? 0, s.complete, formatPercent),
-                sub: s.complete ? formatMoney(Math.ceil(s.suggestedPrice)) + " would fix it" : "No price yet for " + s.missing[0] + ", so it could be more",
-                action: { label: "Later", run: () => dealt("cost-" + recipe.id + "-" + today) }, open: () => navigate("/recipes/" + recipe.id)
+                id: "cost-" + recipe.id, icon: ICON.cost, tone: "plain", title: t("{drink} costs {percent}", { drink: recipe.name, percent: atLeast(s.ingredientRatio ?? 0, s.complete, formatPercent) }),
+                sub: s.complete ? t("{price} would fix it", { price: formatMoney(Math.ceil(s.suggestedPrice)) }) : t("No price yet for {what}, so it could be more", { what: s.missing[0] }),
+                action: { label: t("Later"), run: () => dealt("cost-" + recipe.id + "-" + today) }, open: () => navigate("/recipes/" + recipe.id)
             });
         }
 
@@ -204,8 +205,8 @@ export function useNotices({ staff, onInvite, team }: {
         // (a recipe book has no location, so no events to plan)
         const next = isRecipesOnly(db) ? undefined : upcomingHolidays(today, 70, hiddenHolidays(placeId || "local")).find((u) => u.inWindow && !eventFor(u.key, db));
         if (next && fresh("holiday-" + next.key)) list.push({
-            id: "holiday-" + next.key, icon: ICON.holiday, tone: "plain", title: next.holiday.name + " " + whenLabel(next.daysAway).toLowerCase(),
-            sub: next.holiday.idea, action: { label: "Plan it", run: () => { dealt("holiday-" + next.key); navigate("/events?holiday=" + next.key); } },
+            id: "holiday-" + next.key, icon: ICON.holiday, tone: "plain", title: t(next.holiday.name) + " " + whenLabel(next.daysAway).toLowerCase(),
+            sub: t(next.holiday.idea), action: { label: t("Plan it"), run: () => { dealt("holiday-" + next.key); navigate("/events?holiday=" + next.key); } },
             open: () => { dealt("holiday-" + next.key); navigate("/events?holiday=" + next.key); }
         });
     }
@@ -213,7 +214,7 @@ export function useNotices({ staff, onInvite, team }: {
 }
 
 function money(n: number | null): string {
-    return n === null ? "no price" : formatMoney(n);
+    return n === null ? t("no price") : formatMoney(n);
 }
 
 // ===== The banner =====
@@ -276,8 +277,8 @@ export function NoticeStrip({ notices }: { notices: Notice[] }) {
     // Each page that opens: a short beat, then fade in
     useEffect(() => {
         setUp(false);
-        const t = window.setTimeout(showNext, 450);
-        return () => window.clearTimeout(t);
+        const soon = window.setTimeout(showNext, 450);
+        return () => window.clearTimeout(soon);
     }, [location.pathname, showNext]);
     useEffect(() => () => window.clearTimeout(timer.current), []);
 

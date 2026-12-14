@@ -12,6 +12,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useSession, openMyRecipes } from "../cloud/session";
 import { useDb } from "../data/storage";
+import { t } from "../language";
 import type { Database } from "../data/types";
 
 export type HomeKind = "staff" | "book";      // owners and managers have the bigger setup steps (pages/Home.tsx)
@@ -50,8 +51,8 @@ export default function SetupTip({ kind }: { kind: HomeKind }) {
     const key = KEY + session.userId + "." + (session.place?.id ?? "local");
     const [seen, setSeen] = useState<string[]>(() => seenTips(key));
 
-    const all = TIPS[kind].filter((t) => !(t.shared && session.place?.personal));
-    const left = all.filter((t) => !seen.includes(t.id) && !(t.done?.(db) ?? false));
+    const all = TIPS[kind].filter((one) => !(one.shared && session.place?.personal));
+    const left = all.filter((one) => !seen.includes(one.id) && !(one.done?.(db) ?? false));
     if (left.length === 0) return null;
     const tip = left[0];
     const number = all.length - left.length + 1;
@@ -69,14 +70,14 @@ export default function SetupTip({ kind }: { kind: HomeKind }) {
     }
 
     return (
-        <section className="setup-tip" aria-label="Get set up">
+        <section className="setup-tip" aria-label={t("Get set up")}>
             <div className="setup-tip-text">
-                <span className="setup-tip-kicker">Get set up{all.length > 1 ? " · " + number + " of " + all.length : ""}</span>
-                <strong>{tip.title}</strong>
-                <span className="muted small">{tip.text}</span>
+                <span className="setup-tip-kicker">{t("Get set up")}{all.length > 1 ? " · " + t("{n} of {total}", { n: number, total: all.length }) : ""}</span>
+                <strong>{t(tip.title)}</strong>
+                <span className="muted small">{t(tip.text)}</span>
             </div>
-            <button className="setup-tip-go" onClick={() => void go()}>Go</button>
-            <button className="setup-tip-skip" aria-label={"Skip: " + tip.title} title="Skip" onClick={markSeen}>×</button>
+            <button className="setup-tip-go" onClick={() => void go()}>{t("Go")}</button>
+            <button className="setup-tip-skip" aria-label={t("Skip: {what}", { what: t(tip.title) })} title={t("Skip")} onClick={markSeen}>×</button>
         </section>
     );
 }

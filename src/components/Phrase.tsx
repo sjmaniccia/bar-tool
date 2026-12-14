@@ -11,3 +11,10 @@ export default function Phrase({ text, links }: { text: string; links: string[] 
     const pieces = t(text).split(/[[\]]/);
     return <>{pieces.map((piece, i) => i % 2 === 1 ? <Link key={i} to={links[(i - 1) / 2]}>{piece}</Link> : piece)}</>;
 }
+
+// A translated sentence with a name in bold where its {blank} is:
+//     <BoldName text={t("Join {place}")} name="Shady's Corner" />     -> Join **Shady's Corner**
+export function BoldName({ text, name }: { text: string; name: string }) {
+    const [before, after = ""] = text.split(/\{\w+\}/);
+    return <>{before}<strong>{name}</strong>{after}</>;
+}

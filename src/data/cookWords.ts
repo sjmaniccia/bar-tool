@@ -13,7 +13,8 @@ import type { Recipe } from "./types";
 
 // What to show for a piece of a recipe: the cook's words IF reading in Spanish and there are some
 export function cookWords(recipe: Recipe, english: string): string {
-    return language() === "es" ? recipe.spanish?.[english.trim()] || english : english;
+    const words = recipe.spanish ?? {}, key = english.trim();
+    return language() === "es" && Object.hasOwn(words, key) ? words[key] || english : english;
 }
 
 // Add a pair, leaving out blanks and words that are the same in both ("Cilantro")

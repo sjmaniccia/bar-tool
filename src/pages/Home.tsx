@@ -26,6 +26,7 @@ import { openBilling, usePlan } from "../cloud/plan";
 import { daysUntil } from "../data/plans";
 import { placeBrand } from "../data/brand";
 import SetupTip from "../components/SetupTip";
+import { t } from "../language";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -112,16 +113,16 @@ function HomeTile({ to, icon, label, sub, onClick }: { to?: string; icon: string
 function tonightSub(db: Database): string {
     const notes = todaysNotes(db).length;
     const out = eightySixed(db);
-    const outText = out.length === 0 ? "" : out.length <= 2 ? out.map((e) => e.name).join(" and ") + " 86'd" : out.length + " things 86'd";
-    const parts = [notes > 0 ? notes + (notes === 1 ? " pre-shift note" : " pre-shift notes") : "", outText].filter(Boolean);
-    return parts.length > 0 ? parts.join(" · ") : "All quiet";
+    const outText = out.length === 0 ? "" : out.length <= 2 ? t("{what} 86'd", { what: out.map((e) => e.name).join(" " + t("and") + " ") }) : t("{n} things 86'd", { n: out.length });
+    const parts = [notes > 0 ? t(notes === 1 ? "{n} pre-shift note" : "{n} pre-shift notes", { n: notes }) : "", outText].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : t("All quiet");
 }
 
 // The Tonight box at the top of Home: tonight in a line, this week across it. One tap to Tonight.
 function TonightBox() {
     const db = useDb();
     return (
-        <HeaderBox title="Tonight" to="/tonight" lines={[{ text: tonightSub(db) }]}
+        <HeaderBox title={t("Tonight")} to="/tonight" lines={[{ text: tonightSub(db) }]}
             week={<HeaderWeek days={weekDays(db, businessDay(), todaysNotes(db).length)} />} />
     );
 }
@@ -138,8 +139,8 @@ function OpenedMost({ staff }: { staff: boolean }) {
         : db.recipes.filter((r) => usable(r) && r.type !== "Prep" && onMenu.has(r.id)).slice(0, 4);
     if (shown.length === 0) return null;
     return (
-        <section className="home-chips" aria-label={opened.length >= 2 ? "Opened most" : "On the menu"}>
-            <span className="section-label">{opened.length >= 2 ? "Opened most" : "On the menu"}</span>
+        <section className="home-chips" aria-label={opened.length >= 2 ? t("Opened most") : t("On the menu")}>
+            <span className="section-label">{opened.length >= 2 ? t("Opened most") : t("On the menu")}</span>
             <div className="spec-chips">
                 {shown.map((r) => <Link key={r.id} to={"/recipes/" + r.id} className="spec-chip">{r.name}</Link>)}
             </div>
@@ -155,13 +156,13 @@ function StaffHome() {
         <div className="page home clean-home">
             <TonightBox />
             <OpenedMost staff />
-            <nav className="home-tiles" aria-label="Shortcuts">
-                {prep.total > 0 && <HomeTile to="/prep" icon={TILE.prep} label="Prep" sub={prep.left > 0 ? prep.left + " to make" : "All made"} />}
-                <HomeTile to="/menus" icon={TILE.menus} label="Menus" sub="What we pour" />
+            <nav className="home-tiles" aria-label={t("Shortcuts")}>
+                {prep.total > 0 && <HomeTile to="/prep" icon={TILE.prep} label={t("Prep")} sub={prep.left > 0 ? t("{n} to make", { n: prep.left }) : t("All made")} />}
+                <HomeTile to="/menus" icon={TILE.menus} label={t("Menus")} sub={t("What we pour")} />
                 {session.mode === "ready" && (
                     <button className="home-tile mine-tile" onClick={() => void openMyRecipes()}>
-                        <span className="handwritten">My recipes</span>
-                        <span>Just yours, wherever you work</span>
+                        <span className="handwritten">{t("My recipes")}</span>
+                        <span>{t("Just yours, wherever you work")}</span>
                     </button>
                 )}
             </nav>
@@ -185,32 +186,32 @@ function needsRows(db: Database, owner: boolean, waiting: number | null): Row[] 
     const open = openCount(db);
     const last = lastClosedCount(db);
     const count: Row | null = open
-        ? { to: "/inventory/" + open.id, icon: PAGE_ICONS["/inventory"], title: "Finish the count", sub: "Pick up where you left off", warn: true }
+        ? { to: "/inventory/" + open.id, icon: PAGE_ICONS["/inventory"], title: t("Finish the count"), sub: t("Pick up where you left off"), warn: true }
         : last && daysSince(last.countedAt) >= 7
-            ? { to: "/inventory", icon: PAGE_ICONS["/inventory"], title: "A count is due", sub: "Last one was " + daysSince(last.countedAt) + " days ago" }
+            ? { to: "/inventory", icon: PAGE_ICONS["/inventory"], title: t("A count is due"), sub: t("Last one was {n} days ago", { n: daysSince(last.countedAt) }) }
             : null;
     const orders = ordersToSend(db);
     const order: Row | null = orders.orders.length === 0 ? null : {
         to: orders.orders.length === 1 ? "/orders/" + orders.orders[0].id : "/orders", icon: PAGE_ICONS["/orders"],
-        title: orders.orders.length === 1 ? (orders.vendors[0] ?? "An") + " order is ready" : orders.orders.length + " orders are ready",
-        sub: "Send it when you're ready"
+        title: orders.orders.length === 1 ? (orders.vendors[0] ? t("{vendor} order is ready", { vendor: orders.vendors[0] }) : t("An order is ready")) : t("{n} orders are ready", { n: orders.orders.length }),
+        sub: t("Send it when you're ready")
     };
     const inv = invoicesWaiting(db);
     const invoices: Row | null = inv.invoices.length === 0 ? null : {
         to: "/invoices", icon: PAGE_ICONS["/invoices"], warn: true,
-        title: inv.invoices.length === 1 ? "1 invoice to approve" : inv.invoices.length + " invoices to approve",
-        sub: inv.vendors.slice(0, 3).join(", ") || "Check the prices, then approve"
+        title: t(inv.invoices.length === 1 ? "{n} invoice to approve" : "{n} invoices to approve", { n: inv.invoices.length }),
+        sub: inv.vendors.slice(0, 3).join(", ") || t("Check the prices, then approve")
     };
     const prep = prepLeft(db);
     const prepRow: Row | null = prep.total === 0 ? null : {
         to: "/prep", icon: PAGE_ICONS["/prep"],
-        title: prep.left === 0 ? "Prep is done" : "Prep: " + (prep.total - prep.left) + " of " + prep.total + " done",
-        sub: prep.left === 0 ? "Everything's made" : prep.next.join(", ") + (prep.left > prep.next.length ? "…" : "")
+        title: prep.left === 0 ? t("Prep is done") : t("Prep: {n} of {total} done", { n: prep.total - prep.left, total: prep.total }),
+        sub: prep.left === 0 ? t("Everything's made") : prep.next.join(", ") + (prep.left > prep.next.length ? "…" : "")
     };
     const invites: Row | null = waiting && waiting > 0 ? {
         to: "/team", icon: TILE.team,
-        title: waiting === 1 ? "1 person hasn't joined" : waiting + " people haven't joined",
-        sub: "Send their invite again"
+        title: t(waiting === 1 ? "{n} person hasn't joined" : "{n} people haven't joined", { n: waiting }),
+        sub: t("Send their invite again")
     } : null;
     if (owner) rows.push(...[invoices, count, order, invites].filter((r): r is Row => r !== null));
     else rows.push(...[count, order, prepRow, invoices].filter((r): r is Row => r !== null));
@@ -256,13 +257,13 @@ function FamilyHome() {
         <div className="page home">
             {session.mode === "ready" && session.name === "" && <AskMyName />}
             {/* Hello, a tip, the recipe book, then its recipes; adding more is the + button */}
-            <h1 className="hello">Hi {firstName(session.name, session.email)}!</h1>
+            <h1 className="hello">{hello(session.name, session.email)}</h1>
             <TipCard placeId={session.place?.id ?? "local"} tips={personal ? MINE_TIPS : BOOK_TIPS} />
-            <PlaceCard name={session.place?.name ?? "Your recipes"} role={session.place?.role ?? "owner"} kind={personal ? "Only you" : "Recipe book"} />
+            <PlaceCard name={personal ? t("My recipes") : session.place?.name ?? t("Your recipes")} role={session.place?.role ?? "owner"} kind={personal ? t("Only you") : t("Recipe book")} />
             <SetupTip kind="book" />
             <div className="count-tiles">
-                <CountTile label="Recipes" n={db.recipes.length} to="/recipes" />
-                <CountTile label="Menus" n={db.menus.length} to="/menus" />
+                <CountTile label={t("Recipes")} n={db.recipes.length} to="/recipes" />
+                <CountTile label={t("Menus")} n={db.menus.length} to="/menus" />
             </div>
             <RecipeStrip db={db} noCosts all />
         </div>
@@ -282,11 +283,11 @@ function AskMyName() {
     }
     return (
         <section className="card step-card">
-            <h2 className="step-title">What should everyone call you?</h2>
-            <p className="step-body">It goes on the recipes you add.</p>
+            <h2 className="step-title">{t("What should everyone call you?")}</h2>
+            <p className="step-body">{t("It goes on the recipes you add.")}</p>
             <form className="button-row" onSubmit={save}>
-                <input value={name} maxLength={60} placeholder="Mom, Sarah, Uncle Joe" aria-label="Your name" onChange={(e) => setName(e.target.value)} />
-                <button type="submit" disabled={name.trim() === ""}>Save</button>
+                <input value={name} maxLength={60} placeholder={t("Mom, Sarah, Uncle Joe")} aria-label={t("Your name")} onChange={(e) => setName(e.target.value)} />
+                <button type="submit" disabled={name.trim() === ""}>{t("Save")}</button>
             </form>
             {error && <p className="error">{error}</p>}
         </section>
@@ -328,16 +329,16 @@ function BusinessHome() {
         const before = lastDoneCount(placeId);
         saveDoneCount(placeId, doneCount);
         if (before === null || doneCount <= before) return;
-        const justDone = steps.filter((s) => s.done).map((s) => s.id).slice(-1)[0];
+        const justDone = STEP_NAMES[steps.filter((s) => s.done).map((s) => s.id).slice(-1)[0] ?? "recipes"];
         celebrate("big");
-        toast(doneCount === steps.length ? "All set up" : "Step done: " + STEP_NAMES[justDone ?? "recipes"],
-            { sub: doneCount === steps.length ? "Agave is ready to work for you." : doneCount + " of " + steps.length + " steps" });
+        toast(doneCount === steps.length ? t("All set up") : t("Step done: {step}", { step: t(justDone) }),
+            { sub: doneCount === steps.length ? t("Agave is ready to work for you.") : t("{n} of {total} steps", { n: doneCount, total: steps.length }) });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [doneCount, teamSize]);
 
     function later(id: StepId) {
         putOff(placeId, id);
-        toast("Saved for later", { sub: "It's at the bottom of Home when you want it.", tone: "info" });
+        toast(t("Saved for later"), { sub: t("It's at the bottom of Home when you want it."), tone: "info" });
     }
 
     // Day one, nothing in yet: just the first step, big
@@ -356,32 +357,32 @@ function BusinessHome() {
                 reminders are also on the notices strip above the tabs (components/Notices.tsx) */}
             <TonightBox />
             <PlanNote placeId={placeId} />
-            <NeedsList label={owner ? "Needs you" : "Before open"} rows={needsRows(db, owner, team.waiting)} />
+            <NeedsList label={owner ? t("Needs you") : t("Before open")} rows={needsRows(db, owner, team.waiting)} />
 
-            {step?.id === "recipes" && <StepCard minutes="1 min a page" onLater={() => later("recipes")}><RecipesStep onNew={() => navigate(startNewRecipe())} /></StepCard>}
+            {step?.id === "recipes" && <StepCard minutes={t("1 min a page")} onLater={() => later("recipes")}><RecipesStep onNew={() => navigate(startNewRecipe())} /></StepCard>}
             {step?.id === "team" && (
-                <StepCard minutes="1 minute" onLater={() => later("team")}>
-                    <h2 className="step-title">Get your {db.recipes.length} {db.recipes.length === 1 ? "recipe" : "recipes"} on everyone's phone</h2>
-                    <p className="step-body">Specs, prep and quizzes on their phones. Never your costs.</p>
+                <StepCard minutes={t("1 minute")} onLater={() => later("team")}>
+                    <h2 className="step-title">{t(db.recipes.length === 1 ? "Get your {n} recipe on everyone's phone" : "Get your {n} recipes on everyone's phone", { n: db.recipes.length })}</h2>
+                    <p className="step-body">{t("Specs, prep and quizzes on their phones. Never your costs.")}</p>
                     <InviteCard compact />
                 </StepCard>
             )}
             {step?.id === "costs" && <CostsStep db={db} onLater={() => later("costs")} />}
             {step?.id === "sales" && (
-                <StepCard minutes="2 minutes" onLater={() => later("sales")}>
-                    <h2 className="step-title">Which recipes make you the most money?</h2>
-                    <p className="step-body">Connect your register to see what each drink really makes you.</p>
+                <StepCard minutes={t("2 minutes")} onLater={() => later("sales")}>
+                    <h2 className="step-title">{t("Which recipes make you the most money?")}</h2>
+                    <p className="step-body">{t("Connect your register to see what each drink really makes you.")}</p>
                     <div className="step-actions two">
-                        <Link className="button" to="/sales">Connect Toast or Square</Link>
-                        <Link className="button secondary-link" to="/sales">Upload a sales report</Link>
+                        <Link className="button" to="/sales">{t("Connect Toast or Square")}</Link>
+                        <Link className="button secondary-link" to="/sales">{t("Upload a sales report")}</Link>
                     </div>
                 </StepCard>
             )}
             {step?.id === "count" && (
-                <StepCard minutes="about 30 minutes, once" onLater={() => later("count")}>
-                    <h2 className="step-title">Know what's on the shelf</h2>
-                    <p className="step-body">Walk your shelves with your phone. Agave adds it up.</p>
-                    <div className="step-actions"><Link className="button" to="/inventory">Start a count</Link></div>
+                <StepCard minutes={t("about 30 minutes, once")} onLater={() => later("count")}>
+                    <h2 className="step-title">{t("Know what's on the shelf")}</h2>
+                    <p className="step-body">{t("Walk your shelves with your phone. Agave adds it up.")}</p>
+                    <div className="step-actions"><Link className="button" to="/inventory">{t("Start a count")}</Link></div>
                 </StepCard>
             )}
 
@@ -389,12 +390,12 @@ function BusinessHome() {
 
             {putOffSteps.length > 0 && (
                 <section className="card home-later">
-                    <h2>Set up later</h2>
+                    <h2>{t("Set up later")}</h2>
                     <ul className="plain-list">
                         {putOffSteps.map((s) => (
                             <li key={s.id}>
-                                <span>{LATER_NAMES[s.id]}</span>
-                                <button className="link-button" onClick={() => bringBack(placeId, s.id)}>Do it now</button>
+                                <span>{t(LATER_NAMES[s.id])}</span>
+                                <button className="link-button" onClick={() => bringBack(placeId, s.id)}>{t("Do it now")}</button>
                             </li>
                         ))}
                     </ul>
@@ -409,7 +410,7 @@ function BusinessHome() {
 
 function SetupDots({ steps, now }: { steps: { id: StepId; done: boolean }[]; now: StepId | null }) {
     return (
-        <div className="setup-dots" role="img" aria-label={steps.filter((s) => s.done).length + " of " + steps.length + " setup steps done"}>
+        <div className="setup-dots" role="img" aria-label={t("{n} of {total} setup steps done", { n: steps.filter((s) => s.done).length, total: steps.length })}>
             {steps.map((s) => <span key={s.id} className={s.done ? "done" : s.id === now ? "now" : ""} />)}
         </div>
     );
@@ -418,9 +419,9 @@ function SetupDots({ steps, now }: { steps: { id: StepId; done: boolean }[]; now
 function StepCard({ minutes, onLater, children }: { minutes: string; onLater: () => void; children: ReactNode }) {
     return (
         <section className="card step-card">
-            <div className="step-kicker">Next step · {minutes}</div>
+            <div className="step-kicker">{t("Next step · {time}", { time: minutes })}</div>
             {children}
-            <button className="link-button step-later" onClick={onLater}>Later</button>
+            <button className="link-button step-later" onClick={onLater}>{t("Later")}</button>
         </section>
     );
 }
@@ -430,39 +431,39 @@ function StepCard({ minutes, onLater, children }: { minutes: string; onLater: ()
 //     "mine"      My recipes: someone's own specs, the ones they'd take to the next job
 //     "shared"    an old shared recipe book
 function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: boolean; book?: "mine" | "shared" }) {
-    const title = book === "mine" ? "Your recipes, wherever you work." : "Let's get your recipes in.";
+    const title = book === "mine" ? t("Your recipes, wherever you work.") : t("Let's get your recipes in.");
     const body = book === "mine"
-        ? "Only you see them, and they stay yours when you change jobs."
+        ? t("Only you see them, and they stay yours when you change jobs.")
         : book === "shared"
-            ? "Notebooks, spec sheets, prep cards, all in one place."
-            : "Everything builds from them. Start with what you have.";
+            ? t("Notebooks, spec sheets, prep cards, all in one place.")
+            : t("Everything builds from them. Start with what you have.");
     return (
         <div className={"recipes-step" + (big ? " big" : "")}>
-            {big ? <h1>{title}</h1> : <h2 className="step-title">Let's get your recipes in</h2>}
+            {big ? <h1>{title}</h1> : <h2 className="step-title">{t("Let's get your recipes in")}</h2>}
             <p className="step-body">{body}</p>
             <div className="start-ways">
                 {cloudEnabled ? (
                     <Link to="/recipes/scan" className="start-way primary">
                         <span className="start-way-top">
                             <span className="start-way-icon"><Ic d="M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7" /></span>
-                            <span className="start-way-badge">Fastest</span>
+                            <span className="start-way-badge">{t("Fastest")}</span>
                         </span>
-                        <strong>{book ? "Scan your notebook" : "Scan your recipe book"}</strong>
-                        <span>Photograph the pages. About a minute each.</span>
+                        <strong>{book ? t("Scan your notebook") : t("Scan your recipe book")}</strong>
+                        <span>{t("Photograph the pages. About a minute each.")}</span>
                     </Link>
                 ) : null}
                 {book !== "shared" && (
                     <Link to="/classics" className="start-way">
                         <span className="start-way-icon"><Ic d="M5 4h14l-7 8z M12 12v7 M8 20h8" /></span>
-                        <span><strong>Start from the classics</strong><span>Pick the ones you make</span></span>
+                        <span><strong>{t("Start from the classics")}</strong><span>{t("Pick the ones you make")}</span></span>
                     </Link>
                 )}
                 <button className="start-way" onClick={onNew}>
                     <span className="start-way-icon"><Ic d="M12 5v14 M5 12h14" /></span>
-                    <span><strong>Type one in</strong><span>Start from scratch</span></span>
+                    <span><strong>{t("Type one in")}</strong><span>{t("Start from scratch")}</span></span>
                 </button>
             </div>
-            {!book && <Link to="/data" className="small start-import">Have a spreadsheet? Import it</Link>}
+            {!book && <Link to="/data" className="small start-import">{t("Have a spreadsheet? Import it")}</Link>}
         </div>
     );
 }
@@ -486,22 +487,22 @@ function busiestIngredient(db: Database): { name: string; count: number } | null
 function CostsStep({ db, onLater }: { db: Database; onLater: () => void }) {
     const busiest = busiestIngredient(db);
     return (
-        <StepCard minutes="3 minutes" onLater={onLater}>
-            <h2 className="step-title">Want to know what each recipe costs you?</h2>
-            <p className="step-body">Scan one invoice. Agave matches the prices to your recipes.</p>
+        <StepCard minutes={t("3 minutes")} onLater={onLater}>
+            <h2 className="step-title">{t("Want to know what each recipe costs you?")}</h2>
+            <p className="step-body">{t("Scan one invoice. Agave matches the prices to your recipes.")}</p>
             {busiest && (
                 <div className="cost-preview" aria-hidden="true">
                     <span className="cost-preview-line">{busiest.name.toUpperCase()}<br />1 CS · $__.__</span>
                     <Ic d="M5 12h14 M13 6l6 6-6 6" />
-                    <span className="cost-preview-match"><strong>{busiest.name}</strong><br />in {busiest.count} of your recipes</span>
+                    <span className="cost-preview-match"><strong>{busiest.name}</strong><br />{t("in {n} of your recipes", { n: busiest.count })}</span>
                 </div>
             )}
             <div className="step-actions">
                 {cloudEnabled
-                    ? <Link className="button" to="/invoices/scan">Scan an invoice</Link>
-                    : <Link className="button" to="/products">Add your first product</Link>}
+                    ? <Link className="button" to="/invoices/scan">{t("Scan an invoice")}</Link>
+                    : <Link className="button" to="/products">{t("Add your first product")}</Link>}
             </div>
-            {cloudEnabled && <Link to="/products" className="small">No invoice handy? Type one price</Link>}
+            {cloudEnabled && <Link to="/products" className="small">{t("No invoice handy? Type one price")}</Link>}
         </StepCard>
     );
 }
@@ -524,8 +525,8 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
     return (
         <section className="home-recipes">
             <div className="home-recipes-head">
-                <span className="section-label">{noCosts ? "Recipes" : "Your recipes"} · {db.recipes.length}</span>
-                <Link to="/recipes">See all</Link>
+                <span className="section-label">{noCosts ? t("Recipes") : t("Your recipes")} · {db.recipes.length}</span>
+                <Link to="/recipes">{t("See all")}</Link>
             </div>
             <div className="recipe-tiles">
                 {shown.map((recipe) => {
@@ -547,7 +548,7 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
                             </span>
                             <strong>{recipe.name}</strong>
                             {noCosts ? null : !priced
-                                ? <span className="cost-chip ghost" title="Costs show up once Agave has prices">$ ?</span>
+                                ? <span className="cost-chip ghost" title={t("Costs show up once Agave has prices")}>$ ?</span>
                                 : pct !== null
                                     ? <span className={"cost-chip" + (over ? " over" : "")}>{atLeast(pct, complete, formatPercent)}</span>
                                     : <span className="cost-chip plain">{atLeast(summarize(recipe).ingredientCost, complete)}</span>}
@@ -570,10 +571,11 @@ function Ic({ d }: { d: string }) {
 
 // ===== Dashboard pieces =====
 
-// "Spencer" from "Spencer Maniccia", or from the email if there's no name yet
-function firstName(name: string, email: string): string {
+// "Hi Spencer!" from "Spencer Maniccia", or from the email if there's no name yet
+function hello(name: string, email: string): string {
     const full = name.trim() || nameOf({ name: "", email });
-    return full.split(/\s+/)[0] || "there";
+    const first = full.split(/\s+/)[0];
+    return first ? t("Hi {name}!", { name: first }) : t("Hi there!");
 }
 
 interface Tip { id: string; title: string; body: string; to: string; action: string }
@@ -595,7 +597,7 @@ function TipCard({ placeId, tips }: { placeId: string; tips: Tip[] }) {
     const [seen, setSeen] = useState<string[]>(() => {
         try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; }
     });
-    const tip = tips.find((t) => !seen.includes(t.id));
+    const tip = tips.find((one) => !seen.includes(one.id));
     if (!tip) return null;
     function dismiss() {
         const next = [...seen, tip!.id];
@@ -604,11 +606,11 @@ function TipCard({ placeId, tips }: { placeId: string; tips: Tip[] }) {
     }
     return (
         <section className="tip-card">
-            <button className="tip-close" aria-label="Hide this tip" onClick={dismiss}>×</button>
+            <button className="tip-close" aria-label={t("Hide this tip")} onClick={dismiss}>×</button>
             <Ic d="M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
-            <h2>{tip.title}</h2>
-            <p>{tip.body}</p>
-            <Link to={tip.to} className="tip-action">{tip.action} →</Link>
+            <h2>{t(tip.title)}</h2>
+            <p>{t(tip.body)}</p>
+            <Link to={tip.to} className="tip-action">{t(tip.action)} →</Link>
         </section>
     );
 }
@@ -650,13 +652,13 @@ function PlaceCardSmall({ name, role, kind, note }: { name: string; role: string
                 </>
             )}
             <span className="place-card-name">{logo && <img className="place-card-logo" src={logo} alt="" />}{name}</span>
-            <span className="muted">{ROLE_NAMES[role] ?? role} · {kind}</span>
+            <span className="muted">{t(ROLE_NAMES[role] ?? role)} · {kind}</span>
             {where.address ? (
                 <span className="place-card-address">
                     <Ic d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4" />
                     <span>{lines.map((l, i) => <span key={i}>{l}</span>)}</span>
                 </span>
-            ) : role === "owner" ? <span className="muted small place-card-note">+ Add your address</span> : null}
+            ) : role === "owner" ? <span className="muted small place-card-note">{t("+ Add your address")}</span> : null}
             {note && <span className="muted small place-card-note">{note}</span>}
         </>
     );
@@ -670,7 +672,7 @@ function CountTile({ label, n, to, invite = false }: { label: string; n: number;
         <Link to={to} className="count-tile">
             <span>{label}</span>
             <strong>{n}</strong>
-            {invite && <span className="tile-invite">+ Invite</span>}
+            {invite && <span className="tile-invite">{t("+ Invite")}</span>}
         </Link>
     );
 }
@@ -694,18 +696,18 @@ function PlanNote({ placeId }: { placeId: string }) {
     if (plan.status === "past_due") {
         return (
             <section className="card trial-card warn">
-                <h2>Your last payment didn't go through</h2>
-                <p className="muted">Update your card to keep Agave Pro. Stripe will try again in a few days.</p>
-                <div className="button-row"><button onClick={() => void openBilling()}>Update card</button></div>
+                <h2>{t("Your last payment didn't go through")}</h2>
+                <p className="muted">{t("Update your card to keep Agave Pro. Stripe will try again in a few days.")}</p>
+                <div className="button-row"><button onClick={() => void openBilling()}>{t("Update card")}</button></div>
             </section>
         );
     }
     if (plan.status === "trialing" && plan.isPro && left <= 7) {
         return (
             <section className="card trial-card">
-                <h2>Your Pro trial ends in {left} {left === 1 ? "day" : "days"}</h2>
-                <p className="muted">Keep invoice scanning, Toast and Square sales, and what's missing. No charge until the trial ends.</p>
-                <div className="button-row"><button onClick={() => navigate("/upgrade")}>Keep Pro</button></div>
+                <h2>{t(left === 1 ? "Your Pro trial ends in {n} day" : "Your Pro trial ends in {n} days", { n: left })}</h2>
+                <p className="muted">{t("Keep invoice scanning, Toast and Square sales, and what's missing. No charge until the trial ends.")}</p>
+                <div className="button-row"><button onClick={() => navigate("/upgrade")}>{t("Keep Pro")}</button></div>
             </section>
         );
     }
@@ -713,11 +715,11 @@ function PlanNote({ placeId }: { placeId: string }) {
         const hide = () => { try { localStorage.setItem(key, "1"); } catch { /* fine */ } setDismissed(true); };
         return (
             <section className="card trial-card">
-                <h2>Your Pro trial ended</h2>
-                <p className="muted">Everything you made is still here, and Free keeps working. The Pro tools wait until you start Pro.</p>
+                <h2>{t("Your Pro trial ended")}</h2>
+                <p className="muted">{t("Everything you made is still here, and Free keeps working. The Pro tools wait until you start Pro.")}</p>
                 <div className="button-row">
-                    <button onClick={() => navigate("/upgrade")}>See Agave Pro</button>
-                    <button className="secondary" onClick={hide}>Not now</button>
+                    <button onClick={() => navigate("/upgrade")}>{t("See Agave Pro")}</button>
+                    <button className="secondary" onClick={hide}>{t("Not now")}</button>
                 </div>
             </section>
         );

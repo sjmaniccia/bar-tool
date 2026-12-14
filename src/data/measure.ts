@@ -77,11 +77,52 @@ export function shownMeasure(amount: number, unit: string): Measure {
 const toF = (c: number) => { const f = c * 9 / 5 + 32; return f >= 250 ? Math.round(f / 5) * 5 : Math.round(f); };
 const toC = (f: number) => { const c = (f - 32) * 5 / 9; return c >= 120 ? Math.round(c / 5) * 5 : Math.round(c); };
 
-// Degrees only count when they say which kind: "180°C", "180 C", "350 °F", "180 grados C"
+// A number the way people type it: "200", "1.5", "1,5", "1,500", "1/2", "1 1/2", "½", "1½"
+const NUMBER = "\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|(?:\\d+\\s?)?[¼½¾⅓⅔⅛]|\\d+(?:[.,]\\d+)?";
+const TO = "\\s*(?:-|–|\\ba\\b|\\bto\\b)\\s*";           // "180-200", "180 a 200"
+const PARTS: Record<string, number> = { "¼": 1 / 4, "½": 1 / 2, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 1 / 8 };
+
+// "1 1/2" -> 1.5, "1,5" -> 1.5, "1,500" -> 1500, "½" -> 0.5
+function numberOf(typed: string): number {
+    const text = /^[1-9]\d{0,2},\d{3}$/.test(typed) ? typed.replace(",", "") : typed.replace(",", ".");
+    let total = 0;
+    for (const part of text.replace(/[¼½¾⅓⅔⅛]/, " $&").trim().split(/\s+/)) {
+        const [top, bottom] = part.split("/");
+        total += PARTS[part] ?? (bottom ? Number(top) / Number(bottom) : Number(part));
+    }
+    return total;
+}
+
+// TRUE when the number really starts here, not partway into another one
+//     "1,250,000 g", "10-12-200 ml", "1 y 1/2 litro" -> FALSE, so it stays the way it was typed
+function startsHere(text: string, at: number): boolean {
+    const before = text.slice(0, at);
+    return !/[\d.,/¼½¾⅓⅔⅛–-]$/.test(before) && !/\d\s+(?:y|and|a|to|-|–)\s+$/i.test(before);
+}
+
+// TRUE when "3 - 180" really is a range, not step 3 and then a number ("180 a 200" always is)
+function isRange(from: number, dash: string | undefined, to: number): boolean {
+    return dash === undefined || /[a-z]/i.test(dash) || (from < to && to <= from * 3);
+}
+
+// Degrees only count when they say which kind: "180°C", "180 C", "350 °F", "180 grados C", "-18°C"
 //     "bake at 180 degrees" is left alone, since it could be either
-const CELSIUS = /(\d+(?:\.\d+)?)\s*(?:°|º|degrees|grados)?\s*(?:C|Celsius|centígrados)\b(?!\))/gi;
-const FAHRENHEIT = /(\d+(?:\.\d+)?)\s*(?:°|º|degrees|grados)?\s*(?:F|Fahrenheit)\b(?:\s*\(\d+°C\))?/gi;
-const AMOUNT = /(\d+(?:\.\d+)?)\s*(ml|mililitros?|milliliters?|l|litros?|liters?|g|gramos?|grams?|kg|kilos?|kilogramos?|kilograms?)\b(?!\))/gi;
+//     a bare "C" only counts on an oven-sized number: "2 c flour" is cups, and "100 c/u" is "each"
+const degrees = (letter: string, word: string, more: string) => new RegExp(
+    "([-−]?\\d+(?:\\.\\d+)?)(?:\\s*[°º]\\s*" + letter + "?)?(?:(" + TO + ")(\\d+(?:\\.\\d+)?))?\\s*(°|º|degrees|grados)?\\s*(?:" + letter + "|(" + word + "))\\b(?![/)])" + more, "gi");
+const CELSIUS = degrees("C", "Celsius|centígrados", "(?!\\s*\\([^)]*F\\))");        // "180°C (350°F)" already has both
+const FAHRENHEIT = degrees("F", "Fahrenheit", "(?:\\s*\\(([^)]*°C)\\))?");
+const AMOUNT = new RegExp("(" + NUMBER + ")(?:(" + TO + ")(" + NUMBER + "))?\\s*"
+    + "(mililitros?|milliliters?|ml|litros?|liters?|l|kilogramos?|kilograms?|kilos?|kg|gramos?|grams?|g)\\b(?![/)])(?!\\s+(?:y|and)\\s+(?:medi[oa]|half|(?:un\\s+|tres\\s+)?cuartos?|\\d+\\/|[¼½¾⅓⅔⅛]))", "gi");
+
+// One "180°C" or "180-200°C" -> the other kind, or null to leave it as typed
+function otherDegrees(text: string, at: number, from: string, dash: string | undefined, to: string | undefined, marked: boolean, change: (n: number) => number): string | null {
+    const before = text.slice(0, at);
+    if (!startsHere(text, at) || /[\w°º]$/.test(before) || /\b(?:menos|minus)\s+$/i.test(before)) return null;
+    const first = Number(from.replace("−", "-")), last = to === undefined ? first : Number(to);
+    if ((!marked && last < 50) || !isRange(first, dash, last)) return null;
+    return (change(first) || 0) + (to === undefined ? "" : dash! + change(last));
+}
 
 function metricUnit(word: string): string {
     const w = word.toLowerCase();
@@ -90,17 +131,31 @@ function metricUnit(word: string): string {
 
 // Directions as a US kitchen reads them, with what was typed kept beside it
 //     "Bake at 180°C with 200 ml water" -> "Bake at 355°F (180°C) with 6 3/4 fl oz (200 ml) water"
+//     a range changes both ends: "180-200°C" -> "355-390°F (180-200°C)"
+//     ANYTHING it can't be sure of stays exactly as typed: a wrong amount is worse than a metric one
 export function directionsToUS(text: string, drink = false): string {
     return text
-        .replace(CELSIUS, (_, c: string) => toF(Number(c)) + "°F (" + c + "°C)")
-        .replace(AMOUNT, (typed: string, n: string, word: string) => {
-            const us = toUS({ amount: Number(n), unit: metricUnit(word) }, drink);
-            return us.unit === metricUnit(word) ? typed : formatFraction(us.amount) + " " + us.unit.replace(" (wt)", "") + " (" + typed + ")";
+        .replace(CELSIUS, (typed: string, from: string, dash: string | undefined, to: string | undefined, sign: string | undefined, word: string | undefined, at: number) => {
+            const us = otherDegrees(text, at, from, dash, to, Boolean(sign ?? word) || /[°º]/.test(typed), toF);
+            return us === null ? typed : us + "°F (" + from + (to === undefined ? "" : dash! + to) + "°C)";
+        })
+        .replace(AMOUNT, (typed: string, from: string, dash: string | undefined, to: string | undefined, word: string, at: number, whole: string) => {
+            const unit = metricUnit(word);
+            if (!startsHere(whole, at) || !isRange(numberOf(from), dash, to === undefined ? 0 : numberOf(to))) return typed;
+            const low = toUS({ amount: numberOf(from), unit }, drink);
+            const high = to === undefined ? low : toUS({ amount: numberOf(to), unit }, drink);
+            if (low.unit === unit || low.unit !== high.unit) return typed;
+            const amount = formatFraction(low.amount) + (to === undefined ? "" : dash! + formatFraction(high.amount));
+            return amount + " " + low.unit.replace(" (wt)", "") + " (" + typed.trim() + ")";
         });
 }
 
 // Directions as they're shown: °F reads as °C when someone's set to metric
 export function shownDirections(text: string): string {
     if (measures() !== "metric") return text;
-    return text.replace(FAHRENHEIT, (typed: string, f: string) => /\((\d+°C)\)/.exec(typed)?.[1] ?? toC(Number(f)) + "°C");
+    return text.replace(FAHRENHEIT, (typed: string, from: string, dash: string | undefined, to: string | undefined, sign: string | undefined, word: string | undefined, celsius: string | undefined, at: number) => {
+        if (celsius) return celsius;            // "355°F (180°C)": what was typed
+        const metric = otherDegrees(text, at, from, dash, to, Boolean(sign ?? word) || /[°º]/.test(typed), toC);
+        return metric === null ? typed : metric + "°C";
+    });
 }

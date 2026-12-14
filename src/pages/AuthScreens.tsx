@@ -15,7 +15,8 @@ import AboutYou from "../components/AboutYou";
 import AddressInput, { NOWHERE, onTheMap, type Where } from "../components/AddressInput";
 import HeaderBox, { HeaderMap } from "../components/HeaderBox";
 import { setPlaceDetails } from "../data/place";
-import { askLanguage, language, LANGUAGES, setLanguage } from "../language";
+import { BoldName } from "../components/Phrase";
+import { askLanguage, language, LANGUAGES, setLanguage, t } from "../language";
 
 // The card every screen sits in
 //     a one-time notice (like "that link didn't work") shows at the top until dismissed
@@ -29,14 +30,14 @@ function AuthCard({ title, subtitle, children, tagline = false }: { title: strin
                 {notice && (
                     <div className="auth-notice" role="status">
                         <span>{notice}</span>
-                        <button type="button" className="link-button" aria-label="Dismiss" onClick={clearNotice}>×</button>
+                        <button type="button" className="link-button" aria-label={t("Dismiss")} onClick={clearNotice}>×</button>
                     </div>
                 )}
                 <h1>{title}</h1>
                 {subtitle && <p className="muted">{subtitle}</p>}
                 {children}
             </div>
-            {tagline && <p className="auth-foot muted small">Recipe costing, inventory and ordering for bars, kitchens and breweries.</p>}
+            {tagline && <p className="auth-foot muted small">{t("Recipe costing, inventory and ordering for bars, kitchens and breweries.")}</p>}
         </div>
     );
 }
@@ -44,7 +45,7 @@ function AuthCard({ title, subtitle, children, tagline = false }: { title: strin
 export function LoadingScreen() {
     return (
         <div className="auth-page">
-            <div className="auth-loading"><BrandMark /><span className="muted">Opening Agave…</span></div>
+            <div className="auth-loading"><BrandMark /><span className="muted">{t("Opening Agave…")}</span></div>
         </div>
     );
 }
@@ -101,19 +102,19 @@ export function SignInScreen() {
         } else if (tab === "up") {
             if (name.trim() === "") {
                 setBusy(false);
-                return setError("Add your name, so others know which recipes and versions are yours.");
+                return setError(t("Add your name, so others know which recipes and versions are yours."));
             }
             if (password.length < 8) {
                 setBusy(false);
-                return setError("Use a password of at least 8 characters.");
+                return setError(t("Use a password of at least 8 characters."));
             }
             const result = await signUp(email, password, name);
-            if (result === "confirm") setSent("We sent a link to " + email.trim() + ". Click it to finish making your account, then sign in.");
+            if (result === "confirm") setSent(t("We sent a link to {email}. Click it to finish making your account, then sign in.", { email: email.trim() }));
             else if (result) setError(result);
         } else {
             const result = await sendPasswordReset(email);
             if (result) setError(result);
-            else setSent("If " + email.trim() + " has an account, a reset link is on its way.");
+            else setSent(t("If {email} has an account, a reset link is on its way.", { email: email.trim() }));
         }
         setBusy(false);
     }
@@ -126,52 +127,52 @@ export function SignInScreen() {
 
     if (sent) {
         return (
-            <AuthCard title="Check your email" subtitle={sent}>
-                <p className="muted small">No email after a few minutes? Check spam, or try again.</p>
-                <button className="secondary" onClick={() => switchTab("in")}>Back to sign in</button>
+            <AuthCard title={t("Check your email")} subtitle={sent}>
+                <p className="muted small">{t("No email after a few minutes? Check spam, or try again.")}</p>
+                <button className="secondary" onClick={() => switchTab("in")}>{t("Back to sign in")}</button>
             </AuthCard>
         );
     }
 
-    const titles: Record<Tab, string> = { in: "Sign in", up: "Create your account", forgot: "Reset your password" };
+    const titles: Record<Tab, string> = { in: t("Sign in"), up: t("Create your account"), forgot: t("Reset your password") };
     return (
-        <AuthCard tagline title={titles[tab]} subtitle={tab === "forgot" ? "We'll email you a link to set a new one." : undefined}>
+        <AuthCard tagline title={titles[tab]} subtitle={tab === "forgot" ? t("We'll email you a link to set a new one.") : undefined}>
             {joining && joining !== "bad" && (
                 <div className="auth-joining" role="status">
                     {joining.role === "owner"
-                        ? <>You're taking over <strong>{joining.placeName}</strong> as its owner.</>
+                        ? <BoldName text={t("You're taking over {place} as its owner.")} name={joining.placeName} />
                         : joining.recipeBook
-                        ? <>You're joining the <strong>{joining.placeName}</strong> recipe book.</>
-                        : <>You're joining <strong>{joining.placeName}</strong> as {joining.role === "manager" ? "a manager" : "staff"}.</>}
-                    {tab === "up" ? " Make an account to get in." : " Sign in to get in."}
+                        ? <BoldName text={t("You're joining the {place} recipe book.")} name={joining.placeName} />
+                        : <BoldName text={t("You're joining {place} as {role}.", { role: t(ROLE_WORDS[joining.role]) })} name={joining.placeName} />}
+                    {" "}{tab === "up" ? t("Make an account to get in.") : t("Sign in to get in.")}
                     {onIPhone && !isNative && joinCode && (
-                        <a className="button secondary app-open" href={appJoinUrl(joinCode)}>Have the app? Open it there</a>
+                        <a className="button secondary app-open" href={appJoinUrl(joinCode)}>{t("Have the app? Open it there")}</a>
                     )}
                 </div>
             )}
-            {joining === "bad" && <p className="error" role="alert">That invite link doesn't work anymore. Ask for a new one.</p>}
+            {joining === "bad" && <p className="error" role="alert">{t("That invite link doesn't work anymore. Ask for a new one.")}</p>}
             {tab !== "forgot" && (
                 <div className="tab-row auth-tabs" role="tablist">
-                    <button type="button" role="tab" aria-selected={tab === "in"} className={"tab" + (tab === "in" ? " active" : "")} onClick={() => switchTab("in")}>Sign in</button>
-                    <button type="button" role="tab" aria-selected={tab === "up"} className={"tab" + (tab === "up" ? " active" : "")} onClick={() => switchTab("up")}>Create account</button>
+                    <button type="button" role="tab" aria-selected={tab === "in"} className={"tab" + (tab === "in" ? " active" : "")} onClick={() => switchTab("in")}>{t("Sign in")}</button>
+                    <button type="button" role="tab" aria-selected={tab === "up"} className={"tab" + (tab === "up" ? " active" : "")} onClick={() => switchTab("up")}>{t("Create account")}</button>
                 </div>
             )}
             {tab !== "forgot" && <SocialButtons creating={tab === "up"} onError={setError} />}
             <form className="auth-form" onSubmit={submit}>
                 {tab === "up" && (
                     <label className="form-field">
-                        <span>Your name</span>
-                        <input autoComplete="given-name" required maxLength={60} value={name} placeholder="What your team calls you"
+                        <span>{t("Your name")}</span>
+                        <input autoComplete="given-name" required maxLength={60} value={name} placeholder={t("What your team calls you")}
                             onChange={(e) => setName(e.target.value)} />
                     </label>
                 )}
                 <label className="form-field">
-                    <span>Email</span>
+                    <span>{t("Email")}</span>
                     <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </label>
                 {tab !== "forgot" && (
                     <label className="form-field">
-                        <span>Password</span>
+                        <span>{t("Password")}</span>
                         <input type="password" required minLength={tab === "up" ? 8 : undefined}
                             autoComplete={tab === "up" ? "new-password" : "current-password"}
                             value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -179,20 +180,20 @@ export function SignInScreen() {
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
                 <button type="submit" disabled={busy}>
-                    {busy ? "One moment…" : tab === "in" ? "Sign in" : tab === "up" ? "Create account" : "Send reset link"}
+                    {busy ? t("One moment…") : tab === "in" ? t("Sign in") : tab === "up" ? t("Create account") : t("Send reset link")}
                 </button>
             </form>
             <div className="auth-links">
-                {tab === "in" && <button className="link-button" onClick={() => switchTab("forgot")}>Forgot your password?</button>}
-                {tab === "forgot" && <button className="link-button" onClick={() => switchTab("in")}>Back to sign in</button>}
+                {tab === "in" && <button className="link-button" onClick={() => switchTab("forgot")}>{t("Forgot your password?")}</button>}
+                {tab === "forgot" && <button className="link-button" onClick={() => switchTab("in")}>{t("Back to sign in")}</button>}
             </div>
             {!joinCode && (
                 <div className="auth-demo">
-                    <span className="muted small">Just looking?</span>
-                    <button className="secondary" onClick={startDemo}>Try it without an account</button>
+                    <span className="muted small">{t("Just looking?")}</span>
+                    <button className="secondary" onClick={startDemo}>{t("Try it without an account")}</button>
                 </div>
             )}
-            <p className="muted small auth-legal"><button type="button" className="link-button" onClick={askLanguage}>Language / Idioma</button> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">Terms</a></p>
+            <p className="muted small auth-legal"><button type="button" className="link-button" onClick={askLanguage}>Language / Idioma</button> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">{t("Terms")}</a></p>
         </AuthCard>
     );
 }
@@ -206,20 +207,20 @@ export function NewPasswordScreen() {
 
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (password.length < 8) return setError("Use a password of at least 8 characters.");
+        if (password.length < 8) return setError(t("Use a password of at least 8 characters."));
         const result = await setNewPassword(password);
         if (result) setError(result);
     }
 
     return (
-        <AuthCard title="Set a new password">
+        <AuthCard title={t("Set a new password")}>
             <form className="auth-form" onSubmit={submit}>
                 <label className="form-field">
-                    <span>New password</span>
+                    <span>{t("New password")}</span>
                     <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
                 </label>
                 {error && <p className="error" role="alert">{error}</p>}
-                <button type="submit">Save password</button>
+                <button type="submit">{t("Save password")}</button>
             </form>
         </AuthCard>
     );
@@ -253,12 +254,12 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
     function go(next: "name" | "where") {
         setStep(next);
         setError("");
-        onTitle?.(next === "where" ? "Where is " + name.trim() + "?" : "Set up your location");
+        onTitle?.(next === "where" ? t("Where is {place}?", { place: name.trim() }) : t("Set up your location"));
     }
 
     function named(event: FormEvent) {
         event.preventDefault();
-        if (name.trim() === "") return setError("Give your location a name.");
+        if (name.trim() === "") return setError(t("Give your location a name."));
         go("where");
     }
 
@@ -286,10 +287,10 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
                 <div className="button-row">
-                    <button type="submit" disabled={busy || where.address.trim() === ""}>{busy ? "Setting up…" : "Set it up"}</button>
-                    <button type="button" className="secondary" disabled={busy} onClick={() => go("name")}>Back</button>
+                    <button type="submit" disabled={busy || where.address.trim() === ""}>{busy ? t("Setting up…") : t("Set it up")}</button>
+                    <button type="button" className="secondary" disabled={busy} onClick={() => go("name")}>{t("Back")}</button>
                 </div>
-                <button type="button" className="link-button small" disabled={busy} onClick={() => void setUp(false)}>Skip for now</button>
+                <button type="button" className="link-button small" disabled={busy} onClick={() => void setUp(false)}>{t("Skip for now")}</button>
             </form>
         );
     }
@@ -300,15 +301,15 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
     return (
         <form className="auth-form" onSubmit={named}>
             <label className="form-field">
-                <span>What's your location called?</span>
+                <span>{t("What's your location called?")}</span>
                 <input required maxLength={100} value={name} placeholder="Shady's Corner" autoFocus onChange={(e) => setName(e.target.value)} />
             </label>
             {deviceHasData ? (
                 <fieldset className="start-options">
-                    <legend>Start with</legend>
+                    <legend>{t("Start with")}</legend>
                     {[
-                        { value: "device" as const, label: "What I made on this device" },
-                        { value: "example" as const, label: "One example drink" }
+                        { value: "device" as const, label: t("What I made on this device") },
+                        { value: "example" as const, label: t("One example drink") }
                     ].map((o) => (
                         <label key={o.value} className={"start-option" + (start === o.value ? " chosen" : "")}>
                             <input type="radio" name="start" value={o.value} checked={start === o.value} onChange={() => setStart(o.value)} />
@@ -319,8 +320,8 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
             ) : null}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="button-row">
-                <button type="submit">Next</button>
-                {onCancel && <button type="button" className="secondary" onClick={onCancel}>Back</button>}
+                <button type="submit">{t("Next")}</button>
+                {onCancel && <button type="button" className="secondary" onClick={onCancel}>{t("Back")}</button>}
             </div>
         </form>
     );
@@ -337,11 +338,11 @@ type StartStep = "ask" | "join" | "setup";
 export function PlaceSetupScreen() {
     const session = useSession();
     const [step, setStep] = useState<StartStep>("ask");
-    const [setupTitle, setSetupTitle] = useState("Set up your location");
-    const back = <button className="link-button small start-back" onClick={() => setStep("ask")}>‹ Back</button>;
+    const [setupTitle, setSetupTitle] = useState(t("Set up your location"));
+    const back = <button className="link-button small start-back" onClick={() => setStep("ask")}>‹ {t("Back")}</button>;
     if (step === "join") {
         return (
-            <AuthCard title="Join your team" subtitle="Type or paste the code your manager sent.">
+            <AuthCard title={t("Join your team")} subtitle={t("Type or paste the code your manager sent.")}>
                 <JoinCard />
                 {back}
             </AuthCard>
@@ -355,10 +356,10 @@ export function PlaceSetupScreen() {
         );
     }
     return (
-        <AuthCard title="How will you be using Agave?">
+        <AuthCard title={t("How will you be using Agave?")}>
             <StartChoices onPick={(choice) => choice === "mine" ? void openMyRecipes() : setStep(choice)} />
             <p className="muted small auth-signed-in">
-                Signed in as {session.email}. <button className="link-button small" onClick={() => void signOut()}>Sign out</button>
+                {t("Signed in as {email}.", { email: session.email })} <button className="link-button small" onClick={() => void signOut()}>{t("Sign out")}</button>
             </p>
         </AuthCard>
     );
@@ -368,9 +369,9 @@ export function PlaceSetupScreen() {
 //     withMine: false when they already keep their own recipes ("Add a location" in Settings)
 export function StartChoices({ onPick, withMine = true }: { onPick: (choice: "join" | "setup" | "mine") => void; withMine?: boolean }) {
     const choices: { id: "join" | "setup" | "mine"; title: string; sub: string; icon: string }[] = [
-        { id: "join", title: "Joining my team", sub: "My team already uses Agave", icon: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" },
-        { id: "setup", title: "Setting it up for my team", sub: "We're new to Agave", icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
-        { id: "mine", title: "Just for me", sub: "My own specs and recipes", icon: "M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" }
+        { id: "join", title: t("Joining my team"), sub: t("My team already uses Agave"), icon: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" },
+        { id: "setup", title: t("Setting it up for my team"), sub: t("We're new to Agave"), icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
+        { id: "mine", title: t("Just for me"), sub: t("My own specs and recipes"), icon: "M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" }
     ];
     return (
         <div className="start-choices">
@@ -413,13 +414,13 @@ export function JoinCard() {
     return (
         <div className="join-step">
             <form className="join-code" onSubmit={submit}>
-                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="KM7Q-2PXR" aria-label="Invite code or link" autoFocus
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="KM7Q-2PXR" aria-label={t("Invite code or link")} autoFocus
                     autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} />
-                <button type="submit" disabled={busy}>{busy ? "Checking…" : "Join"}</button>
+                <button type="submit" disabled={busy}>{busy ? t("Checking…") : t("Join")}</button>
             </form>
             {error && <p className="error small" role="alert">{error}</p>}
             <button className="link-button small" disabled={busy} onClick={() => void checkEmail()}>
-                {checked ? "No email invites yet. Check again" : "Invited by email instead? Check for it"}
+                {checked ? t("No email invites yet. Check again") : t("Invited by email instead? Check for it")}
             </button>
         </div>
     );
@@ -437,7 +438,7 @@ function StartIcon({ d }: { d: string }) {
 //              no smaller than the other buttons
 //     GOOGLE   white, 1px #747775 border, #1F1F1F text in Roboto Medium, and Google's own "G"
 //              (the middle of its official 44 x 44 icon button, so there's no second border)
-//     BOTH     the same size: full width, 44 tall
+//     BOTH     the same size: full width, 44 tall; in Spanish, the words each company uses itself
 // The art is the official files from Apple and Google, never redrawn (SETUP-BRAND-ASSETS.md):
 //     public/brand/apple-logo-white.svg (Apple's left-aligned logo for black buttons, 31 x 44)
 //     public/brand/google-g.svg (Google's light square icon-only button, 44 x 44)
@@ -472,10 +473,10 @@ function SocialButtons({ creating, onError }: { creating: boolean; onError: (err
                     )}
                     {LOGOS[p] && <img className="social-logo" src={import.meta.env.BASE_URL + LOGOS[p]} alt="" aria-hidden="true"
                         onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-                    <span>{busy === p ? "Opening " + PROVIDER_NAMES[p] + "…" : (creating ? "Sign up with " : "Continue with ") + PROVIDER_NAMES[p]}</span>
+                    <span>{busy === p ? t("Opening {name}…", { name: PROVIDER_NAMES[p] }) : t(creating ? "Sign up with {name}" : "Continue with {name}", { name: PROVIDER_NAMES[p] })}</span>
                 </button>
             ))}
-            <div className="or-line"><span>or use your email</span></div>
+            <div className="or-line"><span>{t("or use your email")}</span></div>
         </div>
     );
 }
@@ -504,16 +505,16 @@ export function JoinAskScreen() {
 
     // Just the access level: "You're joining Shady's Corner as a manager."
     const what = invite.recipeBook
-        ? "You're joining the " + invite.placeName + " recipe book."
-        : "You're joining " + invite.placeName + " as " + ROLE_WORDS[invite.role] + ".";
+        ? t("You're joining the {place} recipe book.", { place: invite.placeName })
+        : t("You're joining {place} as {role}.", { place: invite.placeName, role: t(ROLE_WORDS[invite.role]) });
     return (
-        <AuthCard title={"Join " + invite.placeName + "?"} subtitle={what}>
+        <AuthCard title={t("Join {place}?", { place: invite.placeName })} subtitle={what}>
             <div className="join-ask">
-                {invite.sameName && <p>You're already in a location with this name. This is a different one.</p>}
-                <button disabled={busy} onClick={() => void join()}>{busy ? "Joining…" : "Join " + invite.placeName}</button>
-                <button className="link-button" disabled={busy} onClick={() => void declineInvite()}>Not now</button>
+                {invite.sameName && <p>{t("You're already in a location with this name. This is a different one.")}</p>}
+                <button disabled={busy} onClick={() => void join()}>{busy ? t("Joining…") : t("Join {place}", { place: invite.placeName })}</button>
+                <button className="link-button" disabled={busy} onClick={() => void declineInvite()}>{t("Not now")}</button>
                 {error && <p className="error small">{error}</p>}
-                <p className="muted small">Signed in as {email}. Not you? <button className="link-button small" onClick={() => void signOut()}>Sign out</button></p>
+                <p className="muted small">{t("Signed in as {email}. Not you?", { email })} <button className="link-button small" onClick={() => void signOut()}>{t("Sign out")}</button></p>
             </div>
         </AuthCard>
     );
@@ -537,7 +538,7 @@ export function PickPlaceScreen() {
         </span>
     );
     return (
-        <AuthCard title="Which location?" subtitle="Switch any time from the Agave menu.">
+        <AuthCard title={t("Which location?")} subtitle={t("Switch any time from the Agave menu.")}>
             <ul className="pick-places">
                 {workplaces.map((place) => (
                     <li key={place.id}>
@@ -545,7 +546,7 @@ export function PickPlaceScreen() {
                             {icon(place.recipeBook ? "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" : "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5")}
                             <span className="pick-text">
                                 <strong>{place.name}</strong>
-                                <span className="muted small">{place.recipeBook ? "Recipe book" : place.role === "owner" ? "Owner" : place.gm ? "GM" : place.role === "manager" ? "Manager" : "Staff"}</span>
+                                <span className="muted small">{place.recipeBook ? t("Recipe book") : place.role === "owner" ? t("Owner") : place.gm ? "GM" : place.role === "manager" ? t("Manager") : t("Staff")}</span>
                             </span>
                             <span className="pick-go" aria-hidden="true">{opening === place.id ? "…" : "›"}</span>
                         </button>
@@ -554,12 +555,12 @@ export function PickPlaceScreen() {
             </ul>
             {mine && (
                 <>
-                    <p className="pick-group-label">Your recipes</p>
+                    <p className="pick-group-label">{t("Your recipes")}</p>
                     <button className="pick-place personal" disabled={opening !== null} onClick={() => void open(mine.id)}>
                         {icon("M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3")}
                         <span className="pick-text">
-                            <strong className="handwritten">My recipes</strong>
-                            <span className="muted small">Only you</span>
+                            <strong className="handwritten">{t("My recipes")}</strong>
+                            <span className="muted small">{t("Only you")}</span>
                         </span>
                         <span className="pick-go" aria-hidden="true">{opening === mine.id ? "…" : "›"}</span>
                     </button>
@@ -573,9 +574,9 @@ export function PickPlaceScreen() {
 export function ProfileScreen() {
     const { profile, email } = useSession();
     return (
-        <AuthCard title="Welcome to Agave">
+        <AuthCard title={t("Welcome to Agave")}>
             <AboutYou start={profile} saveLabel="Continue" onSaved={profileSaved} askJob={false} />
-            <p className="muted small auth-signed-in">Signed in as {email}.</p>
+            <p className="muted small auth-signed-in">{t("Signed in as {email}.", { email })}</p>
         </AuthCard>
     );
 }

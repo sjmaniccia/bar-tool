@@ -328,7 +328,7 @@ export default function Layout() {
     // A one-time message from signing in (like "You joined Shady's Corner")
     useEffect(() => {
         if (session.notice) {
-            toast(session.notice, { tone: /doesn't work|can't/.test(session.notice) ? "warn" : "good", sound: "success" });
+            toast(session.notice, { tone: /doesn't work|can't|ya no funciona/.test(session.notice) ? "warn" : "good", sound: "success" });
             clearNotice();
         }
     }, [session.notice]);
@@ -396,17 +396,17 @@ export default function Layout() {
                     {session.mode === "ready" && <SyncBadge session={session} />}
                     {/* Scan first, filled green: the main thing to do from here */}
                     {scanTo && (
-                        <Link to={scanTo} className="icon-circle scan-button" aria-label="Scan something in" title="Scan something in">
+                        <Link to={scanTo} className="icon-circle scan-button" aria-label={t("Scan something in")} title={t("Scan something in")}>
                             <BoldIcon name="scan" size={22} />
                         </Link>
                     )}
                     {canInvite && (
                         inviteLoud ? (
-                            <button className="invite-pill" onClick={() => setSheet("invite")}>
-                                <BoldIcon name="invite" size={18} />Invite
+                            <button className="invite-pill" aria-label={t("Invite")} onClick={() => setSheet("invite")}>
+                                <BoldIcon name="invite" size={18} /><span className="invite-word">{t("Invite")}</span>
                             </button>
                         ) : (
-                            <button className="icon-circle" aria-label={recipesOnly ? "Invite people" : "Invite your team"} title={recipesOnly ? "Invite people" : "Invite your team"} onClick={() => setSheet("invite")}>
+                            <button className="icon-circle" aria-label={recipesOnly ? t("Invite people") : t("Invite your team")} title={recipesOnly ? t("Invite people") : t("Invite your team")} onClick={() => setSheet("invite")}>
                                 <BoldIcon name="invite" size={20} />
                             </button>
                         )
@@ -477,7 +477,7 @@ export default function Layout() {
             <SpecStamper />
             {sheet === "actions" && <ActionSheet staff={staff} recipesOnly={recipesOnly} canInvite={canInvite} onInvite={() => setSheet("invite")} onClose={() => setSheet(null)} />}
             {sheet === "invite" && (
-                <Sheet title="Share recipes" onClose={() => setSheet(null)}>
+                <Sheet title={t("Share recipes")} onClose={() => setSheet(null)}>
                     <InviteCard compact />
                 </Sheet>
             )}
@@ -491,14 +491,14 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
     const navigate = useNavigate();
     const location = useLocation();
     const go = (to: string) => { onClose(); navigate(to); };
-    const scanTile = { title: "Scan recipes", sub: "Pages from a book or a card", icon: "M5 4h10l4 4v12H5z M9 12h6 M9 16h6", run: () => go("/recipes/scan") };
-    const newTile = { title: "New recipe", sub: recipesOnly ? "Type one in" : "Blank, or from a classic", icon: ICONS.plus, run: () => go(startNewRecipe()) };
+    const scanTile = { title: t("Scan recipes"), sub: t("Pages from a book or a card"), icon: "M5 4h10l4 4v12H5z M9 12h6 M9 16h6", run: () => go("/recipes/scan") };
+    const newTile = { title: t("New recipe"), sub: recipesOnly ? t("Type one in") : t("Blank, or from a classic"), icon: ICONS.plus, run: () => go(startNewRecipe()) };
     // Inviting someone, said as what it's for: sharing the recipes
-    const shareTile = { title: "Share recipes", sub: recipesOnly ? "Invite a friend" : "Invite a team member", icon: ICONS.invite, run: onInvite };
-    const spillTile = { title: "Something spilled", sub: "Log waste or a spill", icon: ICONS.waste, run: () => go("/waste") };
+    const shareTile = { title: t("Share recipes"), sub: recipesOnly ? t("Invite a friend") : t("Invite a team member"), icon: ICONS.invite, run: onInvite };
+    const spillTile = { title: t("Something spilled"), sub: t("Log waste or a spill"), icon: ICONS.waste, run: () => go("/waste") };
     // Feedback, remembering which page it came from (fills out the grid, too)
-    const feedbackTile = { title: "Send feedback", sub: "Ideas, bugs, anything", icon: "M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5", run: () => { onClose(); navigate("/feedback", { state: { from: location.pathname } }); } };
-    const wasteScanTile = { title: "Scan the waste log", sub: "The paper sheet by the well", icon: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5", run: () => go("/waste/scan") };
+    const feedbackTile = { title: t("Send feedback"), sub: t("Ideas, bugs, anything"), icon: "M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5", run: () => { onClose(); navigate("/feedback", { state: { from: location.pathname } }); } };
+    const wasteScanTile = { title: t("Scan the waste log"), sub: t("The paper sheet by the well"), icon: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5", run: () => go("/waste/scan") };
     const tiles: { title: string; sub: string; icon: string; run: () => void }[] = recipesOnly && !staff
         ? [
             scanTile,
@@ -508,35 +508,35 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
         ]
         : staff
         ? [
-            { title: "86 something", sub: "It ran out", icon: "M5 5l14 14 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", run: () => go("/tonight?eightySix=1") },
+            { title: t("86 something"), sub: t("It ran out"), icon: "M5 5l14 14 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", run: () => go("/tonight?eightySix=1") },
             spillTile,
-            { title: "Practice specs", sub: "A quick quiz", icon: ICONS.training, run: () => go("/training") },
+            { title: t("Practice specs"), sub: t("A quick quiz"), icon: ICONS.training, run: () => go("/training") },
             feedbackTile
         ]
         : [
-            { title: "Count", sub: "Pick up where you left off", icon: ICONS.stock, run: () => go("/inventory") },
+            { title: t("Count"), sub: t("Pick up where you left off"), icon: ICONS.stock, run: () => go("/inventory") },
             canInvite ? shareTile : spillTile,
             scanTile,
             newTile,
-            { title: "Order", sub: "Agave suggests what", icon: "M3 7h11v9H3z M14 10h4l3 3v3h-7", run: () => go("/orders") },
+            { title: t("Order"), sub: t("Agave suggests what"), icon: "M3 7h11v9H3z M14 10h4l3 3v3h-7", run: () => go("/orders") },
             wasteScanTile,
             ...(canInvite ? [spillTile] : []),
             feedbackTile
         ];
     return (
-        <Sheet title={recipesOnly ? "Add a recipe" : "What's happening?"} onClose={onClose}>
+        <Sheet title={recipesOnly ? t("Add a recipe") : t("What's happening?")} onClose={onClose}>
             {!staff && !recipesOnly && (
                 <button className="action-hero" onClick={() => go("/invoices/scan")}>
                     <span className="action-hero-icon"><Icon d="M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7" size={26} /></span>
-                    <span><strong>A delivery came in</strong><span>Scan the invoice</span></span>
+                    <span><strong>{t("A delivery came in")}</strong><span>{t("Scan the invoice")}</span></span>
                 </button>
             )}
             <div className="action-grid">
-                {tiles.map((t) => (
-                    <button key={t.title} className="action-tile" onClick={t.run}>
-                        <span className="action-icon"><Icon d={t.icon} size={22} /></span>
-                        <strong>{t.title}</strong>
-                        <span>{t.sub}</span>
+                {tiles.map((tile) => (
+                    <button key={tile.title} className="action-tile" onClick={tile.run}>
+                        <span className="action-icon"><Icon d={tile.icon} size={22} /></span>
+                        <strong>{tile.title}</strong>
+                        <span>{tile.sub}</span>
                     </button>
                 ))}
             </div>

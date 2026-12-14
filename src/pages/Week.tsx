@@ -20,6 +20,7 @@ import { atLeast, plural, formatDate, formatMoney, formatPercent } from "../data
 import { planHoliday } from "./Events";
 import { priceChanges } from "../data/alerts";
 import PriceChanges from "../components/PriceChanges";
+import { t } from "../language";
 
 export default function Week() {
     useDb();
@@ -42,8 +43,8 @@ export default function Week() {
             {week.holiday && (
                 <section className="card plan-prompt">
                     <p className="plan-kicker">Plan ahead</p>
-                    <h2>{week.holiday.holiday.name} is {whenLabel(week.holiday.daysAway)}</h2>
-                    <p className="small">{week.holiday.holiday.idea}</p>
+                    <h2>{t("{holiday} is {when}", { holiday: t(week.holiday.holiday.name), when: whenLabel(week.holiday.daysAway) })}</h2>
+                    <p className="small">{t(week.holiday.holiday.idea)}</p>
                     <div className="button-row">
                         <button onClick={() => navigate("/events/" + planHoliday(week.holiday!.key))}>Plan it</button>
                         <button className="secondary" onClick={() => setAsking(true)}>Ignore</button>

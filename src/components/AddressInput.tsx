@@ -8,6 +8,7 @@
 //     ...save: const found = await onTheMap(where)
 
 import { useEffect, useState } from "react";
+import { t } from "../language";
 import { findOnMap, mapsEnabled, suggestAddresses, type Suggestion } from "../cloud/maps";
 
 export interface Where {
@@ -43,9 +44,9 @@ export default function AddressInput({ value, onChange, label = "Address", autoF
 
     return (
         <label className="form-field address-field">
-            <span>{label}</span>
+            <span>{t(label)}</span>
             <input value={value.address} maxLength={200} autoComplete="street-address" autoFocus={autoFocus}
-                placeholder={mapsEnabled ? "Start typing, then pick it" : "123 Main St, Chattanooga, TN 37402"}
+                placeholder={mapsEnabled ? t("Start typing, then pick it") : "123 Main St, Chattanooga, TN 37402"}
                 onChange={(e) => { setTyping(true); onChange({ address: e.target.value, lat: null, lng: null }); }} />
             {suggestions.length > 0 && (
                 <ul className="address-suggestions" role="listbox">
@@ -57,10 +58,10 @@ export default function AddressInput({ value, onChange, label = "Address", autoF
                             <span>{s.text}</span>
                         </button></li>
                     ))}
-                    <li className="powered muted small">Suggestions from Google</li>
+                    <li className="powered muted small">{t("Suggestions from Google")}</li>
                 </ul>
             )}
-            {value.lat !== null && value.address && <span className="muted small found-note">✓ On the map</span>}
+            {value.lat !== null && value.address && <span className="muted small found-note">{t("✓ On the map")}</span>}
         </label>
     );
 }
