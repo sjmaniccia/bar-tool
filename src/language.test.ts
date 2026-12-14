@@ -1,25 +1,28 @@
 // ===== language.test.ts =====
-// Nothing a translated screen says is missing its Spanish, the {blanks} and [links] match, and
+// Nothing a translated screen says is missing from a language, every language has all its parts, the {blanks} and [links] match, and
 // picking Spanish changes what's shown but never what's saved.
 
 import { afterEach, describe, expect, it } from "vitest";
-import { language, setLanguage, t } from "./language";
-import { SPANISH } from "./spanish";
+import { dateStyle, language, setLanguage, t } from "./language";
+import { PACKS, type Language } from "./languages";
+import type { LanguagePack } from "./languages/pack";
+import { TYPED_IN } from "../supabase/functions/_shared/recipe-scan";
 import { ALLERGENS, containsLine } from "./data/allergens";
 import { CLASSIC_STYLES } from "./data/classics";
-import { amountText, lineText, unitText } from "./data/lineText";
+import { amountText, countWordSaved, lineText, unitLabel, unitText } from "./data/lineText";
 import { PURCHASE_UNITS } from "./data/units";
-import { SPANISH_UNITS } from "./spanish";
 import { buildQuiz, cardsFor } from "./data/training";
 import { drinkFamily, missedText, practiceLabel, recallMissed, specChanges, specKey, spotQuestion, twinOf } from "./data/practice";
 import { HOLIDAYS } from "./data/holidays";
 import { JOBS } from "./cloud/profile";
 import { timerOf } from "./data/cook";
-import { replaceAll } from "./data/storage";
+import { db, replaceAll } from "./data/storage";
+import { allCookWords, cookWords, keepWords } from "./data/cookWords";
+import type { Recipe } from "./data/types";
 import { sampleData } from "./data/sampleData";
 
 // Every file in src, as text
-const files = import.meta.glob(["./**/*.ts", "./**/*.tsx", "!./**/*.test.ts", "!./language.ts", "!./spanish.ts"],
+const files = import.meta.glob(["./**/*.ts", "./**/*.tsx", "!./**/*.test.ts", "!./language.ts", "!./languages/**"],
     { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 const QUOTED = /"(?:[^"\\\n]|\\.)*"/g;
@@ -77,42 +80,90 @@ const links = (text: string) => (text.match(/\[[^\]]+\]/g) ?? []).length;
 
 afterEach(() => setLanguage("en"));
 
-describe("the Spanish list", () => {
+// Every language in languages/index.ts gets the same checks
+describe.each(Object.entries(PACKS) as [string, LanguagePack][])("the words for %s", (id, pack) => {
     const used = [...new Set([...Object.values(files).flatMap(phrasesIn), ...listedWords()])];
 
     it("has every phrase the screens ask for", () => {
         expect(used.length).toBeGreaterThan(200);       // the search itself works
-        expect(used.filter((text) => !(text in SPANISH))).toEqual([]);
+        expect(used.filter((text) => !Object.hasOwn(pack.phrases, text))).toEqual([]);
     });
 
     it("has nothing left over that no screen uses", () => {
-        expect(Object.keys(SPANISH).filter((text) => !used.includes(text))).toEqual([]);
+        expect(Object.keys(pack.phrases).filter((text) => !used.includes(text))).toEqual([]);
     });
 
-    it("keeps every {blank} and [link]", () => {
-        const off = Object.entries(SPANISH).filter(([en, es]) => blanks(en) !== blanks(es) || links(en) !== links(es));
+    it("keeps every {blank} and [link], and is never blank", () => {
+        const off = Object.entries(pack.phrases).filter(([en, own]) => blanks(en) !== blanks(own) || links(en) !== links(own) || own.trim() === "");
         expect(off.map(([en]) => en)).toEqual([]);
     });
 
-    it("is never blank, and never formal or from Spain", () => {
-        const wrong = Object.values(SPANISH).filter((es) => es.trim() === "" || /\b(usted|ustedes|vosotros|vuestr[oa]s?|zumo|móvil|ordenador)\b/i.test(es));
-        expect(wrong).toEqual([]);
+    it("has a word for every unit", () => {
+        expect([...PURCHASE_UNITS, "serving"].filter((unit) => !Object.hasOwn(pack.units, unit.toLowerCase()))).toEqual([]);
     });
 
-    it("has a word for every unit", () => {
-        expect([...PURCHASE_UNITS, "serving"].filter((unit) => !(unit.toLowerCase() in SPANISH_UNITS))).toEqual([]);
+    it("the server knows how to read a recipe typed in it", () => {
+        expect(Object.keys(TYPED_IN)).toContain(id);
     });
 });
 
-// These screens are all Spanish now, so plain words between tags were forgotten
+describe("the Spanish", () => {
+    it("is never formal or from Spain", () => {
+        const wrong = Object.values(PACKS.es.phrases).filter((es) => /\b(usted|ustedes|vosotros|vuestr[oa]s?|zumo|móvil|ordenador)\b/i.test(es));
+        expect(wrong).toEqual([]);
+    });
+
+    it("more than one reads right, and English names keep the English rule", () => {
+        setLanguage("es");
+        const two = (name: string) => lineText({ amount: 2, unit: "each", countWord: "", note: "" }, name);
+        expect([two("Limón"), two("Nuez"), two("Cebolla"), two("Egg")]).toEqual(["2 Limones", "2 Nueces", "2 Cebollas", "2 Eggs"]);
+    });
+});
+
+// A made-up language, added the way languages/index.ts says to: everything should follow
+describe("adding a language", () => {
+    const made: LanguagePack = {
+        ...PACKS.es, label: "Made up", dates: "pt-BR", phrases: { "Round done": "Feito" }, units: { cup: ["xícara", "xícaras"] },
+        counts: { clove: ["dente", "dentes"] }, countUnit: "unidade", plural: (name) => name
+    };
+    const packs = PACKS as Record<string, LanguagePack>;
+    const person = (lang: string) => setLanguage(lang as Language);
+    afterEach(() => { delete packs.xx; });
+
+    it("words, dates, units and counts follow", () => {
+        packs.xx = made;
+        person("xx");
+        expect([t("Round done"), t("Not done yet"), dateStyle()]).toEqual(["Feito", "Not done yet", "pt-BR"]);
+        expect(amountText({ amount: 2, unit: "cup", countWord: "", note: "" })).toBe("2 xícaras");
+        expect([unitLabel("each"), unitLabel("cup"), countWordSaved("dentes")]).toEqual(["unidade", "xícara", "clove"]);
+        expect(lineText({ amount: 2, unit: "each", countWord: "", note: "" }, "Ovo")).toBe("2 Ovo");
+    });
+
+    it("each cook reads their own words, and one language never overwrites another", () => {
+        packs.xx = made;
+        replaceAll(sampleData());
+        let recipe: Recipe = { ...db.recipes[0], spanish: { Garlic: "Ajo" } };
+        person("xx");
+        expect(cookWords(recipe, "Garlic")).toBe("Garlic");
+        recipe = { ...recipe, ...keepWords(recipe, { Garlic: "Alho" }) };
+        expect(cookWords(recipe, "Garlic")).toBe("Alho");
+        person("es");
+        expect(cookWords(recipe, "Garlic")).toBe("Ajo");
+        person("en");
+        expect(cookWords(recipe, "Garlic")).toBe("Garlic");
+        expect(allCookWords(recipe).sort()).toEqual(["Ajo", "Alho"]);
+    });
+});
+
+// These screens are all translated now, so plain words between tags were forgotten
 describe("finished screens", () => {
     const finished = ["./pages/Training.tsx", "./components/TrainingParts.tsx", "./components/SellPractice.tsx",
         "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/RecipesHome.tsx", "./pages/Classics.tsx",
         "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx",
         "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./components/SetupTip.tsx",
         "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx"];
-    // The same in both languages: names, examples and the language link itself
-    const same = ["Agave", "Language / Idioma", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
+    // The same in every language: names and examples
+    const same = ["Agave", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
     it.each(finished)("%s has no words outside t()", (path) => {
         const source = files[path].replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*.*?\*\/\}/gs, "");
         const inTags = [...source.matchAll(/(?<![=\s])>([^<>{}\n]*[A-Za-z]{2}[^<>{}\n]*)</g)].map((m) => m[1].trim()).filter((text) => !/[();=]/.test(text));

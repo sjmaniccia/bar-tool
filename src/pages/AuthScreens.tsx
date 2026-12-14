@@ -16,7 +16,7 @@ import AddressInput, { NOWHERE, onTheMap, type Where } from "../components/Addre
 import HeaderBox, { HeaderMap } from "../components/HeaderBox";
 import { setPlaceDetails } from "../data/place";
 import { BoldName } from "../components/Phrase";
-import { askLanguage, language, LANGUAGES, setLanguage, t } from "../language";
+import { askLanguage, language, LANGUAGE_TITLE, LANGUAGES, setLanguage, t } from "../language";
 
 // The card every screen sits in
 //     a one-time notice (like "that link didn't work") shows at the top until dismissed
@@ -61,7 +61,7 @@ export function LanguageAsk() {
         <div className="auth-page">
             <div className="auth-card language-ask">
                 <div className="auth-brand"><BrandMark />Agave</div>
-                <h1>Language / Idioma</h1>
+                <h1>{LANGUAGE_TITLE}</h1>
                 {[...LANGUAGES].sort((a, b) => Number(b.id === likely) - Number(a.id === likely)).map((l) => (
                     <button key={l.id} lang={l.id} className={l.id === likely ? "" : "secondary"} onClick={() => setLanguage(l.id)}>{l.label}</button>
                 ))}
@@ -193,7 +193,7 @@ export function SignInScreen() {
                     <button className="secondary" onClick={startDemo}>{t("Try it without an account")}</button>
                 </div>
             )}
-            <p className="muted small auth-legal"><button type="button" className="link-button" onClick={askLanguage}>Language / Idioma</button> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">{t("Terms")}</a></p>
+            <p className="muted small auth-legal"><button type="button" className="link-button" onClick={askLanguage}>{LANGUAGE_TITLE}</button> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">{t("Terms")}</a></p>
         </AuthCard>
     );
 }

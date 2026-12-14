@@ -1,12 +1,12 @@
 // ===== TypeRecipe.tsx =====
-// "Type one in" for someone using Agave in Spanish. (In English, "Type one in" opens the usual form.)
+// "Type one in" for someone using Agave in Spanish (or any language but English). (In English, "Type one in" opens the usual form.)
 //
 //     1. TYPE    the whole recipe in one box, however they'd say it. It's kept on the phone as
 //                they type, so it can be written in the walk-in and read once there's signal
-//     2. READ    the server reads it as Spanish and gives back the recipe in English, with the
+//     2. READ    the server reads it in their language and gives back the recipe in English, with the
 //                cook's own words beside it (supabase/functions/scan-recipes)
 //     3. CHECK   the same card scanning uses, in their own words; a pencil fixes a line
-//     4. SAVE    the English is the recipe (costing, search, training); the Spanish is kept with it
+//     4. SAVE    the English is the recipe (costing, search, training); their words are kept with it
 // No signal, at the limit, or just prefer the form? "Use the form instead" is always there.
 
 import { useMemo, useState } from "react";

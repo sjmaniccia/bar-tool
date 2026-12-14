@@ -143,6 +143,16 @@ describe("recipes in Spanish", () => {
         expect(RECIPE_INSTRUCTIONS).toContain("EVERY recipe on the page");
     });
 
+    test("says which language it was in, only when it's a real code and not English", () => {
+        const read = (language: unknown) => cleanRecipes({ recipes: [{ name: "Soupe", language, ingredients: [{ name: "onion", written: "oignon" }] }] }).recipes[0].language;
+        expect([read("fr"), read("PT"), read("en"), read("French"), read(7), read(undefined)]).toEqual(["fr", "pt", undefined, undefined, undefined, undefined]);
+    });
+
+    test("typed instructions know Spanish, and ignore a language they don't", () => {
+        expect(typedInstructions("Salsa", "es")).toContain("Mexican Spanish");
+        expect(typedInstructions("Salsa", "constructor")).toBe(typedInstructions("Salsa", "en"));
+    });
+
     test("nothing found says so without talking about photos", () => {
         expect(cleanRecipes({ recipes: [] }, true).warnings[0]).not.toContain("photo");
     });

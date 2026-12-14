@@ -19,7 +19,7 @@ import { me } from "./me";
 import { db, commit } from "./storage";
 import { findIngredientByName, getOrCreateIngredient } from "./actions";
 import { findById, formatFraction, makeId } from "./utils";
-import { addWords } from "./cookWords";
+import { addWords, keepWords } from "./cookWords";
 import { directionsToUS, toUS } from "./measure";
 import { measures } from "../measures";
 import { language } from "../language";
@@ -64,6 +64,7 @@ export interface RecipeDraft {
     lines: RecipeDraftLine[];
     typed?: boolean;               // typed in, not from a photo
     written?: ScannedRecipe["written"];   // the cook's own words, when it wasn't in English
+    language?: string;                    // the language those words are in: "es"
     english?: { glass: string; garnish: string; directions: string; description: string };   // what those words were read as
 }
 
@@ -121,6 +122,14 @@ export function findRecipeByName(name: string): string | null {
     return db.recipes.find((r) => r.name.toLowerCase() === lower)?.id ?? null;
 }
 
+// The language a recipe's own words are in
+//     TYPED by someone not using English -> their language, so they always read their own words back
+//     ELSE what the server says it read ("es" on a scanned page), or Spanish when it doesn't say
+function writtenIn(r: ScannedRecipe, typed: boolean): string {
+    if (typed && language() !== "en") return language();
+    return r.language && r.language !== "en" ? r.language : "es";
+}
+
 //     recipesOnly: no close matches, no drink fields, and every recipe is a Dish
 //     "Serves 8" -> makes 8 servings (costing divides by it, so cost per serving comes out right)
 //     typed: it was typed in, so it's always ticked, and with US measurements picked,
@@ -142,6 +151,7 @@ export function buildRecipeDrafts(recipes: ScannedRecipe[], page: number, recipe
             yieldAmount: serves ?? makes.amount, yieldUnit: serves ? "serving" : makes.unit,
             hasPhoto: r.hasPhoto, photo: "",
             ...(typed && { typed }),
+            ...((r.written || r.language || r.ingredients.some((g) => g.written || g.writtenNote)) && { language: writtenIn(r, typed) }),
             ...(r.written && {
                 written: { ...r.written, directions: toUs ? directionsToUS(r.written.directions, drink) : r.written.directions },
                 english: { glass: r.glass, garnish: r.garnish, directions, description: r.description }
@@ -197,8 +207,8 @@ function ingredientFor(name: string): string {
 
 // ===== The cook's own words =====
 
-// The English -> Spanish pairs to keep with a recipe (cookWords.ts); {} = it was in English
-//     IF a part was changed while checking, its Spanish is left out: it no longer says the same thing
+// The English -> cook's words to keep with a recipe (cookWords.ts); {} = it was in English
+//     IF a part was changed while checking, its old words are left out: they no longer say the same thing
 function wordsOf(draft: RecipeDraft): Record<string, string> {
     const words: Record<string, string> = {};
     if (draft.written && draft.english) {
@@ -214,9 +224,14 @@ function wordsOf(draft: RecipeDraft): Record<string, string> {
     return words;
 }
 
-// What a line or a part of the draft says to someone checking it in Spanish (else the English)
+// IF the recipe came in English but a line was fixed in another language, it's this person's
+const languageOf = (draft: RecipeDraft) => draft.language ?? (language() === "en" ? "es" : language());
+
+// What a line or a part of the draft says to someone checking it in the cook's language (else the English)
 export function draftWords(draft: RecipeDraft, english: string): string {
-    return language() === "es" ? wordsOf(draft)[english.trim()] ?? english : english;
+    if (language() !== languageOf(draft)) return english;
+    const words = wordsOf(draft), key = english.trim();
+    return Object.hasOwn(words, key) ? words[key] : english;
 }
 
 
@@ -224,7 +239,7 @@ export function draftWords(draft: RecipeDraft, english: string): string {
 
 // Save one draft as a recipe -> its id
 //     IF the name is taken -> "<name> (scanned)", or "<name> (2)" when typed
-//     IF it was in Spanish -> saved in English, the cook's words beside it (recipe.spanish)
+//     IF it wasn't in English -> saved in English, the cook's words beside it (cookWords.ts)
 //     lines with no amount ("top with soda") are kept at 0 with no unit, the word as their note
 //     a prep recipe makes the ingredient with its name (so cocktails using it get its cost)
 //     each line keeps its count word and note ("3 cloves garlic, minced", "salt to taste")
@@ -266,7 +281,7 @@ export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string,
             note: line.note
         });
     }
-    if (Object.keys(words).length > 0) recipe.spanish = words;
+    if (Object.keys(words).length > 0) Object.assign(recipe, keepWords(recipe, words, languageOf(draft)));
     commit();
     return recipe.id;
 }

@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
         if (typed !== null && !env("ANTHROPIC_API_KEY")) return json({ error: "Scanning isn't set up yet: add ANTHROPIC_API_KEY in Supabase secrets." }, 500);
         const images = typed !== null ? [] : readImages(body, 1);
         if (images instanceof Response) return images;
-        const instructions = typed !== null ? typedInstructions(typed, body.language === "es" ? "es" : "en") : RECIPE_INSTRUCTIONS;
+        const instructions = typed !== null ? typedInstructions(typed, typeof body.language === "string" ? body.language : "en") : RECIPE_INSTRUCTIONS;
 
         const usage = await claimScan(body.barId, userId, 1, "recipe");
         if (usage instanceof Response) return usage;

@@ -5,7 +5,7 @@
 // The database enforces the staff part (staff-visibility.sql). This keeps staff
 // screens right while an old copy is still on their phone.
 
-import { spanishWords } from "./cookWords";
+import { allCookWords } from "./cookWords";
 import type { Database, Menu, Recipe } from "./types";
 import { findById } from "./utils";
 
@@ -54,7 +54,7 @@ export function searchMatch(db: Database, recipe: Recipe, search: string): strin
     if (words.every((w) => name.includes(w))) return "";
     // Every word has to be in the name or some ingredient: "lime rum" finds a Daiquiri
     //     (and the cook's own words, for a recipe typed in Spanish: "ajo" finds the garlic)
-    const parts = [...ingredientNames(db, recipe.id), ...spanishWords(recipe).filter((w) => w.length <= 40)];
+    const parts = [...ingredientNames(db, recipe.id), ...allCookWords(recipe).filter((w) => w.length <= 40)];
     const lower = parts.map((p) => p.toLowerCase());
     const hits: string[] = [];
     for (const w of words) {

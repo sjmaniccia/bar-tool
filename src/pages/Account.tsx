@@ -32,7 +32,7 @@ import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } f
 import NotFound from "./NotFound";
 import HeaderBox from "../components/HeaderBox";
 import { ArtGears } from "../components/HeaderArt";
-import { LANGUAGES, setLanguage, t, useLanguage } from "../language";
+import { LANGUAGE_TITLE, languagePack, LANGUAGES, setLanguage, t, useLanguage } from "../language";
 import { setMeasures, useMeasures, type Measures } from "../measures";
 
 const SUPPORT = "support@getagaveapp.com";
@@ -306,19 +306,19 @@ function AppearanceScreen() {
 }
 
 // ===== Language =====
-// Found by anyone, whatever it's set to now: the row and the screen say it in both languages
+// Found by anyone, whatever it's set to now: the row and the screen say it in every language
 
 function LanguageRow() {
     const now = useLanguage();
-    return <Row icon={ICONS.globe} title="Language / Idioma" value={LANGUAGES.find((l) => l.id === now)?.label} to="/account/language" />;
+    return <Row icon={ICONS.globe} title={LANGUAGE_TITLE} value={LANGUAGES.find((l) => l.id === now)?.label} to="/account/language" />;
 }
 
 function LanguageScreen() {
     const now = useLanguage();
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Language / Idioma" backLabel={t("Settings")} />
-            <div className="language-cards" role="radiogroup" aria-label="Language / Idioma">
+            <ScreenTop title={LANGUAGE_TITLE} backLabel={t("Settings")} />
+            <div className="language-cards" role="radiogroup" aria-label={LANGUAGE_TITLE}>
                 {LANGUAGES.map((l) => (
                     <label key={l.id} className={"text-card" + (now === l.id ? " chosen" : "")} lang={l.id}>
                         <input type="radio" name="language" checked={now === l.id} onChange={() => setLanguage(l.id)} />
@@ -327,7 +327,7 @@ function LanguageScreen() {
                 ))}
             </div>
             <p className="muted small">{t("Only for you, on this device. Everyone on your team picks their own.")}</p>
-            {now === "es" && <p className="muted small">{t("Signing in, Home, training and recipes are in Spanish so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
+            {languagePack()?.finished === false && <p className="muted small">{t("Signing in, Home, training and recipes are translated so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
         </div>
     );
 }

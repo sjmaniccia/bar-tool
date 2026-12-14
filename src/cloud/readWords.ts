@@ -1,5 +1,5 @@
 // ===== readWords.ts =====
-// Small edits to a recipe by someone using Agave in Spanish: new directions, one more ingredient.
+// Small edits to a recipe by someone not using Agave in English: new directions, one more ingredient.
 // They're put in English before they're saved, with the cook's words kept beside them, the same as
 // a whole typed recipe (pages/TypeRecipe.tsx).
 //     IN ENGLISH, or the demo -> saved as typed
@@ -8,14 +8,14 @@
 //         IF it can't be read right now (no signal, at the limit) -> saved as typed, and say so
 
 import { getOrCreateIngredient, updateRecipe } from "../data/actions";
-import { addWords } from "../data/cookWords";
+import { addWords, keepWords, savedWords } from "../data/cookWords";
 import { directionsToUS } from "../data/measure";
 import { draftLineName, tidyName, type RecipeDraft, type RecipeDraftLine } from "../data/recipeScan";
 import { db } from "../data/storage";
 import { findById } from "../data/utils";
 import type { Recipe } from "../data/types";
 import { toast } from "../feedback";
-import { language, t } from "../language";
+import { language, languagePack, t } from "../language";
 import { measures } from "../measures";
 import { readTypedRecipe } from "./scan";
 import { currentSession } from "./session";
@@ -23,8 +23,11 @@ import { currentSession } from "./session";
 // Where to ask, or null when words are saved as typed
 function readingAt(): string | null {
     const session = currentSession();
-    return language() === "es" && session.mode === "ready" ? session.place?.id ?? null : null;
+    return language() !== "en" && session.mode === "ready" ? session.place?.id ?? null : null;
 }
+
+// "Instrucciones: ", so the server knows which part it's reading
+const heading = (part: "directions" | "description" | "ingredients") => (languagePack()?.headings[part] ?? part) + ": ";
 
 const asTyped = () => toast(t("Saved the way you typed it"), { sub: t("It couldn't be put in English right now."), tone: "warn" });
 
@@ -35,7 +38,7 @@ const inUS = (words: string, type: Recipe["type"]) => (measures() === "us" ? dir
 export async function saveRecipeWords(recipe: Recipe, part: "directions" | "description", typed: string) {
     const placeId = readingAt();
     if (placeId === null || typed === "") return updateRecipe(recipe.id, { [part]: typed });
-    const reply = await readTypedRecipe(placeId, recipe.name + "\n" + (part === "directions" ? "Instrucciones: " : "Descripción: ") + typed).catch(() => null);
+    const reply = await readTypedRecipe(placeId, recipe.name + "\n" + heading(part) + typed).catch(() => null);
     if (currentSession().place?.id !== placeId) return;         // opened another location meanwhile
     const english = reply?.ok ? reply.recipes[0]?.[part] ?? "" : "";
     if (english === "") {
@@ -44,17 +47,17 @@ export async function saveRecipeWords(recipe: Recipe, part: "directions" | "desc
     }
     const toUs = (words: string) => inUS(words, recipe.type);
     const now = findById(db.recipes, recipe.id) ?? recipe;      // it may have changed while we waited
-    const spanish = { ...now.spanish };
-    delete spanish[now[part].trim()];
-    addWords(spanish, toUs(english), toUs(typed));
-    updateRecipe(recipe.id, { [part]: toUs(english), spanish });
+    const words = { ...savedWords(now) };
+    delete words[now[part].trim()];
+    addWords(words, toUs(english), toUs(typed));
+    updateRecipe(recipe.id, { [part]: toUs(english), ...keepWords(now, words) });
 }
 
-// The English for words some recipe here already has in Spanish ("Ajo" -> "Garlic"), or null
+// The English for words some recipe here already has in this language ("Ajo" -> "Garlic"), or null
 export function knownWords(typed: string): string | null {
     const want = typed.trim().toLowerCase();
     for (const recipe of db.recipes) {
-        for (const [english, spanish] of Object.entries(recipe.spanish ?? {})) if (spanish.toLowerCase() === want) return english;
+        for (const [english, own] of Object.entries(savedWords(recipe))) if (own.toLowerCase() === want) return english;
     }
     return null;
 }
@@ -65,7 +68,7 @@ async function ingredientInEnglish(placeId: string, recipeName: string, name: st
     const exists = db.ingredients.some((i) => i.name.toLowerCase() === name.toLowerCase());
     const knownName = exists ? name : knownWords(name), knownNote = note === "" ? "" : knownWords(note);
     if (knownName !== null && knownNote !== null) return { name: knownName, note: knownNote };
-    const reply = await readTypedRecipe(placeId, recipeName + "\nIngredientes: " + name + (note ? ", " + note : "")).catch(() => null);
+    const reply = await readTypedRecipe(placeId, recipeName + "\n" + heading("ingredients") + name + (note ? ", " + note : "")).catch(() => null);
     const found = reply?.ok ? reply.recipes[0]?.ingredients ?? [] : [];
     return found.length === 1 ? { name: tidyName(knownName ?? found[0].name), note: knownNote ?? found[0].note } : null;
 }
@@ -83,10 +86,11 @@ export async function readIngredient(recipe: Recipe, typed: { name: string; note
         return { name, note };
     }
     const saved = { name: getOrCreateIngredient(read.name).name, note: read.note };
-    const spanish = { ...(findById(db.recipes, recipe.id) ?? recipe).spanish };      // it may have changed while we waited
-    addWords(spanish, saved.name, tidyName(name));
-    addWords(spanish, saved.note, note);
-    updateRecipe(recipe.id, { spanish });
+    const now = findById(db.recipes, recipe.id) ?? recipe;      // it may have changed while we waited
+    const words = { ...savedWords(now) };
+    addWords(words, saved.name, tidyName(name));
+    addWords(words, saved.note, note);
+    updateRecipe(recipe.id, keepWords(now, words));
     return saved;
 }
 
@@ -122,7 +126,7 @@ export async function readFixes(draft: RecipeDraft): Promise<RecipeDraft> {
     const typed = draft.directions.trim();
     const before = draft.english?.directions ?? draft.directions;
     if (typed !== "" && typed !== before.trim()) {
-        const reply = await readTypedRecipe(placeId, draft.name + "\nInstrucciones: " + typed).catch(() => null);
+        const reply = await readTypedRecipe(placeId, draft.name + "\n" + heading("directions") + typed).catch(() => null);
         const english = inUS(reply?.ok ? reply.recipes[0]?.directions ?? "" : "", draft.type);
         if (english === "") missed = true;
         else {

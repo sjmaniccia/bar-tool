@@ -8,8 +8,7 @@
 
 import { formatFraction } from "./utils";
 import { shownMeasure } from "./measure";
-import { language } from "../language";
-import { SPANISH_COUNTS, SPANISH_UNITS } from "../spanish";
+import { languagePack } from "../language";
 
 export interface LineParts {
     amount: number | null;
@@ -18,10 +17,10 @@ export interface LineParts {
     note: string;
 }
 
-// A unit as it's shown: "fl oz" stays "fl oz" in English; in Spanish "2 tazas", "3/4 oz" (spanish.ts)
+// A unit as it's shown: "fl oz" stays "fl oz" in English; in Spanish "2 tazas", "3/4 oz" (languages/)
 export function unitText(unit: string, amount: number): string {
-    const spanish = language() === "es" ? SPANISH_UNITS[unit.toLowerCase()] : undefined;
-    return spanish ? spanish[amount > 1 ? 1 : 0] : unit;
+    const units = languagePack()?.units ?? {}, key = unit.toLowerCase();
+    return Object.hasOwn(units, key) ? units[key][amount > 1 ? 1 : 0] : unit;
 }
 
 // "3/4 fl oz", "3/4 oz" in Spanish, "22.5 ml" in metric
@@ -32,10 +31,9 @@ export function measureText(amount: number, unit: string): string {
 
 // What's being counted: "cloves", or "dientes" in Spanish (a word the list doesn't know stays as written)
 function countText(word: string, amount: number): string {
-    const key = word.toLowerCase();
-    const known = [key, key.replace(/s$/, "")].find((k) => Object.hasOwn(SPANISH_COUNTS, k));
-    const spanish = language() === "es" && known !== undefined ? SPANISH_COUNTS[known] : undefined;
-    return spanish ? spanish[amount > 1 ? 1 : 0] : plural(word, amount);
+    const counts = languagePack()?.counts ?? {}, key = word.toLowerCase();
+    const known = [key, key.replace(/s$/, "")].find((k) => Object.hasOwn(counts, k));
+    return known !== undefined ? counts[known][amount > 1 ? 1 : 0] : plural(word, amount);
 }
 
 // The count word in its box: "diente" for someone using Spanish, and back to "clove" to save it
@@ -45,8 +43,8 @@ export function countWordShown(word: string): string {
 
 export function countWordSaved(typed: string): string {
     const word = typed.trim().toLowerCase();
-    if (language() !== "es") return word;
-    return Object.keys(SPANISH_COUNTS).find((english) => SPANISH_COUNTS[english].some((s) => s.toLowerCase() === word)) ?? word;
+    const counts = languagePack()?.counts ?? {};
+    return Object.keys(counts).find((english) => counts[english].some((s) => s.toLowerCase() === word)) ?? word;
 }
 
 // "clove" -> "cloves", "bunch" -> "bunches", "leaf" -> "leaves" (more than one)
@@ -66,7 +64,7 @@ export function amountText(line: LineParts): string {
     const shown = shownMeasure(line.amount, line.unit);
     const number = formatFraction(shown.amount);
     if (line.unit === "each" || line.unit === "") return line.countWord ? number + " " + countText(line.countWord, line.amount) : number;
-    if (language() === "es") return number + " " + unitText(shown.unit, shown.amount);
+    if (languagePack()) return number + " " + unitText(shown.unit, shown.amount);
     return number + " " + (SPOKEN.has(shown.unit) ? plural(shown.unit, shown.amount) : shown.unit);
 }
 
@@ -84,12 +82,11 @@ export function lineText(line: LineParts, name: string): string {
     }
     // A bare count of the thing itself: "2 onions", not "2 onion"
     const bareCount = (line.unit === "each" || line.unit === "") && line.countWord === "";
-    const shown = bareCount ? plural(name, line.amount ?? 0) : name;
+    const shown = bareCount && line.amount !== null && line.amount > 1 ? languagePack()?.plural(name) ?? plural(name, line.amount) : name;
     return amount + " " + shown + (line.note ? ", " + line.note : "");
 }
 
 // For unit pickers: "each" reads as "count" (it's what the amount means)
 export function unitLabel(unit: string): string {
-    if (language() === "es") return unit === "each" ? "pieza" : SPANISH_UNITS[unit.toLowerCase()]?.[0] ?? unit;
-    return unit === "each" ? "count" : unit;
+    return unit === "each" ? languagePack()?.countUnit ?? "count" : unitText(unit, 1);
 }

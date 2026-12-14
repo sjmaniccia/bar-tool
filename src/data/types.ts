@@ -107,6 +107,7 @@ export interface Recipe {
     sellLine?: string;                    // how a server describes it to a guest, in one or two sentences (data/selling.ts)
     pairsWith?: string[];                 // recipe ids to suggest with it ("try it with the fish tacos")
     spanish?: Record<string, string>;     // typed in Spanish: English words -> the cook's own (data/cookWords.ts)
+    otherWords?: Record<string, Record<string, string>>;   // the same for any other language, by its code: { pt: {...} }
     grid?: GridStep[];                    // its steps sorted into a grid, checked by a manager (data/foodGrid.ts); missing = none
     copiedFrom?: { placeId: string; recipeId: string };   // sent from another location; sending again updates it (data/placeCopy.ts)
 }

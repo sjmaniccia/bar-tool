@@ -22,7 +22,9 @@
 //     Owner       "Dueño/a"        or "Dueño"
 //     Tree nuts   "Nueces de árbol"      an allergen, so it has to be clear to everyone
 
-export const SPANISH: Record<string, string> = {
+import type { LanguagePack } from "./pack";
+
+const PHRASES: Record<string, string> = {
 
     // ===== Tabs and menus =====
     "Home": "Inicio",
@@ -80,7 +82,7 @@ export const SPANISH: Record<string, string> = {
     // ===== Language setting =====
     "Only for you, on this device. Everyone on your team picks their own.":
         "Solo para ti, en este dispositivo. Cada quien en tu equipo escoge el suyo.",
-    "Signing in, Home, training and recipes are in Spanish so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.":
+    "Signing in, Home, training and recipes are translated so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.":
         "Por ahora están en español la entrada, Inicio, el entrenamiento y las recetas. Lo demás viene en camino. Los nombres, ingredientes e instrucciones salen como los escribió tu bar.",
 
     // ===== Measurements setting =====
@@ -937,7 +939,7 @@ export const SPANISH: Record<string, string> = {
 
 // ===== Units: [one or less, more than one] =====
 // "fl oz" is just "oz", the way people say it; the weight one says so, since they're different
-export const SPANISH_UNITS: Record<string, [string, string]> = {
+const UNITS: Record<string, [string, string]> = {
     "ml": ["ml", "ml"],
     "l": ["L", "L"],
     "tsp": ["cdta", "cdtas"],
@@ -960,7 +962,7 @@ export const SPANISH_UNITS: Record<string, [string, string]> = {
 };
 
 // What gets counted: "3 cloves garlic", "8 leaves mint". A word that isn't here stays in English
-export const SPANISH_COUNTS: Record<string, [string, string]> = {
+const COUNTS: Record<string, [string, string]> = {
     "clove": ["diente", "dientes"],
     "leaf": ["hoja", "hojas"],
     "leave": ["hoja", "hojas"],       // "leaves", without its s
@@ -983,4 +985,28 @@ export const SPANISH_COUNTS: Record<string, [string, string]> = {
     "jar": ["frasco", "frascos"],
     "bag": ["bolsa", "bolsas"],
     "box": ["caja", "cajas"]
+};
+
+
+// "Limón" -> "Limones", "Nuez" -> "Nueces". The rest is left to the English rule, since a name
+// here can be in English too ("Egg"), and "cebolla" -> "cebollas" comes out right either way
+function plural(name: string): string | null {
+    const ending: Record<string, string> = { "ón": "ones", "án": "anes", "ín": "ines" };
+    const last = name.slice(-2).toLowerCase();
+    if (Object.hasOwn(ending, last)) return name.slice(0, -2) + ending[last];
+    if (/[aeiou]z$/i.test(name)) return name.slice(0, -1) + "ces";
+    return null;
+}
+
+export const SPANISH: LanguagePack = {
+    label: "Español",
+    wordForLanguage: "Idioma",
+    dates: "es-MX",
+    finished: false,
+    phrases: PHRASES,
+    units: UNITS,
+    counts: COUNTS,
+    countUnit: "pieza",
+    plural,
+    headings: { directions: "Instrucciones", description: "Descripción", ingredients: "Ingredientes" }
 };

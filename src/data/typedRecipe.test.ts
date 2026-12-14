@@ -83,6 +83,15 @@ describe("a recipe typed in Spanish", () => {
         expect(draftWords({ ...draft, lines }, "Shallot")).toBe("Shallot");
     });
 
+    test("a scanned page in another language isn't mistaken for Spanish", () => {
+        const french = { ...salsa, name: "Salade", language: "fr" };
+        const recipe = findById(db.recipes, saveRecipeDrafts(buildRecipeDrafts([french], 1))[0])!;
+        expect(recipe.spanish).toBeUndefined();
+        expect(recipe.otherWords?.fr).toMatchObject({ Garlic: "Ajo" });
+        expect(cookWords(recipe, "Garlic")).toBe("Garlic");
+        expect(searchMatch(db, recipe, "ajo")).toBe("Ajo");
+    });
+
     test("keeps the typed amounts when someone works in metric", () => {
         setMeasures("metric");
         expect(linesFor(save().id)[0]).toMatchObject({ amount: 1, unit: "kg" });
