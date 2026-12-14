@@ -99,8 +99,8 @@ export async function claimScan(barId: string, userId: string, pages: number, ki
         const noun = kind === "invoice" ? "scans" : "recipe pages";
         return json({
             error: daily
-                ? "This bar has used its " + usage.daily_limit + " " + noun + " for today. Try again tomorrow."
-                : "This bar has used its " + usage.monthly_limit + " " + noun + " for this month. They reset on the 1st.",
+                ? "This location has used its " + usage.daily_limit + " " + noun + " for today. Try again tomorrow."
+                : "This location has used its " + usage.monthly_limit + " " + noun + " for this month. They reset on the 1st.",
             usage
         }, 429);
     }

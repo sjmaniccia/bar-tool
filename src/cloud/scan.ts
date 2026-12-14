@@ -53,8 +53,8 @@ function toUsage(row: UsageRow | undefined): ScanUsage | null {
 export function limitReached(usage: ScanUsage | null, kind: ScanKind = "invoice"): string | null {
     if (!usage) return null;
     const noun = kind === "invoice" ? "scans" : "recipe pages";
-    if (usage.month >= usage.monthlyLimit) return "This bar has used its " + usage.monthlyLimit + " " + noun + " for this month. They reset on the 1st.";
-    if (usage.today >= usage.dailyLimit) return "This bar has used its " + usage.dailyLimit + " " + noun + " for today. Try again tomorrow.";
+    if (usage.month >= usage.monthlyLimit) return "This location has used its " + usage.monthlyLimit + " " + noun + " for this month. They reset on the 1st.";
+    if (usage.today >= usage.dailyLimit) return "This location has used its " + usage.dailyLimit + " " + noun + " for today. Try again tomorrow.";
     return null;
 }
 
