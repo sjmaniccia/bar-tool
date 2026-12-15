@@ -22,6 +22,7 @@ import { atLeast, findById, formatPercent } from "../data/utils";
 import { PrintButton } from "../components/SpecCard";
 import type { EventPlan } from "../data/types";
 import { EventsArt } from "../components/SectionArt";
+import { dateStyle, t } from "../language";
 
 // Make the event for a holiday (once), with its idea in the notes
 export function planHoliday(key: string): string {
@@ -62,7 +63,7 @@ export function EventsList() {
     ].sort((a, b) => a.date.localeCompare(b.date) || Number(!!a.holiday) - Number(!!b.holiday));
     const months: { label: string; items: Item[] }[] = [];
     for (const item of items) {
-        const label = new Date(item.date + "T00:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        const label = new Date(item.date + "T00:00:00").toLocaleDateString(dateStyle() ?? "en-US", { month: "long", year: "numeric" });
         if (months.at(-1)?.label !== label) months.push({ label, items: [] });
         months.at(-1)!.items.push(item);
     }
@@ -74,13 +75,13 @@ export function EventsList() {
             <div className="page-header with-art">
                 <EventsArt />
                 <div>
-                    <h1>Event calendar</h1>
-                    <p className="muted">Your events and the days worth planning for, in order. Plan one and it's worked out: drinks, what to order, what to charge.</p>
+                    <h1>{t("Event calendar")}</h1>
+                    <p className="muted">{t("Your events and the days worth planning for, in order. Plan one and it's worked out: drinks, what to order, what to charge.")}</p>
                 </div>
-                <button className="icon-circle new-circle" aria-label="New event" title="New event" onClick={() => navigate("/events/" + createEvent("New event", today))}>+</button>
+                <button className="icon-circle new-circle" aria-label={t("New event")} title={t("New event")} onClick={() => navigate("/events/" + createEvent("New event", today))}>+</button>
             </div>
 
-            {months.length === 0 && <section className="card empty">Nothing coming up. Tap + to plan a party, a holiday night or a catering job.</section>}
+            {months.length === 0 && <section className="card empty">{t("Nothing coming up. Tap + to plan a party, a holiday night or a catering job.")}</section>}
 
             {months.map((month) => (
                 <section key={month.label} className="card cal-month">
@@ -89,7 +90,7 @@ export function EventsList() {
                         <Link key={item.event.id} to={"/events/" + item.event.id} className="cal-row cal-event">
                             <DatePill date={item.date} />
                             <span className="cal-main">
-                                <span><strong>{item.event.name}</strong>{!item.event.shared && <span className="tag draft-tag">management only</span>}</span>
+                                <span><strong>{item.event.name}</strong>{!item.event.shared && <span className="tag draft-tag">{t("management only")}</span>}</span>
                                 <EventLine event={item.event} />
                             </span>
                             <span className="cal-go" aria-hidden="true">›</span>
@@ -98,12 +99,12 @@ export function EventsList() {
                         <div key={item.holiday!.key} className="cal-row cal-holiday">
                             <DatePill date={item.date} faint />
                             <span className="cal-main">
-                                <span>{item.holiday!.holiday.name}{item.holiday!.holiday.fun && <span className="tag fun-tag">fun day</span>}</span>
-                                <span className="muted small">{item.holiday!.holiday.idea}</span>
+                                <span>{t(item.holiday!.holiday.name)}{item.holiday!.holiday.fun && <span className="tag fun-tag">{t("fun day")}</span>}</span>
+                                <span className="muted small">{t(item.holiday!.holiday.idea)}</span>
                             </span>
                             <span className="cal-actions">
-                                <button className={"small-button" + (item.holiday!.inWindow ? "" : " secondary")} onClick={() => navigate("/events/" + planHoliday(item.holiday!.key))}>Plan it</button>
-                                <button className="link-button small muted" onClick={() => setIgnoring(item.holiday!)}>Ignore</button>
+                                <button className={"small-button" + (item.holiday!.inWindow ? "" : " secondary")} onClick={() => navigate("/events/" + planHoliday(item.holiday!.key))}>{t("Plan it")}</button>
+                                <button className="link-button small muted" onClick={() => setIgnoring(item.holiday!)}>{t("Ignore")}</button>
                             </span>
                         </div>
                     ))}
@@ -112,7 +113,7 @@ export function EventsList() {
 
             {past.length > 0 && (
                 <section className="card">
-                    <button className="link-button cal-past-toggle" onClick={() => setShowPast(!showPast)}>{showPast ? "Hide" : "Show"} past events ({past.length})</button>
+                    <button className="link-button cal-past-toggle" onClick={() => setShowPast(!showPast)}>{t(showPast ? "Hide past events ({n})" : "Show past events ({n})", { n: past.length })}</button>
                     {showPast && past.map((e) => (
                         <Link key={e.id} to={"/events/" + e.id} className="cal-row cal-event">
                             <DatePill date={e.date} faint />
@@ -126,15 +127,15 @@ export function EventsList() {
 
             {/* Settings last: the content comes first */}
             <label className="switch-row">
-                <span>Fun days</span>
-                <input type="checkbox" role="switch" className="switch" checked={hide.fun} aria-label="Fun days"
+                <span>{t("Fun days")}</span>
+                <input type="checkbox" role="switch" className="switch" checked={hide.fun} aria-label={t("Fun days")}
                     onChange={(e) => { setFunDays(placeId, e.target.checked); refresh(); }} />
             </label>
 
             {ignored.length > 0 && (
                 <p className="muted small cal-ignored">
-                    Ignored: {ignored.map((h, i) => (
-                        <span key={h.id}>{i > 0 && ", "}{h.name} ({hide.never.includes(h.id) ? "always" : "this year"}) <button className="link-button small" onClick={() => { unhide(placeId, h.id); refresh(); }}>undo</button></span>
+                    {t("Ignored:")} {ignored.map((h, i) => (
+                        <span key={h.id}>{i > 0 && ", "}{t(h.name)} ({t(hide.never.includes(h.id) ? "always" : "this year")}) <button className="link-button small" onClick={() => { unhide(placeId, h.id); refresh(); }}>{t("undo")}</button></span>
                     ))}
                 </p>
             )}
@@ -148,14 +149,14 @@ function DatePill({ date, faint = false }: { date: string; faint?: boolean }) {
     return (
         <span className={"date-pill" + (faint ? " faint" : "")}>
             <span className="date-pill-day">{d.getDate()}</span>
-            <span className="date-pill-week">{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
+            <span className="date-pill-week">{d.toLocaleDateString(dateStyle() ?? "en-US", { weekday: "short" })}</span>
         </span>
     );
 }
 
 function EventLine({ event }: { event: EventPlan }) {
     const math = eventMath(event);
-    return <span className="muted small">{event.guests} guests · {math.totalDrinks} drinks{math.price > 0 ? " · " + atLeast(math.price, !math.priceGuessLow) : ""}{event.drinks.length === 0 ? " · pick the drinks" : ""}</span>;
+    return <span className="muted small">{t("{n} guests", { n: event.guests })} · {t(math.totalDrinks === 1 ? "{n} drink" : "{n} drinks", { n: math.totalDrinks })}{math.price > 0 ? " · " + atLeast(math.price, !math.priceGuessLow) : ""}{event.drinks.length === 0 ? " · " + t("pick the drinks") : ""}</span>;
 }
 
 
@@ -169,7 +170,7 @@ export function EventDetail() {
     const [adding, setAdding] = useState("");
 
     if (!event) {
-        return <div className="page"><p>That event isn't here. <Link to="/events">Back to events</Link></p></div>;
+        return <div className="page"><p>{t("That event isn't here.")} <Link to="/events">{t("Back to events")}</Link></p></div>;
     }
     const math = eventMath(event, db);
     const recipes = db.recipes.filter((r) => !r.archived && r.type !== "Prep" && !event.drinks.some((d) => d.recipeId === r.id))
@@ -190,102 +191,102 @@ export function EventDetail() {
     return (
         <div className="page event-detail">
             <div className="family-top no-print">
-                <Link to="/events" className="back">← Events</Link>
+                <Link to="/events" className="back">← {t("Events")}</Link>
                 <PrintButton />
             </div>
 
-            <input className="event-name" value={event.name} onChange={(e) => set({ name: e.target.value })} aria-label="Event name" />
+            <input className="event-name" value={event.name} onChange={(e) => set({ name: e.target.value })} aria-label={t("Event name")} />
 
             <section className={"card share-card" + (event.shared ? " shared" : "")}>
                 <label className="switch-row bare">
                     <span>
-                        <strong>Share with staff</strong>
+                        <strong>{t("Share with staff")}</strong>
                         <span className="muted small share-why">{event.shared
-                            ? "Staff can see it, and on the day the note below is in their pre-shift notes."
-                            : "Off: only owners and managers see it. Plan it together, then share it."}</span>
+                            ? t("Staff can see it, and on the day the note below is in their pre-shift notes.")
+                            : t("Off: only owners and managers see it. Plan it together, then share it.")}</span>
                     </span>
-                    <input type="checkbox" role="switch" className="switch" checked={event.shared === true} aria-label="Share with staff"
+                    <input type="checkbox" role="switch" className="switch" checked={event.shared === true} aria-label={t("Share with staff")}
                         onChange={(e) => set({ shared: e.target.checked })} />
                 </label>
                 <label className="form-field staff-note">
-                    <span>What staff should know</span>
+                    <span>{t("What staff should know")}</span>
                     <textarea rows={2} value={event.staffNote ?? ""} onChange={(e) => set({ staffNote: e.target.value })}
-                        placeholder="Doors at 8, the batched Palomas are in the walk-in, wear black" />
+                        placeholder={t("Doors at 8, the batched Palomas are in the walk-in, wear black")} />
                 </label>
             </section>
 
             <section className="card event-inputs">
-                <label className="form-field"><span>Date</span><input type="date" value={event.date} onChange={(e) => set({ date: e.target.value })} /></label>
-                <label className="form-field"><span>Guests</span><input type="number" min={0} inputMode="numeric" value={event.guests} onChange={(e) => set({ guests: num(e.target.value) })} /></label>
-                <label className="form-field"><span>Hours</span><input type="number" min={0} step={0.5} inputMode="decimal" value={event.hours} onChange={(e) => set({ hours: num(e.target.value) })} /></label>
-                <label className="form-field"><span>Drinks each</span>
+                <label className="form-field"><span>{t("Date")}</span><input type="date" value={event.date} onChange={(e) => set({ date: e.target.value })} /></label>
+                <label className="form-field"><span>{t("Guests")}</span><input type="number" min={0} inputMode="numeric" value={event.guests} onChange={(e) => set({ guests: num(e.target.value) })} /></label>
+                <label className="form-field"><span>{t("Hours")}</span><input type="number" min={0} step={0.5} inputMode="decimal" value={event.hours} onChange={(e) => set({ hours: num(e.target.value) })} /></label>
+                <label className="form-field"><span>{t("Drinks each")}</span>
                     <input type="number" min={0} step={0.5} inputMode="decimal" value={event.perGuest ?? ""} placeholder={String(drinksPerGuest({ ...event, perGuest: null }))}
                         onChange={(e) => set({ perGuest: e.target.value === "" ? null : num(e.target.value) })} />
                 </label>
-                <p className="muted small event-rule">Blank = the usual rule: 2 drinks the first hour, 1 each hour after.</p>
+                <p className="muted small event-rule">{t("Blank = the usual rule: 2 drinks the first hour, 1 each hour after.")}</p>
             </section>
 
             <div className="event-stats">
-                <div className="stat"><span>Drinks</span><strong>{math.totalDrinks}</strong></div>
-                <div className="stat"><span>Cost</span><strong>{atLeast(math.cost, math.missing.length === 0)}</strong></div>
-                <div className="stat"><span>Charge</span><strong>{atLeast(math.price, !math.priceGuessLow)}</strong></div>
-                <div className="stat"><span>Per guest</span><strong>{atLeast(math.perHead, !math.priceGuessLow)}</strong></div>
+                <div className="stat"><span>{t("Drinks")}</span><strong>{math.totalDrinks}</strong></div>
+                <div className="stat"><span>{t("Cost")}</span><strong>{atLeast(math.cost, math.missing.length === 0)}</strong></div>
+                <div className="stat"><span>{t("Charge")}</span><strong>{atLeast(math.price, !math.priceGuessLow)}</strong></div>
+                <div className="stat"><span>{t("Per guest")}</span><strong>{atLeast(math.perHead, !math.priceGuessLow)}</strong></div>
             </div>
             {math.missing.length > 0 && (
-                <p className="warn small">No price yet for {math.missing.join(", ")}, so the cost is at least what's shown.{math.priceGuessLow ? " Add it before you quote a price: the charge would be too low." : ""}</p>
+                <p className="warn small">{t("No price yet for {what}, so the cost is at least what's shown.", { what: math.missing.join(", ") })}{math.priceGuessLow ? " " + t("Add it before you quote a price: the charge would be too low.") : ""}</p>
             )}
-            {math.costRatio !== null && math.missing.length === 0 && <p className="muted small">Cost is {formatPercent(math.costRatio)} of the charge. Prices are each drink's menu price, or its cost at your target where it has none.</p>}
+            {math.costRatio !== null && math.missing.length === 0 && <p className="muted small">{t("Cost is {percent} of the charge. Prices are each drink's menu price, or its cost at your target where it has none.", { percent: formatPercent(math.costRatio) })}</p>}
 
             <section className="card">
-                <h2 className="card-title">Drinks</h2>
+                <h2 className="card-title">{t("Drinks")}</h2>
                 {math.drinks.map((d) => (
                     <div key={d.recipe.id} className="event-drink">
                         <span className="event-drink-main">
                             <Link to={"/recipes/" + d.recipe.id}><strong>{d.recipe.name}</strong></Link>
-                            <span className="muted small">{d.servings} drinks · {atLeast(d.cost, d.complete)} cost</span>
+                            <span className="muted small">{t(d.servings === 1 ? "{n} drink" : "{n} drinks", { n: d.servings })} · {t("{amount} cost", { amount: atLeast(d.cost, d.complete) })}</span>
                             {d.allergens.length > 0 && <span className="allergen-line small">{containsLine(d.allergens)}</span>}
                         </span>
-                        <span className="share no-print" aria-label="Share of the drinks">
-                            <button className="icon-circle small-circle" aria-label="Fewer" onClick={() => share(d.recipe.id, -1)}>−</button>
+                        <span className="share no-print" aria-label={t("Share of the drinks")}>
+                            <button className="icon-circle small-circle" aria-label={t("Fewer")} onClick={() => share(d.recipe.id, -1)}>−</button>
                             <span className="share-n">{event.drinks.find((x) => x.recipeId === d.recipe.id)?.share}×</span>
-                            <button className="icon-circle small-circle" aria-label="More" onClick={() => share(d.recipe.id, 1)}>+</button>
-                            <button className="link-button small muted" onClick={() => set({ drinks: event.drinks.filter((x) => x.recipeId !== d.recipe.id) })}>Remove</button>
+                            <button className="icon-circle small-circle" aria-label={t("More")} onClick={() => share(d.recipe.id, 1)}>+</button>
+                            <button className="link-button small muted" onClick={() => set({ drinks: event.drinks.filter((x) => x.recipeId !== d.recipe.id) })}>{t("Remove")}</button>
                         </span>
                     </div>
                 ))}
-                <select className="no-print event-add" value={adding} onChange={(e) => addDrink(e.target.value)} aria-label="Add a drink">
-                    <option value="">+ Add a drink…</option>
+                <select className="no-print event-add" value={adding} onChange={(e) => addDrink(e.target.value)} aria-label={t("Add a drink")}>
+                    <option value="">{t("+ Add a drink…")}</option>
                     {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
-                {event.drinks.length > 1 && <p className="muted small">2× gets twice the share of 1×. Use it for the drink you expect to sell most.</p>}
+                {event.drinks.length > 1 && <p className="muted small">{t("2× gets twice the share of 1×. Use it for the drink you expect to sell most.")}</p>}
             </section>
 
             {math.order.length > 0 && (
                 <section className="card">
-                    <h2 className="card-title">What to order</h2>
+                    <h2 className="card-title">{t("What to order")}</h2>
                     <table className="data-table event-table">
-                        <thead><tr><th>Product</th><th>Need</th><th>Buy</th></tr></thead>
+                        <thead><tr><th>{t("Product")}</th><th>{t("Need")}</th><th>{t("Buy")}</th></tr></thead>
                         <tbody>
-                            {math.order.map((o) => <tr key={o.name + o.amount}><td>{o.name}</td><td>{o.amount}</td><td>{o.buy || <span className="muted">set a bottle size</span>}</td></tr>)}
+                            {math.order.map((o) => <tr key={o.name + o.amount}><td>{o.name}</td><td>{o.amount}</td><td>{o.buy || <span className="muted">{t("set a bottle size")}</span>}</td></tr>)}
                         </tbody>
                     </table>
-                    <p className="muted small">Rounded up to whole bottles. What's already on the shelf isn't taken off yet.</p>
+                    <p className="muted small">{t("Rounded up to whole bottles. What's already on the shelf isn't taken off yet.")}</p>
                 </section>
             )}
 
             {math.prep.length > 0 && (
                 <section className="card">
-                    <h2 className="card-title">Batch ahead</h2>
+                    <h2 className="card-title">{t("Batch ahead")}</h2>
                     {math.prep.map((p) => <div key={p.name} className="change-row"><span>{p.name}</span><strong>{p.amount}</strong></div>)}
                 </section>
             )}
 
             <section className="card">
-                <h2 className="card-title">Planning notes <span className="muted small">(management only)</span></h2>
-                <textarea className="event-notes" rows={3} value={event.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Staffing, ice, glassware, the specials board" />
+                <h2 className="card-title">{t("Planning notes")} <span className="muted small">{t("(management only)")}</span></h2>
+                <textarea className="event-notes" rows={3} value={event.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={t("Staffing, ice, glassware, the specials board")} />
             </section>
 
-            <button className="link-button small muted no-print" onClick={() => { if (confirm("Delete this event?")) { deleteEvent(event.id); navigate("/events"); } }}>Delete event</button>
+            <button className="link-button small muted no-print" onClick={() => { if (confirm(t("Delete this event?"))) { deleteEvent(event.id); navigate("/events"); } }}>{t("Delete event")}</button>
         </div>
     );
 }

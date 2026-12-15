@@ -6,18 +6,16 @@
 //
 // Call it is a sheet with one box: type what you want, the way you'd say it behind the bar
 // ("gim", "86 limes", "spilled tito's", "count"), and the best matches come up (data/callIt.ts).
-// FIXME: the pages and "86 it for tonight" lines that come up, and typing in Spanish ("tiré", "pedido"),
-// come with the Tonight, 86 and waste step (data/callIt.ts).
 // Before typing it shows shortcuts: Invite your team, Scan or add (the old +), 86 something...
 
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
-import { callIt, type Hit } from "../data/callIt";
+import { callIt, heardAs, type Hit } from "../data/callIt";
 import { matchParts } from "../data/wasteSearch";
 import { addEightySix } from "../data/tonight";
 import { toast } from "../feedback";
-import { t } from "../language";
+import { languagePack, t } from "../language";
 import { NoticeStrip, useNotices } from "./Notices";
 
 const ICON = {
@@ -115,7 +113,7 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
         else if (e.key === "Escape") close();
     }
 
-    const query = typed.replace(/^(86\s*'?d?|eighty ?six|out of|spilled|spill|spilt|wasted|waste|dropped|drop|broke|broken|comped|comp|dumped|dump)\s+(a |an |the |\d+\s*x?\s*)?/i, "");
+    const query = heardAs(typed).what;
     const starters = staff ? STAFF_STARTERS : MANAGER_STARTERS;
 
     return (
@@ -134,7 +132,7 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
                                         <button className="callit-chip add" onClick={add}><Icon d={ICON.camera} size={18} /> {t("Scan or add")}</button>
                                     )}
                                     {starters.map((s) => (
-                                        <button key={s} className="callit-chip" onClick={() => { if (s === "practice" || s === "preshift") { close(); navigate(s === "practice" ? "/training" : "/tonight"); } else { setTyped(s); box.current?.focus(); } }}>{t(STARTER_LABELS[s])}</button>
+                                        <button key={s} className="callit-chip" onClick={() => { if (s === "practice" || s === "preshift") { close(); navigate(s === "practice" ? "/training" : "/tonight"); } else { setTyped(s === "spilled " ? languagePack()?.callIt.spilled ?? s : s); box.current?.focus(); } }}>{t(STARTER_LABELS[s])}</button>
                                     ))}
                                 </div>
                             </>

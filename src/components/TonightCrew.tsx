@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "../cloud/session";
 import { crewOn, timeLabel, type CrewMember } from "../cloud/schedule";
 import { businessDay } from "../data/tonight";
+import { t } from "../language";
 
 const FRESH_MS = 5 * 60 * 1000;
 let cache: { key: string; at: number; crew: CrewMember[] | null } | null = null;
@@ -35,15 +36,15 @@ export default function TonightCrew() {
     if (!crew || crew.length === 0) return null;
     const me = session.email.toLowerCase();
     return (
-        <section className="crew-card" aria-label="On tonight">
-            <span className="section-label">On tonight</span>
+        <section className="crew-card" aria-label={t("On tonight")}>
+            <span className="section-label">{t("On tonight")}</span>
             <ul className="crew-list">
                 {crew.map((c, i) => (
                     <li key={i} className={"crew-member" + (c.email && c.email === me ? " me" : "")}>
                         <span className="crew-avatar" aria-hidden="true">{c.name.charAt(0)}</span>
                         <span className="crew-text">
                             <strong>{c.name}</strong>
-                            <span className="muted small">{c.role ? c.role + " · " : ""}{timeLabel(c.start)}–{c.close ? "close" : timeLabel(c.end)}</span>
+                            <span className="muted small">{c.role ? c.role + " · " : ""}{timeLabel(c.start)}–{c.close ? t("close") : timeLabel(c.end)}</span>
                         </span>
                     </li>
                 ))}

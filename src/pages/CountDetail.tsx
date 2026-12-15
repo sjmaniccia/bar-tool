@@ -10,6 +10,7 @@
 //     CAMERA         same thing with the phone camera
 //     NEW BARCODE    pick which bottle it is, once; after that it just scans
 //     CASE SIZE      IF it comes in cases of 6 and 12, pick which one you're counting
+//     VOICE          say it: "Tito's three point four" (components/VoiceCount.tsx)
 
 import { Fragment, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -32,6 +33,8 @@ import BarcodeScanner from "../components/BarcodeScanner";
 import { cameraScanAvailable, warmUpReader } from "../components/barcodeReader";
 import { bottleWithBarcode, linkBarcode, plainBarcode } from "../data/barcodes";
 import { celebrate, toast } from "../feedback";
+import VoiceCount from "../components/VoiceCount";
+import { canListen } from "../voice";
 
 const SUMMARY = "summary";
 
@@ -50,6 +53,7 @@ export default function CountDetail() {
     const [flashId, setFlashId] = useState<string | null>(null);       // the row just scanned, highlighted
     const [finishing, setFinishing] = useState(false);
     const [newCode, setNewCode] = useState<string | null>(null);       // a barcode no bottle has yet
+    const [voice, setVoice] = useState(false);                         // counting out loud
 
     // Get the barcode reader onto this phone now, before the walk-in (no Wi-Fi in there)
     const counting = count?.status === "open";
@@ -70,6 +74,13 @@ export default function CountDetail() {
     const hasNoArea = db.countLines.some((l) => l.countId === count.id && l.areaId === null);
     const tabs = [...db.areas.map((a) => ({ id: a.id, name: a.name })), ...(hasNoArea || db.areas.length === 0 ? [{ id: "none", name: "No area" }] : [])];
     const areaId = tab === "none" ? null : tab;
+
+    // A row just counted by voice: light it up and bring it into view
+    function counted(formatId: string) {
+        setFlashId(null);
+        requestAnimationFrame(() => setFlashId(formatId));
+        document.getElementById("count-row-" + formatId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
 
     // Every format, filtered by search and family, sorted by family then name
     const wanted = search.trim().toLowerCase();
@@ -165,6 +176,9 @@ export default function CountDetail() {
                 {!locked && cameraScanAvailable() && !scanning && (
                     <button className="secondary" onClick={() => setScanning(true)}>Scan with camera</button>
                 )}
+                {!locked && canListen() && !voice && tab !== SUMMARY && (
+                    <button className="secondary" onClick={() => setVoice(true)}>Count by voice</button>
+                )}
                 <label className="inline-label">
                     Family
                     <select value={family} onChange={(e) => setFamily(e.target.value)}>
@@ -207,6 +221,10 @@ export default function CountDetail() {
                         </table>
                     </div>
                 </section>
+            )}
+            {voice && !locked && tab !== SUMMARY && (
+                <VoiceCount countId={count.id} areaId={areaId} areaName={tabs.find((t) => t.id === tab)?.name ?? ""}
+                    onCounted={counted} onClose={() => setVoice(false)} />
             )}
             {/* FIXME: let each product belong to certain areas, so each tab only lists what's kept there */}
         </div>
@@ -254,7 +272,7 @@ function CountRow({ countId, areaId, format, total, locked, flash, pickerOpen, o
 
     return (
         <Fragment>
-        <tr className={(line ? "counted" : "") + (flash ? " just-scanned" : "")}>
+        <tr id={"count-row-" + format.id} className={(line ? "counted" : "") + (flash ? " just-scanned" : "")}>
             <td>
                 <strong>{formatLabel(format)}</strong>
                 {canPick ? (

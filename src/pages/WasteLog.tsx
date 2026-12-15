@@ -16,12 +16,13 @@ import { cloudEnabled } from "../cloud/client";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { addWaste, deleteWaste, wasteTotal, wasteValue } from "../data/variance";
-import { formatLabel } from "../data/inventory";
+import { shownLabel } from "../data/inventory";
 import { atLeast, findById, formatAmount, formatDate, formatMoney, parseAmount, today } from "../data/utils";
 import { matchParts, searchItems, usualItems, wasteItems, type WasteItem } from "../data/wasteSearch";
 import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
 import { ArtSpill } from "../components/HeaderArt";
+import { t } from "../language";
 
 const REASONS: { value: WasteReason; label: string }[] = [
     { value: "spill", label: "Spill" },
@@ -31,6 +32,8 @@ const REASONS: { value: WasteReason; label: string }[] = [
     { value: "expired", label: "Expired" },
     { value: "other", label: "Other" }
 ];
+
+const reasonText = (reason: WasteReason) => t(REASONS.find((r) => r.value === reason)?.label ?? "Other");
 
 export default function WasteLog() {
     const db = useDb();
@@ -51,15 +54,15 @@ export default function WasteLog() {
             <div className="page-header with-art">
                 <ArtSpill />
                 <div>
-                    <h1>Waste log</h1>
+                    <h1>{t("Waste log")}</h1>
                     <p className="muted">{staff
-                        ? "Spilled, dropped or comped something? Log it here. Only a manager can change an entry once it's in."
-                        : "Spills, comps and breakage. Logged waste is taken out of the variance, so it isn't counted as missing."}</p>
+                        ? t("Spilled, dropped or comped something? Log it here. Only a manager can change an entry once it's in.")
+                        : t("Spills, comps and breakage. Logged waste is taken out of the variance, so it isn't counted as missing.")}</p>
                 </div>
                 {cloudEnabled && !staff && (
                     <Link className="button secondary" to="/waste/scan">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-                        {" "}Scan the paper log
+                        {" "}{t("Scan the paper log")}
                     </Link>
                 )}
             </div>
@@ -70,17 +73,17 @@ export default function WasteLog() {
                 <div className="stat-row">
                     {REASONS.filter((r) => byReason.has(r.value)).map((r) => (
                         <div key={r.value} className="stat">
-                            <span className="stat-label">{r.label}</span>
+                            <span className="stat-label">{t(r.label)}</span>
                             <span className="stat-value">{atLeast(byReason.get(r.value)!.value, byReason.get(r.value)!.unpriced === 0)}</span>
-                            <span className="stat-ratio">last 30 days</span>
+                            <span className="stat-ratio">{t("last 30 days")}</span>
                         </div>
                     ))}
                 </div>
             )}
 
             <section className="card table-card">
-                <h2>{staff ? "Logged lately" : "Entries"}</h2>
-                {entries.length === 0 ? <p className="card-pad muted">Nothing logged yet.</p> : (
+                <h2>{staff ? t("Logged lately") : t("Entries")}</h2>
+                {entries.length === 0 ? <p className="card-pad muted">{t("Nothing logged yet.")}</p> : (
                     // One line each, readable on a phone: "2 × Gimlet", then why and when; managers also see
                     // the cost and can take an entry out (staff-waste.sql)
                     <ul className="waste-entries">
@@ -91,13 +94,13 @@ export default function WasteLog() {
                             return (
                                 <li key={entry.id} className="waste-entry">
                                     <span className="waste-entry-text">
-                                        <strong>{formatAmount(entry.quantity)} × {recipe ? recipe.name : format ? formatLabel(format) : "?"}</strong>
+                                        <strong>{formatAmount(entry.quantity)} × {recipe ? recipe.name : format ? shownLabel(format) : "?"}</strong>
                                         <span className="muted small">
-                                            {REASONS.find((r) => r.value === entry.reason)?.label} · {formatDate(entry.date)}{entry.note && " · " + entry.note}
+                                            {reasonText(entry.reason)} · {formatDate(entry.date)}{entry.note && " · " + entry.note}
                                         </span>
                                     </span>
-                                    {!staff && <span className="waste-entry-cost">{value === null ? "no price" : formatMoney(value)}</span>}
-                                    {!staff && <button className="danger icon-button" aria-label="Delete entry" onClick={() => deleteWaste(entry.id)}>✕</button>}
+                                    {!staff && <span className="waste-entry-cost">{value === null ? t("no price") : formatMoney(value)}</span>}
+                                    {!staff && <button className="danger icon-button" aria-label={t("Delete entry")} onClick={() => deleteWaste(entry.id)}>✕</button>}
                                 </li>
                             );
                         })}
@@ -164,15 +167,15 @@ function QuickLog({ staff }: { staff: boolean }) {
     function log() {
         if (!picked) return;
         const quantity = parseAmount(amount);
-        if (isNaN(quantity) || quantity <= 0) return setError("Enter how many, like 1 or 1/2.");
-        if (!reason) return setError("Pick why it was wasted.");
+        if (isNaN(quantity) || quantity <= 0) return setError(t("Enter how many, like 1 or 1/2."));
+        if (!reason) return setError(t("Pick why it was wasted."));
         addWaste({
             date: date ?? today(), kind: picked.kind,
             recipeId: picked.kind === "recipe" ? picked.id : null,
             formatId: picked.kind === "product" ? picked.id : null,
             quantity, reason, note: (note ?? "").trim()
         });
-        toast("Logged", { sub: formatAmount(quantity) + " × " + picked.name + " · " + REASONS.find((r) => r.value === reason)!.label, sound: "tick" });
+        toast(t("Logged"), { sub: formatAmount(quantity) + " × " + picked.name + " · " + reasonText(reason), sound: "tick" });
         reset();
     }
 
@@ -184,25 +187,25 @@ function QuickLog({ staff }: { staff: boolean }) {
                         <strong>{picked.name}</strong>
                         <span className="muted small">{picked.sub}</span>
                     </span>
-                    <button className="link-button small" onClick={reset}>Change</button>
+                    <button className="link-button small" onClick={reset}>{t("Change")}</button>
                 </div>
 
                 <div className="waste-field">
-                    <span className="waste-label">How many</span>
+                    <span className="waste-label">{t("How many")}</span>
                     <div className="stepper">
-                        <button type="button" aria-label="One less" onClick={() => step(-1)} disabled={parseAmount(amount) <= 1}>−</button>
-                        <input value={amount} inputMode="decimal" aria-label="How many" onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} />
-                        <button type="button" aria-label="One more" onClick={() => step(1)}>+</button>
+                        <button type="button" aria-label={t("One less")} onClick={() => step(-1)} disabled={parseAmount(amount) <= 1}>−</button>
+                        <input value={amount} inputMode="decimal" aria-label={t("How many")} onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} />
+                        <button type="button" aria-label={t("One more")} onClick={() => step(1)}>+</button>
                     </div>
                 </div>
 
                 <div className="waste-field">
-                    <span className="waste-label" id="waste-why">Why</span>
+                    <span className="waste-label" id="waste-why">{t("Why")}</span>
                     <div className="reason-chips" role="radiogroup" aria-labelledby="waste-why">
                         {REASONS.map((r) => (
                             <button key={r.value} type="button" role="radio" aria-checked={reason === r.value}
                                 className={"reason-chip" + (reason === r.value ? " on" : "")} onClick={() => { setReason(r.value); setError(""); }}>
-                                {r.label}
+                                {t(r.label)}
                             </button>
                         ))}
                     </div>
@@ -210,16 +213,16 @@ function QuickLog({ staff }: { staff: boolean }) {
 
                 <div className="waste-extras">
                     {note === null
-                        ? <button type="button" className="link-button small" onClick={() => setNote("")}>+ Add a note</button>
-                        : <input className="waste-note" autoFocus value={note} placeholder="Birthday table, dropped on restock…" aria-label="Note" onChange={(e) => setNote(e.target.value)} />}
+                        ? <button type="button" className="link-button small" onClick={() => setNote("")}>+ {t("Add a note")}</button>
+                        : <input className="waste-note" autoFocus value={note} placeholder={t("Birthday table, dropped on restock…")} aria-label={t("Note")} onChange={(e) => setNote(e.target.value)} />}
                     {date === null
-                        ? <span className="muted small">Today · <button type="button" className="link-button small" onClick={() => setDate(today())}>Change</button></span>
-                        : <input type="date" value={date} max={today()} aria-label="Date" onChange={(e) => setDate(e.target.value || today())} />}
+                        ? <span className="muted small">{t("Today")} · <button type="button" className="link-button small" onClick={() => setDate(today())}>{t("Change")}</button></span>
+                        : <input type="date" value={date} max={today()} aria-label={t("Date")} onChange={(e) => setDate(e.target.value || today())} />}
                 </div>
 
                 {error && <p className="error small" role="alert">{error}</p>}
                 <button className="waste-log-it" onClick={log} disabled={!reason}>
-                    {reason ? "Log " + (amount.trim() || "1") + " × " + picked.name : "Pick why, then log it"}
+                    {reason ? t("Log {what}", { what: (amount.trim() || "1") + " × " + picked.name }) : t("Pick why, then log it")}
                 </button>
             </section>
         );
@@ -227,11 +230,11 @@ function QuickLog({ staff }: { staff: boolean }) {
 
     return (
         <section className="card waste-log-card">
-            <label className="waste-label" htmlFor="waste-search">What was wasted?</label>
+            <label className="waste-label" htmlFor="waste-search">{t("What was wasted?")}</label>
             <div className="waste-search">
                 <svg className="waste-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                 <input id="waste-search" ref={search} type="search" value={typed} autoComplete="off" autoCorrect="off" spellCheck={false}
-                    placeholder="Type a drink, dish or bottle" role="combobox" aria-expanded={results.length > 0}
+                    placeholder={t("Type a drink, dish or bottle")} role="combobox" aria-expanded={results.length > 0}
                     aria-controls="waste-results" aria-activedescendant={results[active] ? "waste-result-" + active : undefined}
                     onChange={(e) => { setTyped(e.target.value); setActive(0); }} onKeyDown={keys} />
             </div>
@@ -251,13 +254,13 @@ function QuickLog({ staff }: { staff: boolean }) {
                 </ul>
             ) : (
                 <p className="muted small waste-none">
-                    Nothing called "{typed.trim()}" here. Check the spelling{staff ? ", or ask a manager to add it." : ", or add it under Recipes or Products."}
+                    {t(staff ? "Nothing called “{what}” here. Check the spelling, or ask a manager to add it." : "Nothing called “{what}” here. Check the spelling, or add it under Recipes or Products.", { what: typed.trim() })}
                 </p>
             ))}
 
             {typed.trim() === "" && usual.length > 0 && (
                 <div className="waste-usual">
-                    <span className="muted small">Logged most here</span>
+                    <span className="muted small">{t("Logged most here")}</span>
                     <div className="waste-usual-chips">
                         {usual.map((item) => <button key={item.kind + item.id} type="button" className="usual-chip" onClick={() => pick(item)}>{item.name}</button>)}
                     </div>

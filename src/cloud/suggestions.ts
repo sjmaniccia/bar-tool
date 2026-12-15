@@ -6,6 +6,7 @@
 
 import { supabase } from "./client";
 import { isNative } from "../native";
+import { t } from "../language";
 
 export type SuggestionKind = "idea" | "problem" | "other";
 
@@ -18,5 +19,5 @@ export async function sendSuggestion(kind: SuggestionKind, message: string, page
         const detail = await (error as { context?: Response }).context?.json();
         if (detail?.error) return detail.error;
     } catch { /* not a JSON error body */ }
-    return "No connection right now. Your message is still here; try again in a moment.";
+    return t("No connection right now. Your message is still here; try again in a moment.");
 }

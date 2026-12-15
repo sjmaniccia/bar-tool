@@ -10,6 +10,7 @@ import { db, commit } from "./storage";
 import { currentPrice } from "./prices";
 import { arrivalPoint } from "./deliveries";
 import { atLeast, findById, makeId } from "./utils";
+import { sizeText } from "./lineText";
 import type { CountTime, CountLine, Format, StockCount } from "./types";
 
 
@@ -94,6 +95,11 @@ export function unitCost(formatId: string): number | null {
 export function formatLabel(format: Format): string {
     const product = findById(db.products, format.productId);
     return (product?.name ?? "?") + " · " + format.unitSize + " " + format.sizeUnit + (format.packaging ? " " + format.packaging : "");
+}
+
+// The same, in the language Agave is in: "Island White Rum · botella de 1000 ml"
+export function shownLabel(format: Format): string {
+    return (findById(db.products, format.productId)?.name ?? "?") + " · " + sizeText(format);
 }
 
 // The word for one unit: "bottle", "bag", or "unit" if it has no packaging name

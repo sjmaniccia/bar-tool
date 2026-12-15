@@ -415,7 +415,7 @@ export default function Layout() {
                 </div>
             </header>
 
-            <nav className="sidebar no-print" aria-label="Sections">
+            <nav className="sidebar no-print" aria-label={t("Sections")}>
                 <button className="sidebar-add" onClick={() => setSheet("actions")}>
                     <Icon d={ICONS.plus} size={18} /> {t("Add or scan")}
                 </button>
@@ -434,8 +434,8 @@ export default function Layout() {
             <main className="content">
                 {session.demo && cloudEnabled && (
                     <div className="demo-banner no-print">
-                        <span>You're trying Agave without an account. Everything stays in this browser.</span>
-                        <button className="secondary" onClick={leaveDemo}>Sign in to save and share</button>
+                        <span>{t("You're trying Agave without an account. Everything stays in this browser.")}</span>
+                        <button className="secondary" onClick={leaveDemo}>{t("Sign in to save and share")}</button>
                     </div>
                 )}
                 {session.mode === "ready" && session.sync.state === "error" && (
@@ -446,7 +446,7 @@ export default function Layout() {
                     <p className="sync-message error no-print" role="alert">{session.sync.warning}</p>
                 )}
                 {session.mode === "local" && couldNotSave() && (
-                    <p className="sync-message error no-print" role="alert">This device is out of space, so your latest changes aren't saved. They'll be gone if you close Agave.</p>
+                    <p className="sync-message error no-print" role="alert">{t("This device is out of space, so your latest changes aren't saved. They'll be gone if you close Agave.")}</p>
                 )}
                 {/* On phones: the current section's pages, as pills */}
                 {current && current.pages.length > 1 && !onHub && (
@@ -460,7 +460,7 @@ export default function Layout() {
             {/* Phones: what's new above the tabs, the tabs floating, and the round button that opens Call it (CallIt.tsx) */}
             <CallIt staff={staff} onAdd={() => setSheet("actions")} onInvite={canInvite ? () => setSheet("invite") : undefined} team={team}
                 opened={calling} onClosed={() => setCalling(false)} />
-            <nav className="tabbar floating no-print" aria-label="Main">
+            <nav className="tabbar floating no-print" aria-label={t("Main menu")}>
                 <div className="tab-capsule">
                     {tabs.map((tab) => (
                         <NavLink key={tab.id} to={tab.to} end={tab.id === "home"} className={"tab-link" + (currentTab?.id === tab.id ? " active" : "")}>
@@ -619,7 +619,7 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
                             <Icon d={MENU_ICONS.signOut} size={18} />{t("Sign out")}
                         </button>
                     )}
-                    {session.demo && cloudEnabled && <button className="link-button" role="menuitem" onClick={leaveDemo}>Sign in</button>}
+                    {session.demo && cloudEnabled && <button className="link-button" role="menuitem" onClick={leaveDemo}>{t("Sign in")}</button>}
                 </div>
             )}
         </div>

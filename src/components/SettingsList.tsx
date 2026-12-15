@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { initialsOf } from "../cloud/profile";
 import type { Role } from "../cloud/sync";
+import { t } from "../language";
 
 // Stroke icons (24 x 24), drawn the same way as the rest of the app
 export const ICONS = {
@@ -86,7 +87,7 @@ export const ROLE_LABEL: Record<Role, string> = { owner: "Owner", manager: "Mana
 // A GM is a manager with gm on (gm.sql): tagged "GM", in the owner's purple family
 export function RoleTag({ role, gm = false }: { role: Role; gm?: boolean }) {
     const isGm = role === "manager" && gm;
-    return <span className={"role-tag " + (isGm ? "gm" : role)}>{isGm ? "GM" : ROLE_LABEL[role]}</span>;
+    return <span className={"role-tag " + (isGm ? "gm" : role)}>{isGm ? "GM" : t(ROLE_LABEL[role])}</span>;
 }
 
 export function Avatar({ url, name, email = "", size = 44 }: { url: string; name: string; email?: string; size?: number }) {
@@ -95,7 +96,7 @@ export function Avatar({ url, name, email = "", size = 44 }: { url: string; name
     return <span className="avatar initials" style={style} aria-hidden="true">{initialsOf(name, email)}</span>;
 }
 
-export function ScreenTop({ title, back = "/account", backLabel = "Settings" }: { title?: string; back?: string; backLabel?: string }) {
+export function ScreenTop({ title, back = "/account", backLabel = t("Settings") }: { title?: string; back?: string; backLabel?: string }) {
     return (
         <div className="screen-top">
             <Link to={back} className="screen-back">‹ {backLabel}</Link>

@@ -57,7 +57,7 @@ export default function OrderDetail() {
 
     // The order written out for the rep
     const text = [
-        "Order for " + (vendor?.companyName ?? "") + " (" + formatDate(order.createdAt) + "):",
+        "Order for " + (vendor?.companyName ?? "") + " (" + formatDate(order.createdAt, "en-US") + "):",
         ...lines.map((l) => {
             const unit = findById(db.purchaseUnits, l.purchaseUnitId);
             return unit ? "- " + l.quantity + " × " + buyName(unit) + " " + itemName(unit) + (unit.sku ? " (SKU " + unit.sku + ")" : "") : "";

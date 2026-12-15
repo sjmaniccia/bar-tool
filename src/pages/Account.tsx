@@ -33,6 +33,8 @@ import NotFound from "./NotFound";
 import HeaderBox from "../components/HeaderBox";
 import { ArtGears } from "../components/HeaderArt";
 import { LANGUAGE_TITLE, languagePack, LANGUAGES, setLanguage, t, useLanguage } from "../language";
+import { plainError } from "../cloud/plainErrors";
+import Phrase, { BoldName } from "../components/Phrase";
 import { setMeasures, useMeasures, type Measures } from "../measures";
 
 const SUPPORT = "support@getagaveapp.com";
@@ -82,80 +84,80 @@ function AccountHome() {
         setRestoring(place.id);
         const result = await restorePlace({ id: place.id });
         setRestoring("");
-        if ("error" in result) return toast("Couldn't restore it", { sub: result.error, tone: "warn" });
-        toast("Welcome back", { sub: result.name + " is restored for everyone." + (result.pro ? " Agave Pro is back on." : ""), sound: "success" });
+        if ("error" in result) return toast(t("Couldn't restore it"), { sub: plainError(result.error), tone: "warn" });
+        toast(t("Welcome back"), { sub: t("{place} is restored for everyone.", { place: result.name }) + (result.pro ? " " + t("Agave Pro is back on.") : ""), sound: "success" });
         setDeleted(deleted.filter((d) => d.id !== place.id));
         navigate("/");
     }
 
     async function leave() {
-        if (session.sync.pending > 0 && !confirm(session.sync.pending + " changes haven't been sent yet (no connection). Sign out and lose them?")) return;
+        if (session.sync.pending > 0 && !confirm(t("{n} changes haven't been sent yet (no connection). Sign out and lose them?", { n: session.sync.pending }))) return;
         await signOut();
     }
 
     const textSize = savedTextSize();
-    const appearance = (APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + TEXT_SIZES.find((t) => t.id === textSize)?.label + " text");
+    const appearance = t(APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + t(textSize === "large" ? "Large text" : "Larger text"));
     return (
         <div className="page page-narrow settings-page">
-            <HeaderBox heading title="Settings" lines={[{ text: "You, your locations, and how Agave works for you." }]} art={<ArtGears />} />
+            <HeaderBox heading title={t("Settings")} lines={[{ text: t("You, your locations, and how Agave works for you.") }]} art={<ArtGears />} />
 
             <Link to="/account/profile" className="settings-me">
                 <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={56} />
                 <span className="settings-text">
-                    <span className="settings-me-name">{session.name || "Add your name"}</span>
+                    <span className="settings-me-name">{session.name || t("Add your name")}</span>
                     <span className="settings-sub">{session.email}</span>
-                    <span className="settings-link-text">Edit profile</span>
+                    <span className="settings-link-text">{t("Edit profile")}</span>
                 </span>
                 <span className="settings-chevron" aria-hidden="true">›</span>
             </Link>
 
             {/* Places (with my role in each), then my own recipes: kept apart */}
-            <Group caption="Your locations">
+            <Group caption={t("Your locations")}>
                 {session.places.filter((b) => !b.personal).map((b) => {
                     const open = b.id === session.place?.id;
-                    const sub = [open ? "Open now" : "", b.recipeBook ? "Recipe book" : ""].filter(Boolean).join(" · ");
+                    const sub = [open ? t("Open now") : "", b.recipeBook ? t("Recipe book") : ""].filter(Boolean).join(" · ");
                     return (
                         <Row key={b.id} icon={b.recipeBook ? ICONS.book : ICONS.place} title={b.name}
                             sub={sub || undefined} value={<RoleTag role={b.role} gm={b.gm} />} to={"/account/place/" + b.id} />
                     );
                 })}
-                <Row icon={ICONS.plus} title={session.places.some((b) => !b.personal) ? "Add a location" : "Join a team or open a location"} to="/places/new" tone="accent" />
+                <Row icon={ICONS.plus} title={session.places.some((b) => !b.personal) ? t("Add a location") : t("Join a team or open a location")} to="/places/new" tone="accent" />
             </Group>
 
-            <Group caption="Your recipes">
+            <Group caption={t("Your recipes")}>
                 {mine
-                    ? <Row icon={ICONS.book} title="My recipes" sub={mine.id === session.place?.id ? "Open now · Only you" : "Only you. They go with you."} to={"/account/place/" + mine.id} />
-                    : <Row icon={ICONS.book} title="Start My recipes" sub="Your own specs, kept just for you, wherever you work." onClick={() => void openMine()} />}
+                    ? <Row icon={ICONS.book} title={t("My recipes")} sub={mine.id === session.place?.id ? t("Open now · Only you") : t("Only you. They go with you.")} to={"/account/place/" + mine.id} />
+                    : <Row icon={ICONS.book} title={t("Start My recipes")} sub={t("Your own specs, kept just for you, wherever you work.")} onClick={() => void openMine()} />}
             </Group>
 
             {deleted.length > 0 && (
-                <Group caption="Recently deleted">
+                <Group caption={t("Recently deleted")}>
                     {deleted.map((d) => (
                         <Row key={d.id} icon={ICONS.restore} title={d.name}
-                            sub={"Restorable for " + daysLeft(d.restoreUntil) + " more " + (daysLeft(d.restoreUntil) === 1 ? "day" : "days")}>
+                            sub={t(daysLeft(d.restoreUntil) === 1 ? "Restorable for {n} more day" : "Restorable for {n} more days", { n: daysLeft(d.restoreUntil) })}>
                             <button className="small-button" disabled={restoring !== ""} onClick={() => void restore(d)}>
-                                {restoring === d.id ? "Restoring…" : "Restore"}
+                                {restoring === d.id ? t("Restoring…") : t("Restore")}
                             </button>
                         </Row>
                     ))}
                 </Group>
             )}
 
-            <Group caption="You">
-                <Row icon={ICONS.mail} title="Emails" to="/account/emails" />
-                <Row icon={ICONS.sound} title="Sounds and celebrations" value={feedback.sounds ? "On" : "Off"} to="/account/sounds" />
-                <Row icon={ICONS.moon} title="Appearance" value={appearance} to="/account/appearance" />
+            <Group caption={t("You")}>
+                <Row icon={ICONS.mail} title={t("Emails")} to="/account/emails" />
+                <Row icon={ICONS.sound} title={t("Sounds and celebrations")} value={feedback.sounds ? t("On") : t("Off")} to="/account/sounds" />
+                <Row icon={ICONS.moon} title={t("Appearance")} value={appearance} to="/account/appearance" />
                 <LanguageRow />
                 <MeasuresRow />
             </Group>
 
             <Group>
-                <Row icon={ICONS.help} title="Help and legal" to="/account/help" />
+                <Row icon={ICONS.help} title={t("Help and legal")} to="/account/help" />
             </Group>
 
             <div className="quiet-actions">
-                <QuietAction danger onClick={() => void leave()}>Sign out</QuietAction>
-                <QuietAction onClick={() => navigate("/account/delete")}>Delete account…</QuietAction>
+                <QuietAction danger onClick={() => void leave()}>{t("Sign out")}</QuietAction>
+                <QuietAction onClick={() => navigate("/account/delete")}>{t("Delete account…")}</QuietAction>
             </div>
         </div>
     );
@@ -168,28 +170,28 @@ function DeviceSettings() {
     const recipesOnly = useRecipesOnly();
     const prefs = useSetupPrefs("local");
     const feedback = useFeedbackSettings();
-    const appearance = APPEARANCES.find((a) => a.id === savedAppearance())?.label;
+    const appearance = t(APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "");
     return (
         <div className="page page-narrow settings-page">
-            <HeaderBox heading title="Settings" lines={[{ text: "How Agave works on this device." }]} art={<ArtGears />} />
-            <p className="muted small">You're using Agave without an account, so everything stays on this device.</p>
-            <Group caption="This device">
-                <Row icon={ICONS.sound} title="Sounds and celebrations" value={feedback.sounds ? "On" : "Off"} to="/account/sounds" />
-                <Row icon={ICONS.moon} title="Appearance" value={appearance} to="/account/appearance" />
+            <HeaderBox heading title={t("Settings")} lines={[{ text: t("How Agave works on this device.") }]} art={<ArtGears />} />
+            <p className="muted small">{t("You're using Agave without an account, so everything stays on this device.")}</p>
+            <Group caption={t("This device")}>
+                <Row icon={ICONS.sound} title={t("Sounds and celebrations")} value={feedback.sounds ? t("On") : t("Off")} to="/account/sounds" />
+                <Row icon={ICONS.moon} title={t("Appearance")} value={appearance} to="/account/appearance" />
                 <LanguageRow />
                 <MeasuresRow />
             </Group>
-            <Group caption="Your data">
+            <Group caption={t("Your data")}>
                 {!recipesOnly && (
-                    <Row icon={ICONS.eye} title="Show everything" sub="Every section, even ones you haven't set up yet.">
-                        <input type="checkbox" className="switch" checked={prefs.showAll} onChange={(e) => setShowEverything(e.target.checked)} aria-label="Show everything" />
+                    <Row icon={ICONS.eye} title={t("Show everything")} sub={t("Every section, even ones you haven't set up yet.")}>
+                        <input type="checkbox" className="switch" checked={prefs.showAll} onChange={(e) => setShowEverything(e.target.checked)} aria-label={t("Show everything")} />
                     </Row>
                 )}
-                <Row icon={ICONS.export} title="Backup and export" to="/data" />
-                {!recipesOnly && <Row icon={ICONS.plug} title="POS and sales" to="/sales" />}
+                <Row icon={ICONS.export} title={t("Backup and export")} to="/data" />
+                {!recipesOnly && <Row icon={ICONS.plug} title={t("POS and sales")} to="/sales" />}
             </Group>
             <Group>
-                <Row icon={ICONS.help} title="Help and legal" to="/account/help" />
+                <Row icon={ICONS.help} title={t("Help and legal")} to="/account/help" />
             </Group>
         </div>
     );
@@ -210,42 +212,42 @@ function ProfileScreen() {
         setError("");
         const result = await saveAvatar(file, session.userId, session.profile.avatar);
         setBusy(false);
-        if ("error" in result) return setError(result.error);
+        if ("error" in result) return setError(plainError(result.error));
         updateProfile({ ...session.profile, avatar: result.url });
-        toast("Looking good", { sub: "Your team will see your new picture.", sound: "tick" });
+        toast(t("Looking good"), { sub: t("Your team will see your new picture."), sound: "tick" });
     }
 
     async function remove() {
         setBusy(true);
         const failed = await removeAvatar(session.profile.avatar);
         setBusy(false);
-        if (failed) return setError(failed);
+        if (failed) return setError(plainError(failed));
         updateProfile({ ...session.profile, avatar: "" });
     }
 
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Profile" />
+            <ScreenTop title={t("Profile")} />
             <div className="profile-photo">
                 <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={96} />
                 <div className="profile-photo-actions">
                     <label className={"button secondary" + (busy ? " disabled" : "")}>
-                        {busy ? "Saving…" : session.profile.avatar ? "Change photo" : "Add a photo"}
+                        {busy ? t("Saving…") : session.profile.avatar ? t("Change photo") : t("Add a photo")}
                         <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
                     </label>
-                    {session.profile.avatar && <button className="link-button small" disabled={busy} onClick={() => void remove()}>Remove</button>}
+                    {session.profile.avatar && <button className="link-button small" disabled={busy} onClick={() => void remove()}>{t("Remove")}</button>}
                 </div>
                 {error && <p className="error small" role="alert">{error}</p>}
             </div>
             <section className="card">
-                <p className="muted small">Your name and picture show on recipes you add ("Added by Jess") and on your team's list. Your phone is for the people you work with.</p>
+                <p className="muted small">{t("Your name and picture show on recipes you add (“Added by Jess”) and on your team's list. Your phone is for the people you work with.")}</p>
                 <AboutYou key={session.profile.name + session.profile.phone + session.profile.job} start={session.profile} onSaved={(profile) => {
                     updateProfile({ ...profile, avatar: session.profile.avatar });
                     reloadNames();
-                    toast("Saved", { sub: "Your info is up to date.", sound: "tick" });
+                    toast(t("Saved"), { sub: t("Your info is up to date."), sound: "tick" });
                     navigate("/");
                 }} />
-                <p className="muted small">Signed in as {session.email}</p>
+                <p className="muted small">{t("Signed in as {email}", { email: session.email })}</p>
             </section>
         </div>
     );
@@ -262,14 +264,14 @@ function AppearanceScreen() {
     const [picked, setPicked] = useState<Appearance>(savedAppearance);
     const choose = (a: Appearance) => { setAppearance(a); setPicked(a); };
     const [size, setSize] = useState<TextSize>(savedTextSize);
-    const pickSize = (t: TextSize) => { setTextSize(t); setSize(t); };
+    const pickSize = (next: TextSize) => { setTextSize(next); setSize(next); };
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Appearance" />
-            <p className="muted small">Choose how Agave looks to you, or match your phone. System switches with it at night.</p>
+            <ScreenTop title={t("Appearance")} />
+            <p className="muted small">{t("Choose how Agave looks to you, or match your phone. System switches with it at night.")}</p>
             <section className="appearance-section">
-            <h2>Theme</h2>
-            <div className="theme-cards" role="radiogroup" aria-label="Appearance">
+            <h2>{t("Theme")}</h2>
+            <div className="theme-cards" role="radiogroup" aria-label={t("Appearance")}>
                 {APPEARANCES.map((a) => (
                     <label key={a.id} className={"theme-card" + (picked === a.id ? " chosen" : "")}>
                         <span className={"theme-preview " + a.id} aria-hidden="true">
@@ -279,8 +281,8 @@ function AppearanceScreen() {
                         <span className="theme-label">
                             <input type="radio" name="appearance" checked={picked === a.id} onChange={() => choose(a.id)} />
                             <span className="theme-label-text">
-                                {a.label}
-                                {a.id === "system" && <span className="theme-now">{phoneDark ? "Dark right now" : "Light right now"}</span>}
+                                {t(a.label)}
+                                {a.id === "system" && <span className="theme-now">{phoneDark ? t("Dark right now") : t("Light right now")}</span>}
                             </span>
                         </span>
                     </label>
@@ -289,17 +291,17 @@ function AppearanceScreen() {
             </section>
 
             <section className="appearance-section">
-                <h2>Text size</h2>
-                <div className="text-cards" role="radiogroup" aria-label="Text size">
-                    {TEXT_SIZES.map((t) => (
-                        <label key={t.id} className={"text-card" + (size === t.id ? " chosen" : "")}>
-                            <input type="radio" name="text-size" checked={size === t.id} onChange={() => pickSize(t.id)} />
-                            <span className="text-sample" style={{ fontSize: 22 * t.scale + "px" }} aria-hidden="true">Aa</span>
-                            <span className="text-card-label">{t.label}</span>
+                <h2>{t("Text size")}</h2>
+                <div className="text-cards" role="radiogroup" aria-label={t("Text size")}>
+                    {TEXT_SIZES.map((s) => (
+                        <label key={s.id} className={"text-card" + (size === s.id ? " chosen" : "")}>
+                            <input type="radio" name="text-size" checked={size === s.id} onChange={() => pickSize(s.id)} />
+                            <span className="text-sample" style={{ fontSize: 22 * s.scale + "px" }} aria-hidden="true">Aa</span>
+                            <span className="text-card-label">{t(s.label)}</span>
                         </label>
                     ))}
                 </div>
-                <p className="muted small">On an iPhone, Agave also follows the text size in your phone's Settings. Increase Contrast and Reduce Motion are followed too.</p>
+                <p className="muted small">{t("On an iPhone, Agave also follows the text size in your phone's Settings. Increase Contrast and Reduce Motion are followed too.")}</p>
             </section>
         </div>
     );
@@ -327,7 +329,7 @@ function LanguageScreen() {
                 ))}
             </div>
             <p className="muted small">{t("Only for you, on this device. Everyone on your team picks their own.")}</p>
-            {languagePack()?.finished === false && <p className="muted small">{t("Signing in, Home, training and recipes are translated so far. The rest is on its way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
+            {languagePack()?.finished === false && <p className="muted small">{t("Everything your team opens on a shift is translated so far. The manager pages are on their way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
         </div>
     );
 }
@@ -395,16 +397,16 @@ function SoundsScreen() {
     const feedback = useFeedbackSettings();
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Sounds and celebrations" />
-            <p className="muted small">The little chimes and pop-ups when something gets done. On an iPhone, sounds stay off while it's on silent.</p>
+            <ScreenTop title={t("Sounds and celebrations")} />
+            <p className="muted small">{t("The little chimes and pop-ups when something gets done. On an iPhone, sounds stay off while it's on silent.")}</p>
             <Group>
-                <Row title="Sounds"><input type="checkbox" className="switch" checked={feedback.sounds} onChange={(e) => setSounds(e.target.checked)} aria-label="Sounds" /></Row>
-                <Row title="Vibration"><input type="checkbox" className="switch" checked={feedback.haptics} onChange={(e) => setHaptics(e.target.checked)} aria-label="Vibration" /></Row>
-                <Row title="Celebrations">
-                    <select value={feedback.celebrations} onChange={(e) => setCelebrations(e.target.value as Celebrations)} aria-label="Celebrations">
-                        <option value="full">Full</option>
-                        <option value="subtle">Subtle</option>
-                        <option value="off">Off</option>
+                <Row title={t("Sounds")}><input type="checkbox" className="switch" checked={feedback.sounds} onChange={(e) => setSounds(e.target.checked)} aria-label={t("Sounds")} /></Row>
+                <Row title={t("Vibration")}><input type="checkbox" className="switch" checked={feedback.haptics} onChange={(e) => setHaptics(e.target.checked)} aria-label={t("Vibration")} /></Row>
+                <Row title={t("Celebrations")}>
+                    <select value={feedback.celebrations} onChange={(e) => setCelebrations(e.target.value as Celebrations)} aria-label={t("Celebrations")}>
+                        <option value="full">{t("Full")}</option>
+                        <option value="subtle">{t("Subtle")}</option>
+                        <option value="off">{t("Off")}</option>
                     </select>
                 </Row>
             </Group>
@@ -426,18 +428,18 @@ function EmailsScreen() {
     async function save(next: { weekly: boolean; brands: boolean }) {
         setPrefs(next);
         const { error } = await supabase!.rpc("set_email_prefs", { weekly: next.weekly, brands: next.brands });
-        setNote(error ? "Couldn't save. Has email-list.sql been run in Supabase?" : "Saved");
+        setNote(error ? t("Couldn't save that. Try again in a minute.") : t("Saved"));
     }
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Emails" />
+            <ScreenTop title={t("Emails")} />
             {prefs && (
                 <Group>
-                    <Row title="Weekly wrap-up" sub="Coming soon: your week by email. Nothing goes out yet. Leave it on and you'll get it when it starts.">
-                        <input type="checkbox" className="switch" checked={prefs.weekly} onChange={(e) => void save({ ...prefs, weekly: e.target.checked })} aria-label="Weekly wrap-up" />
+                    <Row title={t("Weekly wrap-up")} sub={t("Coming soon: your week by email. Nothing goes out yet. Leave it on and you'll get it when it starts.")}>
+                        <input type="checkbox" className="switch" checked={prefs.weekly} onChange={(e) => void save({ ...prefs, weekly: e.target.checked })} aria-label={t("Weekly wrap-up")} />
                     </Row>
-                    <Row title="Holiday ideas and offers from drink brands" sub="Now and then, from brands we work with. Off unless you turn it on.">
-                        <input type="checkbox" className="switch" checked={prefs.brands} onChange={(e) => void save({ ...prefs, brands: e.target.checked })} aria-label="Offers from drink brands" />
+                    <Row title={t("Holiday ideas and offers from drink brands")} sub={t("Now and then, from brands we work with. Off unless you turn it on.")}>
+                        <input type="checkbox" className="switch" checked={prefs.brands} onChange={(e) => void save({ ...prefs, brands: e.target.checked })} aria-label={t("Offers from drink brands")} />
                     </Row>
                 </Group>
             )}
@@ -449,14 +451,14 @@ function EmailsScreen() {
 function HelpScreen() {
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Help and legal" />
+            <ScreenTop title={t("Help and legal")} />
             <Group>
-                <Row title="Send feedback or report a problem" to="/feedback" />
-                <Row title="Email support" value={SUPPORT} onClick={() => { location.href = "mailto:" + SUPPORT; }} />
+                <Row title={t("Send feedback or report a problem")} to="/feedback" />
+                <Row title={t("Email support")} value={SUPPORT} onClick={() => { location.href = "mailto:" + SUPPORT; }} />
             </Group>
             <Group>
-                <Row title="Privacy policy" onClick={() => window.open(PRIVACY_URL, "_blank", "noreferrer")} />
-                <Row title="Terms of service" onClick={() => window.open(TERMS_URL, "_blank", "noreferrer")} />
+                <Row title={t("Privacy policy")} onClick={() => window.open(PRIVACY_URL, "_blank", "noreferrer")} />
+                <Row title={t("Terms of service")} onClick={() => window.open(TERMS_URL, "_blank", "noreferrer")} />
             </Group>
         </div>
     );
@@ -476,7 +478,7 @@ function DeleteAccountScreen() {
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
-        void previewDeletion().then((reply) => ("error" in reply ? setError(reply.error) : setPlan(reply.plan)));
+        void previewDeletion().then((reply) => ("error" in reply ? setError(plainError(reply.error)) : setPlan(reply.plan)));
     }, []);
 
     const coOwned = (plan?.left ?? []).filter((p) => session.places.some((s) => s.id === p.placeId && s.role === "owner"));
@@ -486,47 +488,46 @@ function DeleteAccountScreen() {
         setError("");
         const problem = await deleteAccount();
         setBusy(false);
-        if (problem) setError(problem);
+        if (problem) setError(plainError(problem));
     }
 
     return (
         <div className="page page-narrow settings-page">
-            <ScreenTop title="Delete your account" />
+            <ScreenTop title={t("Delete your account")} />
             <section className="card danger-card">
-                <p>This deletes your sign-in for good, with your profile and My recipes. It can't be undone.</p>
-                {plan === null && !error && <p className="muted small">Checking your locations…</p>}
+                <p>{t("This deletes your sign-in for good, with your profile and My recipes. It can't be undone.")}</p>
+                {plan === null && !error && <p className="muted small">{t("Checking your locations…")}</p>}
                 {plan && plan.deleted.length > 0 && (
                     <>
-                        <p><strong>These locations will be deleted too</strong>, with all their recipes, products, counts and invoices, because you're their only owner:</p>
+                        <p><BoldName text={t("{what}, with all their recipes, products, counts and invoices, because you're their only owner:")} name={t("These locations will be deleted too")} /></p>
                         <ul className="plain-list">
                             {plan.deleted.map((p) => (
                                 <li key={p.placeId}>
                                     <strong>{p.placeName}</strong>
-                                    {p.others > 0 && <span className="warn small"> · {p.others} {p.others === 1 ? "person loses" : "people lose"} access</span>}
+                                    {p.others > 0 && <span className="warn small"> · {t(p.others === 1 ? "{n} person loses access" : "{n} people lose access", { n: p.others })}</span>}
                                 </li>
                             ))}
                         </ul>
-                        <p className="muted small">If any of them are on Agave Pro, it's cancelled right away and you won't be charged again.</p>
+                        <p className="muted small">{t("If any of them are on Agave Pro, it's cancelled right away and you won't be charged again.")}</p>
                         <p className="muted small">
-                            Want a location to live on without you? Hand it over or make someone else an owner from that location's settings first.
-                            Want a copy of its data? Download one from <Link to="/data">Backup and export</Link>.
+                            <Phrase text="Want a location to live on without you? Hand it over or make someone else an owner from that location's settings first. Want a copy of its data? Download one from [Backup and export]." links={["/data"]} />
                         </p>
                     </>
                 )}
                 {plan && plan.left.length > 0 && (
-                    <p className="muted small">You'll leave {plan.left.map((p) => p.placeName).join(", ")}. {plan.left.length === 1 ? "It stays" : "They stay"} as they are for everyone else.</p>
+                    <p className="muted small">{t(plan.left.length === 1 ? "You'll leave {places}. It stays as it is for everyone else." : "You'll leave {places}. They stay as they are for everyone else.", { places: plan.left.map((p) => p.placeName).join(", ") })}</p>
                 )}
                 {/* Another owner stays, so its plan does too, on whoever's card it's on */}
                 {coOwned.length > 0 && (
-                    <p className="warn small">If your card pays for Agave Pro at {coOwned.map((p) => p.placeName).join(", ")}, it keeps paying. Change the card or cancel in that location's plan first.</p>
+                    <p className="warn small">{t("If your card pays for Agave Pro at {places}, it keeps paying. Change the card or cancel in that location's plan first.", { places: coOwned.map((p) => p.placeName).join(", ") })}</p>
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
                 <label className="form-field">
-                    <span>Type <strong>DELETE</strong> to confirm</span>
+                    <span><BoldName text={t("Type {word} to confirm")} name="DELETE" /></span>
                     <input value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="characters" autoComplete="off" />
                 </label>
                 <button className="danger solid" onClick={() => void confirmDelete()} disabled={plan === null || typed.trim().toUpperCase() !== "DELETE" || busy}>
-                    {busy ? "Deleting…" : "Delete my account forever"}
+                    {busy ? t("Deleting…") : t("Delete my account forever")}
                 </button>
             </section>
         </div>

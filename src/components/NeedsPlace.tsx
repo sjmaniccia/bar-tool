@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { pickPlace, useSession } from "../cloud/session";
 import { useRecipesOnly } from "../data/place";
 import { SvgIcon } from "./SettingsList";
+import { t } from "../language";
 
 // A storefront: awning, door, window
 const PLACE_ICON = "M4 10V20h16V10 M3 10l2-6h14l2 6z M10 20v-5h4v5 M15 13h2";
@@ -30,16 +31,16 @@ export function NeedsPlace({ children }: { children: ReactNode }) {
             <span className="pro-locked-icon" aria-hidden="true"><SvgIcon d={PLACE_ICON} size={30} /></span>
             {place ? (
                 <>
-                    <h1>This belongs to your location</h1>
-                    <p className="pro-locked-lede">You're in your recipe book right now. Open {place.name} to see it.</p>
-                    <button className="pro-locked-cta" onClick={() => void pickPlace(place.id)}>Open {place.name}</button>
+                    <h1>{t("This belongs to your location")}</h1>
+                    <p className="pro-locked-lede">{t("You're in your recipe book right now. Open {place} to see it.", { place: place.name })}</p>
+                    <button className="pro-locked-cta" onClick={() => void pickPlace(place.id)}>{t("Open {place}", { place: place.name })}</button>
                 </>
             ) : (
                 <>
-                    <h1>You're not part of a location yet</h1>
-                    <p className="pro-locked-lede">Join your team's location to see this. Your manager can send you a code.</p>
-                    <Link className="button pro-locked-cta" to="/places/new?step=join">Join a location</Link>
-                    <Link className="link-button small" to="/places/new?step=setup">Or set one up for your team</Link>
+                    <h1>{t("You're not part of a location yet")}</h1>
+                    <p className="pro-locked-lede">{t("Join your team's location to see this. Your manager can send you a code.")}</p>
+                    <Link className="button pro-locked-cta" to="/places/new?step=join">{t("Join a location")}</Link>
+                    <Link className="link-button small" to="/places/new?step=setup">{t("Or set one up for your team")}</Link>
                 </>
             )}
         </div>

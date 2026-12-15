@@ -22,6 +22,7 @@ import Sheet from "./Sheet";
 import type { EventPlan, PreshiftNote } from "../data/types";
 import { eventsOn, eventMath } from "../data/events";
 import { businessDay } from "../data/tonight";
+import { t } from "../language";
 
 const PIN = "M12 17v5 M9 3h6l-1 6 3 3H7l3-3z";
 
@@ -39,7 +40,7 @@ function initials(name: string): string {
 }
 
 function first(name: string): string {
-    return name.split(/[\s@]/)[0] || "Someone";
+    return name.split(/[\s@]/)[0] || t("Someone");
 }
 
 
@@ -60,21 +61,21 @@ export function PreshiftCard() {
         event.preventDefault();
         if (postNote(text) === null) return;
         setText("");
-        toast("Posted for tonight", { sub: "Everyone sees it on their Home." });
+        toast(t("Posted for tonight"), { sub: t("Everyone sees it on their Home.") });
     }
 
     return (
-        <section className="card preshift-card" aria-label="Pre-shift notes">
+        <section className="card preshift-card" aria-label={t("Pre-shift notes")}>
             <div className="preshift-kicker">
                 <span className="preshift-pin"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg></span>
-                <strong>Pre-shift</strong>
-                <span className="muted">{notes.length === 1 ? "1 note" : notes.length > 1 ? notes.length + " notes" : "tonight"}</span>
+                <strong>{t("Pre-shift")}</strong>
+                <span className="muted">{notes.length === 0 ? t("tonight") : t(notes.length === 1 ? "{n} note" : "{n} notes", { n: notes.length })}</span>
             </div>
             {manager && (
                 <form className="preshift-form" onSubmit={post}>
                     <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000}
-                        placeholder="Note for tonight's team" aria-label="Pre-shift note" />
-                    <button type="submit" className="preshift-post" disabled={text.trim() === ""}>Post</button>
+                        placeholder={t("Note for tonight's team")} aria-label={t("Pre-shift note")} />
+                    <button type="submit" className="preshift-post" disabled={text.trim() === ""}>{t("Post")}</button>
                 </form>
             )}
             {events.map((event) => <EventNote key={event.id} event={event} manager={manager} />)}
@@ -91,11 +92,11 @@ function EventNote({ event, manager }: { event: EventPlan; manager: boolean }) {
     return (
         <div className="preshift-note preshift-event">
             <p className="preshift-text">
-                <strong>Tonight: {event.name}</strong>
-                {" "}· {event.guests} guests{math.drinks.length > 0 ? " · " + math.drinks.map((d) => d.recipe.name).join(", ") : ""}
+                <strong>{t("Tonight: {what}", { what: event.name })}</strong>
+                {" "}· {t("{n} guests", { n: event.guests })}{math.drinks.length > 0 ? " · " + math.drinks.map((d) => d.recipe.name).join(", ") : ""}
             </p>
             {event.staffNote && <p className="preshift-text">{event.staffNote}</p>}
-            {manager && !event.shared && <p className="small preshift-draft">Staff can't see this yet. <a href={"#/events/" + event.id}>Share it</a></p>}
+            {manager && !event.shared && <p className="small preshift-draft">{t("Staff can't see this yet.")} <a href={"#/events/" + event.id}>{t("Share it")}</a></p>}
         </div>
     );
 }
@@ -110,6 +111,7 @@ function NoteRow({ note, manager }: { note: PreshiftNote; manager: boolean }) {
     // The team, minus whoever posted it
     const team = [...names.entries()].filter(([id]) => id !== note.createdBy);
     const heardCount = team.filter(([id]) => heard.has(id)).length;
+    const heardText = t("{n} of {total} heard", { n: heardCount, total: team.length });
     const poster = names.get(note.createdBy);
 
     return (
@@ -120,21 +122,21 @@ function NoteRow({ note, manager }: { note: PreshiftNote; manager: boolean }) {
                 <span className="preshift-meta muted small">{poster ? first(poster) + ", " : ""}{clock(note.createdAt)}</span>
                 {manager ? (
                     <>
-                        <span className="heard-faces" aria-label={heardCount + " of " + team.length + " heard"}>
+                        <span className="heard-faces" aria-label={heardText}>
                             {team.map(([id, name]) => (
-                                <span key={id} className={"heard-face" + (heard.has(id) ? " yes" : "")} title={name + (heard.has(id) ? ": heard" : ": not yet")}>{initials(name)}</span>
+                                <span key={id} className={"heard-face" + (heard.has(id) ? " yes" : "")} title={name + ": " + t(heard.has(id) ? "heard" : "not yet")}>{initials(name)}</span>
                             ))}
                         </span>
-                        <span className="muted small">{team.length > 0 ? heardCount + " of " + team.length + " heard" : ""}</span>
+                        <span className="muted small">{team.length > 0 ? heardText : ""}</span>
                         {session.place?.role !== "staff" && (
-                            <button className="link-button small muted preshift-remove" onClick={() => removeNote(note.id)}>Remove</button>
+                            <button className="link-button small muted preshift-remove" onClick={() => removeNote(note.id)}>{t("Remove")}</button>
                         )}
                     </>
                 ) : (
                     <>
-                        <span className="muted small">{team.length > 0 ? heardCount + " of " + team.length + " heard" : ""}</span>
+                        <span className="muted small">{team.length > 0 ? heardText : ""}</span>
                         <button className={"heard-button" + (mine ? " done" : "")} disabled={mine} onClick={() => markHeard(about)}>
-                            {mine ? "✓ Heard" : "Heard!"}
+                            {mine ? "✓ " + t("Heard") : t("Heard!")}
                         </button>
                     </>
                 )}
@@ -156,13 +158,13 @@ export function EightySixCard({ startOpen = false }: { startOpen?: boolean }) {
     const [adding, setAdding] = useState(startOpen);
 
     return (
-        <section className="card eighty-six-card" aria-label="86 list">
+        <section className="card eighty-six-card" aria-label={t("86 list")}>
             <div className="eighty-six-head">
-                <h2>86'd</h2>
-                <button className="eighty-six-add" onClick={() => setAdding(true)}>+ 86 something</button>
+                <h2>{t("86'd")}</h2>
+                <button className="eighty-six-add" onClick={() => setAdding(true)}>+ {t("86 something")}</button>
             </div>
             {out.length === 0 ? (
-                <p className="muted small eighty-six-empty">Nothing's out tonight.</p>
+                <p className="muted small eighty-six-empty">{t("Nothing's out tonight.")}</p>
             ) : manager ? (
                 <ul className="eighty-six-rows">
                     {out.map((item) => (
@@ -170,15 +172,15 @@ export function EightySixCard({ startOpen = false }: { startOpen?: boolean }) {
                             <span>
                                 {item.name}{" "}
                                 <span className="muted small">· {first(names.get(item.createdBy) ?? "")}, {clock(item.createdAt)}</span>
-                                {item.pinned && <span className="tag eighty-six-pinned">kept on</span>}
+                                {item.pinned && <span className="tag eighty-six-pinned">{t("kept on")}</span>}
                             </span>
                             <span className="eighty-six-actions">
                                 <button className={"icon-circle small-circle" + (item.pinned ? " on" : "")} aria-pressed={item.pinned}
-                                    aria-label={item.pinned ? "Let it drop off tomorrow" : "Keep it on past today"}
-                                    title={item.pinned ? "Kept on past today" : "Keep it on past today"} onClick={() => setPinned(item.id, !item.pinned)}>
+                                    aria-label={t(item.pinned ? "Let it drop off tomorrow" : "Keep it on past today")}
+                                    title={t(item.pinned ? "Kept on past today" : "Keep it on past today")} onClick={() => setPinned(item.id, !item.pinned)}>
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
                                 </button>
-                                <button className="link-button small" onClick={() => bringBackIn(item.id)}>Back in</button>
+                                <button className="link-button small" onClick={() => bringBackIn(item.id)}>{t("Back in")}</button>
                             </span>
                         </li>
                     ))}
@@ -186,7 +188,7 @@ export function EightySixCard({ startOpen = false }: { startOpen?: boolean }) {
             ) : (
                 <div className="eighty-six-chips">
                     {out.map((item) => canBringBack(item, role, session.userId) ? (
-                        <button key={item.id} className="eighty-six-chip mine" onClick={() => bringBackIn(item.id)} title="You 86'd this. Tap if it's back in.">
+                        <button key={item.id} className="eighty-six-chip mine" onClick={() => bringBackIn(item.id)} title={t("You 86'd this. Tap if it's back in.")}>
                             {item.name} <span aria-hidden="true">×</span>
                         </button>
                     ) : (
@@ -206,20 +208,20 @@ function EightySixSheet({ onClose }: { onClose: () => void }) {
     function add(event: React.FormEvent) {
         event.preventDefault();
         if (addEightySix(name) === null) return;
-        toast("86'd " + name.trim(), { sub: "Everyone on shift sees it.", tone: "info" });
+        toast(t("86'd: {what}", { what: name.trim() }), { sub: t("Everyone on shift sees it."), tone: "info" });
         onClose();
     }
     return (
-        <Sheet title="86 something" onClose={onClose}>
+        <Sheet title={t("86 something")} onClose={onClose}>
             <form className="eighty-six-form" onSubmit={add}>
                 <input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="eighty-six-names" maxLength={80}
-                    placeholder="Aperol, fish tacos, blood oranges" aria-label="What ran out" />
+                    placeholder={t("Aperol, fish tacos, blood oranges")} aria-label={t("What ran out")} />
                 <datalist id="eighty-six-names">
                     {suggestions.map((s) => <option key={s} value={s} />)}
                 </datalist>
-                <button type="submit" disabled={name.trim() === ""}>86 it</button>
+                <button type="submit" disabled={name.trim() === ""}>{t("86 it")}</button>
             </form>
-            <p className="muted small">It comes off the list tomorrow, or when it's back in.</p>
+            <p className="muted small">{t("It comes off the list tomorrow, or when it's back in.")}</p>
         </Sheet>
     );
 }

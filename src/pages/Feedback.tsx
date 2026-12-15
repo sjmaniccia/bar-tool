@@ -10,7 +10,9 @@ import { useLocation, useNavigate } from "react-router";
 import { useSession } from "../cloud/session";
 import { sendSuggestion, type SuggestionKind } from "../cloud/suggestions";
 import { celebrate, toast } from "../feedback";
+import { plainError } from "../cloud/plainErrors";
 import { isNative } from "../native";
+import { t } from "../language";
 
 const KINDS: { kind: SuggestionKind; label: string; hint: string }[] = [
     { kind: "idea", label: "Idea", hint: "Something Agave should do, or do better." },
@@ -37,11 +39,11 @@ export default function Feedback() {
         const problem = await sendSuggestion(kind, message, from, session.place?.id ?? null);
         setBusy(false);
         if (problem) {
-            setError(problem);
+            setError(plainError(problem));
             return;
         }
         celebrate("small");
-        toast("Thanks! It's in the box.", { sub: "Every message gets read.", sound: "success" });
+        toast(t("Thanks! It's in the box."), { sub: t("Every message gets read."), sound: "success" });
         if (from) navigate(from);
         else navigate(-1);
     }
@@ -54,51 +56,50 @@ export default function Feedback() {
         <div className="page page-narrow">
             <div className="page-header">
                 <div>
-                    <h1>Send feedback</h1>
-                    <p className="muted">Ideas, problems, anything. It goes straight to the people building Agave.</p>
+                    <h1>{t("Send feedback")}</h1>
+                    <p className="muted">{t("Ideas, problems, anything. It goes straight to the people building Agave.")}</p>
                 </div>
             </div>
 
             <section className="card feedback-card">
-                <div className="segmented" role="radiogroup" aria-label="What kind of feedback">
+                <div className="segmented" role="radiogroup" aria-label={t("What kind of feedback")}>
                     {KINDS.map((k) => (
                         <button key={k.kind} type="button" role="radio" aria-checked={kind === k.kind}
                             className={kind === k.kind ? "on" : ""} onClick={() => setKind(k.kind)}>
-                            {k.label}
+                            {t(k.label)}
                         </button>
                     ))}
                 </div>
                 <label className="feedback-message">
-                    <span className="muted small">{hint}</span>
+                    <span className="muted small">{t(hint)}</span>
                     <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} maxLength={4000}
-                        placeholder={kind === "problem" ? "I tapped… and expected… but…" : "Tell us…"} aria-label="Your message" />
+                        placeholder={kind === "problem" ? t("I tapped… and expected… but…") : t("Tell us…")} aria-label={t("Your message")} />
                 </label>
                 {error && <p className="error" role="alert">{error}</p>}
                 <div className="button-row">
-                    <button className="secondary" type="button" onClick={() => navigate(-1)} disabled={busy}>Cancel</button>
+                    <button className="secondary" type="button" onClick={() => navigate(-1)} disabled={busy}>{t("Cancel")}</button>
                     {signedIn ? (
                         <button type="button" onClick={() => void send()} disabled={busy || message.trim() === ""}>
-                            {busy ? "Sending…" : "Send"}
+                            {busy ? t("Sending…") : t("Send")}
                         </button>
                     ) : (
-                        <a className={"button" + (message.trim() === "" ? " disabled" : "")} href={mailto}>Email it</a>
+                        <a className={"button" + (message.trim() === "" ? " disabled" : "")} href={mailto}>{t("Email it")}</a>
                     )}
                 </div>
-                {!signedIn && <p className="muted small">You're using Agave without an account, so this opens your email app, addressed to {SUPPORT_EMAIL}.</p>}
+                {!signedIn && <p className="muted small">{t("You're using Agave without an account, so this opens your email app, addressed to {email}.", { email: SUPPORT_EMAIL })}</p>}
             </section>
 
             {isNative && (
                 <section className="card testflight-tip">
-                    <h2>Easier for problems: send a screenshot</h2>
+                    <h2>{t("Easier for problems: send a screenshot")}</h2>
                     <ol>
-                        <li>On the screen with the problem, take a screenshot (side button + volume up).</li>
-                        <li>Tap the little preview in the bottom-left corner.</li>
-                        <li>Circle or scribble on the problem if it helps, then tap <strong>Done</strong>.</li>
-                        <li>Choose <strong>Share Beta Feedback</strong>, add a note, and tap <strong>Submit</strong>.</li>
+                        <li>{t("On the screen with the problem, take a screenshot (side button + volume up).")}</li>
+                        <li>{t("Tap the little preview in the bottom-left corner.")}</li>
+                        <li>{t("Circle or scribble on the problem if it helps, then tap Done.")}</li>
+                        <li>{t("Choose Share Beta Feedback, add a note, and tap Submit.")}</li>
                     </ol>
                     <p className="muted small">
-                        No screenshot? Open the TestFlight app, tap Agave, then <strong>Send Beta Feedback</strong>.
-                        If Share Beta Feedback is missing, restart your phone and try again.
+                        {t("No screenshot? Open the TestFlight app, tap Agave, then Send Beta Feedback. If Share Beta Feedback is missing, restart your phone and try again.")}
                     </p>
                 </section>
             )}

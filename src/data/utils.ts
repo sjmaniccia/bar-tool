@@ -1,6 +1,8 @@
 // ===== utils.ts =====
 // Small helpers used everywhere. No app data in here.
 
+import { dateStyle } from "../language";
+
 // A unique id, built into every modern browser
 export function makeId(): string {
     return crypto.randomUUID();
@@ -139,10 +141,11 @@ export function dayOf(value: string): string {
 }
 
 // "2026-11-19" or a full timestamp -> "Nov 19, 2026"
-export function formatDate(value: string): string {
+//     style: how to write it; left out, it follows the language Agave is in
+export function formatDate(value: string, style = dateStyle() ?? "en-US"): string {
     if (!value) return "—";
     // A bare date is read as local midnight so it doesn't shift a day
     const date = value.length === 10 ? new Date(value + "T00:00:00") : new Date(value);
     if (isNaN(date.getTime())) return value;
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return date.toLocaleDateString(style, { month: "short", day: "numeric", year: "numeric" });
 }

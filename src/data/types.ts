@@ -62,6 +62,7 @@ export interface Format {
     yieldPercent: number;
     par: number | null;    // how many of these (bottles, bags...) to keep on hand
     barcode: string;       // UPC on the bottle, for scanning during counts
+    heardAs?: string[];    // ways it's been said during a voice count: "titos", "tito" (data/voiceCount.ts)
 }
 
 // HOW you buy it: a case of 6 from RNDC (orders and prices use these)

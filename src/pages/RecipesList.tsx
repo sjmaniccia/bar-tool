@@ -22,6 +22,7 @@ import Sheet from "../components/Sheet";
 import { atLeast, findById, formatFraction, formatMoney, formatPercent } from "../data/utils";
 import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { useMemberNames } from "../cloud/names";
+import Phrase from "../components/Phrase";
 import { Icon } from "../components/LineIcon";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { MenuPeek } from "./MenusList";
@@ -91,8 +92,9 @@ export default function RecipesList() {
         if (!picked || picked.size === 0) return;
         const archive = !allArchived;
         for (const id of picked) updateRecipe(id, { archived: archive });
-        toast((archive ? "Archived " : "Brought back ") + (picked.size === 1 ? findById(db.recipes, [...picked][0])?.name : picked.size + " recipes"),
-            { sub: archive ? "Staff can't see them. Find them under Archived." : undefined });
+        const what = picked.size === 1 ? findById(db.recipes, [...picked][0])?.name ?? "" : t("{n} recipes", { n: picked.size });
+        toast(t(archive ? "Archived {what}" : "Brought back {what}", { what }),
+            { sub: archive ? t("Staff can't see them. Find them under Archived.") : undefined });
         setPicked(null);
     }
 
@@ -106,13 +108,14 @@ export default function RecipesList() {
         const notMine = all.filter((r) => !mayDelete(r));
         const going = all.filter((r) => !used.includes(r) && !notMine.includes(r));
         const notes = [
-            used.length > 0 ? "Kept (other recipes use them): " + used.map((r) => r.name).join(", ") : "",
-            notMine.length > 0 ? "Kept (someone else added them): " + notMine.map((r) => r.name).join(", ") : ""
+            used.length > 0 ? t("Kept (other recipes use them): {list}", { list: used.map((r) => r.name).join(", ") }) : "",
+            notMine.length > 0 ? t("Kept (someone else added them): {list}", { list: notMine.map((r) => r.name).join(", ") }) : ""
         ].filter(Boolean).join("\n");
         if (going.length === 0) return alert(notes);
-        if (!confirm("Delete " + (going.length === 1 ? going[0].name : going.length + " recipes") + "? This can't be undone." + (notes ? "\n\n" + notes : ""))) return;
+        const what = going.length === 1 ? going[0].name : t("{n} recipes", { n: going.length });
+        if (!confirm(t("Delete {what}? This can't be undone.", { what }) + (notes ? "\n\n" + notes : ""))) return;
         for (const r of going) deleteRecipe(r.id);
-        toast("Deleted " + (going.length === 1 ? going[0].name : going.length + " recipes"));
+        toast(t("Deleted {what}", { what }));
         setPicked(null);
     }
 
@@ -180,7 +183,7 @@ export default function RecipesList() {
                     {!recipesOnly && !staff && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
                         archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
                     {db.recipes.length > 0 && !staff && (
-                        <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? "Done picking" : "Pick recipes"} title={picked ? "Done" : "Pick"}
+                        <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? t("Done picking") : t("Pick recipes")} title={picked ? t("Done") : t("Pick")}
                             onClick={() => setPicked(picked ? null : new Set())}><Icon d={SELECT_ICON} size={18} /></button>
                     )}
                     {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Icon d={CAMERA_ICON} size={18} /></Link>}
@@ -189,15 +192,15 @@ export default function RecipesList() {
             </div>
             {!staff && !picked && <ExamplesNote />}
             {staff && session.mode === "ready" && <MineCard />}
-            {picked && <p className="muted small pick-hint">Tap recipes to pick them.</p>}
-            {showArchived && <p className="muted small pick-hint">Showing archived recipes too. <button className="link-button" onClick={() => setShowArchived(false)}>Hide them</button></p>}
+            {picked && <p className="muted small pick-hint">{t("Tap recipes to pick them.")}</p>}
+            {showArchived && <p className="muted small pick-hint">{t("Showing archived recipes too.")} <button className="link-button" onClick={() => setShowArchived(false)}>{t("Hide them")}</button></p>}
 
             {rows.length === 0 ? (
                 <section className="card empty">
                     {db.recipes.length === 0 && recipesOnly
-                        ? <>No recipes yet. <Link to="/recipes/scan">Scan a page</Link> from a cookbook or a recipe card, or type one in with +.</>
+                        ? <Phrase text="No recipes yet. [Scan a page] from a cookbook or a recipe card, or type one in with +." links={["/recipes/scan"]} />
                         : db.recipes.length === 0
-                        ? <>No recipes yet. Create one, start from the <Link to="/classics">classics library</Link>, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
+                        ? <Phrase text="No recipes yet. Create one, start from the [classics library], or load sample data from the [Dashboard]." links={["/classics", "/dashboard"]} />
                         : staff && rows.length === 0 && search === ""
                         ? t("No recipes shared with staff yet.")
                         : t("No recipes match that search.")}
@@ -217,7 +220,7 @@ export default function RecipesList() {
                 <MiniGrid>
                     {rows.map(({ recipe }) => (
                         <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined}
-                            meta={search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) }) : names.get(recipe.createdBy) ? "By " + names.get(recipe.createdBy) : recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? "Serves " + formatFraction(recipe.yieldAmount) : undefined}
+                            meta={search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) }) : names.get(recipe.createdBy) ? t("By {name}", { name: names.get(recipe.createdBy)! }) : recipe.yieldUnit === "serving" && recipe.yieldAmount > 1 ? t("Serves {n}", { n: formatFraction(recipe.yieldAmount) }) : undefined}
                             to={"/recipes/" + recipe.id} picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)} />
                     ))}
                 </MiniGrid>
@@ -228,7 +231,7 @@ export default function RecipesList() {
                         return (
                             <MiniTile key={recipe.id} name={recipe.name} photo={recipe.photo || undefined} tint={TYPE_TINTS[recipe.type]} to={"/recipes/" + recipe.id}
                                 picked={picked ? picked.has(recipe.id) : null} onClick={() => togglePick(recipe.id)}
-                                badge={recipe.archived ? "archived" : recipe.staffCanSee === false && !staff ? "managers" : summary !== null && summary.missing.length > 0 ? "no price" : undefined}
+                                badge={recipe.archived ? t("archived") : recipe.staffCanSee === false && !staff ? t("managers") : summary !== null && summary.missing.length > 0 ? t("no price") : undefined}
                                 meta={search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) })
                                     : staff ? t(recipe.type)
                                     : <>{summary?.ingredientRatio != null ? <span className={over ? "warn" : ""}>{atLeast(summary.ingredientRatio, summary.complete, formatPercent)}</span> : t(recipe.type)}
@@ -241,11 +244,11 @@ export default function RecipesList() {
                     <table className="table">
                         <thead>
                             <tr>
-                                <th>Recipe</th>
-                                <th className="num">Menu price</th>
-                                <th className="num">Total cost</th>
-                                <th className="num">Ingredient %</th>
-                                <th className="num">Profit</th>
+                                <th>{t("Recipe")}</th>
+                                <th className="num">{t("Menu price")}</th>
+                                <th className="num">{t("Total cost")}</th>
+                                <th className="num">{t("Ingredient %")}</th>
+                                <th className="num">{t("Profit")}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -257,14 +260,14 @@ export default function RecipesList() {
                                         <Link to={"/recipes/" + recipe.id} onClick={(e) => e.stopPropagation()}>
                                             <strong>{recipe.name}</strong>
                                         </Link>{" "}
-                                        <span className="tag">{recipe.type}</span>
+                                        <span className="tag">{t(recipe.type)}</span>
                                         {summary !== null && summary.missing.length > 0 && (
-                                            <span className="tag warn-tag" title={"No price yet: " + summary.missing.join(", ")}>missing prices</span>
+                                            <span className="tag warn-tag" title={t("No price yet for {what}", { what: summary.missing.join(", ") })}>{t("missing prices")}</span>
                                         )}
                                     </td>
                                     <td className="num">{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</td>
                                     <td className="num">
-                                        {summary === null ? "loop" : atLeast(summary.totalCost, summary.complete)}
+                                        {summary === null ? t("loop") : atLeast(summary.totalCost, summary.complete)}
                                         {summary !== null && !summary.perServing && <span className="muted"> /{recipe.yieldUnit}</span>}
                                     </td>
                                     {/* Red when ingredient cost is more than 5 points over the target for this type */}
@@ -281,23 +284,23 @@ export default function RecipesList() {
             {/* Picked: print, add to a menu, archive, delete. Staff don't pick (house recipes don't leave the app). */}
             {picked && (
                 <div className="pick-bar">
-                    <span>{picked.size} picked</span>
+                    <span>{t("{n} picked", { n: picked.size })}</span>
                     <span className="pick-actions labeled">
-                        <Link className={"icon-circle" + (picked.size === 0 ? " disabled" : "")} aria-disabled={picked.size === 0} aria-label="Print" title="Print"
-                            to={picked.size === 0 ? "#" : "/recipes/print?ids=" + [...picked].join(",")}><Icon d={PRINT_ICON} size={18} /><span className="icon-label">Print</span></Link>
+                        <Link className={"icon-circle" + (picked.size === 0 ? " disabled" : "")} aria-disabled={picked.size === 0} aria-label={t("Print")} title={t("Print")}
+                            to={picked.size === 0 ? "#" : "/recipes/print?ids=" + [...picked].join(",")}><Icon d={PRINT_ICON} size={18} /><span className="icon-label">{t("Print")}</span></Link>
                         {!staff && (
-                            <button className="icon-circle" disabled={picked.size === 0} aria-label="Add to a menu" title="Add to a menu" onClick={() => setMenuSheet(true)}>
-                                <Icon d={MENU_ICON} size={18} /><span className="icon-label">Menu</span>
+                            <button className="icon-circle" disabled={picked.size === 0} aria-label={t("Add to a menu")} title={t("Add to a menu")} onClick={() => setMenuSheet(true)}>
+                                <Icon d={MENU_ICON} size={18} /><span className="icon-label">{t("Menu")}</span>
                             </button>
                         )}
                         {!staff && !recipesOnly && (
-                            <button className="icon-circle" disabled={picked.size === 0} aria-label={allArchived ? "Bring back" : "Archive"} title={allArchived ? "Bring back" : "Archive"} onClick={archivePicked}>
-                                <Icon d={ARCHIVE_ICON} size={18} /><span className="icon-label">{allArchived ? "Unarchive" : "Archive"}</span>
+                            <button className="icon-circle" disabled={picked.size === 0} aria-label={allArchived ? t("Bring back") : t("Archive")} title={allArchived ? t("Bring back") : t("Archive")} onClick={archivePicked}>
+                                <Icon d={ARCHIVE_ICON} size={18} /><span className="icon-label">{allArchived ? t("Unarchive") : t("Archive")}</span>
                             </button>
                         )}
                         {!staff && (
-                            <button className="icon-circle danger-icon" disabled={picked.size === 0} aria-label="Delete" title="Delete" onClick={removePicked}>
-                                <Icon d={TRASH_ICON} size={18} /><span className="icon-label">Delete</span>
+                            <button className="icon-circle danger-icon" disabled={picked.size === 0} aria-label={t("Delete")} title={t("Delete")} onClick={removePicked}>
+                                <Icon d={TRASH_ICON} size={18} /><span className="icon-label">{t("Delete")}</span>
                             </button>
                         )}
                     </span>
@@ -307,7 +310,7 @@ export default function RecipesList() {
             {/* Under the recipes: content first */}
             {personal && !picked && (
                 <Link to="/pitch" className="pitch-invite">
-                    <span><strong>Want Agave at work?</strong><span className="muted small">Send your manager an invite.</span></span>
+                    <span><strong>{t("Want Agave at work?")}</strong><span className="muted small">{t("Send your manager an invite.")}</span></span>
                     <span className="mine-go" aria-hidden="true">›</span>
                 </Link>
             )}
@@ -323,29 +326,29 @@ function ViewMenu({ sort, onSort, view, onView, archived, showArchived, onShowAr
     const [open, setOpen] = useState(false);
     return (
         <span className="pop-wrap">
-            <button className={"icon-circle" + (sort !== "name" || view !== "grid" || showArchived ? " on" : "")} aria-label="Sort and view" title="Sort and view" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button className={"icon-circle" + (sort !== "name" || view !== "grid" || showArchived ? " on" : "")} aria-label={t("Sort and view")} title={t("Sort and view")} aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Icon d={SORT_ICON} size={18} />
             </button>
             {open && (
                 <>
                     <span className="pop-backdrop" onClick={() => setOpen(false)} />
                     <span className="pop-menu" role="menu">
-                        <span className="pop-title">Show as</span>
+                        <span className="pop-title">{t("Show as")}</span>
                         <span className="pop-segment">
-                            <button aria-pressed={view === "grid"} onClick={() => { onView("grid"); setOpen(false); }}><Icon d={GRID_ICON} size={16} /> Tiles</button>
-                            <button aria-pressed={view === "list"} onClick={() => { onView("list"); setOpen(false); }}><Icon d={LIST_ICON} size={16} /> List</button>
+                            <button aria-pressed={view === "grid"} onClick={() => { onView("grid"); setOpen(false); }}><Icon d={GRID_ICON} size={16} /> {t("Tiles")}</button>
+                            <button aria-pressed={view === "list"} onClick={() => { onView("list"); setOpen(false); }}><Icon d={LIST_ICON} size={16} /> {t("List")}</button>
                         </span>
-                        <span className="pop-title">Sort by</span>
+                        <span className="pop-title">{t("Sort by")}</span>
                         {SORTS.map((s) => (
                             <button key={s.key} role="menuitemradio" aria-checked={sort === s.key} className="pop-item" onClick={() => { onSort(s.key); setOpen(false); }}>
-                                <span>{s.label}</span>{sort === s.key && <span aria-hidden="true">✓</span>}
+                                <span>{t(s.label)}</span>{sort === s.key && <span aria-hidden="true">✓</span>}
                             </button>
                         ))}
                         {archived > 0 && (
                             <>
-                                <span className="pop-title">Archived</span>
+                                <span className="pop-title">{t("Archived")}</span>
                                 <button role="menuitemcheckbox" aria-checked={showArchived} className="pop-item" onClick={() => { onShowArchived(!showArchived); setOpen(false); }}>
-                                    <span>Show archived ({archived})</span>{showArchived && <span aria-hidden="true">✓</span>}
+                                    <span>{t("Show archived ({n})", { n: archived })}</span>{showArchived && <span aria-hidden="true">✓</span>}
                                 </button>
                             </>
                         )}
@@ -361,12 +364,12 @@ function AddToMenuSheet({ recipeIds, onClose, onDone }: { recipeIds: string[]; o
     const db = useDb();
     const navigate = useNavigate();
     const [name, setName] = useState("");
-    const count = recipeIds.length === 1 ? findById(db.recipes, recipeIds[0])?.name ?? "1 recipe" : recipeIds.length + " recipes";
+    const count = recipeIds.length === 1 ? findById(db.recipes, recipeIds[0])?.name ?? t("{n} recipe", { n: 1 }) : t("{n} recipes", { n: recipeIds.length });
 
     // FOR each recipe: add it (a menu skips ones it already has)
     function addAll(menuId: string, menuName: string, open: boolean) {
         for (const id of recipeIds) addToMenu(menuId, id);
-        toast("Added " + count + " to " + menuName);
+        toast(t("Added {what} to {menu}", { what: count, menu: menuName }));
         onDone();
         if (open) navigate("/menus/" + menuId);
     }
@@ -378,10 +381,10 @@ function AddToMenuSheet({ recipeIds, onClose, onDone }: { recipeIds: string[]; o
     }
 
     return (
-        <Sheet title={"Add " + count + " to a menu"} onClose={onClose}>
+        <Sheet title={t("Add {what} to a menu", { what: count })} onClose={onClose}>
             <form className="add-line new-menu-line" onSubmit={makeNew}>
-                <input value={name} placeholder="New menu name" aria-label="New menu name" onChange={(e) => setName(e.target.value)} />
-                <button type="submit" disabled={name.trim() === ""}>New menu</button>
+                <input value={name} placeholder={t("New menu name")} aria-label={t("New menu name")} onChange={(e) => setName(e.target.value)} />
+                <button type="submit" disabled={name.trim() === ""}>{t("New menu")}</button>
             </form>
             {db.menus.length > 0 && (
                 <ul className="menu-lines sheet-list">
@@ -429,15 +432,15 @@ function ExamplesNote() {
     if (!hasExamples(db)) return null;
     const theirs = db.recipes.some((r) => !isExample(r.id));
     function remove() {
-        if (!confirm("Remove every (Example) item? The example drink, preps, products, distributor, invoice and menu go. Anything of yours stays.")) return;
+        if (!confirm(t("Remove every (Example) item? The example drink, preps, products, distributor, invoice and menu go. Anything of yours stays."))) return;
         clearExamples();
-        toast("Examples removed", { sub: "It's all yours from here.", sound: "tick" });
+        toast(t("Examples removed"), { sub: t("It's all yours from here."), sound: "tick" });
     }
     return (
         <p className="muted small examples-note">
             {theirs
-                ? <>Done with the examples? <button className="link-button" onClick={remove}>Remove them</button></>
-                : <>Open the Gimlet to see how a cost adds up. <button className="link-button" onClick={remove}>Remove the examples</button></>}
+                ? <>{t("Done with the examples?")} <button className="link-button" onClick={remove}>{t("Remove them")}</button></>
+                : <>{t("Open the Gimlet to see how a cost adds up.")} <button className="link-button" onClick={remove}>{t("Remove the examples")}</button></>}
         </p>
     );
 }

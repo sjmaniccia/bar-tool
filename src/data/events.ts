@@ -15,7 +15,8 @@
 import { commit, db } from "./storage";
 import { me } from "./me";
 import { findById, makeId, formatFraction } from "./utils";
-import { convertFor, formatName, formatOf, houseSource, productOf, summarize, TARGET_COST } from "./costing";
+import { convertFor, formatOf, houseSource, productOf, summarize, TARGET_COST } from "./costing";
+import { sizeText, unitText } from "./lineText";
 import { recipeAllergens } from "./allergens";
 import type { Database, EventPlan, Recipe } from "./types";
 
@@ -122,7 +123,7 @@ export function eventMath(event: EventPlan, data: Database = db): EventMath {
     const order: OrderLine[] = [], prep: OrderLine[] = [];
     for (const need of needs.values()) {
         const amount = (Math.round(need.amount * 4) / 4);
-        const amountText = formatFraction(amount) + " " + need.unit;
+        const amountText = formatFraction(amount) + " " + unitText(need.unit, amount);
         if (need.recipeId) {
             prep.push({ name: findById(data.recipes, need.recipeId)?.name ?? "?", amount: amountText, buy: "" });
             continue;
@@ -141,7 +142,7 @@ export function eventMath(event: EventPlan, data: Database = db): EventMath {
             name = productOf(source.unit)?.name ?? ingredient.name;
             if (format && format.unitSize > 0) {
                 const inSize = convertFor(ingredient.id, need.amount, need.unit, format.sizeUnit);
-                if (inSize !== null) buy = Math.max(1, Math.ceil(inSize / format.unitSize - 0.02)) + " × " + formatName(format);
+                if (inSize !== null) buy = Math.max(1, Math.ceil(inSize / format.unitSize - 0.02)) + " × " + sizeText(format);
             }
         }
         order.push({ name, amount: amountText, buy });

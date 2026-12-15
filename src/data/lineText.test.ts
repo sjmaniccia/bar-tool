@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { amountText, lineText, plural, unitLabel } from "./lineText";
+import { amountText, lineText, plural, sizeText, unitLabel } from "./lineText";
+import { setLanguage } from "../language";
 
 const line = (amount: number | null, unit: string, countWord = "", note = "") => ({ amount, unit, countWord, note });
 
@@ -33,5 +34,14 @@ describe("how an ingredient line reads", () => {
         expect(plural("glass", 2)).toBe("glasses");
         expect(unitLabel("each")).toBe("count");
         expect(unitLabel("cup")).toBe("cup");
+    });
+
+    test("a size it's bought in", () => {
+        const bottle = { unitSize: 750, sizeUnit: "ml", packaging: "bottle" };
+        expect(sizeText(bottle)).toBe("750 ml bottle");
+        expect(sizeText({ unitSize: 1, sizeUnit: "each", packaging: "each" })).toBe("1 each");
+        setLanguage("es");
+        expect(sizeText(bottle)).toBe("botella de 750 ml");
+        setLanguage("en");
     });
 });

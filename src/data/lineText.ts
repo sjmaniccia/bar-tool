@@ -6,9 +6,9 @@
 //     Salt to taste              no amount: the name, then the note
 // "each" stays the unit behind the scenes (costing counts in it); it's just never shown.
 
-import { formatFraction } from "./utils";
+import { formatAmount, formatFraction } from "./utils";
 import { shownMeasure } from "./measure";
-import { languagePack } from "../language";
+import { languagePack, t } from "../language";
 
 export interface LineParts {
     amount: number | null;
@@ -30,7 +30,7 @@ export function measureText(amount: number, unit: string): string {
 }
 
 // What's being counted: "cloves", or "dientes" in Spanish (a word the list doesn't know stays as written)
-function countText(word: string, amount: number): string {
+export function countText(word: string, amount: number): string {
     const counts = languagePack()?.counts ?? {}, key = word.toLowerCase();
     const known = [key, key.replace(/s$/, "")].find((k) => Object.hasOwn(counts, k));
     return known !== undefined ? counts[known][amount > 1 ? 1 : 0] : plural(word, amount);
@@ -89,4 +89,13 @@ export function lineText(line: LineParts, name: string): string {
 // For unit pickers: "each" reads as "count" (it's what the amount means)
 export function unitLabel(unit: string): string {
     return unit === "each" ? languagePack()?.countUnit ?? "count" : unitText(unit, 1);
+}
+
+// A size something is bought in, as it's shown: "750 ml bottle", or "botella de 750 ml" in Spanish
+//     "1 each each" reads badly, so the packaging is skipped when it repeats the unit
+//     (costing.ts formatName stays in English: it's what goes to vendors and into exports)
+export function sizeText(size: { unitSize: number; sizeUnit: string; packaging: string }): string {
+    const amount = formatAmount(size.unitSize) + " " + unitText(size.sizeUnit, size.unitSize);
+    if (!size.packaging || size.packaging === size.sizeUnit) return amount;
+    return t("{size} {package}", { size: amount, package: countWordShown(size.packaging) });
 }

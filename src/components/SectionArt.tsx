@@ -12,6 +12,7 @@ import { useSession } from "../cloud/session";
 import { listMembers, nameOf } from "../cloud/team";
 import { prepRows, prepState } from "../data/prep";
 import { businessDay } from "../data/tonight";
+import { dateStyle, t } from "../language";
 import { eventsAhead } from "../data/glance";
 
 export function PrepArt() {
@@ -36,7 +37,7 @@ export function EventsArt() {
     // IF nothing's planned, the page shows New Year's Eve
     const date = next ? new Date(next.date + "T12:00:00") : null;
     const shown = next && date
-        ? { name: next.name, month: date.toLocaleDateString(undefined, { month: "short" }), day: String(date.getDate()) }
-        : { name: "New Year's Eve", month: "Dec", day: "31" };
+        ? { name: next.name, month: date.toLocaleDateString(dateStyle(), { month: "short" }), day: String(date.getDate()) }
+        : { name: t("New Year's Eve"), month: new Date(2026, 11, 31).toLocaleDateString(dateStyle(), { month: "short" }), day: "31" };
     return <ArtEventDay next={shown} others={events.slice(1).map((e) => e.name)} />;
 }

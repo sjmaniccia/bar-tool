@@ -25,6 +25,7 @@ import { placesIManage } from "../cloud/places";
 import { CLASSICS } from "../data/classics";
 import { eventsAhead, invoicesWaiting, lastClosedCount, openCount, ordersToSend, prepLeft, wasteThisWeek } from "../data/glance";
 import type { Database } from "../data/types";
+import { dateStyle, t } from "../language";
 
 interface Card {
     to: string;
@@ -42,7 +43,7 @@ const HEADS: Record<string, { title: string; line: string }> = {
 
 // "Dec 12"
 function shortDate(day: string): string {
-    return new Date(day + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return new Date(day + "T12:00:00").toLocaleDateString(dateStyle(), { month: "short", day: "numeric" });
 }
 
 function recipeCards(db: Database): Card[] {
@@ -53,7 +54,7 @@ function recipeCards(db: Database): Card[] {
         { to: "/recipes", label: "All recipes", sub: "Drinks, dishes and preps", big: String(recipes.length) },
         { to: "/menus", label: "Menus", sub: "What you pour and plate", big: String(db.menus.filter((m) => !m.archived).length) },
         prep.total > 0
-            ? { to: "/prep", label: "Prep list", sub: prep.left > 0 ? "Left to make today" : "All made today", big: prep.left + " of " + prep.total }
+            ? { to: "/prep", label: "Prep list", sub: prep.left > 0 ? "Left to make today" : "All made today", big: t("{n} of {total}", { n: prep.left, total: prep.total }) }
             : { to: "/prep", label: "Prep list", sub: "Set pars to plan prep" },
         next
             ? { to: "/events/" + next.id, label: "Events", sub: next.name, big: shortDate(next.date) }
@@ -71,7 +72,7 @@ function stockCards(db: Database): Card[] {
     const invoices = invoicesWaiting(db);
     return [
         open
-            ? { to: "/inventory/" + open.id, label: "Inventory", sub: "Pick up where you left off", big: "Open", warn: true }
+            ? { to: "/inventory/" + open.id, label: "Inventory", sub: "Pick up where you left off", big: t("Open"), warn: true }
             : last
                 ? { to: "/inventory", label: "Inventory", sub: "Last counted", big: shortDate(last.countedAt) }
                 : { to: "/inventory", label: "Inventory", sub: "Count once to start" },
@@ -106,15 +107,15 @@ export default function Hub() {
     return (
         <NeedsPlace>
             <div className="page hub-page">
-                <HeaderBox heading compact title={head.title} lines={[{ text: head.line }]} art={section === "stock" ? <ArtInventory /> : <ArtNumbers />} />
-                <nav className="hub-cards" aria-label={head.title + " pages"}>
+                <HeaderBox heading compact title={t(head.title)} lines={[{ text: t(head.line) }]} art={section === "stock" ? <ArtInventory /> : <ArtNumbers />} />
+                <nav className="hub-cards" aria-label={t(head.title)}>
                     {cards.map((c) => (
                         <Link key={c.label} to={c.to} className={"hub-card" + (c.warn ? " warn" : "")}>
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <path d={PAGE_ICONS[c.to.split("/").slice(0, 2).join("/")] ?? PAGE_ICONS["/recipes"]} />
                             </svg>
-                            <strong>{c.label}</strong>
-                            <span className="hub-card-sub">{c.sub}</span>
+                            <strong>{t(c.label)}</strong>
+                            <span className="hub-card-sub">{t(c.sub)}</span>
                             {c.big && <span className="hub-card-big">{c.big}</span>}
                         </Link>
                     ))}

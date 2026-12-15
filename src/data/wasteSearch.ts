@@ -15,7 +15,8 @@
 
 import type { Database, WasteEntry } from "./types";
 import { visibleRecipes } from "./visibility";
-import { formatLabel } from "./inventory";
+import { t } from "../language";
+import { shownLabel } from "./inventory";
 
 export interface WasteItem {
     kind: WasteEntry["kind"];       // "recipe" (a drink or dish) or "product"
@@ -34,11 +35,11 @@ export function plain(text: string): string {
 export function wasteItems(db: Database, staff: boolean): WasteItem[] {
     const recipes: WasteItem[] = visibleRecipes(db, staff)
         .filter((r) => r.type !== "Prep")
-        .map((r) => ({ kind: "recipe", id: r.id, name: r.name, sub: r.type || "Drink or dish" }));
+        .map((r) => ({ kind: "recipe", id: r.id, name: r.name, sub: r.type ? t(r.type) : t("Drink or dish") }));
     const products: WasteItem[] = db.formats.map((f) => {
-        const label = formatLabel(f);
+        const label = shownLabel(f);
         const cut = label.indexOf(" · ");
-        return { kind: "product", id: f.id, name: cut > 0 ? label.slice(0, cut) : label, sub: cut > 0 ? label.slice(cut + 3) : "Product" };
+        return { kind: "product", id: f.id, name: cut > 0 ? label.slice(0, cut) : label, sub: cut > 0 ? label.slice(cut + 3) : t("Product") };
     });
     return [...recipes, ...products].sort((a, b) => a.name.localeCompare(b.name));
 }

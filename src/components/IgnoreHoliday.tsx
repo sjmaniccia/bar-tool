@@ -9,22 +9,23 @@ import Sheet from "./Sheet";
 import { neverRemind, skipHoliday, type Upcoming } from "../data/holidays";
 import { formatDate } from "../data/utils";
 import { toast } from "../feedback";
+import { t } from "../language";
 
 export default function IgnoreHoliday({ upcoming, placeId, onClose }: { upcoming: Upcoming; placeId: string; onClose: (changed: boolean) => void }) {
-    const name = upcoming.holiday.name;
+    const name = t(upcoming.holiday.name);
     function done(kind: "year" | "never") {
         if (kind === "year") skipHoliday(placeId, upcoming.key);
         else neverRemind(placeId, upcoming.holiday.id);
-        toast("Ignored " + name, { sub: "Undo it at the bottom of the event calendar.", tone: "info" });
+        toast(t("Ignored {name}", { name }), { sub: t("Undo it at the bottom of the event calendar."), tone: "info" });
         onClose(true);
     }
     return (
-        <Sheet title={"Ignore " + name + "?"} onClose={() => onClose(false)}>
-            <p className="muted small">You won't get reminders for it, and it leaves your calendar. You can undo it at the bottom of the event calendar.</p>
+        <Sheet title={t("Ignore {name}?", { name })} onClose={() => onClose(false)}>
+            <p className="muted small">{t("You won't get reminders for it, and it leaves your calendar. You can undo it at the bottom of the event calendar.")}</p>
             <div className="ignore-sheet">
-                <button className="secondary" onClick={() => done("year")}>Skip this year <span className="muted small">({formatDate(upcoming.date)})</span></button>
-                <button className="secondary" onClick={() => done("never")}>Never remind me <span className="muted small">(every year)</span></button>
-                <button className="link-button" onClick={() => onClose(false)}>Cancel</button>
+                <button className="secondary" onClick={() => done("year")}>{t("Skip this year")} <span className="muted small">({formatDate(upcoming.date)})</span></button>
+                <button className="secondary" onClick={() => done("never")}>{t("Never remind me")} <span className="muted small">{t("(every year)")}</span></button>
+                <button className="link-button" onClick={() => onClose(false)}>{t("Cancel")}</button>
             </div>
         </Sheet>
     );

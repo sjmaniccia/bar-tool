@@ -9,13 +9,14 @@ import { toast } from "../feedback";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { addToMenu, deleteMenu, menuRows, menuStats, moveItem, removeFromMenu, updateMenu } from "../data/menus";
-import { AT_LEAST_NOTE, atLeast, plural, findById, formatMoney, formatPercent } from "../data/utils";
+import { AT_LEAST_NOTE, atLeast, findById, formatMoney, formatPercent } from "../data/utils";
 import TextInput from "../components/TextInput";
 import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
 import { useRecipesOnly } from "../data/place";
 import { FamilyMenuDetail } from "./FamilyMenus";
 import { TYPE_TINTS } from "../data/tints";
+import { t } from "../language";
 
 export default function MenuDetail() {
     const db = useDb();
@@ -29,8 +30,8 @@ export default function MenuDetail() {
     if (menu === null) {
         return (
             <div className="page">
-                <h1>Menu not found</h1>
-                <Link to="/menus">← Menus</Link>
+                <h1>{t("Menu not found")}</h1>
+                <Link to="/menus">← {t("Menus")}</Link>
             </div>
         );
     }
@@ -43,7 +44,7 @@ export default function MenuDetail() {
     const canAdd = db.recipes.filter((r) => r.type !== "Prep" && !onMenu.has(r.id)).sort((a, b) => a.name.localeCompare(b.name));
 
     function remove() {
-        if (!confirm("Delete the " + menu!.name + " menu? The recipes stay.")) return;
+        if (!confirm(t("Delete the {name} menu? The recipes stay.", { name: menu!.name }))) return;
         deleteMenu(menu!.id);
         navigate("/menus");
     }
@@ -51,31 +52,31 @@ export default function MenuDetail() {
     return (
         <div className="page menu-page">
             <div className="family-top">
-                <Link to="/menus" className="back">← Menus</Link>
-                <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label="Print the specs" title="Print the specs">
+                <Link to="/menus" className="back">← {t("Menus")}</Link>
+                <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label={t("Print the specs")} title={t("Print the specs")}>
                     <Icon d={PRINT_ICON} />
                 </Link>
             </div>
             <div>
-                {menu.archived && <p className="tag archived-tag">Archived · staff can't see it</p>}
-                <EditableTitle value={menu.name} label="Menu name" onSave={(name) => updateMenu(menu.id, { name })} />
-                <TextInput className="menu-note-input" value={menu.description} placeholder="+ Add a note: where or when it's served"
-                    ariaLabel="Menu note" onSave={(description) => updateMenu(menu.id, { description })} />
+                {menu.archived && <p className="tag archived-tag">{t("Archived · staff can't see it")}</p>}
+                <EditableTitle value={menu.name} label={t("Menu name")} onSave={(name) => updateMenu(menu.id, { name })} />
+                <TextInput className="menu-note-input" value={menu.description} placeholder={t("+ Add a note: where or when it's served")}
+                    ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
             </div>
 
             {/* The numbers that matter, in one row */}
             <div className="menu-stats">
-                <span><strong>{rows.length}</strong> {rows.length === 1 ? "item" : "items"}</span>
-                <span><strong>{stats.averageCostRatio === null ? "—" : formatPercent(stats.averageCostRatio)}</strong> avg cost</span>
-                <span><strong>{stats.averageProfit === null ? "—" : formatMoney(stats.averageProfit)}</strong> avg profit</span>
+                <span><strong>{rows.length}</strong> {t(rows.length === 1 ? "item" : "items")}</span>
+                <span><strong>{stats.averageCostRatio === null ? "—" : formatPercent(stats.averageCostRatio)}</strong> {t("avg cost")}</span>
+                <span><strong>{stats.averageProfit === null ? "—" : formatMoney(stats.averageProfit)}</strong> {t("avg profit")}</span>
             </div>
             {stats.unpriced > 0 && (
-                <p className="muted small">The averages leave out {plural(stats.unpriced, "item")} with a price missing. {AT_LEAST_NOTE}</p>
+                <p className="muted small">{t(stats.unpriced === 1 ? "The averages leave out {n} item with a price missing." : "The averages leave out {n} items with a price missing.", { n: stats.unpriced })} {t(AT_LEAST_NOTE)}</p>
             )}
 
             {/* One line per drink: name, price, cost %; the pencil moves it or takes it off */}
             <ul className="card menu-lines">
-                {rows.length === 0 && <li className="menu-line-empty muted">Nothing yet. Add a recipe below.</li>}
+                {rows.length === 0 && <li className="menu-line-empty muted">{t("Nothing yet. Add a recipe below.")}</li>}
                 {rows.map(({ item, recipe, summary }, i) => {
                     const over = summary?.ingredientRatio != null && summary.ingredientRatio > summary.targetCost + 0.05;
                     const isOpen = open === item.id;
@@ -89,27 +90,27 @@ export default function MenuDetail() {
                                     <strong>{recipe.name}</strong>
                                 </Link>
                                 <span className="menu-line-nums">
-                                    {recipe.menuPrice === null ? <span className="muted">no price</span> : formatMoney(recipe.menuPrice)}
+                                    {recipe.menuPrice === null ? <span className="muted">{t("no price")}</span> : formatMoney(recipe.menuPrice)}
                                     {summary?.ingredientRatio != null && <span className={over ? "warn" : "muted"}> · {atLeast(summary.ingredientRatio, summary.complete, formatPercent)}</span>}
                                 </span>
-                                <button type="button" className="pencil" aria-label={"Edit " + recipe.name + " on this menu"} aria-expanded={isOpen}
+                                <button type="button" className="pencil" aria-label={t("Edit {name}", { name: recipe.name })} aria-expanded={isOpen}
                                     onClick={() => setOpen(isOpen ? null : item.id)}><PencilIcon /></button>
                             </div>
                             {isOpen && (
                                 <div className="line-editor menu-line-editor">
                                     <span className="muted small line-editor-wide">
-                                        Costs {summary === null ? "—" : atLeast(summary.totalCost, summary.complete)}
-                                        {summary !== null && !summary.complete ? " · no price yet for " + summary.missing.join(", ") : ""}
-                                        {summary?.profit != null && summary.complete ? " · " + formatMoney(summary.profit) + " profit each" : ""}
-                                        {over ? " · over the " + formatPercent(summary!.targetCost) + " target" : ""}
+                                        {t("Costs {amount}", { amount: summary === null ? "—" : atLeast(summary.totalCost, summary.complete) })}
+                                        {summary !== null && !summary.complete ? " · " + t("No price yet for {what}", { what: summary.missing.join(", ") }) : ""}
+                                        {summary?.profit != null && summary.complete ? " · " + t("{amount} profit each", { amount: formatMoney(summary.profit) }) : ""}
+                                        {over ? " · " + t("over the {percent} target", { percent: formatPercent(summary!.targetCost) }) : ""}
                                     </span>
                                     <div className="line-editor-actions line-editor-wide">
                                         <span className="button-row">
-                                            <button type="button" className="secondary icon-button" aria-label="Move up" disabled={i === 0} onClick={() => moveItem(item.id, -1)}>↑</button>
-                                            <button type="button" className="secondary icon-button" aria-label="Move down" disabled={i === rows.length - 1} onClick={() => moveItem(item.id, 1)}>↓</button>
+                                            <button type="button" className="secondary icon-button" aria-label={t("Move up")} disabled={i === 0} onClick={() => moveItem(item.id, -1)}>↑</button>
+                                            <button type="button" className="secondary icon-button" aria-label={t("Move down")} disabled={i === rows.length - 1} onClick={() => moveItem(item.id, 1)}>↓</button>
                                         </span>
-                                        <button type="button" className="link-button danger-link" onClick={() => { removeFromMenu(item.id); setOpen(null); }}>Take off the menu</button>
-                                        <button type="button" onClick={() => setOpen(null)}>Done</button>
+                                        <button type="button" className="link-button danger-link" onClick={() => { removeFromMenu(item.id); setOpen(null); }}>{t("Take off the menu")}</button>
+                                        <button type="button" onClick={() => setOpen(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
                             )}
@@ -117,20 +118,20 @@ export default function MenuDetail() {
                     );
                 })}
                 <li className="add-line menu-add">
-                    <select value={adding} aria-label="Add a recipe" onChange={(e) => setAdding(e.target.value)}>
-                        <option value="">+ Add a recipe…</option>
+                    <select value={adding} aria-label={t("Add a recipe")} onChange={(e) => setAdding(e.target.value)}>
+                        <option value="">{t("+ Add a recipe…")}</option>
                         {canAdd.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
-                    <button className="secondary" disabled={adding === ""} onClick={() => { addToMenu(menu.id, adding); setAdding(""); }}>Add</button>
+                    <button className="secondary" disabled={adding === ""} onClick={() => { addToMenu(menu.id, adding); setAdding(""); }}>{t("Add")}</button>
                 </li>
             </ul>
 
             <div className="menu-bottom-actions">
                 {/* Archive: off the menus list, and staff can't see it (its recipes stay) */}
-                <button className="link-button family-delete" onClick={() => { updateMenu(menu.id, { archived: !menu.archived }); toast(menu.archived ? "Back on the list" : "Archived " + menu.name, { sub: menu.archived ? undefined : "Staff can't see it. Its recipes stay as they are." }); }}>
-                    <Icon d="M3 4h18v4H3z M5 8v12h14V8 M10 12h4" size={16} /> {menu.archived ? "Bring it back" : "Archive menu"}
+                <button className="link-button family-delete" onClick={() => { updateMenu(menu.id, { archived: !menu.archived }); toast(menu.archived ? t("Back on the list") : t("Archived {what}", { what: menu.name }), { sub: menu.archived ? undefined : t("Staff can't see it. Its recipes stay as they are.") }); }}>
+                    <Icon d="M3 4h18v4H3z M5 8v12h14V8 M10 12h4" size={16} /> {menu.archived ? t("Bring it back") : t("Archive menu")}
                 </button>
-                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> Delete menu</button>
+                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> {t("Delete menu")}</button>
             </div>
         </div>
     );

@@ -15,6 +15,7 @@ import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { MAX_PAGES, scanWaste, shrinkPhoto } from "../cloud/scan";
 import { buildWasteDrafts, itemLabel, productQuantity, saveWasteDrafts, type WasteDraft } from "../data/wasteScan";
+import Phrase from "../components/Phrase";
 import PencilIcon from "../components/PencilIcon";
 import { formatLabel } from "../data/inventory";
 import { today, formatAmount, parseAmount } from "../data/utils";
@@ -22,6 +23,7 @@ import type { WasteReason } from "../data/types";
 import PhotoPicker from "../components/PhotoPicker";
 import { plural } from "../data/lineText";
 import { toast } from "../feedback";
+import { dateStyle, t } from "../language";
 
 const REASONS: { value: WasteReason; label: string }[] = [
     { value: "spill", label: "Spill" },
@@ -46,7 +48,7 @@ function shortName(label: string): string {
 // "2026-11-27" -> "Nov 27"
 function shortDate(date: string): string {
     const d = new Date(date + "T12:00:00");
-    return isNaN(d.getTime()) ? date : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return isNaN(d.getTime()) ? date : d.toLocaleDateString(dateStyle() ?? "en-US", { month: "short", day: "numeric" });
 }
 
 export default function ScanWaste() {
@@ -67,8 +69,8 @@ export default function ScanWaste() {
     if (!placeId) {
         return (
             <div className="page">
-                <h1>Scan a waste log</h1>
-                <section className="card card-pad-all"><p>Sign in to scan. You can still <Link to="/waste">log waste by hand</Link>.</p></section>
+                <h1>{t("Scan a waste log")}</h1>
+                <section className="card card-pad-all"><p><Phrase text="Sign in to scan. You can still [log waste by hand]." links={["/waste"]} /></p></section>
             </div>
         );
     }
@@ -86,7 +88,7 @@ export default function ScanWaste() {
                 setWarnings(reply.warnings);
             }
         } catch (e) {
-            setError("Couldn't read that photo: " + (e instanceof Error ? e.message : String(e)));
+            setError(t("Couldn't read that photo: {why}", { why: e instanceof Error ? e.message : String(e) }));
         }
         setBusy(false);
     }
@@ -104,7 +106,7 @@ export default function ScanWaste() {
 
     function save() {
         const n = saveWasteDrafts(drafts!);
-        toast(n === 1 ? "1 line logged" : n + " lines logged", { sub: "Taken out of the variance.", sound: "tick" });
+        toast(t(n === 1 ? "{n} line logged" : "{n} lines logged", { n }), { sub: t("Taken out of the variance."), sound: "tick" });
         navigate("/waste");
     }
 
@@ -112,19 +114,19 @@ export default function ScanWaste() {
     if (drafts === null) {
         return (
             <div className="page">
-                <Link to="/waste" className="back">← Waste log</Link>
+                <Link to="/waste" className="back">← {t("Waste log")}</Link>
                 <div className="page-header">
                     <div>
-                        <h1>Scan a waste log</h1>
-                        <p className="muted">Take a photo of the sheet. Agave reads every line, and you check them before they're logged.</p>
+                        <h1>{t("Scan a waste log")}</h1>
+                        <p className="muted">{t("Take a photo of the sheet. Agave reads every line, and you check them before they're logged.")}</p>
                     </div>
                 </div>
                 <section className="card scan-card">
-                    <PhotoPicker files={files} onChange={setFiles} onReject={setError} max={MAX_PAGES} disabled={busy} pageWord="Sheet" />
+                    <PhotoPicker files={files} onChange={setFiles} onReject={setError} max={MAX_PAGES} disabled={busy} pageWord={t("Sheet")} />
                     {error && <p className="error" role="alert">{error}</p>}
                     <div className="button-row">
-                        <button disabled={busy || files.length === 0} onClick={() => void read()}>{busy ? "Reading the sheet…" : "Read the sheet"}</button>
-                        {busy && <span className="muted small">Usually 10 to 20 seconds.</span>}
+                        <button disabled={busy || files.length === 0} onClick={() => void read()}>{busy ? t("Reading the sheet…") : t("Read the sheet")}</button>
+                        {busy && <span className="muted small">{t("Usually 10 to 20 seconds.")}</span>}
                     </div>
                 </section>
             </div>
@@ -138,8 +140,8 @@ export default function ScanWaste() {
         <div className="page">
             <div className="page-header">
                 <div>
-                    <h1>Check the waste log</h1>
-                    <p className="muted">{drafts.length} lines read{unmatched > 0 ? " · " + unmatched + " to pick" : ""}. Untick anything that shouldn't be logged.</p>
+                    <h1>{t("Check the waste log")}</h1>
+                    <p className="muted">{t("{n} lines read", { n: drafts.length })}{unmatched > 0 ? " · " + t("{n} to pick", { n: unmatched }) : ""}. {t("Untick anything that shouldn't be logged.")}</p>
                 </div>
             </div>
             {warnings.map((w) => <p key={w} className="warn small">{w}</p>)}
@@ -153,44 +155,44 @@ export default function ScanWaste() {
                         <li key={d.key} className={"waste-scan-line" + (d.include ? "" : " left-out") + (open ? " open" : "")}>
                             {/* One line: tick, what (or what was written), how many, why, when, pencil */}
                             <div className="waste-row">
-                                <input type="checkbox" checked={d.include} disabled={!d.itemId} aria-label={"Log " + d.written.item}
+                                <input type="checkbox" checked={d.include} disabled={!d.itemId} aria-label={t("Log {what}", { what: d.written.item })}
                                     onChange={(e) => set(d.key, { include: e.target.checked })} />
-                                <span className="waste-row-text" title={"Written: " + writtenText(d)}>
+                                <span className="waste-row-text" title={t("Written: {what}", { what: writtenText(d) })}>
                                     {d.itemId ? <>{qty}<strong>{shortName(name)}</strong></> : <em>{writtenText(d)}</em>}
                                 </span>
                                 {!d.itemId
-                                    ? <button type="button" className="tag warn-tag count-check" onClick={() => setOpenKey(d.key)}>pick one</button>
-                                    : <span className="muted small waste-row-meta">{REASONS.find((r) => r.value === d.reason)?.label} · {shortDate(d.date)}</span>}
-                                <button type="button" className="pencil" aria-label={"Edit " + d.written.item} aria-expanded={open}
+                                    ? <button type="button" className="tag warn-tag count-check" onClick={() => setOpenKey(d.key)}>{t("pick one")}</button>
+                                    : <span className="muted small waste-row-meta">{t(REASONS.find((r) => r.value === d.reason)?.label ?? "Other")} · {shortDate(d.date)}</span>}
+                                <button type="button" className="pencil" aria-label={t("Edit {name}", { name: d.written.item })} aria-expanded={open}
                                     onClick={() => setOpenKey(open ? null : d.key)}><PencilIcon /></button>
                             </div>
                             {open && (
                                 <div className="line-editor">
-                                    <p className="muted small line-editor-wide waste-written-note">Written: {writtenText(d)}</p>
-                                    <label className="line-editor-wide"><span className="small muted">What it was</span>
+                                    <p className="muted small line-editor-wide waste-written-note">{t("Written: {what}", { what: writtenText(d) })}</p>
+                                    <label className="line-editor-wide"><span className="small muted">{t("What it was")}</span>
                                         <select value={d.itemId ? d.kind + ":" + d.itemId : ""} onChange={(e) => pick(d, e.target.value)}>
-                                            <option value="">Pick a drink, dish or product…</option>
-                                            <optgroup label="Drinks & dishes">
+                                            <option value="">{t("Pick a drink, dish or product…")}</option>
+                                            <optgroup label={t("Drinks & dishes")}>
                                                 {recipes.map((r) => <option key={r.id} value={"recipe:" + r.id}>{r.name}</option>)}
                                             </optgroup>
-                                            <optgroup label="Products">
+                                            <optgroup label={t("Products")}>
                                                 {formats.map(({ f, label }) => <option key={f.id} value={"product:" + f.id}>{label}</option>)}
                                             </optgroup>
                                         </select></label>
-                                    <label><span className="small muted">{d.kind === "product" ? "How many (bottles…)" : "How many"}</span>
+                                    <label><span className="small muted">{d.kind === "product" ? t("How many (bottles…)") : t("How many")}</span>
                                         <input className="qty-input" inputMode="decimal" defaultValue={formatAmount(d.quantity)} key={d.itemId}
                                             onBlur={(e) => { const q = parseAmount(e.target.value); if (q > 0) set(d.key, { quantity: q }); }} /></label>
-                                    <label><span className="small muted">Reason</span>
+                                    <label><span className="small muted">{t("Reason")}</span>
                                         <select value={d.reason} onChange={(e) => set(d.key, { reason: e.target.value as WasteReason })}>
-                                            {REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                                            {REASONS.map((r) => <option key={r.value} value={r.value}>{t(r.label)}</option>)}
                                         </select></label>
-                                    <label><span className="small muted">Date</span>
+                                    <label><span className="small muted">{t("Date")}</span>
                                         <input type="date" value={d.date} onChange={(e) => set(d.key, { date: e.target.value })} /></label>
-                                    <label className="line-editor-wide"><span className="small muted">Note</span>
+                                    <label className="line-editor-wide"><span className="small muted">{t("Note")}</span>
                                         <input value={d.note} onChange={(e) => set(d.key, { note: e.target.value })} /></label>
                                     <div className="line-editor-actions line-editor-wide">
-                                        <button type="button" className="link-button danger-link" onClick={() => { set(d.key, { include: false }); setOpenKey(null); }}>Leave it off</button>
-                                        <button type="button" onClick={() => setOpenKey(null)}>Done</button>
+                                        <button type="button" className="link-button danger-link" onClick={() => { set(d.key, { include: false }); setOpenKey(null); }}>{t("Leave it off")}</button>
+                                        <button type="button" onClick={() => setOpenKey(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
                             )}
@@ -200,8 +202,8 @@ export default function ScanWaste() {
             </ul>
 
             <div className="button-row">
-                <button disabled={ready === 0} onClick={save}>Log {ready} {ready === 1 ? "line" : "lines"}</button>
-                <button className="secondary" onClick={() => { setDrafts(null); setFiles([]); }}>Start over</button>
+                <button disabled={ready === 0} onClick={save}>{t(ready === 1 ? "Log {n} line" : "Log {n} lines", { n: ready })}</button>
+                <button className="secondary" onClick={() => { setDrafts(null); setFiles([]); }}>{t("Start over")}</button>
             </div>
         </div>
     );

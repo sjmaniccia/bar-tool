@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useSession } from "../cloud/session";
 import { staffCanSee, visibleMenus } from "../data/visibility";
 import { FamilyMenusList } from "./FamilyMenus";
+import Phrase from "../components/Phrase";
 import { TINTS } from "../data/tints";
 import { ArtMenuPages } from "../components/HeaderArt";
 import { t } from "../language";
@@ -35,11 +36,11 @@ function PlaceMenusList() {
                     <h1>{t("Menus")}</h1>
                     <p className="muted">{t("Group recipes into menus to see their margins together and print their specs for staff.")}</p>
                 </div>
-                {!staff && <button className="icon-circle new-circle" aria-label="New menu" title="New menu" onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>}
+                {!staff && <button className="icon-circle new-circle" aria-label={t("New menu")} title={t("New menu")} onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>}
             </div>
 
             {menus.length === 0 ? (
-                <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : <>No menus yet. Make one with +, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>}</section>
+                <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : <Phrase text="No menus yet. Make one with +, or load sample data from the [Dashboard]." links={["/dashboard"]} />}</section>
             ) : (
                 // One line per menu: a peek at what's on it, the name, the count, avg cost · avg profit
                 <ul className="card menu-lines">
@@ -52,11 +53,11 @@ function PlaceMenusList() {
                                     <MenuPeek name={menu.name} />
                                     <span className="menu-list-name">
                                         <strong>{menu.name}</strong>
-                                        <span className="muted small">{t(recipes.length === 1 ? "{n} item" : "{n} items", { n: recipes.length })}{menu.archived ? " · archived" : ""}</span>
+                                        <span className="muted small">{t(recipes.length === 1 ? "{n} item" : "{n} items", { n: recipes.length })}{menu.archived ? " · " + t("archived") : ""}</span>
                                     </span>
                                     {!staff && (
                                         <span className="menu-line-nums">
-                                            {stats.averageCostRatio === null ? <span className="muted">{stats.unpriced > 0 ? "missing prices" : "no prices"}</span>
+                                            {stats.averageCostRatio === null ? <span className="muted">{stats.unpriced > 0 ? t("missing prices") : t("no prices")}</span>
                                                 : <>{formatPercent(stats.averageCostRatio)}<span className="muted"> · {formatMoney(stats.averageProfit ?? 0)}</span></>}
                                         </span>
                                     )}
@@ -67,10 +68,10 @@ function PlaceMenusList() {
                     })}
                 </ul>
             )}
-            {!staff && menus.length > 0 && <p className="muted small">Avg cost of menu price · avg profit per item sold. Items with a price missing are left out.</p>}
+            {!staff && menus.length > 0 && <p className="muted small">{t("Avg cost of menu price · avg profit per item sold. Items with a price missing are left out.")}</p>}
             {!staff && archived > 0 && (
                 <button className="link-button" onClick={() => setShowArchived(!showArchived)}>
-                    {showArchived ? "Hide archived menus" : "Show archived menus (" + archived + ")"}
+                    {showArchived ? t("Hide archived menus") : t("Show archived menus ({n})", { n: archived })}
                 </button>
             )}
         </div>

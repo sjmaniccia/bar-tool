@@ -860,6 +860,23 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 .count-sheet tr.just-scanned td { animation: scanned 1.6s ease-out; }
 @keyframes scanned { from { background: color-mix(in srgb, var(--gilt) 35%, transparent); } to { background: transparent; } }
 .scan-note { margin: 4px 0 12px; }
+
+/* Counting out loud (components/VoiceCount.tsx): sits above the tab bar while it listens */
+.voice-count { position: sticky; z-index: 41; bottom: calc(76px + env(safe-area-inset-bottom)); margin-top: 12px; display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+@media (min-width: 801px) { .voice-count { bottom: 16px; } }
+.voice-head { display: flex; align-items: center; gap: 12px; }
+.voice-mic { flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--accent); border: 2px solid var(--accent); }
+.voice-mic.on { background: var(--accent); color: var(--on-accent); animation: voice-pulse 1.6s ease-in-out infinite; }
+@keyframes voice-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .voice-mic.on { animation: none; } }
+.voice-status { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.voice-hearing { color: var(--text); font-style: italic; }
+.voice-ask { display: grid; gap: 6px; padding: 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
+.voice-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.voice-note { margin: 0; }
+.voice-note.error { color: var(--warn-ink); }
+.voice-done { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.voice-done li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .scanner { margin-bottom: 14px; }
 .scanner-video { width: 100%; max-width: 420px; border-radius: var(--radius-sm); background: #000; display: block; margin-bottom: 8px; }
 
@@ -1359,6 +1376,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .button.disabled { opacity: 0.5; pointer-events: none; }
 .button svg, button svg { vertical-align: -3px; }
 @media (min-width: 801px) { .pick-bar { bottom: 16px; } }
+@media (max-width: 360px) { .pick-bar { flex-wrap: wrap; } }
 
 /* Account: bars and recipe books */
 .place-list { list-style: none; margin: 4px 0 8px; padding: 0; }
@@ -1544,7 +1562,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .pop-item:hover { background: var(--hover); }
 .pop-item[aria-checked="true"] { color: var(--accent); }
 
-.pick-actions { display: flex; gap: 8px; }
+.pick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick-actions .icon-circle { width: 42px; height: 42px; }
 .icon-circle.disabled, .icon-circle:disabled { opacity: 0.4; pointer-events: none; }
 .danger-icon { color: var(--danger); }
@@ -1952,6 +1970,11 @@ button.eighty-six-chip { cursor: pointer; }
     .prep-row .prep-have { grid-column: 2; }
     .prep-row .prep-make { grid-column: 3; grid-row: 1 / span 2; }
     .prep-row.pars .prep-have { grid-column: 2; }
+}
+@media (max-width: 360px) {
+    /* The smallest phones: what to make goes under the rest, so a long word (or Spanish) fits */
+    .prep-row .prep-make { grid-column: 2; grid-row: auto; justify-content: flex-start; }
+    .prep-cook { justify-items: start; }
 }
 
 

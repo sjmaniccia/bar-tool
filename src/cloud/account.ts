@@ -5,6 +5,7 @@
 
 import { supabase } from "./client";
 import { signedOutAfterDeletion } from "./session";
+import { t } from "../language";
 
 export interface DeletionPlan {
     deleted: { placeId: string; placeName: string; others: number }[];
@@ -27,7 +28,7 @@ async function call(confirm: boolean): Promise<{ plan: DeletionPlan } | { error:
         const detail = await (error as { context?: Response }).context?.json();
         if (detail?.error) return { error: detail.error };
     } catch { /* not a JSON error body */ }
-    return { error: "Couldn't reach Agave's server. Check your connection and try again. (" + error.message + ")" };
+    return { error: t("Couldn't reach Agave's server. Check your connection and try again.") + " (" + error.message + ")" };
 }
 
 export function previewDeletion() {

@@ -14,6 +14,7 @@ import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { weekDays } from "../data/glance";
 import { businessDay, todaysNotes } from "../data/tonight";
+import { dateStyle, t } from "../language";
 
 export default function Tonight() {
     const [params] = useSearchParams();
@@ -23,19 +24,19 @@ export default function Tonight() {
     const days = weekDays(db, today, todaysNotes(db).length);
     const [picked, setPicked] = useState(today);
     const day = days.find((d) => d.date === picked) ?? days.find((d) => d.today)!;
-    const dayName = new Date(day.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long" });
+    const dayName = new Date(day.date + "T12:00:00").toLocaleDateString(dateStyle(), { weekday: "long" });
     return (
         <div className="page tonight-page">
-            <HeaderBox heading title="Tonight"
-                lines={[{ icon: "calendar", text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }]}
+            <HeaderBox heading title={t("Tonight")}
+                lines={[{ icon: "calendar", text: new Date().toLocaleDateString(dateStyle(), { weekday: "long", month: "long", day: "numeric" }) }]}
                 week={
                     <>
                         <HeaderWeek days={days} picked={picked} onPick={setPicked} />
                         {/* The picked day, in a line: what's on it, and (managers) where to plan it */}
                         <span className="header-week-what" aria-live="polite">
-                            <strong>{day.today ? "Today" : dayName}</strong>
-                            {" · "}{day.what.length > 0 ? day.what.join(", ") : "Nothing planned"}
-                            {!staff && !day.today && <>{" · "}<Link to="/events">Plan an event</Link></>}
+                            <strong>{day.today ? t("Today") : dayName}</strong>
+                            {" · "}{day.what.length > 0 ? day.what.join(", ") : t("Nothing planned")}
+                            {!staff && !day.today && <>{" · "}<Link to="/events">{t("Plan an event")}</Link></>}
                         </span>
                     </>
                 } />

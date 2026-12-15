@@ -70,6 +70,10 @@
 	<string>Agave uses the camera to scan invoices, recipe pages and bottle barcodes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Agave reads photos you pick of invoices and recipe pages.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Agave listens while you count out loud ("Tito's, three point four") and fills in the count sheet.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Agave turns what you say during a count into numbers on the count sheet. When your iPhone can, this happens on the phone itself.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleURLTypes</key>

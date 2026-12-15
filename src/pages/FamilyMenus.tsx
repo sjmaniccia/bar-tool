@@ -19,9 +19,11 @@ import { useSession } from "../cloud/session";
 import TextInput from "../components/TextInput";
 import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
+import { BoldName } from "../components/Phrase";
 import { Icon } from "../components/LineIcon";
 import { MenuPeek } from "./MenusList";
 import { TYPE_TINTS } from "../data/tints";
+import { t } from "../language";
 
 // ===== All menus =====
 
@@ -41,16 +43,16 @@ export function FamilyMenusList() {
         <div className="page menu-page tile-page">
             <div className="page-header">
                 <div>
-                    <h1>Menus</h1>
-                    <p className="muted">A meal's worth of recipes, like Thanksgiving or Sunday dinner. Anyone can add a dish to any menu.</p>
+                    <h1>{t("Menus")}</h1>
+                    <p className="muted">{t("A meal's worth of recipes, like Thanksgiving or Sunday dinner. Anyone can add a dish to any menu.")}</p>
                 </div>
             </div>
             <form className="card menu-new" onSubmit={make}>
-                <input value={name} maxLength={80} placeholder="New menu: Thanksgiving, Sunday dinner…" aria-label="New menu name" onChange={(e) => setName(e.target.value)} />
-                <button type="submit" disabled={name.trim() === ""}>Make it</button>
+                <input value={name} maxLength={80} placeholder={t("New menu: Thanksgiving, Sunday dinner…")} aria-label={t("New menu name")} onChange={(e) => setName(e.target.value)} />
+                <button type="submit" disabled={name.trim() === ""}>{t("Make it")}</button>
             </form>
             {db.menus.length === 0 ? (
-                <section className="card empty">No menus yet. Name one above, then add recipes to it.</section>
+                <section className="card empty">{t("No menus yet. Name one above, then add recipes to it.")}</section>
             ) : (
                 <ul className="card menu-lines">
                     {[...db.menus].sort((a, b) => a.name.localeCompare(b.name)).map((menu) => {
@@ -62,7 +64,7 @@ export function FamilyMenusList() {
                                     <MenuPeek name={menu.name} />
                                     <span className="menu-list-name">
                                         <strong>{menu.name}</strong>
-                                        <span className="muted small">{dishes.length} {dishes.length === 1 ? "dish" : "dishes"}{by ? " · by " + by : ""}</span>
+                                        <span className="muted small">{dishes.length} {t(dishes.length === 1 ? "dish" : "dishes")}{by ? " · " + t("by {name}", { name: by }) : ""}</span>
                                     </span>
                                     <span className="chevron" aria-hidden="true">›</span>
                                 </Link>
@@ -92,7 +94,7 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
     const mine = (createdBy: string) => session.mode !== "ready" || createdBy === session.userId;
 
     function remove() {
-        if (!confirm("Delete the " + menu.name + " menu? The recipes stay.")) return;
+        if (!confirm(t("Delete the {name} menu? The recipes stay.", { name: menu.name }))) return;
         deleteMenu(menu.id);
         navigate("/menus");
     }
@@ -100,23 +102,23 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
     return (
         <div className="page menu-page">
             <div className="family-top">
-                <Link to="/menus" className="back">← Menus</Link>
+                <Link to="/menus" className="back">← {t("Menus")}</Link>
             </div>
             <div>
-                <EditableTitle value={menu.name} label="Menu name" readOnly={!runsIt} onSave={(name) => updateMenu(menu.id, { name })} />
+                <EditableTitle value={menu.name} label={t("Menu name")} readOnly={!runsIt} onSave={(name) => updateMenu(menu.id, { name })} />
                 {runsIt ? (
-                    <TextInput className="menu-note-input" value={menu.description} placeholder="+ Add a note: when it's made, who's coming"
-                        ariaLabel="Menu note" onSave={(description) => updateMenu(menu.id, { description })} />
+                    <TextInput className="menu-note-input" value={menu.description} placeholder={t("+ Add a note: when it's made, who's coming")}
+                        ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
                 ) : menu.description && <p className="muted">{menu.description}</p>}
             </div>
             <div className="menu-stats">
-                <span><strong>{items.length}</strong> {items.length === 1 ? "dish" : "dishes"}</span>
-                {madeBy && <span>Made by <strong>{madeBy}</strong></span>}
+                <span><strong>{items.length}</strong> {t(items.length === 1 ? "dish" : "dishes")}</span>
+                {madeBy && <span><BoldName text={t("Made by {name}")} name={madeBy} /></span>}
             </div>
 
             {/* One line per dish; the pencil moves it or takes it off (if it's yours to change) */}
             <ul className="card menu-lines">
-                {items.length === 0 && <li className="menu-line-empty muted">Nothing yet. Add a recipe below.</li>}
+                {items.length === 0 && <li className="menu-line-empty muted">{t("Nothing yet. Add a recipe below.")}</li>}
                 {items.map((item, i) => {
                     const recipe = findById(db.recipes, item.recipeId)!;
                     const broughtBy = item.createdBy && item.createdBy !== menu.createdBy ? names.get(item.createdBy) : "";
@@ -133,7 +135,7 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                                 </Link>
                                 {broughtBy && <span className="menu-line-nums muted">{broughtBy}</span>}
                                 {(runsIt || canTakeOff) && (
-                                    <button type="button" className="pencil" aria-label={"Edit " + recipe.name + " on this menu"} aria-expanded={isOpen}
+                                    <button type="button" className="pencil" aria-label={t("Edit {name}", { name: recipe.name })} aria-expanded={isOpen}
                                         onClick={() => setOpen(isOpen ? null : item.id)}><PencilIcon /></button>
                                 )}
                             </div>
@@ -142,12 +144,12 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                                     <div className="line-editor-actions line-editor-wide">
                                         {runsIt && (
                                             <span className="button-row">
-                                                <button type="button" className="secondary icon-button" aria-label="Move up" disabled={i === 0} onClick={() => moveItem(item.id, -1)}>↑</button>
-                                                <button type="button" className="secondary icon-button" aria-label="Move down" disabled={i === items.length - 1} onClick={() => moveItem(item.id, 1)}>↓</button>
+                                                <button type="button" className="secondary icon-button" aria-label={t("Move up")} disabled={i === 0} onClick={() => moveItem(item.id, -1)}>↑</button>
+                                                <button type="button" className="secondary icon-button" aria-label={t("Move down")} disabled={i === items.length - 1} onClick={() => moveItem(item.id, 1)}>↓</button>
                                             </span>
                                         )}
-                                        {canTakeOff && <button type="button" className="link-button danger-link" onClick={() => { removeFromMenu(item.id); setOpen(null); }}>Take off the menu</button>}
-                                        <button type="button" onClick={() => setOpen(null)}>Done</button>
+                                        {canTakeOff && <button type="button" className="link-button danger-link" onClick={() => { removeFromMenu(item.id); setOpen(null); }}>{t("Take off the menu")}</button>}
+                                        <button type="button" onClick={() => setOpen(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
                             )}
@@ -155,16 +157,16 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                     );
                 })}
                 <li className="add-line menu-add">
-                    <select value={adding} aria-label="Add a recipe" onChange={(e) => setAdding(e.target.value)}>
-                        <option value="">+ Add a recipe…</option>
+                    <select value={adding} aria-label={t("Add a recipe")} onChange={(e) => setAdding(e.target.value)}>
+                        <option value="">{t("+ Add a recipe…")}</option>
                         {canAdd.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
-                    <button className="secondary" disabled={adding === ""} onClick={() => { addToMenu(menu.id, adding); setAdding(""); }}>Add</button>
+                    <button className="secondary" disabled={adding === ""} onClick={() => { addToMenu(menu.id, adding); setAdding(""); }}>{t("Add")}</button>
                 </li>
             </ul>
 
             {runsIt && (
-                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> Delete menu</button>
+                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> {t("Delete menu")}</button>
             )}
         </div>
     );

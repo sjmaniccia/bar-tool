@@ -13,6 +13,7 @@ import { amountText, countWordSaved, lineText, unitLabel, unitText } from "./dat
 import { PURCHASE_UNITS } from "./data/units";
 import { buildQuiz, cardsFor } from "./data/training";
 import { drinkFamily, missedText, practiceLabel, recallMissed, specChanges, specKey, spotQuestion, twinOf } from "./data/practice";
+import { AT_LEAST_NOTE } from "./data/utils";
 import { HOLIDAYS } from "./data/holidays";
 import { JOBS } from "./cloud/profile";
 import { timerOf } from "./data/cook";
@@ -66,14 +67,21 @@ function listedWords(): string[] {
     const tips = [files["./pages/Home.tsx"], files["./components/SetupTip.tsx"]]
         .flatMap((source) => [...source.matchAll(/\{ id: "[^"]*", title: .*\}/g)])
         .flatMap((m) => [...m[0].matchAll(/\b(?:title|body|text|action): ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
+    // Cards, choices and page names: { label: "Spill" }, { sub: open ? "Ready to send" : "None waiting" }
+    const cards = ["./pages/Hub.tsx", "./data/callIt.ts", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx", "./pages/Feedback.tsx", "./textSize.ts", "./theme.ts"]
+        .flatMap((path) => [...files[path].matchAll(/\b(?:label|sub|title|line|hint|name): (?:[^,"]*\? )?("(?:[^"\\\n]|\\.)*")(?: : ("(?:[^"\\\n]|\\.)*"))?/g)])
+        .flatMap((m) => [m[1], m[2]]).filter(Boolean).map(unquote).filter((text) => text !== "");
     const holidays = HOLIDAYS.flatMap((h) => [h.name, h.idea]);
-    return [...labels, ...parts, ...home, ...tips, ...holidays, ...JOBS.map((job) => job.label),
+    return [...labels, ...parts, ...home, ...tips, ...holidays, ...cards, ...SORT_LABELS, AT_LEAST_NOTE, "Owner", "Manager", "Staff", ...JOBS.map((job) => job.label),
         "Shift lead", "the owner", "staff", "Address", "Continue",
         "This invite link doesn't work anymore. Ask for a new one.", "You can't make that kind of invite link", "Keep your name under 60 characters",
+        "Couldn't stop your Agave Pro payments, so nothing was deleted. Try again in a minute.",
         ...ALLERGENS, ...CLASSIC_STYLES, "Cocktail", "Dish", "Beer", "Prep", "US", "Metric",
         "check", "new", "A close match. Make sure it's the right ingredient.", "Not in Agave yet. It'll be added when you save.",
         "ingredients", "amounts", "glass", "garnish", "spot the mistake"];
 }
+
+const SORT_LABELS = ["Name", "Type", "Cost, low to high", "Cost %, high to low", "Profit, high to low"];        // RecipesList.tsx
 
 const blanks = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(" ");
 const links = (text: string) => (text.match(/\[[^\]]+\]/g) ?? []).length;
@@ -82,7 +90,7 @@ afterEach(() => setLanguage("en"));
 
 // Every language in languages/index.ts gets the same checks
 describe.each(Object.entries(PACKS) as [string, LanguagePack][])("the words for %s", (id, pack) => {
-    const used = [...new Set([...Object.values(files).flatMap(phrasesIn), ...listedWords()])];
+    const used = [...new Set([...Object.values(files).flatMap(phrasesIn), ...listedWords()])].filter((text) => text !== "");
 
     it("has every phrase the screens ask for", () => {
         expect(used.length).toBeGreaterThan(200);       // the search itself works
@@ -161,14 +169,22 @@ describe("finished screens", () => {
         "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/RecipesHome.tsx", "./pages/Classics.tsx",
         "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx",
         "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./components/SetupTip.tsx",
-        "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx"];
+        "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx",
+        "./pages/Tonight.tsx", "./components/Tonight.tsx", "./components/TonightCrew.tsx", "./pages/PrepList.tsx", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx",
+        "./components/PhotoPicker.tsx", "./pages/MenusList.tsx", "./pages/MenuDetail.tsx", "./pages/FamilyMenus.tsx", "./pages/Hub.tsx", "./pages/Events.tsx",
+        "./components/IgnoreHoliday.tsx", "./pages/RecipesList.tsx", "./pages/Account.tsx", "./pages/Feedback.tsx", "./components/SettingsList.tsx",
+        "./components/NeedsPlace.tsx", "./pages/NotFound.tsx", "./components/Toasts.tsx", "./components/Layout.tsx", "./components/VoiceCount.tsx"];
     // The same in every language: names and examples
-    const same = ["Agave", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
+    const same = ["Agave", "Aa", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
     it.each(finished)("%s has no words outside t()", (path) => {
         const source = files[path].replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*.*?\*\/\}/gs, "");
-        const inTags = [...source.matchAll(/(?<![=\s])>([^<>{}\n]*[A-Za-z]{2}[^<>{}\n]*)</g)].map((m) => m[1].trim()).filter((text) => !/[();=]/.test(text));
+        const inTags = [...source.matchAll(/(?<![=\s])>([^<>{}\n]*(?:[A-Za-z]{2}|86)[^<>{}\n]*)</g)].map((m) => m[1].trim())
+            // Code that happens to sit between > and <, not words: "0 && rows.length", "(null);"
+            .filter((text) => !/;|[=!]==|&&|\|\||\w\(|^\)|^\(null\)|^\d+ \?|: Set$/.test(text));
+        // A line that's only words: "No recipes yet. Make one"
+        const onLines = source.split("\n").map((line) => line.trim()).filter((line) => /^[A-Z][a-z']* [a-z][^(){};=]*$/.test(line));
         const inLabels = [...source.matchAll(/\b(?:aria-label|title|placeholder|alt)="([^"]*[A-Za-z]{2}[^"]*)"/g)].map((m) => m[1]);
-        expect([...inTags, ...inLabels].filter((text) => !same.includes(text))).toEqual([]);
+        expect([...inTags, ...onLines, ...inLabels].filter((text) => !same.includes(text))).toEqual([]);
     });
 });
 
