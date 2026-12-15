@@ -15,6 +15,7 @@ import { usePlan } from "../cloud/plan";
 import { useSession } from "../cloud/session";
 import { featureInfo, PRICES, type ProFeature } from "../data/plans";
 import { SvgIcon } from "./SettingsList";
+import { t } from "../language";
 
 export function ProPage({ feature, children }: { feature: ProFeature; children: ReactNode }) {
     const plan = usePlan();
@@ -25,15 +26,15 @@ export function ProPage({ feature, children }: { feature: ProFeature; children: 
         <div className="page page-narrow pro-locked">
             <span className="pro-locked-icon" aria-hidden="true"><SvgIcon d={info.icon} size={30} /></span>
             <span className="pro-tag">Agave Pro</span>
-            <h1>{info.title}</h1>
-            <p className="pro-locked-lede">{info.sub}</p>
+            <h1>{t(info.title)}</h1>
+            <p className="pro-locked-lede">{t(info.sub)}</p>
             {owner ? (
                 <>
-                    <Link className="button pro-locked-cta" to={"/upgrade?from=" + feature}>See Agave Pro</Link>
-                    <p className="muted small">From ${PRICES.year} a month. Your recipes, counts and team stay free.</p>
+                    <Link className="button pro-locked-cta" to={"/upgrade?from=" + feature}>{t("See Agave Pro")}</Link>
+                    <p className="muted small">{t("From ${price} a month. Your recipes, counts and team stay free.", { price: PRICES.year })}</p>
                 </>
             ) : (
-                <p className="muted">Only the owner can turn on Pro. They'll find it in Settings, under Plan.</p>
+                <p className="muted">{t("Only the owner can turn on Pro. They'll find it in Settings, under Plan.")}</p>
             )}
         </div>
     );
@@ -48,8 +49,8 @@ export function ProInline({ feature, children }: { feature: ProFeature; children
         <section className="card pro-inline">
             <span className="pro-inline-icon" aria-hidden="true"><SvgIcon d={info.icon} size={20} /></span>
             <span className="pro-inline-text">
-                <strong>{info.title}</strong>
-                <span className="muted small">{info.sub}</span>
+                <strong>{t(info.title)}</strong>
+                <span className="muted small">{t(info.sub)}</span>
             </span>
             {owner ? <Link className="pro-tag link" to={"/upgrade?from=" + feature}>Pro</Link> : <span className="pro-tag">Pro</span>}
         </section>

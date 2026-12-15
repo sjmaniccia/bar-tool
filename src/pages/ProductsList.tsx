@@ -8,9 +8,11 @@ import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { FAMILIES, createProduct, isSupplyFamily } from "../data/library";
 import { onHand, unitCost, unitWord } from "../data/inventory";
-import { formatName } from "../data/costing";
+import { countText, sizeText } from "../data/lineText";
 import { findById, formatAmount, formatMoney } from "../data/utils";
 import { ArtBackBar } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
 
 // Two extra filters: everything that can go in recipes, and everything that can't
 const INGREDIENTS = "__ingredients";
@@ -30,7 +32,7 @@ export default function ProductsList() {
     //     family matches (or "All")
     //     at least one way to buy it comes from the vendor (or "All")
     const rows = db.products
-        .filter((p) => wanted === "" || [p.name, p.category, p.subcategory, p.producer].some((t) => t.toLowerCase().includes(wanted)))
+        .filter((p) => wanted === "" || [p.name, p.category, p.subcategory, p.producer].some((words) => words.toLowerCase().includes(wanted)))
         .filter((p) => family === "" || p.family === family
             || (family === INGREDIENTS && !isSupplyFamily(p.family)) || (family === SUPPLIES && isSupplyFamily(p.family)))
         .filter((p) => vendorId === "" || db.formats.some((f) => f.productId === p.id &&
@@ -38,7 +40,7 @@ export default function ProductsList() {
         .sort((a, b) => a.family.localeCompare(b.family) || a.name.localeCompare(b.name));
 
     function newProduct() {
-        const id = createProduct("New product", family === SUPPLIES ? "Paper & disposables" : family === "" || family === INGREDIENTS ? "Spirits" : family);
+        const id = createProduct(t("New product"), family === SUPPLIES ? "Paper & disposables" : family === "" || family === INGREDIENTS ? "Spirits" : family);
         navigate("/products/" + id);
     }
 
@@ -47,30 +49,30 @@ export default function ProductsList() {
             <div className="page-header with-art">
                 <ArtBackBar />
                 <div>
-                    <h1>Products</h1>
-                    <p className="muted">What you buy and what it costs.</p>
+                    <h1>{t("Products")}</h1>
+                    <p className="muted">{t("What you buy and what it costs.")}</p>
                 </div>
                 <div className="button-row">
-                    <Link className="button" to="/catalog">Add from catalog</Link>
-                    <button className="secondary" onClick={newProduct}>+ New product</button>
+                    <Link className="button" to="/catalog">{t("Add from catalog")}</Link>
+                    <button className="secondary" onClick={newProduct}>+ {t("New product")}</button>
                 </div>
             </div>
 
             <div className="toolbar">
-                <input type="search" placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input type="search" placeholder={t("Search products…")} aria-label={t("Search products")} value={search} onChange={(e) => setSearch(e.target.value)} />
                 <label className="inline-label">
-                    Family
+                    {t("Family")}
                     <select value={family} onChange={(e) => setFamily(e.target.value)}>
-                        <option value="">All</option>
-                        <option value={INGREDIENTS}>Ingredients only</option>
-                        <option value={SUPPLIES}>Supplies only</option>
-                        {FAMILIES.map((f) => <option key={f}>{f}</option>)}
+                        <option value="">{t("All")}</option>
+                        <option value={INGREDIENTS}>{t("Ingredients only")}</option>
+                        <option value={SUPPLIES}>{t("Supplies only")}</option>
+                        {FAMILIES.map((f) => <option key={f} value={f}>{t(f)}</option>)}
                     </select>
                 </label>
                 <label className="inline-label">
-                    Vendor
+                    {t("Vendor")}
                     <select value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-                        <option value="">All</option>
+                        <option value="">{t("All")}</option>
                         {db.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
                     </select>
                 </label>
@@ -79,8 +81,8 @@ export default function ProductsList() {
             {rows.length === 0 ? (
                 <section className="card empty">
                     {db.products.length === 0
-                        ? <>No products yet. <Link to="/catalog">Tick what you carry in the bottle catalog</Link>, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
-                        : "No products match those filters."}
+                        ? <Phrase text="No products yet. [Tick what you carry in the bottle catalog], or load sample data from the [Dashboard]." links={["/catalog", "/dashboard"]} />
+                        : t("No products match those filters.")}
                 </section>
             ) : (
                 <div className="card table-card">
@@ -88,12 +90,12 @@ export default function ProductsList() {
                         <table className="table">
                             <thead>
                                 <tr>
-                                    <th>Product</th>
-                                    <th className="hide-phone">Category</th>
-                                    <th className="hide-phone">Counts as</th>
-                                    <th className="hide-phone">Formats</th>
-                                    <th className="num">Cost per unit</th>
-                                    <th className="num">On hand / par</th>
+                                    <th>{t("Product")}</th>
+                                    <th className="hide-phone">{t("Category")}</th>
+                                    <th className="hide-phone">{t("Counts as")}</th>
+                                    <th className="hide-phone">{t("Sizes")}</th>
+                                    <th className="num">{t("Cost per unit")}</th>
+                                    <th className="num">{t("On hand / par")}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -107,15 +109,15 @@ export default function ProductsList() {
                                                 {product.producer && <div className="muted small">{product.producer}</div>}
                                             </td>
                                             <td className="hide-phone">
-                                                <span className="tag">{product.family}</span>
+                                                <span className="tag">{t(product.family)}</span>
                                                 {product.category && <span className="muted small"> {product.category}{product.subcategory && " · " + product.subcategory}</span>}
                                             </td>
                                             <td className="hide-phone">{ingredient ? ingredient.name : <span className="muted">—</span>}</td>
-                                            <td className="small hide-phone">{formats.map((f) => formatName(f)).join(", ") || "—"}</td>
+                                            <td className="small hide-phone">{formats.map((f) => sizeText(f)).join(", ") || "—"}</td>
                                             <td className="num">
                                                 {formats.map((f) => {
                                                     const cost = unitCost(f.id);
-                                                    return <div key={f.id}>{cost === null ? "—" : formatMoney(cost) + " / " + unitWord(f)}</div>;
+                                                    return <div key={f.id}>{cost === null ? "—" : formatMoney(cost) + " / " + countText(unitWord(f), 1)}</div>;
                                                 })}
                                             </td>
                                             <td className="num">

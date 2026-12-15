@@ -58,7 +58,7 @@ export async function listInvites(placeId: string): Promise<Invite[]> {
 // Each returns an error message, or null if it worked
 export async function invite(placeId: string, email: string, role: Role): Promise<string | null> {
     const clean = email.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return "That doesn't look like an email address.";
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return t("That doesn't look like an email address.");
     const { error } = await supabase!.from("invites").insert({ bar_id: placeId, email: clean, role });
     if (error?.code === "23505") return clean + " is already invited.";
     return error ? error.message : null;
@@ -208,11 +208,11 @@ export function inviteText(placeName: string, link: InviteLink): string {
     return t("Join {place} on Agave: {link}", { place: placeName, link: link.url }) + code;
 }
 
-// What a "way back in" text says: where to go and which account they used
+// What a "way back in" text says, in the sender's language: where to go and which account they used
 //     It never signs them in by itself: they still sign in as themselves (a link that did would
 //     let whoever holds it into their account, and every location they're in).
 export function wayBackText(placeName: string, member: Pick<Member, "email" | "name">, site: string): string {
     const first = (member.name || "").split(" ")[0];
-    return (first ? "Hi " + first + "! " : "") + "Here's your way back into " + placeName + " on Agave: " + site
-        + "\nSign in with " + member.email + ". Forgot your password? Tap \"Forgot password\" on the sign-in screen.";
+    return (first ? t("Hi {name}!", { name: first }) + " " : "") + t("Here's your way back into {place} on Agave: {link}", { place: placeName, link: site })
+        + "\n" + t("Sign in with {email}. Forgot your password? Tap \"Forgot password\" on the sign-in screen.", { email: member.email });
 }

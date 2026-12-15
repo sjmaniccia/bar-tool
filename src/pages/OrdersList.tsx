@@ -9,13 +9,16 @@ import { useDb } from "../data/storage";
 import { createOrder, createSuggestedOrders, orderPriced, orderTotal, suggestions } from "../data/purchasing";
 import { arrivalDay } from "../data/deliveries";
 import { invoicesToCheck } from "../data/doubles";
-import { latestClosedCount, unitWord } from "../data/inventory";
-import { buyName } from "../data/library";
+import { latestClosedCount, shownLabel, unitWord } from "../data/inventory";
+import { shownBuy } from "../data/library";
 import { formatOf, productOf } from "../data/costing";
 import { atLeast, findById, formatAmount, formatDate } from "../data/utils";
 import Status from "../components/Status";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
 import { ArtGap } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
+import { countText } from "../data/lineText";
 
 export default function OrdersList() {
     const db = useDb();
@@ -35,7 +38,7 @@ export default function OrdersList() {
 
     function createSuggested() {
         const made = createSuggestedOrders();
-        alert(made === 1 ? "1 draft order made." : made + " draft orders made.");
+        alert(t(made === 1 ? "1 draft order made." : "{n} draft orders made.", { n: made }));
     }
 
     return (
@@ -43,35 +46,35 @@ export default function OrdersList() {
             <div className="page-header with-art">
                 <ArtGap />
                 <div>
-                    <h1>Orders</h1>
-                    <p className="muted">Build orders from your pars, send them, then receive them into an invoice.</p>
+                    <h1>{t("Orders")}</h1>
+                    <p className="muted">{t("Build orders from your pars, send them, then receive them into an invoice.")}</p>
                 </div>
-                <button onClick={newOrder}>+ New order</button>
+                <button onClick={newOrder}>+ {t("New order")}</button>
             </div>
-            {picking && <VendorPick question="Who's the order for?" onPick={(id) => navigate("/orders/" + createOrder(id))} onCancel={() => setPicking(false)} />}
+            {picking && <VendorPick question={t("Who's the order for?")} onPick={(id) => navigate("/orders/" + createOrder(id))} onCancel={() => setPicking(false)} />}
 
             {toCheck.length > 0 && (
                 <section className="card">
-                    <h2>{toCheck.length === 1 ? "A delivery to check" : toCheck.length + " deliveries to check"}</h2>
-                    <p className="muted small">A quick question about {toCheck.length === 1 ? "this one" : "each"}, so what's below par is right.</p>
+                    <h2>{t(toCheck.length === 1 ? "A delivery to check" : "{n} deliveries to check", { n: toCheck.length })}</h2>
+                    <p className="muted small">{t(toCheck.length === 1 ? "A quick question about this one, so what's below par is right." : "A quick question about each, so what's below par is right.")}</p>
                     <ul className="plain-list">
-                        {toCheck.map((i) => <li key={i.id}><Link to={"/invoices/" + i.id}>{findById(db.vendors, i.vendorId)?.companyName ?? "Invoice"}{i.number && " #" + i.number}</Link><span className="muted small">{formatDate(arrivalDay(i))}</span></li>)}
+                        {toCheck.map((i) => <li key={i.id}><Link to={"/invoices/" + i.id}>{findById(db.vendors, i.vendorId)?.companyName ?? t("Invoice")}{i.number && " #" + i.number}</Link><span className="muted small">{formatDate(arrivalDay(i))}</span></li>)}
                     </ul>
                 </section>
             )}
 
             <section className="card">
                 <div className="card-header">
-                    <h2>Below par</h2>
-                    {suggested.size > 0 && <button onClick={createSuggested}>Create suggested orders</button>}
+                    <h2>{t("Below par")}</h2>
+                    {suggested.size > 0 && <button onClick={createSuggested}>{t("Create suggested orders")}</button>}
                 </div>
                 {latest === null ? (
-                    <p className="muted">Finish a <Link to="/inventory">stock count</Link> and set pars on your products to get suggestions.</p>
+                    <p className="muted"><Phrase text="Finish a [stock count] and set pars on your products to get suggestions." links={["/inventory"]} /></p>
                 ) : suggested.size === 0 ? (
-                    <p className="muted">Everything is at or above par as of the {formatDate(latest.countedAt)} count.</p>
+                    <p className="muted">{t("Everything is at or above par as of the {day} count.", { day: formatDate(latest.countedAt) })}</p>
                 ) : (
                     <>
-                        <p className="muted small">From the {formatDate(latest.countedAt)} count. Quantities round up to whole purchase units.</p>
+                        <p className="muted small">{t("From the {day} count. Quantities round up to whole purchase units.", { day: formatDate(latest.countedAt) })}</p>
                         <div className="card-grid">
                             {[...suggested].map(([vId, list]) => (
                                 <div key={vId} className="sub-card">
@@ -81,9 +84,9 @@ export default function OrdersList() {
                                             const format = formatOf(s.unit);
                                             return (
                                                 <li key={s.unit.id}>
-                                                    <strong>{s.quantity} × {buyName(s.unit)}</strong> {productOf(s.unit)?.name}
+                                                    <strong>{s.quantity} × {shownBuy(s.unit)}</strong> {format ? shownLabel(format) : productOf(s.unit)?.name}
                                                     <div className="muted small">
-                                                        have {formatAmount(s.onHand)}{s.incoming > 0 && ", " + formatAmount(s.incoming) + " coming"}, par {formatAmount(s.par)} {format ? unitWord(format) + "s" : ""}
+                                                        {t("have {n}", { n: formatAmount(s.onHand) })}{s.incoming > 0 && ", " + t("{n} coming", { n: formatAmount(s.incoming) })}, {t("par {n}", { n: formatAmount(s.par) })} {format ? countText(unitWord(format), 2) : ""}
                                                     </div>
                                                 </li>
                                             );
@@ -97,10 +100,10 @@ export default function OrdersList() {
             </section>
 
             <section className="card table-card">
-                <h2>All orders</h2>
-                {orders.length === 0 ? <p className="card-pad muted">No orders yet.</p> : (
+                <h2>{t("All orders")}</h2>
+                {orders.length === 0 ? <p className="card-pad muted">{t("No orders yet.")}</p> : (
                     <table className="table">
-                        <thead><tr><th>Vendor</th><th>Date</th><th>Status</th><th className="num">Lines</th><th className="num">Total</th></tr></thead>
+                        <thead><tr><th>{t("Vendor")}</th><th>{t("Date")}</th><th>{t("Status")}</th><th className="num">{t("Lines")}</th><th className="num">{t("Total")}</th></tr></thead>
                         <tbody>
                             {orders.map((order) => (
                                 <tr key={order.id} className="clickable" onClick={() => navigate("/orders/" + order.id)}>

@@ -5,8 +5,9 @@
 //     one vendor      no question: it goes straight on (Orders/Invoices call onPick themselves)
 //     none yet        a way to add one
 
-import { Link } from "react-router";
 import { useDb } from "../data/storage";
+import { t } from "../language";
+import Phrase from "./Phrase";
 
 export default function VendorPick({ question, onPick, onCancel }: { question: string; onPick: (vendorId: string) => void; onCancel: () => void }) {
     const db = useDb();
@@ -14,10 +15,10 @@ export default function VendorPick({ question, onPick, onCancel }: { question: s
         <section className="card vendor-pick">
             <div className="vendor-pick-head">
                 <h2>{question}</h2>
-                <button className="link-button" onClick={onCancel}>Cancel</button>
+                <button className="link-button" onClick={onCancel}>{t("Cancel")}</button>
             </div>
             {db.vendors.length === 0 ? (
-                <p className="muted">No vendors yet. <Link to="/vendors">Add one</Link> first.</p>
+                <p className="muted"><Phrase text="No vendors yet. [Add one] first." links={["/vendors"]} /></p>
             ) : (
                 <div className="vendor-pick-list">
                     {db.vendors.map((v) => (

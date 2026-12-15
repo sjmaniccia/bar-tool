@@ -16,6 +16,8 @@ import { beats, houseSource, knownCostPerUnit, sourceUnit, sourcesFor, type Know
 import { displayUnitFor } from "./units";
 import { getOrCreateIngredient } from "./actions";
 import type { Format, Ingredient, PriceEntry, Product, PurchaseUnit, Vendor } from "./types";
+import { t } from "../language";
+import { countText } from "./lineText";
 
 // Things a location buys that never go into a recipe: they can be counted and ordered,
 // but they're never offered as ingredients and stay out of pour cost and variance
@@ -200,6 +202,12 @@ export function deletePurchaseUnit(unitId: string): boolean {
 // "case of 12" or "single"
 export function buyName(unit: PurchaseUnit): string {
     return unit.unitAmount === 1 ? unit.name : unit.name + " of " + unit.unitAmount;
+}
+
+// The same, as it's shown on a screen: "caja de 12" in Spanish (buyName stays English for vendors)
+export function shownBuy(unit: Pick<PurchaseUnit, "name" | "unitAmount">): string {
+    const word = countText(unit.name, 1);
+    return unit.unitAmount === 1 ? word : t("{name} of {n}", { name: word, n: unit.unitAmount });
 }
 
 

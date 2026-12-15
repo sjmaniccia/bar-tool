@@ -12,6 +12,7 @@ import { placeNumbers, type PlaceNumbers } from "../data/placeCompare";
 import { businessDay } from "../data/tonight";
 import { useDb } from "../data/storage";
 import { AT_LEAST_NOTE, atLeast, formatMoney, formatPercent } from "../data/utils";
+import { t } from "../language";
 
 type Row = { id: string; name: string; numbers: PlaceNumbers | null; failed: boolean };
 
@@ -48,11 +49,11 @@ export default function Places() {
     if (places.length < 2) {
         return (
             <div className="page">
-                <h1>All locations</h1>
+                <h1>{t("All locations")}</h1>
                 <section className="card empty-state">
-                    <p><strong>One location so far.</strong></p>
-                    <p className="muted">Open a second location and its numbers show up here next to this one. Recipes can be sent between them from each recipe's page.</p>
-                    <Link to="/places/new">+ Add a location</Link>
+                    <p><strong>{t("One location so far.")}</strong></p>
+                    <p className="muted">{t("Open a second location and its numbers show up here next to this one. Recipes can be sent between them from each recipe's page.")}</p>
+                    <Link to="/places/new">+ {t("Add a location")}</Link>
                 </section>
             </div>
         );
@@ -74,21 +75,21 @@ export default function Places() {
         <div className="page menu-page">
             <div className="page-header">
                 <div>
-                    <h1>All locations</h1>
-                    <p className="muted small">This week, side by side. Pour cost and missing are from each location's last two counts.</p>
+                    <h1>{t("All locations")}</h1>
+                    <p className="muted small">{t("This week, side by side. Pour cost and missing are from each location's last two counts.")}</p>
                 </div>
             </div>
             <div className="card table-card places-card">
                 <table className="places-table">
                     <thead>
-                        <tr><th>Location</th>{COLUMNS.map((c) => <th key={c.key} className="num">{c.label}</th>)}</tr>
+                        <tr><th>{t("Location")}</th>{COLUMNS.map((c) => <th key={c.key} className="num">{t(c.label)}</th>)}</tr>
                     </thead>
                     <tbody>
                         {rows.map((row) => (
                             <tr key={row.id} className={row.id === session.place?.id ? "this-place" : ""}>
                                 <td>
                                     <button className="link-button place-name" onClick={() => open(row.id)}>{row.name}</button>
-                                    {row.id === session.place?.id && <span className="muted small"> · open now</span>}
+                                    {row.id === session.place?.id && <span className="muted small"> · {t("open now")}</span>}
                                 </td>
                                 {COLUMNS.map((c) => {
                                     const value = row.numbers?.[c.key];
@@ -96,7 +97,7 @@ export default function Places() {
                                     const top = complete ? best(c.key, c.better) : null;
                                     return (
                                         <td key={c.key} className={"num" + (typeof value === "number" && value === top ? " best" : "")}>
-                                            {row.failed ? <span className="muted">couldn't load</span>
+                                            {row.failed ? <span className="muted">{t("couldn't load")}</span>
                                                 : row.numbers === null ? <span className="muted">…</span>
                                                 : typeof value === "number" ? atLeast(value, complete || c.key === "missing", c.show) : <span className="muted">—</span>}
                                         </td>
@@ -107,10 +108,10 @@ export default function Places() {
                     </tbody>
                 </table>
             </div>
-            {rows.some((r) => r.numbers !== null && r.numbers.partial.length > 0) && <p className="muted small">{AT_LEAST_NOTE}</p>}
+            {rows.some((r) => r.numbers !== null && r.numbers.partial.length > 0) && <p className="muted small">{t(AT_LEAST_NOTE)}</p>}
             <p className="muted small">
-                <span className="best-key">Green</span> is the best in each column. Send a recipe to your other locations from its page, with the
-                <svg className="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7" /></svg> button.
+                <span className="best-key">{t("Green")}</span> {t("is the best in each column. Send a recipe to your other locations from its page, with the")}
+                {" "}<svg className="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7" /></svg> {t("button.")}
             </p>
         </div>
     );

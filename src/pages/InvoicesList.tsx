@@ -12,6 +12,8 @@ import Status from "../components/Status";
 import AccountingExport from "../components/AccountingExport";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
 import { ArtDelivery } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
 
 export default function InvoicesList() {
     const db = useDb();
@@ -26,35 +28,35 @@ export default function InvoicesList() {
             <div className="page-header with-art">
                 <ArtDelivery />
                 <div>
-                    <h1>Invoices</h1>
-                    <p className="muted">Check deliveries against the invoice, then approve to update your prices.</p>
+                    <h1>{t("Invoices")}</h1>
+                    <p className="muted">{t("Check deliveries against the invoice, then approve to update your prices.")}</p>
                 </div>
                 {/* Scanning is the main way in; typing one in asks who it's from first */}
                 <div className="button-row">
                     <Link className="button" to="/invoices/scan">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3" /></svg>
-                        {" "}Scan invoice
+                        {" "}{t("Scan invoice")}
                     </Link>
                     <button className="secondary" onClick={() => {
                         const only = onlyVendor(db.vendors);
                         if (only) navigate("/invoices/" + createInvoice(only));
                         else setPicking(!picking);
-                    }}>Type one in</button>
+                    }}>{t("Type one in")}</button>
                 </div>
             </div>
-            {picking && <VendorPick question="Who's the invoice from?" onPick={(id) => navigate("/invoices/" + createInvoice(id))} onCancel={() => setPicking(false)} />}
+            {picking && <VendorPick question={t("Who's the invoice from?")} onPick={(id) => navigate("/invoices/" + createInvoice(id))} onCancel={() => setPicking(false)} />}
 
             <div className="stat-row">
                 <div className="stat">
-                    <span className="stat-label">Waiting for approval</span>
+                    <span className="stat-label">{t("Waiting for approval")}</span>
                     <span className="stat-value">{waiting.length}</span>
                     <span className="stat-ratio">{formatMoney(waiting.reduce((sum, i) => sum + invoiceTotal(i.id), 0))}</span>
                 </div>
                 <div className="stat">
-                    <span className="stat-label">Approved</span>
+                    <span className="stat-label">{t("Approved")}</span>
                     <span className="stat-value">{invoices.length - waiting.length}</span>
                     {invoices.length > waiting.length && (
-                        <button className="link-button small" onClick={() => setExporting(true)}>Export for accounting →</button>
+                        <button className="link-button small" onClick={() => setExporting(true)}>{t("Export for accounting →")}</button>
                     )}
                 </div>
             </div>
@@ -62,10 +64,10 @@ export default function InvoicesList() {
 
             <section className="card table-card">
                 {invoices.length === 0 ? (
-                    <p className="card-pad muted">No invoices yet. Receive an <Link to="/orders">order</Link>, or start one here.</p>
+                    <p className="card-pad muted"><Phrase text="No invoices yet. Receive an [order], or start one here." links={["/orders"]} /></p>
                 ) : (
                     <table className="table">
-                        <thead><tr><th>Vendor</th><th>Invoice #</th><th>Date</th><th>Status</th><th className="num">Total</th></tr></thead>
+                        <thead><tr><th>{t("Vendor")}</th><th>{t("Invoice #")}</th><th>{t("Date")}</th><th>{t("Status")}</th><th className="num">{t("Total")}</th></tr></thead>
                         <tbody>
                             {invoices.map((invoice) => (
                                 <tr key={invoice.id} className="clickable" onClick={() => navigate("/invoices/" + invoice.id)}>

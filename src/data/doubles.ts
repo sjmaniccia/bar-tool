@@ -18,6 +18,7 @@ import { packOf } from "./packSizes";
 import { invoiceTotal } from "./purchasing";
 import { findById, formatMoney } from "./utils";
 import type { Invoice } from "./types";
+import { t } from "../language";
 
 const DAYS_APART = 6;             // paper and delivery: under a week, so a weekly order isn't mistaken for the last one
 const SAME_NUMBER_DAYS = 60;      // some small vendors start their numbers over
@@ -155,10 +156,10 @@ export function joinInvoices(firstId: string, secondId: string): { id: string; b
     const { stays, goes } = whichStays(first, second);
 
     let books = "";
-    if (stays.exportedAt && goes.exportedAt) books = "Both were already sent to your accounting. Delete one there.";
+    if (stays.exportedAt && goes.exportedAt) books = t("Both were already sent to your accounting. Delete one there.");
     else if (goes.exportedAt) {
         const [was, is] = [invoiceTotal(goes.id), invoiceTotal(stays.id)];
-        if (Math.abs(was - is) > 0.005) books = "Your accounting has " + formatMoney(was) + " for this one. Change it to " + formatMoney(is) + " there.";
+        if (Math.abs(was - is) > 0.005) books = t("Your accounting has {was} for this one. Change it to {is} there.", { was: formatMoney(was), is: formatMoney(is) });
         stays.exportedAt = goes.exportedAt;
     }
 

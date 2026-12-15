@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { deleteOrder, invoiceTotal, orderPriced, orderTotal, receiveOrder, setOrderQuantity, setOrderStatus, updateOrder } from "../data/purchasing";
 import { matchOrder, notTheseOrders, ordersToAskAbout } from "../data/deliveries";
-import { buyName, unitsFromVendor } from "../data/library";
+import { buyName, shownBuy, unitsFromVendor } from "../data/library";
 import { formatOf, formatName, productOf } from "../data/costing";
 import { currentPrice } from "../data/prices";
 import { atLeast, findById, formatDate, formatMoney } from "../data/utils";
@@ -20,11 +20,19 @@ import Status from "../components/Status";
 import { toast } from "../feedback";
 import { useSession } from "../cloud/session";
 import { canRun } from "../cloud/roles";
+import { t } from "../language";
+import { shownLabel } from "../data/inventory";
 
-// "Island White Rum 1000 ml bottle"
+// "Island White Rum 1000 ml bottle": in English, for the order the rep reads
 function itemName(unit: PurchaseUnit): string {
     const format = formatOf(unit);
     return (productOf(unit)?.name ?? "?") + (format ? " " + formatName(format) : "");
+}
+
+// "Island White Rum · 1000 ml bottle": as it's shown, in the person's language
+function shownItem(unit: PurchaseUnit): string {
+    const format = formatOf(unit);
+    return format ? shownLabel(format) : productOf(unit)?.name ?? "?";
 }
 
 export default function OrderDetail() {
@@ -40,8 +48,8 @@ export default function OrderDetail() {
     if (order === null) {
         return (
             <div className="page">
-                <h1>Order not found</h1>
-                <Link to="/orders">← Orders</Link>
+                <h1>{t("Order not found")}</h1>
+                <Link to="/orders">← {t("Orders")}</Link>
             </div>
         );
     }
@@ -55,7 +63,7 @@ export default function OrderDetail() {
     // An invoice already scanned or typed in that could be this order's (receiving would make a second one)
     const maybe = db.invoices.filter((i) => ordersToAskAbout(i).some((o) => o.id === order.id));
 
-    // The order written out for the rep
+    // The order written out for the rep, always in English (like everything a vendor reads)
     const text = [
         "Order for " + (vendor?.companyName ?? "") + " (" + formatDate(order.createdAt, "en-US") + "):",
         ...lines.map((l) => {
@@ -76,7 +84,7 @@ export default function OrderDetail() {
     //     Yes -> that's the invoice, no second one.   No -> remember that, and receive as usual
     function useInvoice(invoiceId: string) {
         matchOrder(invoiceId, order!.id);
-        toast("Order marked received", { sound: "tick" });
+        toast(t("Order marked received"), { sound: "tick" });
         navigate("/invoices/" + invoiceId);
     }
 
@@ -91,17 +99,17 @@ export default function OrderDetail() {
     }
 
     function remove() {
-        if (!confirm("Delete this order?")) return;
+        if (!confirm(t("Delete this order?"))) return;
         deleteOrder(order!.id);
         navigate("/orders");
     }
 
     return (
         <div className="page">
-            <Link to="/orders" className="back">← Orders</Link>
+            <Link to="/orders" className="back">← {t("Orders")}</Link>
             <div className="page-header">
                 <div>
-                    <h1>{vendor?.companyName ?? "Order"}</h1>
+                    <h1>{vendor?.companyName ?? t("Order")}</h1>
                     <div className="tags">
                         <Status status={order.status} />
                         <span className="tag">{formatDate(order.createdAt)}</span>
@@ -109,41 +117,41 @@ export default function OrderDetail() {
                     </div>
                 </div>
                 <div className="button-row">
-                    {draft && sends && <button onClick={() => { setOrderStatus(order.id, "sent"); toast("Order marked sent", { sound: "whoosh", action: { label: "Undo", run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>Mark sent</button>}
-                    {order.status === "sent" && maybe.length === 0 && <button onClick={receive}>Receive delivery</button>}
-                    {order.status === "sent" && <button className="secondary" onClick={() => setOrderStatus(order.id, "draft")}>Back to draft</button>}
-                    <button className="danger" onClick={remove}>Delete</button>
+                    {draft && sends && <button onClick={() => { setOrderStatus(order.id, "sent"); toast(t("Order marked sent"), { sound: "whoosh", action: { label: t("Undo"), run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>{t("Mark sent")}</button>}
+                    {order.status === "sent" && maybe.length === 0 && <button onClick={receive}>{t("Receive delivery")}</button>}
+                    {order.status === "sent" && <button className="secondary" onClick={() => setOrderStatus(order.id, "draft")}>{t("Back to draft")}</button>}
+                    <button className="danger" onClick={remove}>{t("Delete")}</button>
                 </div>
             </div>
 
             {maybe.length > 0 && (
                 <section className="card">
-                    <h2>{maybe.length === 1 ? "Did this order come with this invoice?" : "Did this order come with one of these invoices?"}</h2>
+                    <h2>{t(maybe.length === 1 ? "Did this order come with this invoice?" : "Did this order come with one of these invoices?")}</h2>
                     <ul className="plain-list">
                         {maybe.map((i) => (
                             <li key={i.id}>
                                 <Link to={"/invoices/" + i.id}>{i.number ? "#" + i.number + ", " : ""}{formatDate(i.invoiceDate)}, {formatMoney(invoiceTotal(i.id))}</Link>
-                                <button onClick={() => useInvoice(i.id)}>Yes, that's it</button>
+                                <button onClick={() => useInvoice(i.id)}>{t("Yes, that's it")}</button>
                             </li>
                         ))}
                     </ul>
-                    <p className="muted small">Yes marks this order received with that invoice, so the bottles aren't counted twice.</p>
-                    <button className="secondary" onClick={receiveAnother}>No, receive it separately</button>
+                    <p className="muted small">{t("Yes marks this order received with that invoice, so the bottles aren't counted twice.")}</p>
+                    <button className="secondary" onClick={receiveAnother}>{t("No, receive it separately")}</button>
                 </section>
             )}
 
             {invoices.length > 0 && (
                 <section className="card">
-                    Received. Invoice: {invoices.map((i) => <Link key={i.id} to={"/invoices/" + i.id}>{i.number ? "#" + i.number : formatDate(i.invoiceDate)}</Link>)}
+                    {t("Received. Invoice:")} {invoices.map((i) => <Link key={i.id} to={"/invoices/" + i.id}>{i.number ? "#" + i.number : formatDate(i.invoiceDate)}</Link>)}
                 </section>
             )}
 
             <section className="card table-card">
-                <h2>Items</h2>
-                {lines.length === 0 ? <p className="card-pad muted">Nothing on this order yet.</p> : (
+                <h2>{t("Items")}</h2>
+                {lines.length === 0 ? <p className="card-pad muted">{t("Nothing on this order yet.")}</p> : (
                     <div className="table-scroll">
                         <table className="table">
-                            <thead><tr><th>Item</th><th>Buy as</th><th>Qty</th><th className="num">Price</th><th className="num">Total</th>{draft && <th></th>}</tr></thead>
+                            <thead><tr><th>{t("Item")}</th><th>{t("Buy as")}</th><th>{t("Qty")}</th><th className="num">{t("Price")}</th><th className="num">{t("Total")}</th>{draft && <th></th>}</tr></thead>
                             <tbody>
                                 {lines.map((line) => {
                                     const unit = findById(db.purchaseUnits, line.purchaseUnitId);
@@ -151,15 +159,15 @@ export default function OrderDetail() {
                                     const price = currentPrice(unit.id);
                                     return (
                                         <tr key={line.id}>
-                                            <td>{itemName(unit)}{unit.sku && <div className="muted small">SKU {unit.sku}</div>}</td>
-                                            <td>{buyName(unit)}</td>
+                                            <td>{shownItem(unit)}{unit.sku && <div className="muted small">SKU {unit.sku}</div>}</td>
+                                            <td>{shownBuy(unit)}</td>
                                             <td>{draft
-                                                ? <AmountInput value={line.quantity} className="qty-input" ariaLabel="Quantity"
+                                                ? <AmountInput value={line.quantity} className="qty-input" ariaLabel={t("Quantity")}
                                                     onSave={(v) => setOrderQuantity(order.id, unit.id, v ?? 0)} />
                                                 : line.quantity}</td>
                                             <td className="num">{price > 0 ? formatMoney(price) : "—"}</td>
-                                            <td className="num">{price > 0 ? formatMoney(price * line.quantity) : "no price yet"}</td>
-                                            {draft && <td className="num"><button className="danger icon-button" aria-label="Remove"
+                                            <td className="num">{price > 0 ? formatMoney(price * line.quantity) : t("no price yet")}</td>
+                                            {draft && <td className="num"><button className="danger icon-button" aria-label={t("Remove")}
                                                 onClick={() => setOrderQuantity(order.id, unit.id, 0)}>✕</button></td>}
                                         </tr>
                                     );
@@ -170,30 +178,30 @@ export default function OrderDetail() {
                 )}
                 {draft && (
                     <div className="add-line card-pad">
-                        <select value={adding} aria-label="Add item" onChange={(e) => setAdding(e.target.value)}>
-                            <option value="">Add something {vendor?.companyName} sells…</option>
-                            {canAdd.map((u) => <option key={u.id} value={u.id}>{itemName(u)} · {buyName(u)}</option>)}
+                        <select value={adding} aria-label={t("Add item")} onChange={(e) => setAdding(e.target.value)}>
+                            <option value="">{t("Add something {vendor} sells…", { vendor: vendor?.companyName ?? "" })}</option>
+                            {canAdd.map((u) => <option key={u.id} value={u.id}>{shownItem(u)} · {shownBuy(u)}</option>)}
                         </select>
-                        <button className="secondary" onClick={add} disabled={adding === ""}>Add</button>
+                        <button className="secondary" onClick={add} disabled={adding === ""}>{t("Add")}</button>
                     </div>
                 )}
             </section>
 
             <div className="card-grid">
                 <section className="card">
-                    <h2>Note</h2>
-                    <TextInput multiline value={order.note} placeholder="Delivery instructions, substitutions…" onSave={(note) => updateOrder(order.id, { note })} />
+                    <h2>{t("Note")}</h2>
+                    <TextInput multiline value={order.note} placeholder={t("Delivery instructions, substitutions…")} onSave={(note) => updateOrder(order.id, { note })} />
                 </section>
                 <section className="card">
-                    <h2>Send to the rep</h2>
+                    <h2>{t("Send to the rep")}</h2>
                     {!sends && draft && (
-                        <p className="muted small order-gm-note">The GM or an owner sends orders. This draft is waiting for them in Orders, so add what you need and leave it here.</p>
+                        <p className="muted small order-gm-note">{t("The GM or an owner sends orders. This draft is waiting for them in Orders, so add what you need and leave it here.")}</p>
                     )}
                     <pre className="order-text">{text}</pre>
                     {sends && <div className="button-row">
-                        <button className="secondary" onClick={() => navigator.clipboard?.writeText(text)}>Copy</button>
-                        {vendor?.repEmail && <a className="button secondary-link" href={"mailto:" + vendor.repEmail + "?subject=" + encodeURIComponent("Order") + "&body=" + encodeURIComponent(text)}>Email {vendor.repName || "rep"}</a>}
-                        {vendor?.repPhone && <a className="button secondary-link" href={"sms:" + vendor.repPhone + "?&body=" + encodeURIComponent(text)}>Text {vendor.repName || "rep"}</a>}
+                        <button className="secondary" onClick={() => navigator.clipboard?.writeText(text)}>{t("Copy")}</button>
+                        {vendor?.repEmail && <a className="button secondary-link" href={"mailto:" + vendor.repEmail + "?subject=" + encodeURIComponent("Order") + "&body=" + encodeURIComponent(text)}>{vendor.repName ? t("Email {name}", { name: vendor.repName }) : t("Email the rep")}</a>}
+                        {vendor?.repPhone && <a className="button secondary-link" href={"sms:" + vendor.repPhone + "?&body=" + encodeURIComponent(text)}>{vendor.repName ? t("Text {name}", { name: vendor.repName }) : t("Text the rep")}</a>}
                     </div>}
                 </section>
             </div>

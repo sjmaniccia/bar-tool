@@ -29,7 +29,7 @@ export function canRun(who: { role: Role; gm?: boolean } | null | undefined): bo
 
 // "Owner", "GM", "Shift lead", "Staff"
 export function levelLabel(level: Level, title: ManagerTitle = "Manager"): string {
-    return level === "owner" ? "Owner" : level === "gm" ? "GM" : level === "manager" ? title : "Staff";
+    return t(level === "owner" ? "Owner" : level === "gm" ? "GM" : level === "manager" ? title : "Staff");
 }
 
 // "a manager", "a shift lead", "a GM", "an owner": for sentences like "joins as a manager"
@@ -59,10 +59,12 @@ export function setManagerTitle(title: ManagerTitle) {
 // What each level can do, in a line (Team page, invite card)
 export function levelNote(level: Level, title: ManagerTitle = "Manager"): string {
     return {
-        owner: "Everything, including billing and who's on the team",
-        gm: "Everything but billing and deleting the location. Sends orders, sets menu prices, hires " + title.toLowerCase() + "s",
-        manager: "Runs the shift: costs, counts, invoices, waste and recipes. Drafts orders for the GM",
-        staff: "Shared recipes and menus, training, the prep list and logging waste"
+        owner: t("Everything, including billing and who's on the team"),
+        gm: t(title === "Shift lead"
+            ? "Everything but billing and deleting the location. Sends orders, sets menu prices, hires shift leads"
+            : "Everything but billing and deleting the location. Sends orders, sets menu prices, hires managers"),
+        manager: t("Runs the shift: costs, counts, invoices, waste and recipes. Drafts orders for the GM"),
+        staff: t("Shared recipes and menus, training, the prep list and logging waste")
     }[level];
 }
 

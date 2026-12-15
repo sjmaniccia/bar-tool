@@ -10,6 +10,9 @@ import { createIngredient, ingredientCost, recipesUsingIngredient } from "../dat
 import { sourceName, sourcesFor } from "../data/costing";
 import { atLeast } from "../data/utils";
 import { ArtMortar } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
+import { unitLabel } from "../data/lineText";
 
 export default function IngredientsList() {
     const db = useDb();
@@ -21,7 +24,7 @@ export default function IngredientsList() {
         .sort((a, b) => a.name.localeCompare(b.name));
 
     function newIngredient() {
-        navigate("/ingredients/" + createIngredient("New ingredient"));
+        navigate("/ingredients/" + createIngredient(t("New ingredient")));
     }
 
     return (
@@ -29,21 +32,21 @@ export default function IngredientsList() {
             <div className="page-header with-art">
                 <ArtMortar />
                 <div>
-                    <h1>Ingredients</h1>
-                    <p className="muted">What recipes ask for, and which product or prep fills it.</p>
+                    <h1>{t("Ingredients")}</h1>
+                    <p className="muted">{t("What recipes ask for, and which product or prep fills it.")}</p>
                 </div>
-                <button onClick={newIngredient}>+ New ingredient</button>
+                <button onClick={newIngredient}>+ {t("New ingredient")}</button>
             </div>
 
             <div className="toolbar">
-                <input type="search" placeholder="Search ingredients…" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input type="search" placeholder={t("Search ingredients…")} aria-label={t("Search ingredients")} value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
 
             {rows.length === 0 ? (
                 <section className="card empty">
                     {db.ingredients.length === 0
-                        ? <>No ingredients yet. They're added as you write recipes, or load sample data from the <Link to="/dashboard">Dashboard</Link>.</>
-                        : "No ingredients match that search."}
+                        ? <Phrase text="No ingredients yet. They're added as you write recipes, or load sample data from the [Dashboard]." links={["/dashboard"]} />
+                        : t("No ingredients match that search.")}
                 </section>
             ) : (
                 <div className="card table-card">
@@ -51,11 +54,11 @@ export default function IngredientsList() {
                         <table className="table">
                             <thead>
                                 <tr>
-                                    <th>Ingredient</th>
-                                    <th>Comes from</th>
-                                    <th className="num">Cost</th>
-                                    <th className="num hide-phone">Sources</th>
-                                    <th className="num hide-phone">Used in</th>
+                                    <th>{t("Ingredient")}</th>
+                                    <th>{t("Comes from")}</th>
+                                    <th className="num">{t("Cost")}</th>
+                                    <th className="num hide-phone">{t("Sources")}</th>
+                                    <th className="num hide-phone">{t("Used in")}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -67,14 +70,14 @@ export default function IngredientsList() {
                                         <tr key={ingredient.id} className="clickable" onClick={() => navigate("/ingredients/" + ingredient.id)}>
                                             <td><Link to={"/ingredients/" + ingredient.id} onClick={(e) => e.stopPropagation()}>{ingredient.name}</Link></td>
                                             <td className="small">
-                                                {ingredient.noCost ? <span className="tag">not costed</span>
+                                                {ingredient.noCost ? <span className="tag">{t("not costed")}</span>
                                                     : cost === null
-                                                    ? <span className="tag warn-tag">{sources > 0 ? "no price yet" : "no source yet"}</span>
-                                                    : <>{sourceName(cost.source)} <span className={"tag" + (cost.isHouse ? " house" : "")}>{cost.isHouse ? "house" : "cheapest"}</span></>}
+                                                    ? <span className="tag warn-tag">{t(sources > 0 ? "no price yet" : "no source yet")}</span>
+                                                    : <>{sourceName(cost.source)} <span className={"tag" + (cost.isHouse ? " house" : "")}>{t(cost.isHouse ? "house" : "cheapest")}</span></>}
                                             </td>
-                                            <td className="num">{ingredient.noCost ? "$0" : cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + cost.unit}</td>
+                                            <td className="num">{ingredient.noCost ? "$0" : cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + unitLabel(cost.unit)}</td>
                                             <td className="num hide-phone">{sources}</td>
-                                            <td className="num hide-phone">{used === 0 ? "—" : used + (used === 1 ? " recipe" : " recipes")}</td>
+                                            <td className="num hide-phone">{used === 0 ? "—" : t(used === 1 ? "1 recipe" : "{n} recipes", { n: used })}</td>
                                         </tr>
                                     );
                                 })}

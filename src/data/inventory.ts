@@ -12,6 +12,7 @@ import { arrivalPoint } from "./deliveries";
 import { atLeast, findById, makeId } from "./utils";
 import { sizeText } from "./lineText";
 import type { CountTime, CountLine, Format, StockCount } from "./types";
+import { t } from "../language";
 
 
 // ===== Areas =====
@@ -243,7 +244,7 @@ function localDay(d: Date): string {
 
 // "before opening" / "after closing"
 export function countTimeLabel(count: StockCount): string {
-    return count.when === "open" ? "before opening" : "after closing";
+    return t(count.when === "open" ? "before opening" : "after closing");
 }
 
 // Finish a count: stamp when it was taken, and make it the on-hand

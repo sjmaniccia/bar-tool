@@ -10,14 +10,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import { db as database, useDb } from "../data/storage";
 import { getOrCreateIngredient } from "../data/actions";
 import {
-    FAMILIES, isSupply, isSupplyFamily, setSupply, addFormat, addPurchaseUnit, buyName, deleteFormat, deleteProduct, deletePurchaseUnit,
+    FAMILIES, isSupply, isSupplyFamily, setSupply, addFormat, addPurchaseUnit, shownBuy, deleteFormat, deleteProduct, deletePurchaseUnit,
     deletePrice, priceHistory, recordPrice, updateFormat, updateIngredient, updateProduct, updatePurchaseUnit
 } from "../data/library";
-import { formatLabel, onHand, unitCost, unitWord } from "../data/inventory";
+import { onHand, shownLabel, unitCost, unitWord } from "../data/inventory";
 import { bottleWithBarcode, linkBarcode } from "../data/barcodes";
 import { changePack, fixPack, sizeMatters } from "../data/packSizes";
 import { currentEntry, currentPrice } from "../data/prices";
-import { formatName } from "../data/costing";
+import { countText, sizeText } from "../data/lineText";
 import { PURCHASE_UNITS } from "../data/units";
 import { findById, formatAmount, formatDate, formatMoney, parseAmount } from "../data/utils";
 import type { Format, Product, PurchaseUnit } from "../data/types";
@@ -27,6 +27,7 @@ import AmountInput from "../components/AmountInput";
 import BarcodeScanner from "../components/BarcodeScanner";
 import { cameraScanAvailable } from "../components/barcodeReader";
 import { toast } from "../feedback";
+import { t } from "../language";
 
 export default function ProductDetail() {
     const db = useDb();
@@ -37,8 +38,8 @@ export default function ProductDetail() {
     if (product === null) {
         return (
             <div className="page">
-                <h1>Product not found</h1>
-                <Link to="/products">← Products</Link>
+                <h1>{t("Product not found")}</h1>
+                <Link to="/products">← {t("Products")}</Link>
             </div>
         );
     }
@@ -53,25 +54,25 @@ export default function ProductDetail() {
     }
 
     function remove() {
-        if (!confirm("Delete " + product!.name + " and all its prices?")) return;
+        if (!confirm(t("Delete {name} and all its prices?", { name: product!.name }))) return;
         if (deleteProduct(product!.id)) navigate("/products");
-        else alert(product!.name + " is on an order or invoice, so it's kept for your records.");
+        else alert(t("{name} is on an order or invoice, so it's kept for your records.", { name: product!.name }));
     }
 
     return (
         <div className="page">
-            <Link to="/products" className="back">← Products</Link>
+            <Link to="/products" className="back">← {t("Products")}</Link>
             <div className="page-header">
                 <div>
                     <h1>{product.name}</h1>
                     <div className="tags">
-                        <span className="tag">{product.family}</span>
+                        <span className="tag">{t(product.family)}</span>
                         {product.category && <span className="tag">{product.category}</span>}
-                        {ingredient && <Link to={"/ingredients/" + ingredient.id} className="tag house">counts as {ingredient.name}</Link>}
+                        {ingredient && <Link to={"/ingredients/" + ingredient.id} className="tag house">{t("counts as {name}", { name: ingredient.name })}</Link>}
                     </div>
                 </div>
                 <div className="button-row">
-                    <button className="danger" onClick={remove}>Delete</button>
+                    <button className="danger" onClick={remove}>{t("Delete")}</button>
                 </div>
             </div>
 
@@ -82,8 +83,8 @@ export default function ProductDetail() {
             ))}
 
             <div>
-                <button className="secondary" onClick={() => addFormat(product.id)}>+ Add another format</button>
-                <span className="muted small"> e.g. the same product in a 1.75 L bottle</span>
+                <button className="secondary" onClick={() => addFormat(product.id)}>+ {t("Add another size")}</button>
+                <span className="muted small"> {t("e.g. the same product in a 1.75 L bottle")}</span>
             </div>
         </div>
     );
@@ -96,48 +97,48 @@ function DetailsCard({ product, ingredientName, onIngredient }: { product: Produ
     const update = (changes: Partial<Product>) => updateProduct(product.id, changes);
     return (
         <section className="card">
-            <h2>Details</h2>
+            <h2>{t("Details")}</h2>
             <div className="form-grid">
                 <label className="form-field span-2">
-                    <span>Name</span>
+                    <span>{t("Name")}</span>
                     <TextInput value={product.name} required onSave={(name) => update({ name })} />
                 </label>
                 <label className="form-field">
-                    <span>Family</span>
+                    <span>{t("Family")}</span>
                     <select value={product.family} onChange={(e) => {
                         // Moving into or out of the supplies changes whether it can be an ingredient
                         const toSupply = isSupplyFamily(e.target.value);
                         if (toSupply !== isSupply(product)) setSupply(product.id, toSupply);
                         update({ family: e.target.value });
                     }}>
-                        {FAMILIES.map((f) => <option key={f}>{f}</option>)}
+                        {FAMILIES.map((f) => <option key={f} value={f}>{t(f)}</option>)}
                     </select>
                 </label>
                 <label className="form-field">
-                    <span>Category</span>
-                    <TextInput value={product.category} placeholder="Rum" onSave={(category) => update({ category })} />
+                    <span>{t("Category")}</span>
+                    <TextInput value={product.category} placeholder={t("Rum")} onSave={(category) => update({ category })} />
                 </label>
                 <label className="form-field">
-                    <span>Subcategory</span>
-                    <TextInput value={product.subcategory} placeholder="White" onSave={(subcategory) => update({ subcategory })} />
+                    <span>{t("Subcategory")}</span>
+                    <TextInput value={product.subcategory} placeholder={t("White")} onSave={(subcategory) => update({ subcategory })} />
                 </label>
                 <label className="form-field">
-                    <span>Producer</span>
-                    <TextInput value={product.producer} placeholder="Distillery or brand" onSave={(producer) => update({ producer })} />
+                    <span>{t("Producer")}</span>
+                    <TextInput value={product.producer} placeholder={t("Distillery or brand")} onSave={(producer) => update({ producer })} />
                 </label>
                 <label className="form-field">
-                    <span>ABV %</span>
+                    <span>{t("ABV %")}</span>
                     <AmountInput value={product.abv} allowBlank placeholder="40" onSave={(abv) => update({ abv })} />
                 </label>
                 {isSupply(product) ? (
                     <div className="form-field">
-                        <span>Counts as ingredient</span>
-                        <span className="muted small">A supply: it's counted and ordered, but never used in recipes or pour cost.</span>
+                        <span>{t("Counts as ingredient")}</span>
+                        <span className="muted small">{t("A supply: it's counted and ordered, but never used in recipes or pour cost.")}</span>
                     </div>
                 ) : (
                     <label className="form-field">
-                        <span>Counts as ingredient</span>
-                        <TextInput value={ingredientName} list="ingredient-names" placeholder="e.g. White rum" onSave={onIngredient} />
+                        <span>{t("Counts as ingredient")}</span>
+                        <TextInput value={ingredientName} list="ingredient-names" placeholder={t("e.g. White rum")} onSave={onIngredient} />
                     </label>
                 )}
             </div>
@@ -145,11 +146,11 @@ function DetailsCard({ product, ingredientName, onIngredient }: { product: Produ
                 {database.ingredients.map((i) => <option key={i.id} value={i.name} />)}
             </datalist>
             <p className="muted small">
-                Recipes ask for ingredients ("White rum"). Linking this product lets recipes cost it.
+                {t("Recipes ask for ingredients (\"White rum\"). Linking this product lets recipes cost it.")}
             </p>
             <label className="form-field">
-                <span>Tasting notes</span>
-                <TextInput multiline value={product.notes} placeholder="What it tastes like, where it's from, what to tell a guest. Shows up in Training."
+                <span>{t("Tasting notes")}</span>
+                <TextInput multiline value={product.notes} placeholder={t("What it tastes like, where it's from, what to tell a guest. Shows up in Training.")}
                     onSave={(notes) => update({ notes })} />
             </label>
         </section>
@@ -169,8 +170,8 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
     const [scanning, setScanning] = useState(false);
 
     function remove() {
-        if (!confirm("Remove the " + formatName(format) + " format and its prices?")) return;
-        if (!deleteFormat(format.id)) alert("This format is on an order or invoice, so it's kept for your records.");
+        if (!confirm(t("Remove the {size} size and its prices?", { size: sizeText(format) }))) return;
+        if (!deleteFormat(format.id)) alert(t("This size is on an order or invoice, so it's kept for your records."));
     }
 
     // Save a typed or scanned barcode. IF another bottle has it, say which, and change nothing
@@ -179,72 +180,72 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
         if (code.trim() === "") return update({ barcode: "" });
         if (linkBarcode(format.id, code)) return;
         const other = bottleWithBarcode(database, code);
-        toast("That barcode is taken", { sub: other ? formatLabel(other) + " already has it." : "Try typing it in.", tone: "warn" });
+        toast(t("That barcode is taken"), { sub: other ? t("{name} already has it.", { name: shownLabel(other) }) : t("Try typing it in."), tone: "warn" });
     }
 
     return (
         <section className="card">
             <div className="card-header">
-                <h2>{formatName(format)}</h2>
-                <button className="secondary icon-button" onClick={remove}>Remove format</button>
+                <h2>{sizeText(format)}</h2>
+                <button className="secondary icon-button" onClick={remove}>{t("Remove size")}</button>
             </div>
-            {scanning && <BarcodeScanner onScan={saveBarcode} onClose={() => setScanning(false)} hint="Point at the bottle's barcode." />}
+            {scanning && <BarcodeScanner onScan={saveBarcode} onClose={() => setScanning(false)} hint={t("Point at the bottle's barcode.")} />}
 
             <div className="form-grid four">
                 <label className="form-field">
-                    <span>Size</span>
+                    <span>{t("Size")}</span>
                     <AmountInput value={format.unitSize} onSave={(v) => v !== null && v > 0 && update({ unitSize: v })} />
                 </label>
                 <label className="form-field">
-                    <span>Unit</span>
+                    <span>{t("Unit")}</span>
                     <select value={format.sizeUnit} onChange={(e) => update({ sizeUnit: e.target.value })}>
                         {PURCHASE_UNITS.map((u) => <option key={u}>{u}</option>)}
                     </select>
                 </label>
                 <label className="form-field">
-                    <span>Packaging</span>
-                    <TextInput value={format.packaging} placeholder="bottle, can, bag, keg" onSave={(packaging) => update({ packaging })} />
+                    <span>{t("Packaging")}</span>
+                    <TextInput value={format.packaging} placeholder={t("bottle, can, bag, keg")} onSave={(packaging) => update({ packaging })} />
                 </label>
                 <label className="form-field">
-                    <span>Usable %</span>
+                    <span>{t("Usable %")}</span>
                     <AmountInput value={format.yieldPercent} onSave={(v) => v !== null && v > 0 && v <= 100 && update({ yieldPercent: v })} />
                 </label>
                 <label className="form-field">
-                    <span>Par ({word}s to keep)</span>
-                    <AmountInput value={format.par} allowBlank placeholder="None" onSave={(par) => update({ par })} />
+                    <span>{t("Par ({things} to keep)", { things: countText(word, 2) })}</span>
+                    <AmountInput value={format.par} allowBlank placeholder={t("None")} onSave={(par) => update({ par })} />
                 </label>
                 <div className="form-field">
-                    <span>Barcode (UPC)</span>
-                    <TextInput value={format.barcode} placeholder="Scan or type it" ariaLabel="Barcode" onSave={saveBarcode} />
-                    {cameraScanAvailable() && !scanning && <button type="button" className="link-button" onClick={() => setScanning(true)}>Scan it</button>}
+                    <span>{t("Barcode (UPC)")}</span>
+                    <TextInput value={format.barcode} placeholder={t("Scan or type it")} ariaLabel={t("Barcode")} onSave={saveBarcode} />
+                    {cameraScanAvailable() && !scanning && <button type="button" className="link-button" onClick={() => setScanning(true)}>{t("Scan it")}</button>}
                 </div>
                 <div className="form-field">
-                    <span>On hand</span>
+                    <span>{t("On hand")}</span>
                     <strong className={have !== null && format.par !== null && have < format.par ? "warn" : ""}>
-                        {have === null ? "Not counted yet" : formatAmount(have) + " " + word + (have === 1 ? "" : "s")}
+                        {have === null ? t("Not counted yet") : formatAmount(have) + " " + countText(word, have === 1 ? 1 : 2)}
                     </strong>
                 </div>
                 <div className="form-field">
-                    <span>Cost per {word}</span>
-                    <strong>{cost === null ? "No price yet" : formatMoney(cost)}</strong>
+                    <span>{t("Cost per {thing}", { thing: countText(word, 1) })}</span>
+                    <strong>{cost === null ? t("No price yet") : formatMoney(cost)}</strong>
                 </div>
             </div>
 
-            <h3>Ways to buy</h3>
+            <h3>{t("Ways to buy")}</h3>
             {units.length === 0 ? (
-                <p className="muted">No way to buy this yet. Add one to give it a price.</p>
+                <p className="muted">{t("No way to buy this yet. Add one to give it a price.")}</p>
             ) : (
                 <div className="table-scroll">
                     <table className="table compact">
                         <thead>
                             <tr>
-                                <th>Buy as</th>
-                                <th>{word}s in it</th>
-                                <th>Vendor</th>
+                                <th>{t("Buy as")}</th>
+                                <th>{t("{things} in it", { things: countText(word, 2) })}</th>
+                                <th>{t("Vendor")}</th>
                                 <th>SKU</th>
-                                <th className="num">Price</th>
-                                <th>New price</th>
-                                <th className="num">Per {word}</th>
+                                <th className="num">{t("Price")}</th>
+                                <th>{t("New price")}</th>
+                                <th className="num">{t("Per {thing}", { thing: countText(word, 1) })}</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -258,7 +259,7 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
                     </table>
                 </div>
             )}
-            <button className="secondary" onClick={() => addPurchaseUnit(format.id)}>+ Add a way to buy</button>
+            <button className="secondary" onClick={() => addPurchaseUnit(format.id)}>+ {t("Add a way to buy")}</button>
         </section>
     );
 }
@@ -290,24 +291,24 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
     }
 
     function remove() {
-        if (!confirm("Remove " + buyName(unit) + " and its prices?")) return;
-        if (!deletePurchaseUnit(unit.id)) alert("This is on an order or invoice, so it's kept for your records.");
+        if (!confirm(t("Remove {name} and its prices?", { name: shownBuy(unit) }))) return;
+        if (!deletePurchaseUnit(unit.id)) alert(t("This is on an order or invoice, so it's kept for your records."));
     }
 
     return (
         <>
             <tr>
                 <td>
-                    <TextInput value={unit.name} required className="narrow" onSave={(name) => update({ name })} ariaLabel="Buy as" />
-                    {isHouse && <span className="tag house">house</span>}
-                    {!isHouse && onMakeHouse && <button className="link-button" onClick={onMakeHouse}>make house</button>}
+                    <TextInput value={unit.name} required className="narrow" onSave={(name) => update({ name })} ariaLabel={t("Buy as")} />
+                    {isHouse && <span className="tag house">{t("house")}</span>}
+                    {!isHouse && onMakeHouse && <button className="link-button" onClick={onMakeHouse}>{t("make house")}</button>}
                 </td>
-                <td><AmountInput key={asked} value={unit.unitAmount} className="qty-input" ariaLabel="Units in it"
+                <td><AmountInput key={asked} value={unit.unitAmount} className="qty-input" ariaLabel={t("Units in it")}
                     onSave={(v) => v !== null && v > 0 && resize(v)} />
                     {newSize !== null && <PackSheet unit={unit} size={newSize} word={word} onClose={() => { setNewSize(null); setAsked(asked + 1); }} />}</td>
                 <td>
-                    <select value={unit.vendorId ?? ""} aria-label="Vendor" onChange={(e) => update({ vendorId: e.target.value || null })}>
-                        <option value="">No vendor</option>
+                    <select value={unit.vendorId ?? ""} aria-label={t("Vendor")} onChange={(e) => update({ vendorId: e.target.value || null })}>
+                        <option value="">{t("No vendor")}</option>
                         {database.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
                     </select>
                 </td>
@@ -316,17 +317,17 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                     {price > 0 ? formatMoney(price) : <span className="muted">—</span>}
                     {history.length > 0 && (
                         <div><button className="link-button" onClick={() => setShowHistory(!showHistory)}>
-                            {showHistory ? "hide" : "history (" + history.length + ")"}
+                            {showHistory ? t("hide") : t("history ({n})", { n: history.length })}
                         </button></div>
                     )}
                 </td>
                 <td>
                     {/* The key changes after each new price, which empties the box */}
                     <AmountInput key={history.length} value={null} money allowBlank placeholder="0.00" className="qty-input"
-                        ariaLabel="New price" onSave={(v) => v !== null && v > 0 && recordPrice(unit.id, v)} />
+                        ariaLabel={t("New price")} onSave={(v) => v !== null && v > 0 && recordPrice(unit.id, v)} />
                 </td>
                 <td className="num">{price > 0 && unit.unitAmount > 0 ? formatMoney(price / unit.unitAmount) : "—"}</td>
-                <td className="num"><button className="danger icon-button" aria-label="Remove" onClick={remove}>✕</button></td>
+                <td className="num"><button className="danger icon-button" aria-label={t("Remove")} onClick={remove}>✕</button></td>
             </tr>
             {showHistory && (
                 <tr className="history-row">
@@ -336,14 +337,14 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                                 <li key={entry.id}>
                                     <span>{formatDate(entry.recordedAt)}</span>
                                     <strong>{formatMoney(entry.amount)}</strong>
-                                    {entry.unitAmount !== undefined && entry.unitAmount !== unit.unitAmount && <span className="muted small">for {formatAmount(entry.unitAmount)}</span>}
-                                    {entry.id === current?.id && <span className="tag">current</span>}
-                                    {entry.amount <= 0 && <span className="muted small">free, not used</span>}
-                                    <button className="link-button" onClick={() => deletePrice(entry.id)}>delete</button>
+                                    {entry.unitAmount !== undefined && entry.unitAmount !== unit.unitAmount && <span className="muted small">{t("for {n}", { n: formatAmount(entry.unitAmount) })}</span>}
+                                    {entry.id === current?.id && <span className="tag">{t("current")}</span>}
+                                    {entry.amount <= 0 && <span className="muted small">{t("free, not used")}</span>}
+                                    <button className="link-button" onClick={() => deletePrice(entry.id)}>{t("delete")}</button>
                                 </li>
                             ))}
                         </ul>
-                        <span className="muted small"> per {buyName(unit)} ({word}s)</span>
+                        <span className="muted small"> {t("per {name} ({things})", { name: shownBuy(unit), things: countText(word, 2) })}</span>
                     </td>
                 </tr>
             )}
@@ -366,7 +367,7 @@ function PackSheet({ unit, size, word, onClose }: { unit: PurchaseUnit; size: nu
         change();
         onClose();
         const ordered = database.orderLines.some((l) => l.purchaseUnitId === unit.id && findById(database.orders, l.orderId)?.status !== "received");
-        if (ordered) toast("Check your open order", { sub: "It counts this by the " + name + ", and that now holds " + formatAmount(size) + ".", tone: "warn" });
+        if (ordered) toast(t("Check your open order"), { sub: t("It counts this by the {name}, and that now holds {n}.", { name, n: formatAmount(size) }), tone: "warn" });
     }
 
     // IF there's a price, it has to be a real one; blank keeps the cost per bottle
@@ -381,23 +382,23 @@ function PackSheet({ unit, size, word, onClose }: { unit: PurchaseUnit; size: nu
 
     // Drawn on top of the page, not inside the table
     return createPortal(
-        <Sheet title={name.charAt(0).toUpperCase() + name.slice(1) + " of " + formatAmount(unit.unitAmount) + " → " + formatAmount(size)} onClose={onClose}>
+        <Sheet title={t("{name} of {n}", { name: name.charAt(0).toUpperCase() + name.slice(1), n: formatAmount(unit.unitAmount) }) + " → " + formatAmount(size)} onClose={onClose}>
             {!vendorChanged ? (
                 <div className="more-actions">
-                    <button onClick={() => setVendorChanged(true)}>The vendor changed it</button>
-                    <p className="muted small">Past counts and deliveries stay as they were.</p>
-                    <button className="secondary" onClick={() => finish(() => fixPack(unit.id, size))}>I'm fixing a mistake</button>
-                    <p className="muted small">Past counts and deliveries that used {formatAmount(unit.unitAmount)} are corrected too.</p>
+                    <button onClick={() => setVendorChanged(true)}>{t("The vendor changed it")}</button>
+                    <p className="muted small">{t("Past counts and deliveries stay as they were.")}</p>
+                    <button className="secondary" onClick={() => finish(() => fixPack(unit.id, size))}>{t("I'm fixing a mistake")}</button>
+                    <p className="muted small">{t("Past counts and deliveries that used {n} are corrected too.", { n: formatAmount(unit.unitAmount) })}</p>
                 </div>
             ) : (
                 <form className="more-actions" onSubmit={save}>
                     <label className="form-field">
-                        <span>What does it cost now?</span>
+                        <span>{t("What does it cost now?")}</span>
                         <input type="text" inputMode="decimal" autoFocus placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} />
                     </label>
-                    {badPrice && <p className="warn small">That price doesn't look right. Type it like 105.00, or leave it blank.</p>}
-                    <p className="muted small">Not sure? Leave it blank: the cost per {word} stays the same until the next invoice.</p>
-                    <button type="submit">Save</button>
+                    {badPrice && <p className="warn small">{t("That price doesn't look right. Type it like 105.00, or leave it blank.")}</p>}
+                    <p className="muted small">{t("Not sure? Leave it blank: the cost per {thing} stays the same until the next invoice.", { thing: countText(word, 1) })}</p>
+                    <button type="submit">{t("Save")}</button>
                 </form>
             )}
         </Sheet>,

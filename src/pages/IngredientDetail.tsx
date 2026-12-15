@@ -20,6 +20,9 @@ import { houseSource, productOf, sourceKey, sourceName, sourceUnit, sourcesFor }
 import { PURCHASE_UNITS, displayUnitFor } from "../data/units";
 import { atLeast, findById, formatAmount, formatMoney, parseAmount } from "../data/utils";
 import TextInput from "../components/TextInput";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
+import { unitLabel } from "../data/lineText";
 
 export default function IngredientDetail() {
     const db = useDb();
@@ -30,8 +33,8 @@ export default function IngredientDetail() {
     if (ingredient === null) {
         return (
             <div className="page">
-                <h1>Ingredient not found</h1>
-                <Link to="/ingredients">← Ingredients</Link>
+                <h1>{t("Ingredient not found")}</h1>
+                <Link to="/ingredients">← {t("Ingredients")}</Link>
             </div>
         );
     }
@@ -45,38 +48,38 @@ export default function IngredientDetail() {
     const compareUnit = best?.unit ?? (sources[0] ? displayUnitFor(sourceUnit(sources[0])) : "");
 
     function remove() {
-        if (!confirm("Delete " + ingredient!.name + "?")) return;
+        if (!confirm(t("Delete {name}?", { name: ingredient!.name }))) return;
         if (deleteIngredient(ingredient!.id)) navigate("/ingredients");
-        else alert("A recipe uses or makes " + ingredient!.name + ". Change that recipe first.");
+        else alert(t("A recipe uses or makes {name}. Change that recipe first.", { name: ingredient!.name }));
     }
 
     return (
         <div className="page">
-            <Link to="/ingredients" className="back">← Ingredients</Link>
+            <Link to="/ingredients" className="back">← {t("Ingredients")}</Link>
             <div className="page-header">
                 <div>
                     <h1>{ingredient.name}</h1>
                     <div className="tags">
-                        {ingredient.noCost ? <span className="tag">not costed</span>
-                            : best && <span className="tag house">{formatMoney(best.cost)} / {best.unit}</span>}
-                        <span className="tag">{sources.length} {sources.length === 1 ? "source" : "sources"}</span>
+                        {ingredient.noCost ? <span className="tag">{t("not costed")}</span>
+                            : best && <span className="tag house">{formatMoney(best.cost)} / {unitLabel(best.unit)}</span>}
+                        <span className="tag">{t(sources.length === 1 ? "1 source" : "{n} sources", { n: sources.length })}</span>
                     </div>
                 </div>
-                <button className="danger" onClick={remove}>Delete</button>
+                <button className="danger" onClick={remove}>{t("Delete")}</button>
             </div>
 
             <section className="card">
-                <h2>Name</h2>
+                <h2>{t("Name")}</h2>
                 <TextInput value={ingredient.name} required onSave={(name) => updateIngredient(ingredient.id, { name })} />
-                <p className="muted small">Renaming changes it in every recipe that uses it.</p>
+                <p className="muted small">{t("Renaming changes it in every recipe that uses it.")}</p>
             </section>
 
             <section className="card">
                 <label className="switch-row bare">
-                    <span><strong>Don't cost this</strong>
-                        <span className="muted small">For free things like water and ice. Every recipe counts it as $0 and stops asking for a price.</span>
+                    <span><strong>{t("Don't cost this")}</strong>
+                        <span className="muted small">{t("For free things like water and ice. Every recipe counts it as $0 and stops asking for a price.")}</span>
                     </span>
-                    <input type="checkbox" role="switch" className="switch" checked={ingredient.noCost === true} aria-label="Don't cost this"
+                    <input type="checkbox" role="switch" className="switch" checked={ingredient.noCost === true} aria-label={t("Don't cost this")}
                         onChange={(e) => setNoCost(ingredient.id, e.target.checked)} />
                 </label>
             </section>
@@ -84,28 +87,27 @@ export default function IngredientDetail() {
             <AllergenPicker ingredient={ingredient} />
 
             <section className="card table-card">
-                <h2>Where it comes from</h2>
+                <h2>{t("Where it comes from")}</h2>
                 {sources.length === 0 ? (
                     <p className="card-pad muted">
-                        Nothing yet. Open a product on <Link to="/products">Products</Link> and set "Counts as ingredient" to {ingredient.name},
-                        or have a prep recipe make it.
+                        <Phrase text={t("Nothing yet. Open a product on [Products] and set \"Counts as ingredient\" to {name}, or have a prep recipe make it.", { name: ingredient.name })} links={["/products"]} />
                     </p>
                 ) : (
                     <div className="table-scroll">
                         <table className="table">
                             <thead>
                                 <tr>
-                                    <th>House</th>
-                                    <th>Source</th>
-                                    <th className="num">Cost / {compareUnit}</th>
+                                    <th>{t("House")}</th>
+                                    <th>{t("Source")}</th>
+                                    <th className="num">{t("Cost")} / {unitLabel(compareUnit)}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {/* No house choice: recipes use the cheapest source */}
                                 <tr>
-                                    <td><input type="radio" name="house" aria-label="No house choice" checked={house === null}
+                                    <td><input type="radio" name="house" aria-label={t("No house choice")} checked={house === null}
                                         onChange={() => setHouseSource(ingredient.id, "")} /></td>
-                                    <td className="muted">No house choice, use the cheapest</td>
+                                    <td className="muted">{t("No house choice, use the cheapest")}</td>
                                     <td></td>
                                 </tr>
                                 {sources.map((source) => {
@@ -114,17 +116,17 @@ export default function IngredientDetail() {
                                     const product = source.kind === "unit" ? productOf(source.unit) : null;
                                     return (
                                         <tr key={key}>
-                                            <td><input type="radio" name="house" aria-label={"House: " + sourceName(source)}
+                                            <td><input type="radio" name="house" aria-label={t("House: {name}", { name: sourceName(source) })}
                                                 checked={house !== null && sourceKey(house) === key}
                                                 onChange={() => setHouseSource(ingredient.id, key)} /></td>
                                             <td>
                                                 {source.kind === "unit"
                                                     ? <Link to={"/products/" + product?.id}>{sourceName(source)}</Link>
                                                     : <Link to={"/recipes/" + source.recipe.id}>{sourceName(source)}</Link>}
-                                                {best && !best.isHouse && sourceKey(best.source) === key && <span className="tag">cheapest</span>}
+                                                {best && !best.isHouse && sourceKey(best.source) === key && <span className="tag">{t("cheapest")}</span>}
                                             </td>
                                             <td className="num">{cost !== null ? atLeast(cost.cost, cost.complete)
-                                                : <span className="muted">{source.kind === "unit" && currentPrice(source.unit.id) <= 0 ? "no price yet" : "can't convert"}</span>}</td>
+                                                : <span className="muted">{t(source.kind === "unit" && currentPrice(source.unit.id) <= 0 ? "no price yet" : "can't convert")}</span>}</td>
                                         </tr>
                                     );
                                 })}
@@ -136,17 +138,16 @@ export default function IngredientDetail() {
 
             <div className="card-grid">
                 <section className="card">
-                    <h2>Conversions</h2>
+                    <h2>{t("Conversions")}</h2>
                     <p className="muted small">
-                        For units that can't convert on their own. A recipe says "1 fl oz lime juice" but you buy limes by the each?
-                        Add 1 each = 1 fl oz.
+                        {t("For units that can't convert on their own. A recipe says \"1 fl oz lime juice\" but you buy limes by the each? Add 1 each = 1 fl oz.")}
                     </p>
                     {conversions.length > 0 && (
                         <ul className="plain-list">
                             {conversions.map((c) => (
                                 <li key={c.id}>
                                     {formatAmount(c.fromAmount)} {c.fromUnit} = {formatAmount(c.toAmount)} {c.toUnit}
-                                    <button className="link-button" onClick={() => removeConversion(c.id)}>remove</button>
+                                    <button className="link-button" onClick={() => removeConversion(c.id)}>{t("remove")}</button>
                                 </li>
                             ))}
                         </ul>
@@ -155,10 +156,10 @@ export default function IngredientDetail() {
                 </section>
 
                 <section className="card">
-                    <h2>Used in</h2>
-                    {usedIn.length === 0 ? <p className="muted">No recipes use it yet.</p> : (
+                    <h2>{t("Used in")}</h2>
+                    {usedIn.length === 0 ? <p className="muted">{t("No recipes use it yet.")}</p> : (
                         <ul className="plain-list">
-                            {usedIn.map((r) => <li key={r.id}><Link to={"/recipes/" + r.id}>{r.name}</Link> <span className="tag">{r.type}</span></li>)}
+                            {usedIn.map((r) => <li key={r.id}><Link to={"/recipes/" + r.id}>{r.name}</Link> <span className="tag">{t(r.type)}</span></li>)}
                         </ul>
                     )}
                 </section>
@@ -178,8 +179,8 @@ function ConversionForm({ ingredientId }: { ingredientId: string }) {
         event.preventDefault();
         const from = parseAmount(form.fromAmount);
         const to = parseAmount(form.toAmount);
-        if (isNaN(from) || from <= 0 || isNaN(to) || to <= 0) return setError("Enter both amounts, like 1 = 0.25.");
-        if (form.fromUnit === form.toUnit) return setError("Pick two different units.");
+        if (isNaN(from) || from <= 0 || isNaN(to) || to <= 0) return setError(t("Enter both amounts, like 1 = 0.25."));
+        if (form.fromUnit === form.toUnit) return setError(t("Pick two different units."));
         addConversion(ingredientId, from, form.fromUnit, to, form.toUnit);
         setForm({ ...form, toAmount: "" });
         setError("");
@@ -187,16 +188,16 @@ function ConversionForm({ ingredientId }: { ingredientId: string }) {
 
     return (
         <form className="add-line" onSubmit={submit}>
-            <input className="qty-input" value={form.fromAmount} aria-label="From amount" onChange={(e) => setForm({ ...form, fromAmount: e.target.value })} />
-            <select value={form.fromUnit} aria-label="From unit" onChange={(e) => setForm({ ...form, fromUnit: e.target.value })}>
+            <input className="qty-input" value={form.fromAmount} aria-label={t("From amount")} onChange={(e) => setForm({ ...form, fromAmount: e.target.value })} />
+            <select value={form.fromUnit} aria-label={t("From unit")} onChange={(e) => setForm({ ...form, fromUnit: e.target.value })}>
                 {PURCHASE_UNITS.map((u) => <option key={u}>{u}</option>)}
             </select>
             <span>=</span>
-            <input className="qty-input" value={form.toAmount} placeholder="0.25" aria-label="To amount" onChange={(e) => setForm({ ...form, toAmount: e.target.value })} />
-            <select value={form.toUnit} aria-label="To unit" onChange={(e) => setForm({ ...form, toUnit: e.target.value })}>
+            <input className="qty-input" value={form.toAmount} placeholder="0.25" aria-label={t("To amount")} onChange={(e) => setForm({ ...form, toAmount: e.target.value })} />
+            <select value={form.toUnit} aria-label={t("To unit")} onChange={(e) => setForm({ ...form, toUnit: e.target.value })}>
                 {PURCHASE_UNITS.map((u) => <option key={u}>{u}</option>)}
             </select>
-            <button type="submit" className="secondary">Add</button>
+            <button type="submit" className="secondary">{t("Add")}</button>
             {error && <p className="error">{error}</p>}
         </form>
     );
@@ -212,19 +213,19 @@ function AllergenPicker({ ingredient }: { ingredient: Ingredient }) {
     }
     return (
         <section className="card">
-            <h2>Allergens</h2>
+            <h2>{t("Allergens")}</h2>
             <div className="chip-row">
                 {ALLERGENS.map((a) => (
-                    <button key={a} type="button" className={"pick-chip small-chip" + (list.includes(a) ? " on" : "")} aria-pressed={list.includes(a)} onClick={() => toggle(a)}>{a}</button>
+                    <button key={a} type="button" className={"pick-chip small-chip" + (list.includes(a) ? " on" : "")} aria-pressed={list.includes(a)} onClick={() => toggle(a)}>{t(a)}</button>
                 ))}
             </div>
             {guessed ? (
                 <p className="muted small allergen-note">
-                    {list.length > 0 ? "Guessed from the name. " : "Nothing guessed from the name. "}
-                    <button className="link-button small" onClick={() => setAllergens(ingredient.id, list)}>{list.length > 0 ? "Confirm" : "Confirm: none"}</button>
+                    {t(list.length > 0 ? "Guessed from the name." : "Nothing guessed from the name.") + " "}
+                    <button className="link-button small" onClick={() => setAllergens(ingredient.id, list)}>{t(list.length > 0 ? "Confirm" : "Confirm: none")}</button>
                 </p>
             ) : (
-                <p className="muted small allergen-note">Confirmed. Staff see this on every recipe that uses it.</p>
+                <p className="muted small allergen-note">{t("Confirmed. Staff see this on every recipe that uses it.")}</p>
             )}
         </section>
     );

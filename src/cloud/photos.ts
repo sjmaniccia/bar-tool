@@ -20,6 +20,7 @@ import { updateRecipe } from "../data/actions";
 import { savedBrand, setPlaceBrand } from "../data/brand";
 import { findById } from "../data/utils";
 import type { PhotoBox } from "../../supabase/functions/_shared/recipe-scan";
+import { t } from "../language";
 
 const KEEP_SIDE = 1000;      // big enough for a phone screen, small enough to load fast
 const DEMO_SIDE = 420;       // kept in this browser's storage, so smaller
@@ -92,7 +93,7 @@ export function dropIfUnused(url: string, recipeId: string) {
 
 // Why a picture wasn't kept. switched = another location is open now, so don't try any more
 export interface NotKept { error: string; switched?: boolean }
-const SWITCHED: NotKept = { error: "Another location was opened before it finished.", switched: true };
+const SWITCHED = (): NotKept => ({ error: t("Another location was opened before it finished."), switched: true });
 
 // Give a recipe a new picture -> null, or why it wasn't kept
 //     IF the recipe was deleted meanwhile -> throw the new picture away
@@ -103,7 +104,7 @@ export async function changeRecipePhoto(placeId: string | null, recipeId: string
     const recipe = open ? findById(db.recipes, recipeId) : null;
     if (recipe === null) {
         void removePhoto(kept.url);
-        return open ? { error: "That recipe was deleted." } : SWITCHED;
+        return open ? { error: t("That recipe was deleted.") } : SWITCHED();
     }
     const old = recipe.photo;
     updateRecipe(recipeId, { photo: kept.url });
@@ -117,7 +118,7 @@ export async function changeLogo(placeId: string | null, file: Blob): Promise<No
     if ("error" in kept) return kept;
     if (!(await stillOpen(placeId))) {
         void removePhoto(kept.url);
-        return SWITCHED;
+        return SWITCHED();
     }
     const old = savedBrand(db).logo;
     setPlaceBrand({ logo: kept.url });

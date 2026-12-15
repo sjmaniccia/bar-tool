@@ -18,6 +18,8 @@ import { currentPrice } from "./prices";
 import { convert } from "./units";
 import { findById, formatAmount } from "./utils";
 import type { Format, Ingredient, Product, PurchaseUnit, Recipe, RecipeLine } from "./types";
+import { t } from "../language";
+import { sizeText } from "./lineText";
 
 // A source is one of two shapes; `kind` tells you which
 export type Source =
@@ -102,15 +104,16 @@ export function formatName(format: Pick<Format, "unitSize" | "sizeUnit" | "packa
 }
 
 // "Tito's · 1750 ml bottle · case of 6 · RNDC"  or  "Fresh lime juice (made in-house)"
+//     Shown on screens, so in the person's language ("botella de 750 ml")
 export function sourceName(source: Source): string {
     if (source.kind === "recipe") {
-        return source.recipe.name + " (made in-house)";
+        return t("{name} (made in-house)", { name: source.recipe.name });
     }
     const unit = source.unit;
     const format = formatOf(unit);
     const vendor = findById(db.vendors, unit.vendorId);
-    const buy = unit.unitAmount === 1 ? unit.name : unit.name + " of " + unit.unitAmount;
-    return [productOf(unit)?.name ?? "?", format ? formatName(format) : "?", buy, vendor?.companyName]
+    const buy = unit.unitAmount === 1 ? unit.name : t("{name} of {n}", { name: unit.name, n: unit.unitAmount });
+    return [productOf(unit)?.name ?? "?", format ? sizeText(format) : "?", buy, vendor?.companyName]
         .filter(Boolean)
         .join(" · ");
 }

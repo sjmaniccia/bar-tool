@@ -3,7 +3,9 @@
 //     counts: open, closed     orders: draft, sent, received
 //     invoices: unreconciled, reconciled, approved
 
-const LABELS: Record<string, string> = {
+import { t } from "../language";
+
+export const STATUS_LABELS: Record<string, string> = {
     open: "Open",
     closed: "Closed",
     draft: "Draft",
@@ -22,5 +24,5 @@ const TONES: Record<string, string> = {
 };
 
 export default function Status({ status }: { status: string }) {
-    return <span className={"status status-" + (TONES[status] ?? "active")}>{LABELS[status] ?? status}</span>;
+    return <span className={"status status-" + (TONES[status] ?? "active")}>{STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : status}</span>;
 }

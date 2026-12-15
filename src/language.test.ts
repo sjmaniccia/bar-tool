@@ -15,6 +15,10 @@ import { buildQuiz, cardsFor } from "./data/training";
 import { drinkFamily, missedText, practiceLabel, recallMissed, specChanges, specKey, spotQuestion, twinOf } from "./data/practice";
 import { AT_LEAST_NOTE } from "./data/utils";
 import { HOLIDAYS } from "./data/holidays";
+import { FAMILIES } from "./data/library";
+import { CATALOG_KINDS } from "./data/catalog/catalog";
+import { FREE_FEATURES, PRO_FEATURES } from "./data/plans";
+import { STATUS_LABELS } from "./components/Status";
 import { JOBS } from "./cloud/profile";
 import { timerOf } from "./data/cook";
 import { db, replaceAll } from "./data/storage";
@@ -68,11 +72,15 @@ function listedWords(): string[] {
         .flatMap((source) => [...source.matchAll(/\{ id: "[^"]*", title: .*\}/g)])
         .flatMap((m) => [...m[0].matchAll(/\b(?:title|body|text|action): ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
     // Cards, choices and page names: { label: "Spill" }, { sub: open ? "Ready to send" : "None waiting" }
-    const cards = ["./pages/Hub.tsx", "./data/callIt.ts", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx", "./pages/Feedback.tsx", "./textSize.ts", "./theme.ts"]
+    const cards = ["./data/brand.ts", "./pages/Places.tsx", "./pages/Hub.tsx", "./data/callIt.ts", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx", "./pages/Feedback.tsx", "./textSize.ts", "./theme.ts"]
         .flatMap((path) => [...files[path].matchAll(/\b(?:label|sub|title|line|hint|name): (?:[^,"]*\? )?("(?:[^"\\\n]|\\.)*")(?: : ("(?:[^"\\\n]|\\.)*"))?/g)])
         .flatMap((m) => [m[1], m[2]]).filter(Boolean).map(unquote).filter((text) => text !== "");
     const holidays = HOLIDAYS.flatMap((h) => [h.name, h.idea]);
-    return [...labels, ...parts, ...home, ...tips, ...holidays, ...cards, ...SORT_LABELS, AT_LEAST_NOTE, "Owner", "Manager", "Staff", ...JOBS.map((job) => job.label),
+    const kinds = [...CATALOG_KINDS, ...FAMILIES, ...Object.values(STATUS_LABELS), ...FREE_FEATURES, ...PRO_FEATURES.flatMap((f) => [f.title, f.sub])];
+    // Pairs kept in a list: const WHY = [["Find what's missing.", "Two counts..."], ...]
+    const pairs = ["./pages/CountsList.tsx", "./pages/Upgrade.tsx"].flatMap((path) => [...files[path].matchAll(/^const (?:WHY|FAQ) = \[([\s\S]*?)^\];/gm)])
+        .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote));
+    return [...labels, ...parts, ...home, ...tips, ...holidays, ...kinds, ...pairs, ...cards, ...SORT_LABELS, AT_LEAST_NOTE, "Owner", "Manager", "Staff", ...JOBS.map((job) => job.label),
         "Shift lead", "the owner", "staff", "Address", "Continue",
         "This invite link doesn't work anymore. Ask for a new one.", "You can't make that kind of invite link", "Keep your name under 60 characters",
         "Couldn't stop your Agave Pro payments, so nothing was deleted. Try again in a minute.",
@@ -173,9 +181,32 @@ describe("finished screens", () => {
         "./pages/Tonight.tsx", "./components/Tonight.tsx", "./components/TonightCrew.tsx", "./pages/PrepList.tsx", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx",
         "./components/PhotoPicker.tsx", "./pages/MenusList.tsx", "./pages/MenuDetail.tsx", "./pages/FamilyMenus.tsx", "./pages/Hub.tsx", "./pages/Events.tsx",
         "./components/IgnoreHoliday.tsx", "./pages/RecipesList.tsx", "./pages/Account.tsx", "./pages/Feedback.tsx", "./components/SettingsList.tsx",
-        "./components/NeedsPlace.tsx", "./pages/NotFound.tsx", "./components/Toasts.tsx", "./components/Layout.tsx", "./components/VoiceCount.tsx"];
+        "./components/NeedsPlace.tsx", "./pages/NotFound.tsx", "./components/Toasts.tsx", "./components/Layout.tsx", "./components/VoiceCount.tsx",
+        "./pages/PlaceSettings.tsx",
+        "./pages/RestorePlace.tsx",
+        "./pages/Pitch.tsx",
+        "./pages/CountsList.tsx",
+        "./pages/CountDetail.tsx",
+        "./pages/Team.tsx",
+        "./pages/Week.tsx",
+        "./components/PriceChanges.tsx",
+        "./components/Pro.tsx",
+        "./pages/OrdersList.tsx",
+        "./pages/OrderDetail.tsx",
+        "./components/VendorPick.tsx",
+        "./components/DeliveryQuestions.tsx",
+        "./pages/VendorsList.tsx",
+        "./pages/VendorDetail.tsx",
+        "./pages/ProductsList.tsx",
+        "./pages/Catalog.tsx",
+        "./pages/ProductDetail.tsx",
+        "./pages/IngredientsList.tsx",
+        "./pages/IngredientDetail.tsx",
+        "./pages/InvoicesList.tsx",
+        "./pages/InvoiceDetail.tsx",
+        "./components/SevenShiftsCard.tsx"];
     // The same in every language: names and examples
-    const same = ["Agave", "Aa", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
+    const same = ["7shifts", "Agave", "Pro", "Agave Pro", "SKU", "Aa", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
     it.each(finished)("%s has no words outside t()", (path) => {
         const source = files[path].replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*.*?\*\/\}/gs, "");
         const inTags = [...source.matchAll(/(?<![=\s])>([^<>{}\n]*(?:[A-Za-z]{2}|86)[^<>{}\n]*)</g)].map((m) => m[1].trim())

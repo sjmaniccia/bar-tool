@@ -16,7 +16,7 @@ import { weekSummary } from "../data/wrap";
 import { hiddenHolidays, whenLabel } from "../data/holidays";
 import IgnoreHoliday from "../components/IgnoreHoliday";
 import { businessDay } from "../data/tonight";
-import { atLeast, plural, formatDate, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, formatDate, formatMoney, formatPercent } from "../data/utils";
 import { planHoliday } from "./Events";
 import { priceChanges } from "../data/alerts";
 import PriceChanges from "../components/PriceChanges";
@@ -35,44 +35,44 @@ export default function Week() {
         <div className="page week-page">
             <div className="page-header">
                 <div>
-                    <h1>Your week</h1>
-                    <p className="muted">{formatDate(week.from)} to {formatDate(week.to)}</p>
+                    <h1>{t("Your week")}</h1>
+                    <p className="muted">{t("{from} to {to}", { from: formatDate(week.from), to: formatDate(week.to) })}</p>
                 </div>
             </div>
 
             {week.holiday && (
                 <section className="card plan-prompt">
-                    <p className="plan-kicker">Plan ahead</p>
+                    <p className="plan-kicker">{t("Plan ahead")}</p>
                     <h2>{t("{holiday} is {when}", { holiday: t(week.holiday.holiday.name), when: whenLabel(week.holiday.daysAway) })}</h2>
                     <p className="small">{t(week.holiday.holiday.idea)}</p>
                     <div className="button-row">
-                        <button onClick={() => navigate("/events/" + planHoliday(week.holiday!.key))}>Plan it</button>
-                        <button className="secondary" onClick={() => setAsking(true)}>Ignore</button>
+                        <button onClick={() => navigate("/events/" + planHoliday(week.holiday!.key))}>{t("Plan it")}</button>
+                        <button className="secondary" onClick={() => setAsking(true)}>{t("Ignore")}</button>
                     </div>
                     {asking && <IgnoreHoliday upcoming={week.holiday} placeId={placeId} onClose={(changed) => { setAsking(false); if (changed) setHide(hiddenHolidays(placeId)); }} />}
                 </section>
             )}
 
             <div className="event-stats">
-                <div className="stat"><span>Sales</span><strong>{week.salesDays > 0 ? formatMoney(week.sales) : "—"}</strong></div>
-                <div className="stat"><span>Pour cost</span><strong>{week.pourCost !== null ? atLeast(week.pourCost, week.unpriced === 0, formatPercent) : "—"}</strong></div>
-                <div className="stat"><span>Missing</span><strong>{week.missing !== null ? formatMoney(Math.max(0, week.missing)) : "—"}</strong></div>
-                <div className="stat"><span>Wasted</span><strong>{atLeast(week.wasted, week.wasteUnpriced === 0)}</strong></div>
+                <div className="stat"><span>{t("Sales")}</span><strong>{week.salesDays > 0 ? formatMoney(week.sales) : "—"}</strong></div>
+                <div className="stat"><span>{t("Pour cost")}</span><strong>{week.pourCost !== null ? atLeast(week.pourCost, week.unpriced === 0, formatPercent) : "—"}</strong></div>
+                <div className="stat"><span>{t("Missing")}</span><strong>{week.missing !== null ? formatMoney(Math.max(0, week.missing)) : "—"}</strong></div>
+                <div className="stat"><span>{t("Wasted")}</span><strong>{atLeast(week.wasted, week.wasteUnpriced === 0)}</strong></div>
             </div>
             <p className="muted small">
-                {week.salesDays > 0 ? "Sales from " + week.salesDays + (week.salesDays === 1 ? " day" : " days") + " of reports. " : "No sales reports this week: connect Toast or Square on Sales. "}
-                {week.countedOn ? "Pour cost and missing are from the counts up to " + formatDate(week.countedOn) + "." : "Pour cost and missing need two counts."}
-                {week.unpriced > 0 && " " + plural(week.unpriced, "product") + " in those counts " + (week.unpriced === 1 ? "has" : "have") + " no price, so both leave " + (week.unpriced === 1 ? "it" : "them") + " out."}
-                {week.wasteUnpriced > 0 && " Wasted leaves out " + (week.wasteUnpriced === 1 ? "1 entry" : week.wasteUnpriced + " entries") + " with no price."}
+                {(week.salesDays > 0 ? t(week.salesDays === 1 ? "Sales from 1 day of reports." : "Sales from {n} days of reports.", { n: week.salesDays }) : t("No sales reports this week: connect Toast or Square on Sales.")) + " "}
+                {week.countedOn ? t("Pour cost and missing are from the counts up to {day}.", { day: formatDate(week.countedOn) }) : t("Pour cost and missing need two counts.")}
+                {week.unpriced > 0 && " " + t(week.unpriced === 1 ? "1 product in those counts has no price, so both leave it out." : "{n} products in those counts have no price, so both leave them out.", { n: week.unpriced })}
+                {week.wasteUnpriced > 0 && " " + t(week.wasteUnpriced === 1 ? "Wasted leaves out 1 entry with no price." : "Wasted leaves out {n} entries with no price.", { n: week.wasteUnpriced })}
             </p>
 
             {week.topSellers.length > 0 && (
                 <section className="card">
-                    <h2 className="card-title">Top sellers</h2>
-                    {week.topSellers.map((t) => (
-                        <div key={t.name} className="change-row"><span>{t.name} <span className="muted small">· {Math.round(t.quantity)} sold</span></span><strong>{formatMoney(t.revenue)}</strong></div>
+                    <h2 className="card-title">{t("Top sellers")}</h2>
+                    {week.topSellers.map((top) => (
+                        <div key={top.name} className="change-row"><span>{top.name} <span className="muted small">· {t("{n} sold", { n: Math.round(top.quantity) })}</span></span><strong>{formatMoney(top.revenue)}</strong></div>
                     ))}
-                    <Link to="/menu-engineering" className="small">Which drinks earn their spot? Menu engineering →</Link>
+                    <Link to="/menu-engineering" className="small">{t("Which drinks earn their spot? Menu engineering →")}</Link>
                 </section>
             )}
 
@@ -80,9 +80,9 @@ export default function Week() {
 
             {week.eventsAhead.length > 0 && (
                 <section className="card">
-                    <h2 className="card-title">This week</h2>
+                    <h2 className="card-title">{t("This week")}</h2>
                     {week.eventsAhead.map((e) => (
-                        <Link key={e.id} to={"/events/" + e.id} className="event-row"><strong>{e.name}</strong><span className="muted small">{formatDate(e.date)} · {e.guests} guests</span></Link>
+                        <Link key={e.id} to={"/events/" + e.id} className="event-row"><strong>{e.name}</strong><span className="muted small">{formatDate(e.date)} · {t("{n} guests", { n: e.guests })}</span></Link>
                     ))}
                 </section>
             )}

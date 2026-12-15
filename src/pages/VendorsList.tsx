@@ -5,6 +5,8 @@ import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { createVendor, unitsFromVendor } from "../data/library";
 import { ArtTruck } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
 
 export default function VendorsList() {
     const db = useDb();
@@ -16,15 +18,15 @@ export default function VendorsList() {
             <div className="page-header with-art">
                 <ArtTruck />
                 <div>
-                    <h1>Vendors</h1>
-                    <p className="muted">Distributors and suppliers, their reps, and when they deliver.</p>
+                    <h1>{t("Vendors")}</h1>
+                    <p className="muted">{t("Distributors and suppliers, their reps, and when they deliver.")}</p>
                 </div>
-                <button onClick={() => navigate("/vendors/" + createVendor("New vendor"))}>+ New vendor</button>
+                <button onClick={() => navigate("/vendors/" + createVendor(t("New vendor")))}>+ {t("New vendor")}</button>
             </div>
 
             {vendors.length === 0 ? (
                 <section className="card empty">
-                    No vendors yet. Add one, or load sample data from the <Link to="/dashboard">Dashboard</Link>.
+                    <Phrase text="No vendors yet. Add one, or load sample data from the [Dashboard]." links={["/dashboard"]} />
                 </section>
             ) : (
                 <div className="card table-card">
@@ -32,11 +34,11 @@ export default function VendorsList() {
                         <table className="table">
                             <thead>
                                 <tr>
-                                    <th>Vendor</th>
-                                    <th>Rep</th>
-                                    <th className="hide-phone">Ordering</th>
-                                    <th className="hide-phone">Location</th>
-                                    <th className="num">Items</th>
+                                    <th>{t("Vendor")}</th>
+                                    <th>{t("Rep")}</th>
+                                    <th className="hide-phone">{t("Ordering")}</th>
+                                    <th className="hide-phone">{t("Location")}</th>
+                                    <th className="num">{t("Items")}</th>
                                 </tr>
                             </thead>
                             <tbody>

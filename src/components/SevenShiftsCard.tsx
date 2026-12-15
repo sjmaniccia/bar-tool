@@ -10,6 +10,9 @@ import { useSession } from "../cloud/session";
 import { connect7shifts, disconnect7shifts, scheduleStatus, type ScheduleStatus } from "../cloud/schedule";
 import { formatDate } from "../data/utils";
 import { toast } from "../feedback";
+import { t } from "../language";
+import { BoldName } from "./Phrase";
+import { plainError } from "../cloud/plainErrors";
 
 export default function SevenShiftsCard() {
     const place = useSession().place;
@@ -37,9 +40,9 @@ export default function SevenShiftsCard() {
         setError("");
         const result = await connect7shifts(place!.id, token, locationId);
         setBusy(false);
-        if ("error" in result) return setError(result.error);
+        if ("error" in result) return setError(plainError(result.error));
         if ("locations" in result) return setLocations(result.locations);
-        toast("7shifts connected", { sub: result.location + "'s schedule now shows on Home", sound: "tick" });
+        toast(t("7shifts connected"), { sub: t("The schedule for {place} now shows on Home.", { place: result.location }), sound: "tick" });
         setToken("");
         setLocations([]);
         setOpen(false);
@@ -47,9 +50,9 @@ export default function SevenShiftsCard() {
     }
 
     async function disconnect() {
-        if (!confirm("Disconnect 7shifts? Also delete the access token in 7shifts (Company Settings → Developer Tools).")) return;
+        if (!confirm(t("Disconnect 7shifts? Also delete the access token in 7shifts (Company Settings → Developer Tools)."))) return;
         const failed = await disconnect7shifts(place!.id);
-        if (failed) return setError(failed);
+        if (failed) return setError(plainError(failed));
         await load();
     }
 
@@ -57,48 +60,48 @@ export default function SevenShiftsCard() {
         <section className="card pos-card">
             <div className="card-header">
                 <h2>7shifts</h2>
-                {status && <span className="status status-active">Connected</span>}
+                {status && <span className="status status-active">{t("Connected")}</span>}
             </div>
-            {status === undefined && <p className="muted small">Checking…</p>}
+            {status === undefined && <p className="muted small">{t("Checking…")}</p>}
 
             {status && (
                 <>
-                    <p className="small">Tonight's crew from <strong>{status.locationName}</strong> shows on everyone's Home. Connected {formatDate(status.connectedAt)}.</p>
+                    <p className="small"><BoldName text={t("Tonight's crew from {place} shows on everyone's Home.")} name={status.locationName} /> {t("Connected {day}.", { day: formatDate(status.connectedAt) })}</p>
                     {status.lastError && <p className="error small">{status.lastError}</p>}
-                    <button className="link-button small" onClick={disconnect}>Disconnect</button>
+                    <button className="link-button small" onClick={disconnect}>{t("Disconnect")}</button>
                 </>
             )}
 
             {status === null && !open && (
                 <>
-                    <p className="muted small">See who's working tonight on Home, next to the pre-shift notes.</p>
-                    <button className="secondary" onClick={() => setOpen(true)}>Connect 7shifts</button>
+                    <p className="muted small">{t("See who's working tonight on Home, next to the pre-shift notes.")}</p>
+                    <button className="secondary" onClick={() => setOpen(true)}>{t("Connect 7shifts")}</button>
                 </>
             )}
 
             {status === null && open && (
                 <div className="connect-steps">
                     <ol className="steps small">
-                        <li>In 7shifts on the web, as an admin: <strong>Company Settings → Developer Tools</strong>.</li>
-                        <li>Tap <strong>Create Access Token</strong>. Name it "Agave" and pick yourself as the technical contact.</li>
-                        <li>Copy the token and paste it here.</li>
+                        <li><BoldName text={t("In 7shifts on the web, as an admin: {menu}.")} name="Company Settings → Developer Tools" /></li>
+                        <li><BoldName text={t("Tap {button}. Name it \"Agave\" and pick yourself as the technical contact.")} name="Create Access Token" /></li>
+                        <li>{t("Copy the token and paste it here.")}</li>
                     </ol>
                     {locations.length === 0 ? (
                         <form onSubmit={(e) => { e.preventDefault(); void connect(); }} className="connect-form">
-                            <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Paste the access token" aria-label="7shifts access token" autoComplete="off" spellCheck={false} />
-                            <button type="submit" disabled={busy || token.trim().length < 20}>{busy ? "Checking…" : "Connect"}</button>
+                            <input value={token} onChange={(e) => setToken(e.target.value)} placeholder={t("Paste the access token")} aria-label={t("7shifts access token")} autoComplete="off" spellCheck={false} />
+                            <button type="submit" disabled={busy || token.trim().length < 20}>{t(busy ? "Checking…" : "Connect")}</button>
                         </form>
                     ) : (
                         <div className="connect-form">
-                            <p className="small">Which 7shifts location is {place.name}?</p>
+                            <p className="small">{t("Which 7shifts location is {place}?", { place: place.name })}</p>
                             {locations.map((l) => (
                                 <button key={l.id} className="secondary" disabled={busy} onClick={() => void connect(l.id)}>{l.name}</button>
                             ))}
                         </div>
                     )}
-                    <p className="muted small">Agave only reads the schedule. The token is kept on Agave's server, never on this device. Seeing shifts may need 7shifts' The Works plan.</p>
+                    <p className="muted small">{t("Agave only reads the schedule. The token is kept on Agave's server, never on this device. Seeing shifts may need 7shifts' The Works plan.")}</p>
                     {error && <p className="error small">{error}</p>}
-                    <button className="link-button small" onClick={() => { setOpen(false); setLocations([]); setError(""); }}>Cancel</button>
+                    <button className="link-button small" onClick={() => { setOpen(false); setLocations([]); setError(""); }}>{t("Cancel")}</button>
                 </div>
             )}
         </section>

@@ -329,7 +329,7 @@ function LanguageScreen() {
                 ))}
             </div>
             <p className="muted small">{t("Only for you, on this device. Everyone on your team picks their own.")}</p>
-            {languagePack()?.finished === false && <p className="muted small">{t("Everything your team opens on a shift is translated so far. The manager pages are on their way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
+            {languagePack()?.finished === false && <p className="muted small">{t("Shifts, inventory, orders, products and invoices are translated so far. Sales, reports and scanning are on their way. Names, ingredients and directions show the way your bar wrote them.")}</p>}
         </div>
     );
 }

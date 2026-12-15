@@ -12,6 +12,7 @@
 
 import { supabase } from "./client";
 import { goneFrom, refreshPlaces, switchPlace } from "./session";
+import { t } from "../language";
 
 export interface DeletedPlace {
     id: string;
@@ -26,10 +27,10 @@ export async function leavePlace(placeId: string, userId: string, name: string):
     const { error } = await supabase!.rpc("remove_member", { target_bar: placeId, target_user: userId });
     if (error) {
         return /at least one owner/i.test(error.message)
-            ? "You're the only owner. Hand " + name + " over or make someone else an owner first."
+            ? t("You're the only owner. Hand {name} over or make someone else an owner first.", { name })
             : reason(error.message);
     }
-    await goneFrom(placeId, "You left " + name + ".");
+    await goneFrom(placeId, t("You left {name}.", { name }));
     return null;
 }
 
@@ -55,7 +56,7 @@ export async function deletePlace(placeId: string, name: string): Promise<{ emai
     let stopped = false;
     if (await hasBilling(placeId)) {
         const answer = await payments(placeId, "stop");
-        if (answer === null) return "Couldn't stop the Agave Pro payments, so nothing was deleted. Try again in a minute.";
+        if (answer === null) return t("Couldn't stop the Agave Pro payments, so nothing was deleted. Try again in a minute.");
         stopped = answer.stopped === true;
     }
     const { error } = await supabase!.rpc("delete_place", { target: placeId });
@@ -72,7 +73,7 @@ export async function deletePlace(placeId: string, name: string): Promise<{ emai
     } catch {
         // no email: it can still be restored from Account > Recently deleted
     }
-    await goneFrom(placeId, name + " was deleted. " + (stopped ? "You won't be charged again. " : "") + (emailed ? "We emailed you a link to restore it for 30 days." : "You can restore it from Settings for 30 days."));
+    await goneFrom(placeId, t("{name} was deleted.", { name }) + " " + (stopped ? t("You won't be charged again.") + " " : "") + t(emailed ? "We emailed you a link to restore it for 30 days." : "You can restore it from Settings for 30 days."));
     return { emailed };
 }
 
@@ -90,7 +91,7 @@ export async function restorePlace(by: { code: string } | { id: string }): Promi
     const { data, error } = await supabase!.rpc("restore_place", args);
     if (error) return { error: reason(error.message) };
     const row = (data as { bar_id: string; bar_name: string }[] | null)?.[0];
-    if (!row) return { error: "Couldn't restore it. Try again." };
+    if (!row) return { error: t("Couldn't restore it. Try again.") };
     // Pro back on. IF this doesn't go through, Pro just ends on its date; they can turn it on in Plan
     const pro = await hasBilling(row.bar_id) && (await payments(row.bar_id, "resume"))?.resumed === true;
     await refreshPlaces();

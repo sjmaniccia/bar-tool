@@ -18,12 +18,20 @@ import { openBilling, startCheckout, usePlan } from "../cloud/plan";
 import { useSession } from "../cloud/session";
 import { daysUntil, FREE_FEATURES, PRICES, PRO_FEATURES, TRIAL_DAYS } from "../data/plans";
 import { ScreenTop, SvgIcon } from "../components/SettingsList";
+import { t, dateStyle } from "../language";
 
 const day = (d: Date | null, withYear = false) => d
-    ? d.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(withYear ? { year: "numeric" } : {}) })
+    ? d.toLocaleDateString(dateStyle() ?? "en-US", { month: "long", day: "numeric", ...(withYear ? { year: "numeric" } : {}) })
     : "";
 
 const CHECK = "M5 12.5l4.5 4.5L19 7.5";
+
+const FAQ = [
+    ["What happens when the trial ends?", "The Pro tools lock and everything else keeps working. Nothing you made is deleted, and it all picks up where you left off when you start Pro."],
+    ["Does every bartender need a plan?", "No. It's one price per location, and your whole team is included."],
+    ["Can I cancel?", "Any time, in Settings under Plan. Pro stays on until the end of what you've paid for."],
+    ["I have more than one location.", "Each location has its own plan, so you only pay for the locations that use Pro."]
+];
 
 export default function Upgrade() {
     const plan = usePlan();
@@ -57,42 +65,42 @@ export default function Upgrade() {
 
             {/* Where they are now */}
             <p className={"upgrade-status" + (plan.status === "past_due" ? " warn" : "")}>
-                {plan.status === "past_due" ? "Your last payment didn't go through. Update your card to keep Pro."
-                    : paying ? (plan.cancelAtPeriodEnd ? "Agave Pro ends " + day(plan.periodEnd, true) + "." : "You're on Agave Pro. It renews " + day(plan.periodEnd, true) + ".")
-                    : trialing ? "Your Pro trial ends " + day(plan.trialEndsAt) + (left <= 7 ? ", in " + left + (left === 1 ? " day." : " days.") : ".")
-                    : plan.status === "canceled" ? "You're on Free. Everything you made is still here."
-                    : plan.status === "trialing" ? "Your Pro trial ended. Everything you made is still here."
-                    : signedIn ? "Every new location gets " + TRIAL_DAYS + " days of Pro." : "Pro is for locations with an account."}
+                {plan.status === "past_due" ? t("Your last payment didn't go through. Update your card to keep Pro.")
+                    : paying ? (plan.cancelAtPeriodEnd ? t("Agave Pro ends {day}.", { day: day(plan.periodEnd, true) }) : t("You're on Agave Pro. It renews {day}.", { day: day(plan.periodEnd, true) }))
+                    : trialing ? t(left > 7 ? "Your Pro trial ends {day}." : left === 1 ? "Your Pro trial ends {day}, in 1 day." : "Your Pro trial ends {day}, in {n} days.", { day: day(plan.trialEndsAt), n: left })
+                    : plan.status === "canceled" ? t("You're on Free. Everything you made is still here.")
+                    : plan.status === "trialing" ? t("Your Pro trial ended. Everything you made is still here.")
+                    : signedIn ? t("Every new location gets {n} days of Pro.", { n: TRIAL_DAYS }) : t("Pro is for locations with an account.")}
             </p>
 
             <h1 className="upgrade-title">Agave Pro</h1>
-            <p className="upgrade-lede">Agave does the scanning, counting and math, and shows you where the money goes.</p>
+            <p className="upgrade-lede">{t("Agave does the scanning, counting and math, and shows you where the money goes.")}</p>
 
             {!paying && (
-                <div className="interval-switch" role="radiogroup" aria-label="Billing">
+                <div className="interval-switch" role="radiogroup" aria-label={t("Billing")}>
                     <label className={yearly ? "on" : ""}>
                         <input type="radio" name="interval" checked={yearly} onChange={() => setBilling("year")} />
-                        Yearly <span className="interval-save">save ${PRICES.month * 12 - PRICES.yearTotal}</span>
+                        {t("Yearly")} <span className="interval-save">{t("save ${amount}", { amount: PRICES.month * 12 - PRICES.yearTotal })}</span>
                     </label>
                     <label className={!yearly ? "on" : ""}>
                         <input type="radio" name="interval" checked={!yearly} onChange={() => setBilling("month")} />
-                        Monthly
+                        {t("Monthly")}
                     </label>
                 </div>
             )}
 
             {/* The tab */}
-            <article className="bill" aria-label="What Agave Pro includes">
+            <article className="bill" aria-label={t("What Agave Pro includes")}>
                 <header className="tab-head">
-                    <span className="tab-place">{session.place?.name ?? "Your location"}</span>
-                    <span className="tab-date">{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                    <span className="tab-place">{session.place?.name ?? t("Your location")}</span>
+                    <span className="tab-date">{new Date().toLocaleDateString(dateStyle() ?? "en-US", { month: "short", day: "numeric" })}</span>
                 </header>
                 {paying ? (
-                    <div className="tab-line tab-plan"><span>Agave Pro, {plan.interval === "year" ? "yearly" : "monthly"}</span><span className="tab-fill" /><strong>Paid</strong></div>
+                    <div className="tab-line tab-plan"><span>{t(plan.interval === "year" ? "Agave Pro, yearly" : "Agave Pro, monthly")}</span><span className="tab-fill" /><strong>{t("Paid")}</strong></div>
                 ) : (
                     <>
-                        <div className="tab-line tab-plan"><span>Agave Pro, {yearly ? "yearly" : "monthly"}</span><span className="tab-fill" /><strong>${perMonth}<small>/mo</small></strong></div>
-                        <p className="tab-note">{yearly ? "Billed $" + PRICES.yearTotal + " once a year" : "Billed every month"}</p>
+                        <div className="tab-line tab-plan"><span>{t(yearly ? "Agave Pro, yearly" : "Agave Pro, monthly")}</span><span className="tab-fill" /><strong>${perMonth}<small>{t("/mo")}</small></strong></div>
+                        <p className="tab-note">{yearly ? t("Billed ${amount} once a year", { amount: PRICES.yearTotal }) : t("Billed every month")}</p>
                     </>
                 )}
                 <ul className="tab-items">
@@ -100,22 +108,22 @@ export default function Upgrade() {
                     {[...PRO_FEATURES].sort((a, b) => Number(b.id === from) - Number(a.id === from)).map((f) => (
                         <li key={f.id} className={"tab-item" + (from === f.id ? " picked" : "")}>
                             <span className="tab-item-icon" aria-hidden="true"><SvgIcon d={f.icon} size={18} /></span>
-                            <span className="tab-item-text"><span className="tab-item-title">{f.title}</span>{from === f.id && <span className="tab-item-sub">{f.sub}</span>}</span>
-                            <span className="tab-item-check" aria-label="Included"><SvgIcon d={CHECK} size={16} /></span>
+                            <span className="tab-item-text"><span className="tab-item-title">{t(f.title)}</span>{from === f.id && <span className="tab-item-sub">{t(f.sub)}</span>}</span>
+                            <span className="tab-item-check" aria-label={t("Included")}><SvgIcon d={CHECK} size={16} /></span>
                         </li>
                     ))}
                 </ul>
                 <div className="tab-totals">
-                    <div className="tab-line"><span>Setup fee</span><span className="tab-fill" /><span>$0</span></div>
-                    <div className="tab-line"><span>Contract</span><span className="tab-fill" /><span>None</span></div>
-                    <div className="tab-line"><span>Staff accounts</span><span className="tab-fill" /><span>Unlimited</span></div>
+                    <div className="tab-line"><span>{t("Setup fee")}</span><span className="tab-fill" /><span>$0</span></div>
+                    <div className="tab-line"><span>{t("Contract")}</span><span className="tab-fill" /><span>{t("None")}</span></div>
+                    <div className="tab-line"><span>{t("Staff accounts")}</span><span className="tab-fill" /><span>{t("Unlimited")}</span></div>
                     {!paying && (
                         <div className="tab-line tab-total">
-                            <span>Due today</span><span className="tab-fill" />
+                            <span>{t("Due today")}</span><span className="tab-fill" />
                             <strong>{trialing && left > 2 ? "$0" : "$" + charged}</strong>
                         </div>
                     )}
-                    {!paying && trialing && left > 2 && <p className="tab-note">Then ${charged} on {day(plan.trialEndsAt)}, when your trial ends.</p>}
+                    {!paying && trialing && left > 2 && <p className="tab-note">{t("Then ${amount} on {day}, when your trial ends.", { amount: charged, day: day(plan.trialEndsAt) })}</p>}
                 </div>
                 <div className="tab-edge" aria-hidden="true" />
             </article>
@@ -123,51 +131,41 @@ export default function Upgrade() {
             {/* What to do */}
             <div className="upgrade-action">
                 {!signedIn ? (
-                    <p className="muted">Create an account to start your {TRIAL_DAYS}-day trial.</p>
+                    <p className="muted">{t("Create an account to start your {n}-day trial.", { n: TRIAL_DAYS })}</p>
                 ) : !owner ? (
-                    <p className="muted">Only the owner of {session.place?.name ?? "this location"} can turn on Pro.</p>
+                    <p className="muted">{session.place ? t("Only the owner of {place} can turn on Pro.", { place: session.place.name }) : t("Only the owner of this location can turn on Pro.")}</p>
                 ) : paying ? (
                     <button className="upgrade-cta" disabled={busy} onClick={() => void go(openBilling)}>
-                        {busy ? "Opening…" : plan.status === "past_due" ? "Update card" : "Manage billing"}
+                        {t(busy ? "Opening…" : plan.status === "past_due" ? "Update card" : "Manage billing")}
                     </button>
                 ) : (
                     <>
                         <button className="upgrade-cta" disabled={busy} onClick={() => void go(() => startCheckout(interval))}>
-                            {busy ? "Opening checkout…" : trialing ? "Keep Pro" : "Start Pro"}
+                            {t(busy ? "Opening checkout…" : trialing ? "Keep Pro" : "Start Pro")}
                         </button>
-                        <p className="muted small">Cancel anytime in Settings. Have a promotion code? Add it at checkout.</p>
+                        <p className="muted small">{t("Cancel anytime in Settings. Have a promotion code? Add it at checkout.")}</p>
                     </>
                 )}
                 {error && <p className="error small" role="alert">{error}</p>}
             </div>
 
             <section className="upgrade-free">
-                <h2>Always free</h2>
+                <h2>{t("Always free")}</h2>
                 <ul>
                     {FREE_FEATURES.map((f) => (
-                        <li key={f}><SvgIcon d={CHECK} size={16} />{f}</li>
+                        <li key={f}><SvgIcon d={CHECK} size={16} />{t(f)}</li>
                     ))}
                 </ul>
             </section>
 
             <section className="upgrade-faq">
-                <h2>Questions</h2>
-                <details>
-                    <summary>What happens when the trial ends?</summary>
-                    <p>The Pro tools lock and everything else keeps working. Nothing you made is deleted, and it all picks up where you left off when you start Pro.</p>
-                </details>
-                <details>
-                    <summary>Does every bartender need a plan?</summary>
-                    <p>No. It's one price per location, and your whole team is included.</p>
-                </details>
-                <details>
-                    <summary>Can I cancel?</summary>
-                    <p>Any time, in Settings under Plan. Pro stays on until the end of what you've paid for.</p>
-                </details>
-                <details>
-                    <summary>I have more than one location.</summary>
-                    <p>Each location has its own plan, so you only pay for the locations that use Pro.</p>
-                </details>
+                <h2>{t("Questions")}</h2>
+                {FAQ.map(([question, answer]) => (
+                    <details key={question}>
+                        <summary>{t(question)}</summary>
+                        <p>{t(answer)}</p>
+                    </details>
+                ))}
             </section>
         </div>
     );

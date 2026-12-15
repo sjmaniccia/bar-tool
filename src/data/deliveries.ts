@@ -16,6 +16,7 @@ import { db, commit } from "./storage";
 import { countPoint, latestClosedCount } from "./inventory";
 import { findById, today } from "./utils";
 import type { Invoice, Order, StockCount } from "./types";
+import { dateStyle, t } from "../language";
 
 const dayOfCount = (count: StockCount) => count.countedAt.slice(0, 10);
 const SPOT = { early: "", day: "b", late: "d" };
@@ -145,5 +146,6 @@ export function deliveriesToCheck(): Invoice[] {
 export function countWords(count: StockCount): string {
     const day = new Date(dayOfCount(count) + "T12:00:00");
     const ago = (Date.parse(today()) - Date.parse(dayOfCount(count))) / 86400000;
-    return day.toLocaleDateString("en-US", ago < 7 ? { weekday: "long" } : { month: "short", day: "numeric" }) + (count.when === "open" ? " before opening" : " after closing");
+    const shown = day.toLocaleDateString(dateStyle() ?? "en-US", ago < 7 ? { weekday: "long" } : { month: "short", day: "numeric" });
+    return t(count.when === "open" ? "{day} before opening" : "{day} after closing", { day: shown });
 }
