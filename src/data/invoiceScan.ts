@@ -26,12 +26,12 @@
 
 import { db, commit } from "./storage";
 import { findById, makeId, now, today } from "./utils";
-import { buyName, createVendor, FAMILIES, guessSupplyFamily, isSupply, setSupply, soundsLikeSupply } from "./library";
-import { formatName } from "./costing";
+import { shownBuy, createVendor, FAMILIES, guessSupplyFamily, isSupply, setSupply, soundsLikeSupply } from "./library";
 import { closeCount } from "./deliveries";
 import { importProductRows, type ProductRow } from "./backup";
 import type { PurchaseUnit } from "./types";
 import type { ScannedInvoice, ScannedLine } from "../../supabase/functions/_shared/invoice-scan";
+import { sizeText } from "./lineText";
 
 export type { ScannedInvoice, ScannedLine };
 
@@ -444,5 +444,5 @@ export function setLineSupply(draft: Draft, index: number, supply: boolean): Dra
 export function unitLabel(unit: PurchaseUnit): string {
     const format = findById(db.formats, unit.formatId);
     const product = findById(db.products, format?.productId ?? null);
-    return (product?.name ?? "?") + " · " + (format ? formatName(format) : "") + " · " + buyName(unit);
+    return (product?.name ?? "?") + " · " + (format ? sizeText(format) : "") + " · " + shownBuy(unit);
 }

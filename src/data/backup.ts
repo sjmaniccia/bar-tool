@@ -12,12 +12,13 @@ import { findById, makeId, now, today } from "./utils";
 import { keepSizes } from "./packSizes";
 import { addPrice, currentPrice } from "./prices";
 import { summarize } from "./costing";
-import { buyName, FAMILIES, isSupplyFamily } from "./library";
+import { FAMILIES, isSupplyFamily, shownBuy } from "./library";
 import { countTotals, formatLabel, unitCost } from "./inventory";
 import { getOrCreateIngredient } from "./actions";
 import { parseMoney, findColumn, toCsv } from "./csv";
 import { familyOf, YIELD_UNITS } from "./units";
 import type { Database, Format, Product, PurchaseUnit } from "./types";
+import { t } from "../language";
 
 
 // ===== Backup and restore =====
@@ -48,13 +49,13 @@ export function readBackup(text: string): BackupPreview | string {
     try {
         parsed = JSON.parse(text);
     } catch {
-        return "That file isn't a Agave backup (it isn't JSON).";
+        return t("That file isn't an Agave backup (it isn't JSON).");
     }
     // A backup has { app, savedAt, data }; a raw save is just the tables
     const wrapped = typeof parsed === "object" && parsed !== null && "data" in parsed;
     const tables = wrapped ? (parsed as { data: unknown }).data : parsed;
     if (typeof tables !== "object" || tables === null || !Array.isArray((tables as Record<string, unknown>).recipes)) {
-        return "That file doesn't look like a Agave backup (no recipes table).";
+        return t("That file doesn't look like an Agave backup (no recipes table).");
     }
     const data = loadData(JSON.stringify(tables));
     const savedAt = wrapped ? String((parsed as { savedAt?: string }).savedAt ?? "") || null : null;
@@ -177,7 +178,7 @@ export interface ProductRow {
 //         IF there's no name or size, mark it an error
 //         IF a product with that name and size already exists, it's an update
 export function readProductRows(rows: string[][]): ProductRow[] | string {
-    if (rows.length < 2) return "The file has no rows under the headers.";
+    if (rows.length < 2) return t("The file has no rows under the headers.");
     const headers = rows[0];
     const col = {
         name: findColumn(headers, ["name", "product", "item"]),
@@ -193,7 +194,7 @@ export function readProductRows(rows: string[][]): ProductRow[] | string {
         par: findColumn(headers, ["par"]),
         barcode: findColumn(headers, ["barcode", "upc"])
     };
-    if (col.name === -1) return "Couldn't find a Name column. Download the template to see the headers.";
+    if (col.name === -1) return t("Couldn't find a Name column. Download the template to see the headers.");
     // "unit" also matches "units per", so if they collide, look for an exact "unit"
     if (col.unit === col.unitsPer) col.unit = headers.findIndex((h) => h.trim().toLowerCase() === "unit");
 
@@ -223,9 +224,9 @@ export function readProductRows(rows: string[][]): ProductRow[] | string {
             status: "new",
             problem: ""
         };
-        if (parsed.name === "") parsed.problem = "No name";
-        else if (isNaN(parsed.size) || parsed.size <= 0) parsed.problem = "Size must be a number";
-        else if (familyOf(parsed.unit) === null) parsed.problem = 'Unknown unit "' + parsed.unit + '"';
+        if (parsed.name === "") parsed.problem = t("No name");
+        else if (isNaN(parsed.size) || parsed.size <= 0) parsed.problem = t("Size must be a number");
+        else if (familyOf(parsed.unit) === null) parsed.problem = t("Unknown unit \"{unit}\"", { unit: parsed.unit });
         if (parsed.problem !== "") parsed.status = "error";
         else if (findFormat(parsed) !== null) parsed.status = "update";
         return parsed;
@@ -338,6 +339,6 @@ export function importProductRows(rows: ProductRow[], pricedOn: string | null = 
 
 // "case of 12 from Southern Glazer's", for the preview table
 export function rowBuyText(row: ProductRow): string {
-    const name = buyName({ id: "", formatId: "", vendorId: null, name: row.buyAs, unitAmount: row.unitsPer, sku: "" });
-    return row.vendor === "" ? name : name + " from " + row.vendor;
+    const name = shownBuy({ name: row.buyAs, unitAmount: row.unitsPer });
+    return row.vendor === "" ? name : t("{what} from {vendor}", { what: name, vendor: row.vendor });
 }

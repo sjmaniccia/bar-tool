@@ -10,11 +10,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { barcodeReader } from "./barcodeReader";
+import { t } from "../language";
 
 const LOOK_EVERY = 200;     // ms between looks
 const SAME_AGAIN = 2000;    // ms before the same bottle counts as another one
 
-export default function BarcodeScanner({ onScan, onClose, hint = "Point at a barcode. Each scan adds one.", paused = false }: {
+export default function BarcodeScanner({ onScan, onClose, hint, paused = false }: {
     onScan: (code: string) => void; onClose: () => void; hint?: string; paused?: boolean;
 }) {
     const video = useRef<HTMLVideoElement>(null);
@@ -46,7 +47,7 @@ export default function BarcodeScanner({ onScan, onClose, hint = "Point at a bar
                     video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
                 });
             } catch {
-                if (!closed) setError("Couldn't open the camera. Check that Agave is allowed to use it, or type the barcode instead.");
+                if (!closed) setError(t("Couldn't open the camera. Check that Agave is allowed to use it, or type the barcode instead."));
                 return;
             }
             // Closed while the phone was asking permission: turn the camera straight off
@@ -60,7 +61,7 @@ export default function BarcodeScanner({ onScan, onClose, hint = "Point at a bar
                 if (!closed) void look(read);
             } catch {
                 stopCamera();
-                if (!closed) setError("The scanner couldn't load. Connect to the internet once, or type the barcode instead.");
+                if (!closed) setError(t("The scanner couldn't load. Connect to the internet once, or type the barcode instead."));
             }
         }
 
@@ -96,8 +97,8 @@ export default function BarcodeScanner({ onScan, onClose, hint = "Point at a bar
         <div className="scanner" ref={box}>
             {error ? <p className="error" role="alert">{error}</p> : <video ref={video} muted playsInline className="scanner-video" />}
             <div className="button-row">
-                {!error && <span className="muted small">{hint}</span>}
-                <button type="button" className="secondary" onClick={onClose}>{error ? "Close" : "Stop scanning"}</button>
+                {!error && <span className="muted small">{hint ?? t("Point at a barcode. Each scan adds one.")}</span>}
+                <button type="button" className="secondary" onClick={onClose}>{t(error ? "Close" : "Stop scanning")}</button>
             </div>
         </div>
     );

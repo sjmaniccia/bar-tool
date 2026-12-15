@@ -21,6 +21,7 @@
 // The ones that use the location's data (Prep, Team, Events) are wrapped in SectionArt.tsx.
 
 import { useId } from "react";
+import { t } from "../language";
 
 const fit = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
 
@@ -130,7 +131,7 @@ export function ArtEventDay({ next }: { next: { name: string; month: string; day
                     <path d={admit} />
                     <path className="art-front-crease art-perf" d="M114 6v40" />
                     <path className="art-front-crease" d="M14 8h92v36h-92z" />
-                    <text className="art-cut art-cut-admit" x="60" y="31" textAnchor="middle">ADMIT ONE</text>
+                    <text className="art-cut art-cut-admit" x="60" y="31" textAnchor="middle">{t("ADMIT ONE")}</text>
                 </g>
             </g>
         </svg>
@@ -360,12 +361,12 @@ export function ArtMenuPages() {
                         <path d={sheet} />
                         {/* the left one is brunch, the right one wine; the front menu hides the rest */}
                         {i === 0 && <text className="art-cut art-cut-name" x="-30" y="-84">Brunch</text>}
-                        {i === 1 && <text className="art-cut art-cut-name" x="30" y="-84" textAnchor="end">Wine</text>}
+                        {i === 1 && <text className="art-cut art-cut-name" x="30" y="-84" textAnchor="end">{t("Wine")}</text>}
                     </g>
                 ))}
                 <g transform="translate(196 160) rotate(2)">
                     <path d={sheet} />
-                    <text className="art-cut art-cut-name" x="0" y="-84" textAnchor="middle">Cocktails</text>
+                    <text className="art-cut art-cut-name" x="0" y="-84" textAnchor="middle">{t("Cocktails")}</text>
                     <path className="art-front-crease" d={list} />
                 </g>
             </g>

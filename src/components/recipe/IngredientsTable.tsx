@@ -18,8 +18,10 @@ import { setNoCost } from "../../data/library";
 import { addLine, findIngredientByName, getOrCreateIngredient, removeLine, setLineChoice, updateLine } from "../../data/actions";
 import AmountInput from "../AmountInput";
 import { unitLabel } from "../../data/lineText";
+import { t } from "../../language";
 
-const RECIPE_PREFIX = "Recipe: ";
+// What a recipe looks like in the add box: "Recipe: Simple Syrup" ("Receta: …" in Spanish)
+const recipePrefix = () => t("Recipe: ");
 
 // The units a line can use
 //     sub-recipe: units in the same family as what it makes
@@ -33,11 +35,9 @@ function unitsForLine(line: RecipeLine): string[] {
 }
 
 // Why a line is using the source it's using, in plain words
-const REASON_TEXT = {
-    chosen: "chosen for this recipe",
-    house: "house",
-    cheapest: "cheapest (no house choice)"
-};
+function reasonText(reason: "chosen" | "house" | "cheapest"): string {
+    return reason === "chosen" ? t("chosen for this recipe") : reason === "house" ? t("house") : t("cheapest (no house choice)");
+}
 
 // One table row
 function LineRow({ line }: { line: RecipeLine }) {
@@ -54,19 +54,19 @@ function LineRow({ line }: { line: RecipeLine }) {
     // What's shown under the source picker
     let sourceNote = "";
     if (notCosted) {
-        sourceNote = "Not costed";
+        sourceNote = t("Not costed");
     } else if (ingredient && sources.length === 0) {
-        sourceNote = "No products yet";
+        sourceNote = t("No products yet");
     } else if (cost === null && line.unit === "") {
-        sourceNote = "Needs an amount";
+        sourceNote = t("Needs an amount");
     } else if (why === "price") {
-        sourceNote = "No price yet";
+        sourceNote = t("No price yet");
     } else if (why === "conversion") {
         // Nothing converts: name the unit of the first thing it could come from
         const from = pick?.source ?? sources[0];
-        sourceNote = "Needs a conversion" + (from ? " from " + line.unit + " to " + sourceUnit(from) : "");
+        sourceNote = from ? t("Needs a conversion from {from} to {to}", { from: unitLabel(line.unit), to: unitLabel(sourceUnit(from)) }) : t("Needs a conversion");
     } else if (pick) {
-        sourceNote = REASON_TEXT[pick.reason];
+        sourceNote = reasonText(pick.reason);
     }
 
     // The in-house recipe behind this line, if any, so its name can link to it
@@ -78,34 +78,34 @@ function LineRow({ line }: { line: RecipeLine }) {
                 <AmountInput
                     value={line.amount}
                     className="qty-input"
-                    ariaLabel="Quantity"
+                    ariaLabel={t("Quantity")}
                     onSave={(value) => value !== null && value > 0 && updateLine(line.id, { amount: value })}
                 />
             </td>
             <td className="unit">
-                <select value={line.unit} aria-label="Unit" onChange={(e) => updateLine(line.id, { unit: e.target.value })}>
+                <select value={line.unit} aria-label={t("Unit")} onChange={(e) => updateLine(line.id, { unit: e.target.value })}>
                     {unitsForLine(line).map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                 </select>
             </td>
             <td className="name">
                 <strong>{ingredient?.name ?? sub?.name ?? "?"}</strong>
-                {sub && <span className="tag">recipe</span>}
+                {sub && <span className="tag">{t("recipe")}</span>}
                 {(line.countWord || line.note) && (
-                    <div className="muted small">{[line.countWord && "count of " + line.countWord, line.note].filter(Boolean).join(" · ")}</div>
+                    <div className="muted small">{[line.countWord && t("count of {word}", { word: line.countWord }), line.note].filter(Boolean).join(" · ")}</div>
                 )}
                 {linkedRecipe && (
-                    <div><Link to={"/recipes/" + linkedRecipe.id} className="small">Open recipe →</Link></div>
+                    <div><Link to={"/recipes/" + linkedRecipe.id} className="small">{t("Open recipe →")}</Link></div>
                 )}
             </td>
             <td className="source-cell">
                 {ingredient && sources.length > 1 ? (
                     // When a different source is picked, save it as this line's choice
                     <select
-                        aria-label="Source"
+                        aria-label={t("Source")}
                         value={line.choicePurchaseUnitId ? "unit:" + line.choicePurchaseUnitId : line.choiceRecipeId ? "recipe:" + line.choiceRecipeId : ""}
                         onChange={(e) => setLineChoice(line.id, e.target.value)}
                     >
-                        <option value="">House / cheapest</option>
+                        <option value="">{t("House / cheapest")}</option>
                         {sources.map((s) => <option key={sourceKey(s)} value={sourceKey(s)}>{sourceName(s)}</option>)}
                     </select>
                 ) : pick ? (
@@ -117,14 +117,14 @@ function LineRow({ line }: { line: RecipeLine }) {
                 {/* Nothing to buy it as: maybe it's free. (IF it has a product, the fix is a price, so this isn't offered) */}
                 {ingredient && (notCosted || sources.length === 0) && (
                     <button type="button" className="link-button small no-print" onClick={() => setNoCost(ingredient.id, !notCosted)}>
-                        {notCosted ? "Cost it" : "Free, like water? Don't cost it"}
+                        {t(notCosted ? "Cost it" : "Free, like water? Don't cost it")}
                     </button>
                 )}
             </td>
-            <td className="num labor" data-label="Labor">{labor > 0 ? formatMoney(labor) : "—"}</td>
-            <td className="num cost" data-label="Cost">{cost === null ? <span className="warn">—</span> : atLeast(cost, known!.complete)}</td>
+            <td className="num labor" data-label={t("Labor")}>{labor > 0 ? formatMoney(labor) : "—"}</td>
+            <td className="num cost" data-label={t("Cost")}>{cost === null ? <span className="warn">—</span> : atLeast(cost, known!.complete)}</td>
             <td className="remove no-print">
-                <button className="icon-button danger" aria-label="Remove" title="Remove" onClick={() => removeLine(line.id)}>✕</button>
+                <button className="icon-button danger" aria-label={t("Remove")} title={t("Remove")} onClick={() => removeLine(line.id)}>✕</button>
             </td>
         </tr>
     );
@@ -139,14 +139,14 @@ function AddRow({ recipe }: { recipe: Recipe }) {
 
     // Suggestions: every ingredient, plus every recipe that wouldn't make a loop
     const ingredientOptions = db.ingredients.filter((i) => !ingredientMakesLoop(i.id, recipe.id)).map((i) => i.name);
-    const recipeOptions = db.recipes.filter((r) => !usesRecipe(r.id, recipe.id)).map((r) => RECIPE_PREFIX + r.name);
+    const recipeOptions = db.recipes.filter((r) => !usesRecipe(r.id, recipe.id)).map((r) => recipePrefix() + r.name);
 
     // WHEN a name is typed or picked, start the unit on what it's measured in
     function changeName(value: string) {
         setName(value);
         setError("");
-        if (value.startsWith(RECIPE_PREFIX)) {
-            const sub = db.recipes.find((r) => r.name === value.slice(RECIPE_PREFIX.length));
+        if (value.startsWith(recipePrefix())) {
+            const sub = db.recipes.find((r) => r.name === value.slice(recipePrefix().length));
             if (sub) setUnit(sub.yieldUnit);
             return;
         }
@@ -162,18 +162,18 @@ function AddRow({ recipe }: { recipe: Recipe }) {
     function add(event: FormEvent) {
         event.preventDefault();
         const parsed = parseAmount(amount);
-        if (name.trim() === "") return setError("Type an ingredient or recipe.");
-        if (isNaN(parsed) || parsed <= 0) return setError("Enter an amount like 2, 3/4 or 1 1/2.");
+        if (name.trim() === "") return setError(t("Type an ingredient or recipe."));
+        if (isNaN(parsed) || parsed <= 0) return setError(t("Enter an amount like 2, 3/4 or 1 1/2."));
 
-        if (name.startsWith(RECIPE_PREFIX)) {
-            const sub = db.recipes.find((r) => r.name === name.slice(RECIPE_PREFIX.length));
-            if (!sub) return setError("No recipe with that name.");
-            if (usesRecipe(sub.id, recipe.id)) return setError(sub.name + " already uses this recipe.");
+        if (name.startsWith(recipePrefix())) {
+            const sub = db.recipes.find((r) => r.name === name.slice(recipePrefix().length));
+            if (!sub) return setError(t("No recipe with that name."));
+            if (usesRecipe(sub.id, recipe.id)) return setError(t("{name} already uses this recipe.", { name: sub.name }));
             addLine(recipe.id, null, sub.id, parsed, unit);
         } else {
             const existing = findIngredientByName(name);
             if (existing && ingredientMakesLoop(existing.id, recipe.id)) {
-                return setError("This recipe makes " + existing.name + ", so it can't use it.");
+                return setError(t("This recipe makes {name}, so it can't use it.", { name: existing.name }));
             }
             addLine(recipe.id, getOrCreateIngredient(name).id, null, parsed, unit);
         }
@@ -188,20 +188,20 @@ function AddRow({ recipe }: { recipe: Recipe }) {
                     <input
                         className="add-name"
                         list="add-ingredient-options"
-                        placeholder="Ingredient (e.g. Lime juice)"
+                        placeholder={t("Ingredient (e.g. Lime juice)")}
                         value={name}
                         onChange={(e) => changeName(e.target.value)}
-                        aria-label="Ingredient"
+                        aria-label={t("Ingredient")}
                     />
                     <datalist id="add-ingredient-options">
                         {ingredientOptions.map((n) => <option key={n} value={n} />)}
                         {recipeOptions.map((n) => <option key={n} value={n} />)}
                     </datalist>
-                    <input className="qty-input" placeholder="1 1/2" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount" />
-                    <select value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="Unit">
+                    <input className="qty-input" placeholder="1 1/2" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t("Amount")} />
+                    <select value={unit} onChange={(e) => setUnit(e.target.value)} aria-label={t("Unit")}>
                         {PURCHASE_UNITS.concat("serving").map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                     </select>
-                    <button type="submit">+ Add</button>
+                    <button type="submit">+ {t("Add")}</button>
                 </form>
                 {error && <p className="error">{error}</p>}
             </td>
@@ -212,24 +212,24 @@ function AddRow({ recipe }: { recipe: Recipe }) {
 export default function IngredientsTable({ recipe, lines }: { recipe: Recipe; lines: RecipeLine[] }) {
     return (
         <section className="card table-card">
-            <h2>Ingredients</h2>
+            <h2>{t("Ingredients")}</h2>
             <div className="table-scroll">
                 <table className="table ingredients">
                     <thead>
                         <tr>
-                            <th>Qty</th>
-                            <th>Unit</th>
-                            <th>Ingredient</th>
-                            <th>Source</th>
-                            <th className="num">Labor</th>
-                            <th className="num">Cost</th>
+                            <th>{t("Qty")}</th>
+                            <th>{t("Unit")}</th>
+                            <th>{t("Ingredient")}</th>
+                            <th>{t("Source")}</th>
+                            <th className="num">{t("Labor")}</th>
+                            <th className="num">{t("Cost")}</th>
                             <th className="no-print"></th>
                         </tr>
                     </thead>
                     <tbody>
                         {lines.map((line) => <LineRow key={line.id} line={line} />)}
                         {lines.length === 0 && (
-                            <tr><td colSpan={7} className="muted">No ingredients yet. Add the first one below.</td></tr>
+                            <tr><td colSpan={7} className="muted">{t("No ingredients yet. Add the first one below.")}</td></tr>
                         )}
                         <AddRow recipe={recipe} />
                     </tbody>

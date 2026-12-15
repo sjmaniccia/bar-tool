@@ -8,6 +8,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { deleteSalesImport, isIgnored, isRefundOnly, linkPosItem, needsMatch, netSales } from "../data/variance";
 import { findById, formatDate, formatMoney } from "../data/utils";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
 
 export default function SalesDetail() {
     const db = useDb();
@@ -18,8 +20,8 @@ export default function SalesDetail() {
     if (report === null) {
         return (
             <div className="page">
-                <h1>Sales report not found</h1>
-                <Link to="/sales">← Sales</Link>
+                <h1>{t("Sales report not found")}</h1>
+                <Link to="/sales">← {t("Sales")}</Link>
             </div>
         );
     }
@@ -38,32 +40,32 @@ export default function SalesDetail() {
 
     return (
         <div className="page">
-            <Link to="/sales" className="back">← Sales</Link>
+            <Link to="/sales" className="back">← {t("Sales")}</Link>
             <div className="page-header">
                 <div>
                     <h1>{report.name}</h1>
                     <div className="tags">
-                        <span className="tag">{formatDate(report.startDate)} to {formatDate(report.endDate)}</span>
+                        <span className="tag">{t("{from} to {to}", { from: formatDate(report.startDate), to: formatDate(report.endDate) })}</span>
                         <span className="tag house">{formatMoney(total)}</span>
-                        {unmatched > 0 && <span className="tag warn-tag">{unmatched} to match</span>}
+                        {unmatched > 0 && <span className="tag warn-tag">{t("{n} to match", { n: unmatched })}</span>}
                     </div>
                 </div>
                 <div className="button-row">
-                    <Link className="button" to="/reports">See variance</Link>
-                    <button className="danger" onClick={() => { if (confirm("Delete this sales report?")) { deleteSalesImport(report.id); navigate("/sales"); } }}>Delete</button>
+                    <Link className="button" to="/reports">{t("See variance")}</Link>
+                    <button className="danger" onClick={() => { if (confirm(t("Delete this sales report?"))) { deleteSalesImport(report.id); navigate("/sales"); } }}>{t("Delete")}</button>
                 </div>
             </div>
 
             {unmatched > 0 && (
                 <section className="card warn-box">
-                    {unmatched} {unmatched === 1 ? "item doesn't" : "items don't"} match a recipe yet. Until they do, what they used shows up as missing on the variance report.
+                    {t(unmatched === 1 ? "1 item doesn't match a recipe yet. Until it does, what it used shows up as missing on the variance report." : "{n} items don't match a recipe yet. Until they do, what they used shows up as missing on the variance report.", { n: unmatched })}
                 </section>
             )}
 
             <section className="card table-card">
                 <div className="table-scroll">
                     <table className="table">
-                        <thead><tr><th>POS item</th><th className="num">Sold</th><th className="num">Sales</th><th>Recipe</th></tr></thead>
+                        <thead><tr><th>{t("POS item")}</th><th className="num">{t("Sold")}</th><th className="num">{t("Sales")}</th><th>{t("Recipe")}</th></tr></thead>
                         <tbody>
                             {lines.map((line) => {
                                 const ignored = isIgnored(line);
@@ -74,9 +76,9 @@ export default function SalesDetail() {
                                         <td className="num">{line.quantity}</td>
                                         <td className={"num" + (ignored ? " muted" : "")}>{formatMoney(line.revenue)}</td>
                                         <td>
-                                            <select value={value} aria-label={"Recipe for " + line.itemName} onChange={(e) => linkPosItem(line.itemName, e.target.value)}>
-                                                <option value="">Not matched…</option>
-                                                <option value="ignore">Ignore (not a drink or dish)</option>
+                                            <select value={value} aria-label={t("Recipe for {name}", { name: line.itemName })} onChange={(e) => linkPosItem(line.itemName, e.target.value)}>
+                                                <option value="">{t("Not matched…")}</option>
+                                                <option value="ignore">{t("Ignore (not a drink or dish)")}</option>
                                                 {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                                             </select>
                                         </td>
@@ -85,7 +87,7 @@ export default function SalesDetail() {
                             })}
                             {refunded > 0 && (
                                 <tr>
-                                    <td colSpan={2}><strong>Refunds</strong><div className="muted small">{refunds.map((l) => l.itemName + " " + formatMoney(l.refunded!)).join(", ")}</div></td>
+                                    <td colSpan={2}><strong>{t("Refunds")}</strong><div className="muted small">{refunds.map((l) => l.itemName + " " + formatMoney(l.refunded!)).join(", ")}</div></td>
                                     <td className="num">{formatMoney(-refunded)}</td>
                                     <td></td>
                                 </tr>
@@ -94,8 +96,8 @@ export default function SalesDetail() {
                     </table>
                 </div>
             </section>
-            {refunded > 0 && <p className="muted small">Refunds come off sales, but the drinks still count as poured.</p>}
-            <p className="muted small">No recipe for an item yet? <Link to="/recipes">Create it</Link>, then match it here.</p>
+            {refunded > 0 && <p className="muted small">{t("Refunds come off sales, but the drinks still count as poured.")}</p>}
+            <p className="muted small"><Phrase text="No recipe for an item yet? [Create it], then match it here." links={["/recipes"]} /></p>
         </div>
     );
 }

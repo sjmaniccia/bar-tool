@@ -18,21 +18,22 @@ import type { Database, Recipe, RecipeType } from "./types";
 
 export type Quadrant = "star" | "plowhorse" | "puzzle" | "dog";
 
-export const QUADRANTS: Record<Quadrant, { label: string; what: string; advice: string }> = {
+// In English; screens show them through t() (language.test.ts checks each has its Spanish)
+export const QUADRANTS: Record<Quadrant, { label: string; one: string; what: string; advice: string }> = {
     star: {
-        label: "Stars", what: "Popular and profitable",
+        label: "Stars", one: "Star", what: "Popular and profitable",
         advice: "Keep them exactly as they are. Put them where eyes land first, and make sure every bartender can make them blind."
     },
     plowhorse: {
-        label: "Plowhorses", what: "Popular, but earn less",
+        label: "Plowhorses", one: "Plowhorse", what: "Popular, but earn less",
         advice: "Guests love them, so don't cut them. Raise the price a little, or trim the cost (a cheaper well spirit, a smaller garnish)."
     },
     puzzle: {
-        label: "Puzzles", what: "Profitable, but few order them",
+        label: "Puzzles", one: "Puzzle", what: "Profitable, but few order them",
         advice: "Worth selling more of. Move them up the menu, rename or re-describe them, and have staff suggest them."
     },
     dog: {
-        label: "Dogs", what: "Not popular, not profitable",
+        label: "Dogs", one: "Dog", what: "Not popular, not profitable",
         advice: "Make room. Take them off, or rework them into something new."
     }
 };

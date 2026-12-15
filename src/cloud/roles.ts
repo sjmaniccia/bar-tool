@@ -76,6 +76,6 @@ export function usePriceChanged(): (before: number | null, after: number | null)
     return (before, after) => {
         if (before === after || session.mode !== "ready" || !place || place.role !== "manager" || place.gm || place.recipeBook) return;
         nudgeAlerts(place.id);
-        toast("Price saved", { sub: "Your GM and owner get a heads-up." });
+        toast(t("Price saved"), { sub: t("Your GM and owner get a heads-up.") });
     };
 }

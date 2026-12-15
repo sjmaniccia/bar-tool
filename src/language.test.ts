@@ -19,6 +19,7 @@ import { FAMILIES } from "./data/library";
 import { CATALOG_KINDS } from "./data/catalog/catalog";
 import { FREE_FEATURES, PRO_FEATURES } from "./data/plans";
 import { STATUS_LABELS } from "./components/Status";
+import { QUADRANTS } from "./data/menuEngineering";
 import { JOBS } from "./cloud/profile";
 import { timerOf } from "./data/cook";
 import { db, replaceAll } from "./data/storage";
@@ -76,7 +77,8 @@ function listedWords(): string[] {
         .flatMap((path) => [...files[path].matchAll(/\b(?:label|sub|title|line|hint|name): (?:[^,"]*\? )?("(?:[^"\\\n]|\\.)*")(?: : ("(?:[^"\\\n]|\\.)*"))?/g)])
         .flatMap((m) => [m[1], m[2]]).filter(Boolean).map(unquote).filter((text) => text !== "");
     const holidays = HOLIDAYS.flatMap((h) => [h.name, h.idea]);
-    const kinds = [...CATALOG_KINDS, ...FAMILIES, ...Object.values(STATUS_LABELS), ...FREE_FEATURES, ...PRO_FEATURES.flatMap((f) => [f.title, f.sub])];
+    const kinds = [...CATALOG_KINDS, ...FAMILIES, ...Object.values(STATUS_LABELS), ...FREE_FEATURES, ...PRO_FEATURES.flatMap((f) => [f.title, f.sub]),
+        ...Object.values(QUADRANTS).flatMap((q) => [q.label, q.one, q.what, q.advice])];
     // Pairs kept in a list: const WHY = [["Find what's missing.", "Two counts..."], ...]
     const pairs = ["./pages/CountsList.tsx", "./pages/Upgrade.tsx"].flatMap((path) => [...files[path].matchAll(/^const (?:WHY|FAQ) = \[([\s\S]*?)^\];/gm)])
         .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote));
@@ -204,9 +206,48 @@ describe("finished screens", () => {
         "./pages/IngredientDetail.tsx",
         "./pages/InvoicesList.tsx",
         "./pages/InvoiceDetail.tsx",
-        "./components/SevenShiftsCard.tsx"];
+        "./components/SevenShiftsCard.tsx",
+        "./pages/RecipeDetail.tsx",
+        "./components/recipe/CostingSummary.tsx",
+        "./components/recipe/CostBreakdown.tsx",
+        "./components/recipe/RecipeTitle.tsx",
+        "./components/recipe/RecipeGrid.tsx",
+        "./components/recipe/IngredientsTable.tsx",
+        "./components/recipe/EditDetails.tsx",
+        "./components/recipe/RecipePhoto.tsx",
+        "./components/SendToPlaces.tsx",
+        "./pages/PrintRecipes.tsx",
+        "./components/FillPicker.tsx",
+        "./components/BarcodeScanner.tsx",
+        "./pages/Scan.tsx",
+        "./pages/ScanInvoice.tsx",
+        "./pages/ScanRecipes.tsx",
+        "./pages/Dashboard.tsx",
+        "./pages/SalesList.tsx",
+        "./pages/SalesDetail.tsx",
+        "./components/SquareCard.tsx",
+        "./components/ToastCard.tsx",
+        "./pages/VarianceReport.tsx",
+        "./pages/MenuEngineering.tsx",
+        "./pages/DataPage.tsx",
+        "./components/AccountingExport.tsx",
+        "./components/AmountInput.tsx",
+        "./components/BoldIcon.tsx",
+        "./components/BrandMark.tsx",
+        "./components/EditableTitle.tsx",
+        "./components/Gate.tsx",
+        "./components/HeaderArt.tsx",
+        "./components/HeaderBox.tsx",
+        "./components/LineIcon.tsx",
+        "./components/MiniGrid.tsx",
+        "./components/PencilIcon.tsx",
+        "./components/Phrase.tsx",
+        "./components/SectionArt.tsx",
+        "./components/Sheet.tsx",
+        "./components/TextInput.tsx",
+        "./components/Status.tsx"];
     // The same in every language: names and examples
-    const same = ["7shifts", "Agave", "Pro", "Agave Pro", "SKU", "Aa", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__"];
+    const same = ["Brunch", "QuickBooks", "Xero", "Tax Exempt", "Square", "Toast", "Client ID", "Client secret", "https://ws-api.toasttab.com", "7shifts", "Agave", "Pro", "Agave Pro", "SKU", "Aa", "Shady's Corner", "KM7Q-2PXR", "(423) 555-0142", "1 CS · $__.__", "Gimlet", "2 oz gin", "¾ lime", "¾ simple"];
     it.each(finished)("%s has no words outside t()", (path) => {
         const source = files[path].replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*.*?\*\/\}/gs, "");
         const inTags = [...source.matchAll(/(?<![=\s])>([^<>{}\n]*(?:[A-Za-z]{2}|86)[^<>{}\n]*)</g)].map((m) => m[1].trim())

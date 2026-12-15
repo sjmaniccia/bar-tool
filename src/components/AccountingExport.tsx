@@ -9,6 +9,7 @@ import { formatMoney } from "../data/utils";
 import { useSession } from "../cloud/session";
 import { accountFor, accountingCsv, billLines, defaultAccount, invoicesToExport, kindsOn, loadSettings, markExported, saveSettings, type Books, type ExportSettings } from "../data/accounting";
 import { toast } from "../feedback";
+import { t } from "../language";
 
 // Last month, as YYYY-MM-DD start and end
 function lastMonth(): { from: string; to: string } {
@@ -45,58 +46,58 @@ export default function AccountingExport({ onClose }: { onClose: () => void }) {
     function go() {
         download("bills-" + (books === "quickbooks" ? "quickbooks" : "xero") + "-" + range.from + "-to-" + range.to + ".csv", accountingCsv(lines, books, settings));
         markExported(invoices);
-        toast("Bills downloaded", { sub: invoices.length + (invoices.length === 1 ? " invoice" : " invoices") + " marked as exported", sound: "tick" });
+        toast(t("Bills downloaded"), { sub: t(invoices.length === 1 ? "1 invoice marked as exported" : "{n} invoices marked as exported", { n: invoices.length }), sound: "tick" });
         onClose();
     }
 
     return (
-        <Sheet title="Export for accounting" onClose={onClose}>
+        <Sheet title={t("Export for accounting")} onClose={onClose}>
             <div className="export-form">
-                <div className="segmented" role="group" aria-label="Accounting program">
+                <div className="segmented" role="group" aria-label={t("Accounting program")}>
                     <button className={books === "quickbooks" ? "on" : ""} onClick={() => pickBooks("quickbooks")}>QuickBooks</button>
                     <button className={books === "xero" ? "on" : ""} onClick={() => pickBooks("xero")}>Xero</button>
                 </div>
 
                 <div className="export-dates">
-                    <label className="form-field"><span>From</span>
+                    <label className="form-field"><span>{t("From")}</span>
                         <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
                     </label>
-                    <label className="form-field"><span>To</span>
+                    <label className="form-field"><span>{t("Through")}</span>
                         <input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
                     </label>
                 </div>
                 <label className="check-line">
                     <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />
-                    Skip invoices already exported
+                    {t("Skip invoices already exported")}
                 </label>
 
                 <p className="export-summary">
-                    {invoices.length === 0 ? <span className="muted">No approved invoices in those dates.</span>
-                        : <><strong>{invoices.length} {invoices.length === 1 ? "invoice" : "invoices"}</strong> · {formatMoney(total)}</>}
+                    {invoices.length === 0 ? <span className="muted">{t("No approved invoices in those dates.")}</span>
+                        : <><strong>{t(invoices.length === 1 ? "{n} invoice" : "{n} invoices", { n: invoices.length })}</strong> · {formatMoney(total)}</>}
                 </p>
 
                 {kinds.length > 0 && (
                     <div className="export-accounts">
                         <button className="link-button small" onClick={() => setShowAccounts(!showAccounts)}>
-                            {showAccounts ? "Hide accounts" : "Accounts: " + [...new Set([...kinds.map((k) => accountFor(k, books, settings)), settings.charges || defaultAccount(books)])].join(", ")}
+                            {showAccounts ? t("Hide accounts") : t("Accounts:") + " " + [...new Set([...kinds.map((k) => accountFor(k, books, settings)), settings.charges || defaultAccount(books)])].join(", ")}
                         </button>
                         {showAccounts && (
                             <>
                                 <p className="muted small">{books === "quickbooks"
-                                    ? "Type each account's name exactly as it is in QuickBooks."
-                                    : "Type each account's code from your Xero chart of accounts (310 is Cost of Goods Sold)."}</p>
+                                    ? t("Type each account's name exactly as it is in QuickBooks.")
+                                    : t("Type each account's code from your Xero chart of accounts (310 is Cost of Goods Sold).")}</p>
                                 {[...kinds, "Delivery, deposits, credits"].map((kind) => {
                                     const charges = kind === "Delivery, deposits, credits";
                                     return (
                                         <label key={kind} className="export-account">
-                                            <span>{kind}</span>
+                                            <span>{charges ? t("Delivery, deposits, credits") : t(kind)}</span>
                                             <input value={charges ? settings.charges : settings.accounts[kind] ?? ""} placeholder={defaultAccount(books)}
                                                 onChange={(e) => change(charges ? { ...settings, charges: e.target.value } : { ...settings, accounts: { ...settings.accounts, [kind]: e.target.value } })} />
                                         </label>
                                     );
                                 })}
                                 {books === "xero" && (
-                                    <label className="export-account"><span>Tax type</span>
+                                    <label className="export-account"><span>{t("Tax type")}</span>
                                         <input value={settings.taxType} placeholder="Tax Exempt" onChange={(e) => change({ ...settings, taxType: e.target.value })} />
                                     </label>
                                 )}
@@ -105,12 +106,12 @@ export default function AccountingExport({ onClose }: { onClose: () => void }) {
                     </div>
                 )}
 
-                <button disabled={invoices.length === 0} onClick={go}>Download file</button>
+                <button disabled={invoices.length === 0} onClick={go}>{t("Download file")}</button>
                 <p className="muted small">
                     {books === "quickbooks"
-                        ? "In QuickBooks Online: Settings ⚙ → Import data → Bills, then pick this file."
-                        : "In Xero: Purchases → Bills → the arrow next to New bill → Import from CSV."}
-                    {" "}Best done on a computer.
+                        ? t("In QuickBooks Online: Settings ⚙ → Import data → Bills, then pick this file.")
+                        : t("In Xero: Purchases → Bills → the arrow next to New bill → Import from CSV.")}
+                    {" "}{t("Best done on a computer.")}
                 </p>
             </div>
         </Sheet>

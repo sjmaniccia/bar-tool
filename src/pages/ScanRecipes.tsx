@@ -32,6 +32,9 @@ import { useRecipesOnly } from "../data/place";
 import { findById } from "../data/utils";
 import PhotoPicker from "../components/PhotoPicker";
 import { blankLine, DraftCard } from "../components/recipe/DraftCard";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
+import { plainError } from "../cloud/plainErrors";
 
 const AT_ONCE = 2;
 
@@ -71,10 +74,10 @@ export default function ScanRecipes() {
     if (!placeId) {
         return (
             <div className="page">
-                <h1>Scan recipes</h1>
+                <h1>{t("Scan recipes")}</h1>
                 <section className="card card-pad-all">
-                    <p>Sign in to scan recipes. The photos are read on Agave's server, which the demo doesn't use.</p>
-                    <p className="muted small">You can still <Link to="/recipes">add recipes by hand</Link> or start from the <Link to="/classics">classics library</Link>.</p>
+                    <p>{t("Sign in to scan recipes. The photos are read on Agave's server, which the demo doesn't use.")}</p>
+                    <p className="muted small"><Phrase text="You can still [add recipes by hand] or start from the [classics library]." links={["/recipes", "/classics"]} /></p>
                 </section>
             </div>
         );
@@ -109,11 +112,11 @@ export default function ScanRecipes() {
                         } catch { /* no picture then */ }
                     }
                     setDrafts((current) => [...current.filter((d) => d.page !== i + 1), ...found].sort((a, b) => a.page - b.page));
-                    const count = found.length + (found.length === 1 ? " recipe" : " recipes");
+                    const count = t(found.length === 1 ? "{n} recipe" : "{n} recipes", { n: found.length });
                     setPage(i, { status: "done", message: reply.warnings.length > 0 ? count + ". " + reply.warnings.join(" ") : count });
                     playSound("tick");
                 } catch (e) {
-                    setPage(i, { status: "failed", message: e instanceof Error ? e.message : String(e) });
+                    setPage(i, { status: "failed", message: plainError(e instanceof Error ? e.message : String(e)) });
                 }
             }
         }
@@ -153,7 +156,7 @@ export default function ScanRecipes() {
         const pictures = ready.flatMap((d, i) => (d.photoBlob ? [{ id: ids[i], blob: d.photoBlob }] : []));
         let photoProblem = "";
         for (let i = 0; i < pictures.length; i++) {
-            setSaving("Saving pictures " + (i + 1) + " of " + pictures.length + "…");
+            setSaving(t("Saving pictures {n} of {total}…", { n: i + 1, total: pictures.length }));
             const problem = await changeRecipePhoto(placeId, pictures[i].id, pictures[i].blob);
             if (problem) photoProblem = problem.error;
             if (problem?.switched) break;
@@ -164,11 +167,11 @@ export default function ScanRecipes() {
         setPages([]);
         setFiles([]);
         celebrate("big");
-        toast(ids.length + (ids.length === 1 ? " recipe" : " recipes") + " added", { sub: photoProblem ? "Some pictures weren't kept: " + photoProblem : "Your recipe book is going digital." });
+        toast(t(ids.length === 1 ? "1 recipe added" : "{n} recipes added", { n: ids.length }), { sub: photoProblem ? t("Some pictures weren't kept: {why}", { why: plainError(photoProblem) }) : t("Your recipe book is going digital.") });
     }
 
     function startOver() {
-        if (drafts.length > 0 && !confirm("Start over? The recipes read so far won't be saved.")) return;
+        if (drafts.length > 0 && !confirm(t("Start over? The recipes read so far won't be saved."))) return;
         setPages([]);
         setDrafts([]);
         setFiles([]);
@@ -179,23 +182,22 @@ export default function ScanRecipes() {
     if (saved !== null) {
         return (
             <div className="page">
-                <h1>Saved {saved.length} {saved.length === 1 ? "recipe" : "recipes"}</h1>
+                <h1>{t(saved.length === 1 ? "Saved 1 recipe" : "Saved {n} recipes", { n: saved.length })}</h1>
                 <section className="card card-pad-all">
                     <ul className="plain-list">
                         {saved.map((id) => {
                             const r = findById(db.recipes, id);
-                            return r && <li key={id}><Link to={"/recipes/" + id}>{r.name}</Link>{!recipesOnly && <span className="muted small"> {r.type}</span>}</li>;
+                            return r && <li key={id}><Link to={"/recipes/" + id}>{r.name}</Link>{!recipesOnly && <span className="muted small"> {t(r.type)}</span>}</li>;
                         })}
                     </ul>
                     {!recipesOnly && (
                         <p className="muted small">
-                            New ingredients have no cost until they're linked to a product or a prep recipe.
-                            Set them up on the <Link to="/ingredients">Ingredients</Link> page, and recipe costs fill in.
+                            <Phrase text="New ingredients have no cost until they're linked to a product or a prep recipe. Set them up on the [Ingredients] page, and recipe costs fill in." links={["/ingredients"]} />
                         </p>
                     )}
                     <div className="button-row">
-                        <button onClick={() => setSaved(null)}>Scan more pages</button>
-                        <Link className="button secondary" to="/recipes">All Recipes</Link>
+                        <button onClick={() => setSaved(null)}>{t("Scan more pages")}</button>
+                        <Link className="button secondary" to="/recipes">{t("All recipes")}</Link>
                     </div>
                 </section>
             </div>
@@ -208,8 +210,8 @@ export default function ScanRecipes() {
             <div className="page">
                 <div className="page-header">
                     <div>
-                        <h1>Scan recipes</h1>
-                        <p className="muted">Photograph each page of your recipe book or spec sheets. Several recipes on one page is fine.</p>
+                        <h1>{t("Scan recipes")}</h1>
+                        <p className="muted">{t("Photograph each page of your recipe book or spec sheets. Several recipes on one page is fine.")}</p>
                     </div>
                 </div>
                 <section className="card scan-card">
@@ -217,18 +219,17 @@ export default function ScanRecipes() {
                     {(error || atLimit) && <p className="error" role="alert">{error || atLimit}</p>}
                     <div className="button-row">
                         <button disabled={files.length === 0 || atLimit !== null} onClick={start}>
-                            Read {files.length === 0 ? "pages" : files.length === 1 ? "1 page" : files.length + " pages"}
+                            {files.length === 0 ? t("Read pages") : t(files.length === 1 ? "Read 1 page" : "Read {n} pages", { n: files.length })}
                         </button>
                         {usage && (
                             <span className="muted small scan-usage">
-                                {usage.month} of {usage.monthlyLimit} recipe pages used this month · {usage.today} of {usage.dailyLimit} today
+                                {t("{month} of {monthly} recipe pages used this month · {today} of {daily} today", { month: usage.month, monthly: usage.monthlyLimit, today: usage.today, daily: usage.dailyLimit })}
                             </span>
                         )}
                     </div>
                 </section>
                 <p className="muted small">
-                    The photos go to Agave's server and to Claude (Anthropic) to be read, then they're thrown away.
-                    Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.
+                    {t("The photos go to Agave's server and to Claude (Anthropic) to be read, then they're thrown away. Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.")}
                 </p>
             </div>
         );
@@ -244,32 +245,32 @@ export default function ScanRecipes() {
         <div className="page">
             <div className="page-header">
                 <div>
-                    <h1>Check the recipes</h1>
+                    <h1>{t("Check the recipes")}</h1>
                     <p className="muted">
-                        {reading ? "Reading page " + Math.min(done + failed + 1, pages.length) + " of " + pages.length + "… recipes show up as each page finishes." : "Read " + done + " of " + pages.length + " pages."}
+                        {reading ? t("Reading page {n} of {total}… recipes show up as each page finishes.", { n: Math.min(done + failed + 1, pages.length), total: pages.length }) : t("Read {n} of {total} pages.", { n: done, total: pages.length })}
                     </p>
                 </div>
                 <div className="button-row">
-                    <button className="secondary" onClick={startOver}>Start over</button>
-                    <button onClick={() => void save()} disabled={reading || chosen.length === 0 || saving !== ""}>{saving || "Save " + chosen.length + (chosen.length === 1 ? " recipe" : " recipes")}</button>
+                    <button className="secondary" onClick={startOver}>{t("Start over")}</button>
+                    <button onClick={() => void save()} disabled={reading || chosen.length === 0 || saving !== ""}>{saving || t(chosen.length === 1 ? "Save 1 recipe" : "Save {n} recipes", { n: chosen.length })}</button>
                 </div>
             </div>
 
             <section className="card scan-pages">
                 {pages.map((p, i) => (
                     <div key={i} className={"scan-page " + p.status}>
-                        <strong>Page {i + 1}</strong>
-                        <span className="small">{p.status === "waiting" ? "waiting" : p.status === "reading" ? "reading…" : p.message}</span>
+                        <strong>{t("Page {n}", { n: i + 1 })}</strong>
+                        <span className="small">{p.status === "waiting" ? t("waiting") : p.status === "reading" ? t("reading…") : p.message}</span>
                     </div>
                 ))}
-                {!reading && failed > 0 && <button className="secondary" onClick={retryFailed}>Try the {failed} failed {failed === 1 ? "page" : "pages"} again</button>}
+                {!reading && failed > 0 && <button className="secondary" onClick={retryFailed}>{t(failed === 1 ? "Try the failed page again" : "Try the {n} failed pages again", { n: failed })}</button>}
             </section>
 
             {!recipesOnly && newNames.length > 0 && (
                 <section className="card card-pad-all scan-fill">
                     <div>
-                        <strong>{newNames.length} new {newNames.length === 1 ? "ingredient" : "ingredients"} will be added.</strong>
-                        <span className="muted small"> {newNames.join(", ")}. Tap a line's pencil to pick one you already have.</span>
+                        <strong>{t(newNames.length === 1 ? "1 new ingredient will be added." : "{n} new ingredients will be added.", { n: newNames.length })}</strong>
+                        <span className="muted small"> {newNames.join(", ")}. {t("Tap a line's pencil to pick one you already have.")}</span>
                     </div>
                 </section>
             )}
@@ -283,7 +284,7 @@ export default function ScanRecipes() {
             ))}
 
             {!reading && drafts.length === 0 && (
-                <section className="card card-pad-all"><p className="muted">No recipes were found on these pages.</p></section>
+                <section className="card card-pad-all"><p className="muted">{t("No recipes were found on these pages.")}</p></section>
             )}
         </div>
     );

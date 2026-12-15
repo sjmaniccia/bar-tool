@@ -6,6 +6,7 @@ import type { RecipeLine } from "../../data/types";
 import { db } from "../../data/storage";
 import { findById, formatMoney, formatPercent } from "../../data/utils";
 import { lineIngredientCost } from "../../data/costing";
+import { t } from "../../language";
 
 export default function CostBreakdown({ lines }: { lines: RecipeLine[] }) {
     // Each line's name and cost, most expensive first (lines with no price are left out)
@@ -21,9 +22,9 @@ export default function CostBreakdown({ lines }: { lines: RecipeLine[] }) {
 
     return (
         <section className="card">
-            <h2>Cost breakdown</h2>
+            <h2>{t("Cost breakdown")}</h2>
             {parts.length === 0 ? (
-                <p className="muted">Costs appear here once ingredients have prices.</p>
+                <p className="muted">{t("Costs appear here once ingredients have prices.")}</p>
             ) : (
                 <ul className="bars">
                     {parts.map((part) => (

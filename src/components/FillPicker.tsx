@@ -8,6 +8,7 @@
 
 
 import { useId, useState } from "react";
+import { t } from "../language";
 
 interface Props {
     value: number;                       // 0 to 0.9, the open bottle's level
@@ -31,7 +32,7 @@ export default function FillPicker({ value, onPick, onClose }: Props) {
     const BAND = 10;
 
     return (
-        <div className="fill-picker" role="group" aria-label="How full is the open bottle?">
+        <div className="fill-picker" role="group" aria-label={t("How full is the open bottle?")}>
             <svg viewBox="0 0 80 160" className="fill-bottle" onMouseLeave={() => setHover(null)}>
                 {/* The bottle's shape, used to trim the liquid so it doesn't spill past the shoulders */}
                 <defs><clipPath id={clipId}><path d={BOTTLE} /></clipPath></defs>
@@ -43,16 +44,16 @@ export default function FillPicker({ value, onPick, onClose }: Props) {
                 {LEVELS.map((level) => (
                     <rect key={level} x="10" y={BOTTOM - level * 10 * BAND} width="60" height={BAND}
                         className="fill-band" onMouseEnter={() => setHover(level)} onClick={() => onPick(level)}>
-                        <title>{Math.round(level * 10)}/10 full</title>
+                        <title>{t("{n}/10 full", { n: Math.round(level * 10) })}</title>
                     </rect>
                 ))}
                 {/* Tick marks at the quarters people think in */}
-                {[0.25, 0.5, 0.75].map((t) => (
-                    <line key={t} x1="62" x2="70" y1={BOTTOM - t * 10 * BAND} y2={BOTTOM - t * 10 * BAND} className="fill-tick" />
+                {[0.25, 0.5, 0.75].map((mark) => (
+                    <line key={mark} x1="62" x2="70" y1={BOTTOM - mark * 10 * BAND} y2={BOTTOM - mark * 10 * BAND} className="fill-tick" />
                 ))}
             </svg>
             <div className="fill-side">
-                <strong className="fill-value">{shown === 0 ? "Empty" : Math.round(shown * 10) + "/10"}</strong>
+                <strong className="fill-value">{shown === 0 ? t("Empty") : Math.round(shown * 10) + "/10"}</strong>
                 <div className="fill-levels">
                     {LEVELS.map((level) => (
                         <button key={level} className={"fill-level" + (Math.abs(value - level) < 0.01 ? " active" : "")}
@@ -60,8 +61,8 @@ export default function FillPicker({ value, onPick, onClose }: Props) {
                     ))}
                 </div>
                 <div className="button-row">
-                    <button className="secondary" onClick={() => onPick(0)}>No open bottle</button>
-                    <button className="secondary" onClick={onClose}>Done</button>
+                    <button className="secondary" onClick={() => onPick(0)}>{t("No open bottle")}</button>
+                    <button className="secondary" onClick={onClose}>{t("Done")}</button>
                 </div>
             </div>
         </div>

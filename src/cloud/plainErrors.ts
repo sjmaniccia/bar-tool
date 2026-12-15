@@ -18,6 +18,20 @@ function known(message: string): string | null {
     if (/already registered/i.test(message)) return t("That email already has an account. Sign in instead.");
     if (/for security purposes/i.test(message)) return t("Give it a minute, then try again.");
     if (/failed to fetch|load failed|network/i.test(message)) return t("Can't reach Agave right now. Check your connection, then try again.");
+    // What the scanners send back (supabase/functions/_shared)
+    const adds = /^The lines add up to (\S+) but the invoice says (\S+)\./.exec(message);
+    if (adds) return t("The lines add up to {sum} but the invoice says {total}. A line may be missing or misread.", { sum: adds[1], total: adds[2] });
+    if (/^Only owners and managers can scan/.test(message)) return t("Only owners and managers can scan.");
+    if (/^Claude (couldn't read|didn't return) the/.test(message)) return t("Couldn't read it this time. Try again, or try a sharper photo.");
+    if (/^Scan limits aren't set up|^Scanning isn't set up/.test(message)) return t("Scanning isn't set up on this server yet.");
+    const scanner = [
+        t("Photos must be JPEG, PNG or WebP and under 5 MB each."), t("Sign in first."), t("That recipe is too long for a grid."),
+        t("That's too long to read at once. Try one recipe at a time."), t("This is part of Agave Pro. The owner can turn it on in Settings > Plan."),
+        t("Type the recipe first."), t("No lines could be read. Try a sharper, flatter photo in good light."), t("No waste lines were found on this page."),
+        t("There's a lot here and it may be cut off. Check the last recipe."), t("This invoice is very long and may be cut off. Check the last lines."),
+        t("This sheet has a lot on it and may be cut off. Check the last lines.")
+    ];
+    void scanner;   // listed so each has its Spanish; t(message) below finds it
     return null;
 }
 

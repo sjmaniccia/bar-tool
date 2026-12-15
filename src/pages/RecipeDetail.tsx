@@ -45,6 +45,7 @@ import { shownDirections } from "../data/measure";
 import { recipeGrid } from "../data/grid";
 import { useRecipeStyle } from "../recipeStyle";
 import { saveRecipeWords } from "../cloud/readWords";
+import { unitText } from "../data/lineText";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -112,14 +113,14 @@ export default function RecipeDetail() {
     //     ELSE ask, delete, and go back to the list
     function remove() {
         if (linesUsingRecipe(recipe!.id) > 0) {
-            alert("Another recipe uses " + recipe!.name + ". Remove it there first.");
+            alert(t("Another recipe uses {name}. Remove it there first.", { name: recipe!.name }));
             return;
         }
         // IF other recipes get an ingredient from this one, warn that they'll switch sources
         const warning = usedBy.length > 0 && makes
-            ? "\n\n" + usedBy.map((r) => r.name).join(", ") + " will switch to another source for " + makes.name + "."
+            ? "\n\n" + t("{recipes} will switch to another source for {name}.", { recipes: usedBy.map((r) => r.name).join(", "), name: makes.name })
             : "";
-        if (confirm("Delete " + recipe!.name + "?" + warning) && deleteRecipe(recipe!.id)) {
+        if (confirm(t("Delete {name}?", { name: recipe!.name }) + warning) && deleteRecipe(recipe!.id)) {
             navigate("/recipes");
         }
     }
@@ -130,13 +131,13 @@ export default function RecipeDetail() {
 
     const shortPercent = (ratio: number) => Math.round(ratio * 1000) / 10 + "%";   // 0.2 -> "20%"
     // Ingredient cost, so it matches the pour cost beside it (labor is under Costs and pricing)
-    const costLabel = summary === null ? "Can't cost" : atLeast(summary.ingredientCost, summary.complete)
+    const costLabel = summary === null ? t("Can't cost") : atLeast(summary.ingredientCost, summary.complete)
         + (summary.ingredientRatio !== null ? " · " + atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "");
     const empty = lines.length === 0;
 
     return (
         <div className="page recipe-page">
-            <Link to="/recipes" className="back no-print">← Recipes</Link>
+            <Link to="/recipes" className="back no-print">← {t("Recipes")}</Link>
 
             <div className="page-header">
                 <div className="recipe-title">
@@ -144,18 +145,18 @@ export default function RecipeDetail() {
                     <div>
                     <RecipeTitle recipe={recipe} />
                     <div className="tags">
-                        <span className="tag">{recipe.type}</span>
-                        {makes && <span className="tag house">makes {makes.name}</span>}
-                        {usedBy.length > 0 && <span className="tag">used in {usedBy.map((r) => r.name).join(", ")}</span>}
+                        <span className="tag">{t(recipe.type)}</span>
+                        {makes && <span className="tag house">{t("makes {name}", { name: makes.name })}</span>}
+                        {usedBy.length > 0 && <span className="tag">{t("used in {names}", { names: usedBy.map((r) => r.name).join(", ") })}</span>}
                     </div>
                     </div>
                 </div>
                 {/* Edit in words (it's the main one); Cook, Print, and everything else under ⋯ */}
                 <div className="button-row recipe-actions no-print">
-                    <button className="secondary" onClick={() => setEditing(true)}>Edit details</button>
+                    <button className="secondary" onClick={() => setEditing(true)}>{t("Edit details")}</button>
                     <CookButton recipeId={recipe.id} />
                     <PrintButton />
-                    <button className="icon-circle" aria-label="More" title="More" onClick={() => setMore(true)}>
+                    <button className="icon-circle" aria-label={t("More")} title={t("More")} onClick={() => setMore(true)}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
                     </button>
                 </div>
@@ -167,9 +168,9 @@ export default function RecipeDetail() {
                 <Sheet title={recipe.name} onClose={() => setMore(false)}>
                     {!recipe.archived && <WhoSees recipe={recipe} />}
                     <div className="more-actions">
-                        <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>Duplicate</button>
-                        {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>Send to another location</button>}
-                        <button className="danger" onClick={() => { setMore(false); remove(); }}>Delete</button>
+                        <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>{t("Duplicate")}</button>
+                        {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>{t("Send to another location")}</button>}
+                        <button className="danger" onClick={() => { setMore(false); remove(); }}>{t("Delete")}</button>
                     </div>
                 </Sheet>
             )}
@@ -179,16 +180,16 @@ export default function RecipeDetail() {
             {/* The three numbers that matter, at a glance */}
             {summary !== null && !empty && (
                 <div className="cost-strip">
-                    <div><span className="field-label">Cost</span><strong>{atLeast(summary.ingredientCost, summary.complete)}</strong></div>
-                    <div><span className="field-label">Pour cost</span><strong>{summary.ingredientRatio !== null ? atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "—"}</strong></div>
-                    <div><span className="field-label">Price</span><strong>{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</strong></div>
+                    <div><span className="field-label">{t("Cost")}</span><strong>{atLeast(summary.ingredientCost, summary.complete)}</strong></div>
+                    <div><span className="field-label">{t("Pour cost")}</span><strong>{summary.ingredientRatio !== null ? atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "—"}</strong></div>
+                    <div><span className="field-label">{t("Price")}</span><strong>{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</strong></div>
                 </div>
             )}
             {summary === null && (
-                <section className="card warn-box">This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.</section>
+                <section className="card warn-box">{t("This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.")}</section>
             )}
             {summary !== null && summary.missing.length > 0 && (
-                <p className="warn small missing-note">No price yet for {summary.missing.join(", ")}{summary.ingredientCost > 0 ? ", so this costs at least what's shown" : ""}.</p>
+                <p className="warn small missing-note">{t(summary.ingredientCost > 0 ? "No price yet for {what}, so this costs at least what's shown." : "No price yet for {what}.", { what: summary.missing.join(", ") })}</p>
             )}
 
             {/* The recipe itself, the way staff see it; preps link to their own recipe */}
@@ -196,35 +197,35 @@ export default function RecipeDetail() {
             {!empty && <GridMaker recipe={recipe} />}
 
             {/* Everything else, folded: tap to open (each remembers if you leave it open) */}
-            <Disclosure id="ingredients" title="Ingredients and products" value={empty ? "Add some" : lines.length + (lines.length === 1 ? " ingredient" : " ingredients")} defaultOpen={empty}>
+            <Disclosure id="ingredients" title={t("Ingredients and products")} value={empty ? t("Add some") : t(lines.length === 1 ? "1 ingredient" : "{n} ingredients", { n: lines.length })} defaultOpen={empty}>
                 <IngredientsTable recipe={recipe} lines={lines} />
             </Disclosure>
             {summary !== null && !empty && (
-                <Disclosure id="costs" title="Costs and pricing" value={costLabel}>
+                <Disclosure id="costs" title={t("Costs and pricing")} value={costLabel}>
                     <CostingSummary recipe={recipe} summary={summary} />
                     <CostBreakdown lines={lines} />
                 </Disclosure>
             )}
             {summary !== null && (
-                <Disclosure id="yield" title="Yield and labor" value={formatFraction(recipe.yieldAmount) + " " + recipe.yieldUnit + (recipe.laborMinutes ? " · " + recipe.laborMinutes + " min" : "")}>
+                <Disclosure id="yield" title={t("Yield and labor")} value={formatFraction(recipe.yieldAmount) + " " + unitText(recipe.yieldUnit, recipe.yieldAmount) + (recipe.laborMinutes ? " · " + t("{n} min", { n: recipe.laborMinutes }) : "")}>
                     {/* Labor = wage × minutes, per batch */}
                     <section className="card">
                         <div className="field">
-                            <span className="field-label">Makes</span>
-                            <span className="field-value">{formatFraction(recipe.yieldAmount)} {recipe.yieldUnit}</span>
+                            <span className="field-label">{t("Makes")}</span>
+                            <span className="field-value">{formatFraction(recipe.yieldAmount)} {unitText(recipe.yieldUnit, recipe.yieldAmount)}</span>
                         </div>
                         <label className="field">
-                            <span className="field-label">Labor wage ($/hr)</span>
+                            <span className="field-label">{t("Labor wage ($/hr)")}</span>
                             <AmountInput value={recipe.laborWage} money allowBlank placeholder="20.00"
                                 onSave={(v) => updateRecipe(recipe.id, { laborWage: v })} />
                         </label>
                         <label className="field">
-                            <span className="field-label">Labor time (minutes per batch)</span>
+                            <span className="field-label">{t("Labor time (minutes per batch)")}</span>
                             <AmountInput value={recipe.laborMinutes} allowBlank placeholder="1"
                                 onSave={(v) => updateRecipe(recipe.id, { laborMinutes: v })} />
                         </label>
                         <p className="muted small">
-                            Labor per batch {formatMoney(summary.batchLaborCost)}, including in-house preps.
+                            {t("Labor per batch {cost}, including in-house preps.", { cost: formatMoney(summary.batchLaborCost) })}
                         </p>
                     </section>
                 </Disclosure>
@@ -440,8 +441,8 @@ function WhoSees({ recipe }: { recipe: Recipe }) {
     if (recipe.archived) {
         return (
             <section className="card archived-banner no-print">
-                <span><strong>Archived.</strong> It's off your recipe list, and staff can't see it.</span>
-                <button className="secondary" onClick={() => { updateRecipe(recipe.id, { archived: false }); toast("Back on the list", { sub: recipe.name }); }}>Bring it back</button>
+                <span><strong>{t("Archived.")}</strong> {t("It's off your recipe list, and staff can't see it.")}</span>
+                <button className="secondary" onClick={() => { updateRecipe(recipe.id, { archived: false }); toast(t("Back on the list"), { sub: recipe.name }); }}>{t("Bring it back")}</button>
             </section>
         );
     }
@@ -451,10 +452,10 @@ function WhoSees({ recipe }: { recipe: Recipe }) {
             <label className="switch-line">
                 <input type="checkbox" role="switch" checked={shared} onChange={(e) => updateRecipe(recipe.id, { staffCanSee: e.target.checked })} />
                 <span className="switch" aria-hidden="true" />
-                <span>{shared ? "Staff can see it" : "Managers only"}</span>
+                <span>{t(shared ? "Staff can see it" : "Managers only")}</span>
             </label>
-            <button className="link-button" onClick={() => { updateRecipe(recipe.id, { archived: true }); toast("Archived " + recipe.name, { sub: "Staff can't see it. Bring it back from Archived on the recipe list." }); }}>
-                Archive
+            <button className="link-button" onClick={() => { updateRecipe(recipe.id, { archived: true }); toast(t("Archived {name}", { name: recipe.name }), { sub: t("Staff can't see it. Bring it back from Archived on the recipe list.") }); }}>
+                {t("Archive")}
             </button>
         </div>
     );

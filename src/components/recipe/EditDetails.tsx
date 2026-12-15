@@ -13,6 +13,8 @@ import { getOrCreateIngredient, findIngredientByName, updateRecipe } from "../..
 import { recipeUsesIngredient } from "../../data/costing";
 import { setPairs } from "../../data/selling";
 import { usePriceChanged } from "../../cloud/roles";
+import { t } from "../../language";
+import { unitLabel } from "../../data/lineText";
 
 const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
 
@@ -54,8 +56,8 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
         event.preventDefault();
         const yieldAmount = parseAmount(form.yieldAmount);
         const menuPrice = form.menuPrice.trim() === "" ? null : parseFloat(form.menuPrice);
-        if (isNaN(yieldAmount) || yieldAmount <= 0) return setError(recipesOnly ? "Enter how many it serves, like 4." : "Enter how much it makes, like 1 or 1 1/2.");
-        if (menuPrice !== null && (isNaN(menuPrice) || menuPrice < 0)) return setError("Enter a valid menu price, or leave it blank.");
+        if (isNaN(yieldAmount) || yieldAmount <= 0) return setError(t(recipesOnly ? "Enter how many it serves, like 4." : "Enter how much it makes, like 1 or 1 1/2."));
+        if (menuPrice !== null && (isNaN(menuPrice) || menuPrice < 0)) return setError(t("Enter a valid menu price, or leave it blank."));
 
         let producesIngredientId: string | null = null;
         if (form.makes.trim() !== "") {
@@ -85,73 +87,73 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
 
     return (
         <form className="card edit-form" onSubmit={save}>
-            <h2>Edit details</h2>
+            <h2>{t("Edit details")}</h2>
             <div className="form-grid">
                 {recipesOnly ? (
-                    <label>Serves
+                    <label>{t("Serves")}
                         <input value={form.yieldAmount} inputMode="decimal" onChange={(e) => set("yieldAmount", e.target.value)} />
                     </label>
                 ) : (
                     <>
-                        <label>Type
+                        <label>{t("Type")}
                             <select value={form.type} onChange={(e) => set("type", e.target.value)}>
-                                {TYPES.map((t) => <option key={t}>{t}</option>)}
+                                {TYPES.map((type) => <option key={type} value={type}>{t(type)}</option>)}
                             </select>
                         </label>
-                        <label>Menu price per serving ($)
-                            <input value={form.menuPrice} inputMode="decimal" placeholder="Not sold" onChange={(e) => set("menuPrice", e.target.value)} />
+                        <label>{t("Menu price per serving ($)")}
+                            <input value={form.menuPrice} inputMode="decimal" placeholder={t("Not sold")} onChange={(e) => set("menuPrice", e.target.value)} />
                         </label>
-                        <label>Makes
+                        <label>{t("Makes")}
                             <input value={form.yieldAmount} inputMode="decimal" onChange={(e) => set("yieldAmount", e.target.value)} />
                         </label>
-                        <label>Yield unit
+                        <label>{t("Yield unit")}
                             <select value={form.yieldUnit} onChange={(e) => set("yieldUnit", e.target.value)}>
-                                {YIELD_UNITS.map((u) => <option key={u}>{u}</option>)}
+                                {YIELD_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                             </select>
                         </label>
-                        <label className="span-2">Makes ingredient (for preps like "Lime juice")
-                            <input value={form.makes} list="ingredient-name-list" placeholder="Optional" onChange={(e) => set("makes", e.target.value)} />
+                        <label className="span-2">{t("Makes ingredient (for preps like \"Lime juice\")")}
+                            <input value={form.makes} list="ingredient-name-list" placeholder={t("Optional")} onChange={(e) => set("makes", e.target.value)} />
                             <datalist id="ingredient-name-list">
                                 {db.ingredients.map((i) => <option key={i.id} value={i.name} />)}
                             </datalist>
                         </label>
-                        <label>Glass
-                            <input value={form.glass} placeholder="Coupe" onChange={(e) => set("glass", e.target.value)} />
+                        <label>{t("Glass")}
+                            <input value={form.glass} placeholder={t("Coupe")} onChange={(e) => set("glass", e.target.value)} />
                         </label>
-                        <label>Garnish
-                            <input value={form.garnish} placeholder="Lime wheel" onChange={(e) => set("garnish", e.target.value)} />
+                        <label>{t("Garnish")}
+                            <input value={form.garnish} placeholder={t("Lime wheel")} onChange={(e) => set("garnish", e.target.value)} />
                         </label>
                     </>
                 )}
-                <label className="span-2">{recipesOnly ? "Notes (where it's from, tips)" : "Description (the story, for staff)"}
+                <label className="span-2">{t(recipesOnly ? "Notes (where it's from, tips)" : "Description (the story, for staff)")}
                     <textarea rows={2} value={form.description} onChange={(e) => set("description", e.target.value)} />
                 </label>
-                <label className="span-2">Directions
+                <label className="span-2">{t("Directions")}
                     <textarea rows={3} value={form.directions} onChange={(e) => set("directions", e.target.value)} />
                 </label>
                 {!recipesOnly && form.type !== "Prep" && (
                     <>
-                        <label className="span-2">How to sell it (what servers say to a guest)
-                            <textarea rows={2} value={form.sellLine} placeholder="Bright and tart, like a grown-up limeade. Fresh lime, a good white rum, nothing to hide behind."
+                        <label className="span-2">{t("How to sell it (what servers say to a guest)")}
+                            <textarea rows={2} value={form.sellLine} placeholder={t("Bright and tart, like a grown-up limeade. Fresh lime, a good white rum, nothing to hide behind.")}
                                 onChange={(e) => set("sellLine", e.target.value)} />
                         </label>
                         <div className="span-2 form-field">
-                            <span>Goes well with</span>
+                            <span>{t("Goes well with")}</span>
                             <div className="pair-chips">
                                 {pairs.map((id) => {
                                     const other = findById(db.recipes, id);
                                     return other && (
                                         <span key={id} className="chip pair-chip">{other.name}
-                                            <button type="button" aria-label={"Remove " + other.name} onClick={() => setPairList(pairs.filter((p) => p !== id))}>×</button>
+                                            <button type="button" aria-label={t("Remove {name}", { name: other.name })} onClick={() => setPairList(pairs.filter((p) => p !== id))}>×</button>
                                         </span>
                                     );
                                 })}
-                                <select value="" aria-label="Add something that goes with it" onChange={(e) => e.target.value && setPairList([...pairs, e.target.value])}>
-                                    <option value="">+ Add a pairing…</option>
+                                <select value="" aria-label={t("Add something that goes with it")} onChange={(e) => e.target.value && setPairList([...pairs, e.target.value])}>
+                                    <option value="">+ {t("Add a pairing…")}</option>
                                     {db.recipes
                                         .filter((r) => r.id !== recipe.id && r.type !== "Prep" && !r.archived && !pairs.includes(r.id))
                                         .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name))
-                                        .map((r) => <option key={r.id} value={r.id}>{r.name} · {r.type === "Dish" ? "food" : r.type.toLowerCase()}</option>)}
+                                        .map((r) => <option key={r.id} value={r.id}>{r.name} · {t(r.type === "Dish" ? "food" : r.type === "Cocktail" ? "cocktail" : "beer")}</option>)}
                                 </select>
                             </div>
                         </div>
@@ -160,8 +162,8 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
             </div>
             {error && <p className="error">{error}</p>}
             <div className="button-row">
-                <button type="submit">Save</button>
-                <button type="button" className="secondary" onClick={onDone}>Cancel</button>
+                <button type="submit">{t("Save")}</button>
+                <button type="button" className="secondary" onClick={onDone}>{t("Cancel")}</button>
             </div>
         </form>
     );

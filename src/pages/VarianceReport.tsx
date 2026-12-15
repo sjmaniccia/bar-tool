@@ -9,10 +9,13 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { db as currentDb, useDb } from "../data/storage";
 import { closedCounts, varianceReport, type VarianceReport as Report } from "../data/variance";
-import { formatLabel, unitWord } from "../data/inventory";
+import { formatLabel, shownLabel, unitWord } from "../data/inventory";
 import { download, toCsv } from "../data/csv";
 import { atLeast, findById, formatAmount, formatDate, formatMoney, formatPercent } from "../data/utils";
 import { ArtNumbers } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
+import { countText } from "../data/lineText";
 
 // A product is flagged when more than 5% of what was used is unaccounted for (and it's worth more than $5)
 const FLAG_SHARE = 0.05;
@@ -28,11 +31,10 @@ export default function VarianceReport() {
         return (
             <div className="page">
                 <div className="page-header with-art">
-                    <ArtNumbers /><h1>Variance</h1></div>
+                    <ArtNumbers /><h1>{t("Variance")}</h1></div>
                 <section className="card">
-                    <h2>Two finished counts needed</h2>
-                    <p>Variance compares what you sold with what you used between two counts. Finish a <Link to="/inventory">stock count</Link>,
-                        then another one at the end of the week, and import the week's <Link to="/sales">sales</Link>.</p>
+                    <h2>{t("Two finished counts needed")}</h2>
+                    <p><Phrase text="Variance compares what you sold with what you used between two counts. Finish a [stock count], then another one at the end of the week, and import the week's [sales]." links={["/inventory", "/sales"]} /></p>
                 </section>
             </div>
         );
@@ -48,19 +50,19 @@ export default function VarianceReport() {
         <div className="page">
             <div className="page-header">
                 <div>
-                    <h1>Variance</h1>
-                    <p className="muted">What you sold vs what you used. A missing bottle shows up here as dollars.</p>
+                    <h1>{t("Variance")}</h1>
+                    <p className="muted">{t("What you sold vs what you used. A missing bottle shows up here as dollars.")}</p>
                 </div>
-                {report && <button className="secondary" onClick={() => exportCsv(report)}>Export CSV</button>}
+                {report && <button className="secondary" onClick={() => exportCsv(report)}>{t("Export CSV")}</button>}
             </div>
 
             <div className="toolbar">
-                <label className="inline-label">From count
+                <label className="inline-label">{t("From count")}
                     <select value={openingId} onChange={(e) => setOpeningId(e.target.value)}>
                         {counts.map((c) => <option key={c.id} value={c.id}>{label(c.id)}</option>)}
                     </select>
                 </label>
-                <label className="inline-label">To count
+                <label className="inline-label">{t("To count")}
                     <select value={closingId} onChange={(e) => setClosingId(e.target.value)}>
                         {counts.map((c) => <option key={c.id} value={c.id}>{label(c.id)}</option>)}
                     </select>
@@ -68,7 +70,7 @@ export default function VarianceReport() {
             </div>
 
             {report === null ? (
-                <section className="card warn-box">Pick a "to" count that's later than the "from" count.</section>
+                <section className="card warn-box">{t("Pick a \"to\" count that's later than the \"from\" count.")}</section>
             ) : (
                 <ReportBody report={report} />
             )}
@@ -85,84 +87,84 @@ function ReportBody({ report }: { report: Report }) {
         <>
             {report.salesReports === 0 && (
                 <section className="card warn-box">
-                    No sales report ends between these counts, so everything used shows as missing. <Link to="/sales">Import sales</Link> for {formatDate(report.opening.countedAt)} to {formatDate(report.closing.countedAt)}.
+                    <Phrase text={t("No sales report ends between these counts, so everything used shows as missing. [Import sales] for {from} to {to}.", { from: formatDate(report.opening.countedAt), to: formatDate(report.closing.countedAt) })} links={["/sales"]} />
                 </section>
             )}
             {report.unmatchedSales > 0 && (
                 <section className="card warn-box">
-                    {report.unmatchedSales} POS {report.unmatchedSales === 1 ? "item isn't" : "items aren't"} matched to a recipe, so {report.unmatchedSales === 1 ? "its" : "their"} usage counts as missing. <Link to="/sales">Match them</Link>.
+                    <Phrase text={t(report.unmatchedSales === 1 ? "1 POS item isn't matched to a recipe, so its usage counts as missing. [Match it]." : "{n} POS items aren't matched to a recipe, so their usage counts as missing. [Match them].", { n: report.unmatchedSales })} links={["/sales"]} />
                 </section>
             )}
 
             {report.unpriced.length > 0 && (
                 <section className="card warn-box">
-                    The $ numbers leave out {report.unpriced.length === 1 ? "a product" : report.unpriced.length + " products"} with no price yet, so pour cost is really higher:{" "}
+                    {t(report.unpriced.length === 1 ? "The $ numbers leave out a product with no price yet, so pour cost is really higher:" : "The $ numbers leave out {n} products with no price yet, so pour cost is really higher:", { n: report.unpriced.length })}{" "}
                     {report.unpriced.slice(0, 5).map((id, i) => {
                         const format = findById(db.formats, id)!;
-                        return <span key={id}>{i > 0 && ", "}<Link to={"/products/" + format.productId}>{formatLabel(format)}</Link></span>;
+                        return <span key={id}>{i > 0 && ", "}<Link to={"/products/" + format.productId}>{shownLabel(format)}</Link></span>;
                     })}
-                    {report.unpriced.length > 5 && " and " + (report.unpriced.length - 5) + " more"}.
+                    {report.unpriced.length > 5 && " " + t("and {n} more", { n: report.unpriced.length - 5 })}.
                 </section>
             )}
 
             <div className="stat-row">
                 <div className="stat">
-                    <span className="stat-label">Pour cost</span>
+                    <span className="stat-label">{t("Pour cost")}</span>
                     <span className="stat-value">{report.pourCost === null ? "—" : atLeast(report.pourCost, report.unpriced.length === 0, formatPercent)}</span>
-                    <span className="stat-ratio">what was used ÷ sales</span>
+                    <span className="stat-ratio">{t("what was used ÷ sales")}</span>
                 </div>
                 <div className="stat">
-                    <span className="stat-label">Ideal pour cost</span>
+                    <span className="stat-label">{t("Ideal pour cost")}</span>
                     <span className="stat-value">{report.idealPourCost === null ? "—" : atLeast(report.idealPourCost, report.unpriced.length === 0, formatPercent)}</span>
-                    <span className="stat-ratio">if every pour were perfect</span>
+                    <span className="stat-ratio">{t("if every pour were perfect")}</span>
                 </div>
                 <div className={"stat" + (missing > FLAG_DOLLARS ? " warn" : "")}>
-                    <span className="stat-label">{missing >= 0 ? "Missing" : "Extra"}</span>
+                    <span className="stat-label">{t(missing >= 0 ? "Missing" : "Extra")}</span>
                     <span className="stat-value">{formatMoney(Math.abs(missing))}</span>
-                    <span className="stat-ratio">{report.usedValue > 0 ? formatPercent(Math.abs(missing) / report.usedValue) + " of what was used" : ""}</span>
+                    <span className="stat-ratio">{report.usedValue > 0 ? t("{percent} of what was used", { percent: formatPercent(Math.abs(missing) / report.usedValue) }) : ""}</span>
                 </div>
                 <div className="stat">
-                    <span className="stat-label">Logged waste</span>
+                    <span className="stat-label">{t("Logged waste")}</span>
                     <span className="stat-value">{formatMoney(report.wasteValue)}</span>
-                    <span className="stat-ratio"><Link to="/waste">waste log</Link></span>
+                    <span className="stat-ratio"><Link to="/waste">{t("waste log")}</Link></span>
                 </div>
                 <div className="stat">
-                    <span className="stat-label">Sales</span>
+                    <span className="stat-label">{t("Sales")}</span>
                     <span className="stat-value">{formatMoney(report.sales)}</span>
-                    <span className="stat-ratio">{report.salesReports} {report.salesReports === 1 ? "report" : "reports"}{report.refunds > 0 && ", after " + formatMoney(report.refunds) + " refunded"}</span>
+                    <span className="stat-ratio">{t(report.salesReports === 1 ? "1 report" : "{n} reports", { n: report.salesReports })}{report.refunds > 0 && ", " + t("after {money} refunded", { money: formatMoney(report.refunds) })}</span>
                 </div>
             </div>
 
             <section className="card">
-                <h2>How the cost adds up</h2>
+                <h2>{t("How the cost adds up")}</h2>
                 <table className="table compact flow-table">
                     <tbody>
-                        <tr><td>Opening stock ({formatDate(report.opening.countedAt)})</td><td className="num">{formatMoney(report.openingValue)}</td></tr>
-                        <tr><td>+ Delivered (invoices in the period)</td><td className="num">{formatMoney(report.purchasesValue)}</td></tr>
-                        <tr><td>− Closing stock ({formatDate(report.closing.countedAt)})</td><td className="num">{formatMoney(report.closingValue)}</td></tr>
-                        <tr className="total"><td><strong>= Used</strong></td><td className="num"><strong>{formatMoney(report.usedValue)}</strong></td></tr>
-                        <tr><td>Should have used (from sales)</td><td className="num">{formatMoney(report.theoreticalValue)}</td></tr>
-                        <tr><td>Logged waste</td><td className="num">{formatMoney(report.wasteValue)}</td></tr>
-                        <tr className="total"><td><strong>Unaccounted for</strong></td><td className={"num" + (missing > FLAG_DOLLARS ? " warn" : "")}><strong>{formatMoney(missing)}</strong></td></tr>
+                        <tr><td>{t("Opening stock ({day})", { day: formatDate(report.opening.countedAt) })}</td><td className="num">{formatMoney(report.openingValue)}</td></tr>
+                        <tr><td>+ {t("Delivered (invoices in the period)")}</td><td className="num">{formatMoney(report.purchasesValue)}</td></tr>
+                        <tr><td>− {t("Closing stock ({day})", { day: formatDate(report.closing.countedAt) })}</td><td className="num">{formatMoney(report.closingValue)}</td></tr>
+                        <tr className="total"><td><strong>= {t("Used")}</strong></td><td className="num"><strong>{formatMoney(report.usedValue)}</strong></td></tr>
+                        <tr><td>{t("Should have used (from sales)")}</td><td className="num">{formatMoney(report.theoreticalValue)}</td></tr>
+                        <tr><td>{t("Logged waste")}</td><td className="num">{formatMoney(report.wasteValue)}</td></tr>
+                        <tr className="total"><td><strong>{t("Unaccounted for")}</strong></td><td className={"num" + (missing > FLAG_DOLLARS ? " warn" : "")}><strong>{formatMoney(missing)}</strong></td></tr>
                     </tbody>
                 </table>
-                <p className="muted small">Delivered uses invoice prices; stock and usage use current costs, so the two halves can differ slightly.</p>
+                <p className="muted small">{t("Delivered uses invoice prices; stock and usage use current costs, so the two halves can differ slightly.")}</p>
                 {report.suppliesValue > 0 && (
-                    <p className="muted small">Supplies (paper, cleaning, smallwares) bought in this period: {formatMoney(report.suppliesValue)}. They're left out of pour cost and variance.</p>
+                    <p className="muted small">{t("Supplies (paper, cleaning, smallwares) bought in this period: {money}. They're left out of pour cost and variance.", { money: formatMoney(report.suppliesValue) })}</p>
                 )}
             </section>
 
             <section className="card table-card">
-                <h2>By product</h2>
+                <h2>{t("By product")}</h2>
                 <div className="table-scroll">
                     <table className="table">
                         <thead>
                             <tr>
-                                <th>Product</th>
-                                <th className="num">Used</th>
-                                <th className="num hide-phone">Should have</th>
-                                <th className="num hide-phone">Waste</th>
-                                <th className="num">Missing</th>
+                                <th>{t("Product")}</th>
+                                <th className="num">{t("Used")}</th>
+                                <th className="num hide-phone">{t("Should have")}</th>
+                                <th className="num hide-phone">{t("Waste")}</th>
+                                <th className="num">{t("Missing")}</th>
                                 <th className="num">$</th>
                             </tr>
                         </thead>
@@ -174,16 +176,16 @@ function ReportBody({ report }: { report: Report }) {
                                 const flagged = dollars !== null && dollars > FLAG_DOLLARS && share > FLAG_SHARE;
                                 return (
                                     <tr key={row.formatId} className={flagged ? "flagged" : ""}>
-                                        <td><Link to={"/products/" + format.productId}>{formatLabel(format)}</Link>
+                                        <td><Link to={"/products/" + format.productId}>{shownLabel(format)}</Link>
                                             <div className="muted small hide-phone">{formatAmount(round(row.opening))} + {formatAmount(round(row.purchased))} − {formatAmount(round(row.closing))}</div></td>
-                                        <td className="num">{formatAmount(round(row.actual))} <span className="muted small">{unitWord(format)}{round(row.actual) === 1 ? "" : "s"}</span></td>
+                                        <td className="num">{formatAmount(round(row.actual))} <span className="muted small">{countText(unitWord(format), round(row.actual))}</span></td>
                                         <td className="num hide-phone">{formatAmount(round(row.theoretical))}</td>
                                         <td className="num hide-phone">{row.waste > 0 ? formatAmount(round(row.waste)) : "—"}</td>
                                         <td className={"num" + (flagged ? " warn" : "")}>
                                             {formatAmount(round(row.variance))}
                                             {row.actual > 0 && <div className="small">{formatPercent(share)}</div>}
                                         </td>
-                                        <td className={"num" + (flagged ? " warn" : "")}>{dollars === null ? <span className="muted">no price</span> : formatMoney(dollars)}</td>
+                                        <td className={"num" + (flagged ? " warn" : "")}>{dollars === null ? <span className="muted">{t("no price")}</span> : formatMoney(dollars)}</td>
                                     </tr>
                                 );
                             })}
@@ -194,18 +196,18 @@ function ReportBody({ report }: { report: Report }) {
 
             {report.splitReports.length > 0 && (
                 <section className="card">
-                    <h2>Sales cross a count</h2>
-                    <p className="muted small">These sales reports start before the opening count, so some of their sales belong to the last period: {report.splitReports.join(", ")}. Import sales a day at a time (or connect Square or Toast) and any count day works.</p>
+                    <h2>{t("Sales cross a count")}</h2>
+                    <p className="muted small">{t("These sales reports start before the opening count, so some of their sales belong to the last period: {names}. Import sales a day at a time (or connect Square or Toast) and any count day works.", { names: report.splitReports.join(", ") })}</p>
                 </section>
             )}
 
             {report.problems.length > 0 && (
                 <section className="card">
-                    <h2>Couldn't trace</h2>
-                    <p className="muted small">These recipe ingredients have no product or prep to follow, so their usage isn't counted: {report.problems.join(", ")}.</p>
+                    <h2>{t("Couldn't trace")}</h2>
+                    <p className="muted small">{t("These recipe ingredients have no product or prep to follow, so their usage isn't counted: {names}.", { names: report.problems.join(", ") })}</p>
                 </section>
             )}
-            <p className="muted small">Missing = used − should have used − waste. Positive means product left without being rung in (overpouring, giveaways, theft, missed invoices); negative means more was rung in than poured.</p>
+            <p className="muted small">{t("Missing = used − should have used − waste. Positive means product left without being rung in (overpouring, giveaways, theft, missed invoices); negative means more was rung in than poured.")}</p>
         </>
     );
 }

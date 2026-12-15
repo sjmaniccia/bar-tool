@@ -13,7 +13,8 @@
 // enforces them; the app only shows them, so a manager knows before taking photos.
 
 import { supabase } from "./client";
-import { language } from "../language";
+import { language, t } from "../language";
+import { plainError } from "./plainErrors";
 import type { ScannedInvoice } from "../data/invoiceScan";
 import type { ScannedRecipe } from "../data/recipeScan";
 import type { SortedStep } from "../data/foodGrid";
@@ -54,9 +55,9 @@ function toUsage(row: UsageRow | undefined): ScanUsage | null {
 // Is the place at a limit? -> the message to show, or null
 export function limitReached(usage: ScanUsage | null, kind: ScanKind = "invoice"): string | null {
     if (!usage) return null;
-    const noun = kind === "invoice" ? "scans" : "recipe pages";
-    if (usage.month >= usage.monthlyLimit) return "This location has used its " + usage.monthlyLimit + " " + noun + " for this month. They reset on the 1st.";
-    if (usage.today >= usage.dailyLimit) return "This location has used its " + usage.dailyLimit + " " + noun + " for today. Try again tomorrow.";
+    const invoice = kind === "invoice";
+    if (usage.month >= usage.monthlyLimit) return t(invoice ? "This location has used its {n} scans for this month. They reset on the 1st." : "This location has used its {n} recipe pages for this month. They reset on the 1st.", { n: usage.monthlyLimit });
+    if (usage.today >= usage.dailyLimit) return t(invoice ? "This location has used its {n} scans for today. Try again tomorrow." : "This location has used its {n} recipe pages for today. Try again tomorrow.", { n: usage.dailyLimit });
     return null;
 }
 
@@ -144,11 +145,11 @@ async function callScanner<T>(name: string, placeId: string, send: ScanPage[] | 
     const { data, error } = await supabase!.functions.invoke(name, { body: { barId: placeId, ...(Array.isArray(send) ? { images: send } : send) } });
     if (!error) {
         const reply = data as T & { warnings?: string[]; usage?: UsageRow };
-        return { ok: true, data: reply, warnings: reply.warnings ?? [], usage: toUsage(reply.usage) };
+        return { ok: true, data: reply, warnings: (reply.warnings ?? []).map(plainError), usage: toUsage(reply.usage) };
     }
     try {
         const detail = await (error as { context?: Response }).context?.json();
-        if (detail?.error) return { ok: false, error: detail.error, usage: toUsage(detail.usage) };
+        if (detail?.error) return { ok: false, error: plainError(detail.error), usage: toUsage(detail.usage) };
     } catch { /* not a JSON error body */ }
-    return { ok: false, error: "Couldn't reach the scanner. Is the " + name + " function deployed? (" + error.message + ")", usage: null };
+    return { ok: false, error: t("Couldn't reach the scanner. Check your connection, then try again.") + " (" + name + ": " + error.message + ")", usage: null };
 }

@@ -13,13 +13,17 @@ import { useSession } from "../cloud/session";
 import { canRun } from "../cloud/roles";
 import { connectSquare, disconnectSquare, squareStatus, syncDue, syncSquare, type PosStatus } from "../cloud/pos";
 import { formatDate } from "../data/utils";
+import { t } from "../language";
+import { BoldName } from "./Phrase";
+import { plainError } from "../cloud/plainErrors";
 
-const RETURN_MESSAGES: Record<string, string> = {
-    connected: "Square is connected.",
-    declined: "Square wasn't connected: the approval was cancelled.",
-    expired: "That Connect link expired. Click Connect Square again.",
-    error: "Square couldn't finish connecting. Try again, and check the function's logs in Supabase if it keeps failing."
-};
+// What to say when Square sends someone back here (?square=connected and so on)
+function returnMessage(back: string): string {
+    if (back === "connected") return t("Square is connected.");
+    if (back === "declined") return t("Square wasn't connected: the approval was cancelled.");
+    if (back === "expired") return t("That Connect link expired. Tap Connect Square again.");
+    return t("Square couldn't finish connecting. Try again in a minute.");
+}
 
 export default function SquareCard() {
     const session = useSession();
@@ -37,7 +41,7 @@ export default function SquareCard() {
             setStatus(await squareStatus(place.id));
         } catch {
             setStatus(null);
-            setNote({ text: "Couldn't check the Square connection. Has pos.sql been run in Supabase?", ok: false });
+            setNote({ text: t("Couldn't check the Square connection. Try again in a minute."), ok: false });
         }
     }, [place]);
 
@@ -56,7 +60,7 @@ export default function SquareCard() {
             await load();
             const back = params.get("square");
             if (back) {
-                setNote({ text: RETURN_MESSAGES[back] ?? RETURN_MESSAGES.error, ok: back === "connected" });
+                setNote({ text: returnMessage(back), ok: back === "connected" });
                 navigate("/sales", { replace: true });
                 if (back === "connected") await sync();
             }
@@ -73,7 +77,7 @@ export default function SquareCard() {
         return (
             <section className="card pos-card">
                 <h2>Square</h2>
-                <p className="muted small">Sign in to connect Square, so sales come in by themselves. The demo keeps everything in this browser, so it can't hold POS keys.</p>
+                <p className="muted small">{t("Sign in to connect Square, so sales come in by themselves. The demo keeps everything in this browser, so it can't hold POS keys.")}</p>
             </section>
         );
     }
@@ -82,16 +86,16 @@ export default function SquareCard() {
         setBusy(true);
         const error = await connectSquare(place!.id);
         if (error) {
-            setNote({ text: error, ok: false });
+            setNote({ text: plainError(error), ok: false });
             setBusy(false);
         }
     }
 
     async function disconnect() {
-        if (!confirm("Disconnect Square? Sales already imported stay; new ones stop coming in.")) return;
+        if (!confirm(t("Disconnect Square? Sales already imported stay; new ones stop coming in."))) return;
         setBusy(true);
         const error = await disconnectSquare(place!.id);
-        setNote(error ? { text: error, ok: false } : { text: "Square disconnected.", ok: true });
+        setNote(error ? { text: plainError(error), ok: false } : { text: t("Square disconnected."), ok: true });
         await load();
         setBusy(false);
     }
@@ -100,31 +104,30 @@ export default function SquareCard() {
         <section className="card pos-card">
             <div className="card-header">
                 <h2>Square</h2>
-                {status && <span className="status status-active">Connected</span>}
+                {status && <span className="status status-active">{t("Connected")}</span>}
             </div>
-            {status === undefined && <p className="muted small">Checking…</p>}
+            {status === undefined && <p className="muted small">{t("Checking…")}</p>}
             {status === null && (
                 <>
                     <p className="muted small">
-                        Connect your Square account and each day's sales come in by themselves, matched to your recipes.
-                        Agave can only read sales and your item list; it can't change anything in Square.
+                        {t("Connect your Square account and each day's sales come in by themselves, matched to your recipes. Agave can only read sales and your item list; it can't change anything in Square.")}
                     </p>
-                    {runs ? <div className="button-row"><button disabled={busy} onClick={connect}>Connect Square</button></div> : <p className="muted small">Your owner or GM connects this.</p>}
+                    {runs ? <div className="button-row"><button disabled={busy} onClick={connect}>{t("Connect Square")}</button></div> : <p className="muted small">{t("Your owner or GM connects this.")}</p>}
                 </>
             )}
             {status && (
                 <>
                     <p className="small">
-                        {status.merchantName ? <>Connected to <strong>{status.merchantName}</strong>. </> : "Connected. "}
+                        {status.merchantName ? <><BoldName text={t("Connected to {name}.")} name={status.merchantName} />{" "}</> : t("Connected.") + " "}
                         <span className="muted">
-                            {status.lastSyncedAt ? "Last synced " + formatDate(status.lastSyncedAt) + "." : "Not synced yet."}
-                            {" "}One sales report per day, including today so far.
+                            {status.lastSyncedAt ? t("Last synced {day}.", { day: formatDate(status.lastSyncedAt) }) : t("Not synced yet.")}
+                            {" "}{t("One sales report per day, including today so far.")}
                         </span>
                     </p>
-                    {status.lastError && <p className="error small">Last sync failed: {status.lastError}</p>}
+                    {status.lastError && <p className="error small">{t("Last sync failed: {why}", { why: plainError(status.lastError) })}</p>}
                     <div className="button-row">
-                        <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync now"}</button>
-                        {runs && <button className="secondary" disabled={busy} onClick={disconnect}>Disconnect</button>}
+                        <button disabled={busy} onClick={sync}>{t(busy ? "Syncing…" : "Sync now")}</button>
+                        {runs && <button className="secondary" disabled={busy} onClick={disconnect}>{t("Disconnect")}</button>}
                     </div>
                 </>
             )}

@@ -10,9 +10,13 @@ import { formatMoney, formatPercent, today } from "../data/utils";
 import { engineeredTypes, menuEngineering, QUADRANTS, type Quadrant } from "../data/menuEngineering";
 import type { RecipeType } from "../data/types";
 import { ArtNumbers } from "../components/HeaderArt";
+import { t } from "../language";
+import Phrase from "../components/Phrase";
 
 const ORDER: Quadrant[] = ["puzzle", "star", "dog", "plowhorse"];   // reads as the matrix: earns more on top, sells more on the right
-const TYPE_LABEL: Record<RecipeType, string> = { Cocktail: "Cocktails", Dish: "Food", Beer: "Beer", Prep: "Prep" };
+function typeLabel(type: RecipeType): string {
+    return type === "Cocktail" ? t("Cocktails") : type === "Dish" ? t("Food") : type === "Beer" ? t("Beer") : t("Prep");
+}
 
 export default function MenuEngineering() {
     useDb();
@@ -29,71 +33,71 @@ export default function MenuEngineering() {
             <div className="page-header with-art">
                 <ArtNumbers />
                 <div>
-                    <h1>Menu engineering</h1>
-                    <p className="muted small">What sold in the last {days} days, and what each item earns per sale.</p>
+                    <h1>{t("Menu engineering")}</h1>
+                    <p className="muted small">{t("What sold in the last {n} days, and what each item earns per sale.", { n: days })}</p>
                 </div>
-                <div className="segmented" role="group" aria-label="Period">
-                    {[7, 30, 90].map((d) => <button key={d} className={d === days ? "on" : ""} onClick={() => setDays(d)}>{d} days</button>)}
+                <div className="segmented" role="group" aria-label={t("Period")}>
+                    {[7, 30, 90].map((d) => <button key={d} className={d === days ? "on" : ""} onClick={() => setDays(d)}>{t("{n} days", { n: d })}</button>)}
                 </div>
             </div>
 
             {types.length > 1 && (
                 <div className="tab-row compact" role="tablist">
-                    {types.map((t) => (
-                        <button key={t} role="tab" aria-selected={t === type} className={"tab" + (t === type ? " active" : "")} onClick={() => setPicked(t)}>{TYPE_LABEL[t]}</button>
+                    {types.map((kind) => (
+                        <button key={kind} role="tab" aria-selected={kind === type} className={"tab" + (kind === type ? " active" : "")} onClick={() => setPicked(kind)}>{typeLabel(kind)}</button>
                     ))}
                 </div>
             )}
 
             {m.unpriced.length > 0 && (
                 <p className="muted small">
-                    Left out until every ingredient has a price:{" "}
+                    {t("Left out until every ingredient has a price:")}{" "}
                     {m.unpriced.map((r, i) => <span key={r.id}>{i > 0 && ", "}<Link to={"/recipes/" + r.id}>{r.name}</Link></span>)}
                 </p>
             )}
 
             {m.items.length < 2 ? (
                 <section className="card empty-state">
-                    <p><strong>{m.unpriced.length > 0 ? "Not enough to compare yet." : "Not enough sales yet."}</strong></p>
-                    <p className="muted">This needs at least two items with sales in the last {days} days, matched to recipes with every ingredient priced. Connect your POS or import a sales report.</p>
-                    <Link to="/sales">Sales →</Link>
+                    <p><strong>{t(m.unpriced.length > 0 ? "Not enough to compare yet." : "Not enough sales yet.")}</strong></p>
+                    <p className="muted">{t("This needs at least two items with sales in the last {n} days, matched to recipes with every ingredient priced. Connect your POS or import a sales report.", { n: days })}</p>
+                    <Link to="/sales">{t("Sales")} →</Link>
                 </section>
             ) : (
                 <>
                     {m.unmatched > 0 && (
                         <p className="muted small">
-                            {m.unmatched} POS {m.unmatched === 1 ? "item isn't" : "items aren't"} matched to a recipe, so {m.unmatched === 1 ? "it's" : "they're"} left out. <Link to="/sales">Match them</Link>
+                            <Phrase text={t(m.unmatched === 1 ? "1 POS item isn't matched to a recipe, so it's left out. [Match it]" : "{n} POS items aren't matched to a recipe, so they're left out. [Match them]", { n: m.unmatched })} links={["/sales"]} />
                         </p>
                     )}
 
                     {/* The matrix: profit up, popularity across */}
                     <div className="eng-axes">
-                        <span className="eng-axis-y muted small">earns more →</span>
+                        <span className="eng-axis-y muted small">{t("earns more →")}</span>
                         <div className="eng-grid">
                             {ORDER.map((q) => {
                                 const items = m.items.filter((i) => i.quadrant === q);
                                 return (
                                     <button key={q} className={"eng-box " + q + (open === q ? " open" : "")} onClick={() => setOpen(open === q ? null : q)}>
                                         <span className="eng-box-head">
-                                            <strong>{QUADRANTS[q].label}</strong>
+                                            <strong>{t(QUADRANTS[q].label)}</strong>
                                             <span className="eng-count">{items.length}</span>
                                         </span>
-                                        <span className="muted small">{QUADRANTS[q].what}</span>
+                                        <span className="muted small">{t(QUADRANTS[q].what)}</span>
                                         <span className="eng-names">{items.slice(0, 4).map((i) => i.recipe.name).join(", ")}{items.length > 4 ? " +" + (items.length - 4) : ""}</span>
                                     </button>
                                 );
                             })}
                         </div>
-                        <span className="eng-axis-x muted small">sells more →</span>
+                        <span className="eng-axis-x muted small">{t("sells more →")}</span>
                     </div>
 
-                    {open !== null && <p className="card eng-advice"><strong>{QUADRANTS[open].label}:</strong> {QUADRANTS[open].advice}</p>}
+                    {open !== null && <p className="card eng-advice"><strong>{t(QUADRANTS[open].label)}:</strong> {t(QUADRANTS[open].advice)}</p>}
 
-                    <h2 className="section-label">Every item</h2>
+                    <h2 className="section-label">{t("Every item")}</h2>
                     <div className="card table-card">
                         <table className="eng-table">
                             <thead>
-                                <tr><th>Item</th><th className="num">Sold</th><th className="num">Mix</th><th className="num">Earns / sale</th><th></th></tr>
+                                <tr><th>{t("Item")}</th><th className="num">{t("Sold")}</th><th className="num">{t("Mix")}</th><th className="num">{t("Earns / sale")}</th><th></th></tr>
                             </thead>
                             <tbody>
                                 {m.items.filter((i) => open === null || i.quadrant === open).map((i) => (
@@ -102,15 +106,14 @@ export default function MenuEngineering() {
                                         <td className="num">{i.sold}</td>
                                         <td className={"num" + (i.mix >= m.popularLine ? " strong" : "")}>{formatPercent(i.mix)}</td>
                                         <td className={"num" + (i.margin >= m.marginLine ? " strong" : "")}>{formatMoney(i.margin)}</td>
-                                        <td><span className={"eng-tag " + i.quadrant}>{QUADRANTS[i.quadrant].label.slice(0, -1)}</span></td>
+                                        <td><span className={"eng-tag " + i.quadrant}>{t(QUADRANTS[i.quadrant].one)}</span></td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
                     <p className="muted small">
-                        Popular = at least {formatPercent(m.popularLine)} of the {m.totalSold} sold (70% of a fair share).
-                        Earns more = at least {formatMoney(m.marginLine)} per sale after cost (the average). Tap a box to see what to do.
+                        {t("Popular = at least {percent} of the {n} sold (70% of a fair share). Earns more = at least {money} per sale after cost (the average). Tap a box to see what to do.", { percent: formatPercent(m.popularLine), n: m.totalSold, money: formatMoney(m.marginLine) })}
                     </p>
                 </>
             )}

@@ -9,6 +9,7 @@ import { useSession } from "../cloud/session";
 import { placesIManage, previewSend, sendRecipe } from "../cloud/places";
 import type { CopyPlan } from "../data/placeCopy";
 import { toast } from "../feedback";
+import { t } from "../language";
 
 // The share icon: a box with an arrow out of it
 export const SEND_ICON = "M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7";
@@ -49,20 +50,20 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
                 await sendRecipe(recipeId, id);
                 sent++;
             } catch {
-                toast("Couldn't send to " + (places.find((p) => p.id === id)?.name ?? "a location"), { tone: "warn", sub: "Check the connection and try again." });
+                toast(t("Couldn't send to {place}", { place: places.find((p) => p.id === id)?.name ?? t("a location") }), { tone: "warn", sub: t("Check the connection and try again.") });
             }
         }
         setSending(false);
         if (sent > 0) {
-            toast(recipeName + " sent", { sub: sent === 1 ? "to " + places.find((p) => picked.has(p.id))!.name : "to " + sent + " locations", sound: "tick" });
+            toast(t("{name} sent", { name: recipeName }), { sub: sent === 1 ? t("to {place}", { place: places.find((p) => picked.has(p.id))!.name }) : t("to {n} locations", { n: sent }), sound: "tick" });
             onClose();
         }
     }
 
     return (
-        <Sheet title={"Send " + recipeName} onClose={onClose}>
+        <Sheet title={t("Send {name}", { name: recipeName })} onClose={onClose}>
             <div className="send-places">
-                <p className="muted small">The same build at your other locations. Each location keeps its own price and products.</p>
+                <p className="muted small">{t("The same build at your other locations. Each location keeps its own price and products.")}</p>
                 <ul className="send-list">
                     {places.map((place) => {
                         const plan = plans.get(place.id);
@@ -75,8 +76,8 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
                                 </label>
                                 {on && (
                                     <p className="send-what small">
-                                        {plan === undefined ? <span className="muted">Checking…</span>
-                                            : plan === "error" ? <span className="bad-text">Couldn't reach it.</span>
+                                        {plan === undefined ? <span className="muted">{t("Checking…")}</span>
+                                            : plan === "error" ? <span className="bad-text">{t("Couldn't reach it.")}</span>
                                             : <PlanText plan={plan} />}
                                     </p>
                                 )}
@@ -85,7 +86,7 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
                     })}
                 </ul>
                 <button disabled={picked.size === 0 || sending || [...picked].some((id) => !plans.has(id) || plans.get(id) === "error")} onClick={send}>
-                    {sending ? "Sending…" : picked.size > 1 ? "Send to " + picked.size + " locations" : "Send"}
+                    {sending ? t("Sending…") : picked.size > 1 ? t("Send to {n} locations", { n: picked.size }) : t("Send")}
                 </button>
             </div>
         </Sheet>
@@ -95,8 +96,8 @@ export default function SendToPlaces({ recipeId, recipeName, onClose }: { recipe
 // "Replaces Daiquiri there (keeps its price). Adds Simple Syrup. New ingredients: Lime juice."
 function PlanText({ plan }: { plan: CopyPlan }) {
     const parts: string[] = [];
-    if (plan.updated.length > 0) parts.push("Replaces " + plan.updated.join(", ") + " there (keeps its price)");
-    if (plan.added.length > 0) parts.push("Adds " + plan.added.join(", "));
-    if (plan.newIngredients.length > 0) parts.push("New ingredients there: " + plan.newIngredients.join(", ") + " (add their products to cost them)");
+    if (plan.updated.length > 0) parts.push(t("Replaces {names} there (keeps its price)", { names: plan.updated.join(", ") }));
+    if (plan.added.length > 0) parts.push(t("Adds {names}", { names: plan.added.join(", ") }));
+    if (plan.newIngredients.length > 0) parts.push(t("New ingredients there: {names} (add their products to cost them)", { names: plan.newIngredients.join(", ") }));
     return <>{parts.join(". ") + "."}</>;
 }

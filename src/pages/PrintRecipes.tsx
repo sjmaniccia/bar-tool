@@ -8,6 +8,7 @@ import { findById } from "../data/utils";
 import { useSession } from "../cloud/session";
 import { staffCanSee } from "../data/visibility";
 import SpecCard, { PrintButton } from "../components/SpecCard";
+import { t } from "../language";
 
 export default function PrintRecipes() {
     const db = useDb();
@@ -18,12 +19,12 @@ export default function PrintRecipes() {
 
     return (
         <div className="page spec-book">
-            <Link to="/recipes" className="back no-print">← Recipes</Link>
+            <Link to="/recipes" className="back no-print">← {t("Recipes")}</Link>
             <div className="page-header icon-header">
-                <h1>{recipes.length} {recipes.length === 1 ? "recipe" : "recipes"}</h1>
+                <h1>{t(recipes.length === 1 ? "{n} recipe" : "{n} recipes", { n: recipes.length })}</h1>
                 <div className="icon-bar"><PrintButton /></div>
             </div>
-            {recipes.length === 0 ? <section className="card empty">Nothing to print.</section>
+            {recipes.length === 0 ? <section className="card empty">{t("Nothing to print.")}</section>
                 : recipes.map((recipe) => <SpecCard key={recipe!.id} recipe={recipe!} />)}
         </div>
     );

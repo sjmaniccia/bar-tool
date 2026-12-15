@@ -23,6 +23,9 @@ import { supabase } from "./client";
 import { whenLoaded } from "./session";
 import { mergeDays, planSync, REGISTER_NAMES, saveDays, squareWindows, type Register, type RegisterDay } from "../data/registerDays";
 import { nightsToCheck, refundDays, refundsChecked, saveLateRefunds, type RefundedNight } from "../data/lateRefunds";
+import { t } from "../language";
+import { plainError } from "./plainErrors";
+import { formatDate } from "../data/utils";
 
 export type Provider = Register;
 const NAMES = REGISTER_NAMES;
@@ -101,7 +104,7 @@ function rememberTry(placeId: string, provider: Provider) {
 // Another location was opened before the sales could be saved: let this one sync again right away
 function switchedAway(placeId: string, provider: Provider): string {
     try { sessionStorage.removeItem(lastTryKey(placeId, provider)); } catch { /* private mode */ }
-    return "Another location was opened, so these sales weren't saved. They'll come in next time you open Sales there.";
+    return t("Another location was opened, so these sales weren't saved. They'll come in next time you open Sales there.");
 }
 
 export interface SyncResult {
@@ -143,7 +146,7 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
         let orders = 0;
         for (const ask of asks) {
             const result = await callFunction(provider, { action: "sync", barId: placeId, ...ask });
-            if (!result.ok) return result.error;
+            if (!result.ok) return plainError(result.error);
             const data = result.data as { days: RegisterDay[]; orders: number };
             answers.push(data.days);
             orders += data.orders;
@@ -154,13 +157,13 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
         const saved = saveDays(provider, plan, mergeDays(answers));
         if (saved === "short") continue;
         const message = saved.added === 0
-            ? "No " + name + " sales from " + plan.start + " to " + plan.end + "."
-            : "Updated " + saved.added + (saved.added === 1 ? " day" : " days") + " of " + name + " sales (" + orders + " orders), through today so far."
-                + (saved.redone ? " Sales after midnight now count on the night before." : "");
+            ? t("No {register} sales from {from} to {to}.", { register: name, from: formatDate(plan.start), to: formatDate(plan.end) })
+            : t(saved.added === 1 ? "Updated 1 day of {register} sales ({orders} orders), through today so far." : "Updated {n} days of {register} sales ({orders} orders), through today so far.", { n: saved.added, register: name, orders })
+                + (saved.redone ? " " + t("Sales after midnight now count on the night before.") : "");
         const late = provider === "toast" ? await lateRefunds(placeId) : "";
         return { days: saved.added, orders, message: message + late };
     }
-    return "Couldn't update " + name + " sales. Try Sync now again.";
+    return t("Couldn't update {register} sales. Try Sync now again.", { register: name });
 }
 
 // Refunds made after a night was brought in -> a sentence for the sync message ("" = nothing new)
@@ -168,7 +171,7 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
 //     FOR each of those nights that's here: ask for its sales again, and save only the refunds
 //     IF anything goes wrong -> say so; the next sync checks the same days again
 async function lateRefunds(placeId: string): Promise<string> {
-    const failed = " Couldn't check for late refunds. The next sync will try again.";
+    const failed = " " + t("Couldn't check for late refunds. The next sync will try again.");
     const days = refundDays();
     const found: RefundedNight[] = [];
     for (const week of days.weeks) {
@@ -187,7 +190,7 @@ async function lateRefunds(placeId: string): Promise<string> {
     }
     refundsChecked(days.through);
     if (changed === 0) return "";
-    return " " + changed + (changed === 1 ? " earlier night" : " earlier nights") + " updated for refunds.";
+    return " " + t(changed === 1 ? "1 earlier night updated for refunds." : "{n} earlier nights updated for refunds.", { n: changed });
 }
 
 function checkAgainLater(placeId: string): string {
@@ -205,5 +208,5 @@ async function callFunction(provider: Provider, body: Record<string, unknown>): 
         const detail = await (error as { context?: Response }).context?.json();
         if (detail?.error) return { ok: false, error: detail.error };
     } catch { /* not a JSON error body */ }
-    return { ok: false, error: "Couldn't reach the " + NAMES[provider] + " connection. Is the server function deployed? (" + error.message + ")" };
+    return { ok: false, error: t("Couldn't reach the {register} connection. Check your connection, then try again.", { register: NAMES[provider] }) + " (" + error.message + ")" };
 }

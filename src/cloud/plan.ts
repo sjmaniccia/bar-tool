@@ -12,6 +12,8 @@ import { Browser } from "@capacitor/browser";
 import { supabase } from "./client";
 import { currentSession, useSession } from "./session";
 import { isNative, openInSafari } from "../native";
+import { t } from "../language";
+import { plainError } from "./plainErrors";
 
 export type PlanStatus = "demo" | "unknown" | "trialing" | "active" | "past_due" | "canceled";
 
@@ -82,14 +84,14 @@ export function usePlan(): Plan {
 // Ask the billing function for a Stripe page, then open it (in-app browser on an iPhone)
 async function openStripe(body: Record<string, unknown>): Promise<string | null> {
     const placeId = currentSession().place?.id;
-    if (!supabase || !placeId) return "Sign in first.";
+    if (!supabase || !placeId) return t("Sign in first.");
     const { data, error } = await supabase.functions.invoke("billing", { body: { barId: placeId, ...body } });
     const url = (data as { url?: string } | null)?.url;
     if (error || !url) {
-        let message = "Couldn't open checkout. Try again in a minute.";
+        let message = t("Couldn't open checkout. Try again in a minute.");
         try {
             const reply = await (error as { context?: Response })?.context?.json();
-            if (reply?.error) message = reply.error;
+            if (reply?.error) message = plainError(reply.error);
         } catch { /* keep the general message */ }
         return message;
     }

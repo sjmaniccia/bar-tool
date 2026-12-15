@@ -9,13 +9,16 @@ import { sampleData } from "../data/sampleData";
 import { shelfValue, countTotals, latestClosedCount } from "../data/inventory";
 import { invoiceTotal, suggestions } from "../data/purchasing";
 import { missingPrices } from "../data/costing";
-import { atLeast, findById, formatAmount, plural, formatMoney, formatPercent } from "../data/utils";
+import { atLeast, findById, formatAmount, formatMoney, formatPercent } from "../data/utils";
 import { closedCounts, varianceReport } from "../data/variance";
 import { latestShortages, priceChanges, recipesOverTarget } from "../data/alerts";
 import { today } from "../data/utils";
 import PriceChanges from "../components/PriceChanges";
-import { formatLabel, unitWord } from "../data/inventory";
+import { shownLabel, unitWord } from "../data/inventory";
 import { ArtNumbers } from "../components/HeaderArt";
+import { dateStyle, t } from "../language";
+import Phrase from "../components/Phrase";
+import { countText } from "../data/lineText";
 
 export default function Dashboard() {
     const db = useDb();   // redraws whenever data changes
@@ -43,42 +46,45 @@ export default function Dashboard() {
 
     // Only the things that actually need doing show up
     const todo = [
-        belowPar > 0 && { to: "/orders", text: belowPar + (belowPar === 1 ? " item is" : " items are") + " below par", action: "Order" },
-        draftOrders.length > 0 && { to: "/orders", text: draftOrders.length + " draft " + (draftOrders.length === 1 ? "order" : "orders") + " not sent", action: "Review" },
+        belowPar > 0 && { to: "/orders", text: t(belowPar === 1 ? "1 item is below par" : "{n} items are below par", { n: belowPar }), action: t("Order now") },
+        draftOrders.length > 0 && { to: "/orders", text: t(draftOrders.length === 1 ? "1 draft order not sent" : "{n} draft orders not sent", { n: draftOrders.length }), action: t("Review") },
         waitingInvoices.length > 0 && {
             to: "/invoices",
-            text: waitingInvoices.length + (waitingInvoices.length === 1 ? " invoice" : " invoices") + " waiting for approval ("
-                + formatMoney(waitingInvoices.reduce((s, i) => s + invoiceTotal(i.id), 0)) + ")",
-            action: "Approve"
+            text: t(waitingInvoices.length === 1 ? "1 invoice waiting for approval ({money})" : "{n} invoices waiting for approval ({money})",
+                { n: waitingInvoices.length, money: formatMoney(waitingInvoices.reduce((s, i) => s + invoiceTotal(i.id), 0)) }),
+            action: t("Approve")
         },
-        openCounts.length > 0 && { to: "/inventory/" + openCounts[0].id, text: openCounts.length + (openCounts.length === 1 ? " count is" : " counts are") + " still open", action: "Finish" },
-        missing.length > 0 && { to: "/recipes", text: missing.length + (missing.length === 1 ? " recipe is" : " recipes are") + " missing prices", action: "Fix" },
+        openCounts.length > 0 && { to: "/inventory/" + openCounts[0].id, text: t(openCounts.length === 1 ? "1 count is still open" : "{n} counts are still open", { n: openCounts.length }), action: t("Finish") },
+        missing.length > 0 && { to: "/recipes", text: t(missing.length === 1 ? "1 recipe is missing prices" : "{n} recipes are missing prices", { n: missing.length }), action: t("Fix") },
         unpriced > 0 && {
             to: "/products",
-            text: plural(unpriced, "product") + " you count or use " + (unpriced === 1 ? "has" : "have") + " no price, so costs look lower than they are",
-            action: "Add"
+            text: t(unpriced === 1 ? "1 product you count or use has no price, so costs look lower than they are" : "{n} products you count or use have no price, so costs look lower than they are", { n: unpriced }),
+            action: t("Add")
         },
         overTarget.length > 0 && {
             to: "/recipes/" + overTarget[0].id,
-            text: (overTarget.length === 1 ? overTarget[0].name + " is" : overTarget.length + " recipes are") + " over target cost",
-            action: "Review"
+            text: overTarget.length === 1 ? t("{name} is over target cost", { name: overTarget[0].name }) : t("{n} recipes are over target cost", { n: overTarget.length }),
+            action: t("Review")
         },
         shortages.unmatched > 0 && {
             to: "/sales",
-            text: shortages.unmatched + (shortages.unmatched === 1 ? " item" : " items") + " from your POS " + (shortages.unmatched === 1 ? "isn't" : "aren't") + " matched to a recipe yet",
-            action: "Match"
+            text: t(shortages.unmatched === 1 ? "1 item from your POS isn't matched to a recipe yet" : "{n} items from your POS aren't matched to a recipe yet", { n: shortages.unmatched }),
+            action: t("Match")
         },
         ...shortages.products.slice(0, 3).map((s) => {
             const format = findById(db.formats, s.formatId);
             const missing = Math.round(s.missing * 10) / 10;
             return {
                 to: "/reports",
-                text: (format ? formatLabel(format) : "A product") + ": " + (format ? plural(missing, unitWord(format)) : formatAmount(missing) + " units")
-                    + " short (" + formatMoney(s.dollars) + ", " + formatPercent(s.share) + ")",
-                action: "Investigate"
+                text: t("{what}: {amount} short ({money}, {percent})", {
+                    what: format ? shownLabel(format) : t("A product"),
+                    amount: formatAmount(missing) + " " + countText(format ? unitWord(format) : "unit", missing),
+                    money: formatMoney(s.dollars), percent: formatPercent(s.share)
+                }),
+                action: t("Investigate")
             };
         })
-    ].filter((t) => t !== false);
+    ].filter((item) => item !== false);
 
     const hasSales = report !== null && report.salesReports > 0;
     const missingDollars = report === null ? 0
@@ -88,27 +94,27 @@ export default function Dashboard() {
     // Four numbers that matter, each a door to the page behind it
     const tiles = [
         {
-            label: "Pour cost", to: "/reports",
+            label: t("Pour cost"), to: "/reports",
             value: hasSales && report!.pourCost !== null ? atLeast(report!.pourCost, report!.unpriced.length === 0, formatPercent) : "—",
-            note: hasSales && report!.idealPourCost !== null ? "should be " + atLeast(report!.idealPourCost, report!.unpriced.length === 0, formatPercent) : "needs 2 counts + sales",
+            note: hasSales && report!.idealPourCost !== null ? t("should be {percent}", { percent: atLeast(report!.idealPourCost, report!.unpriced.length === 0, formatPercent) }) : t("needs 2 counts + sales"),
             bad: hasSales && report!.pourCost !== null && report!.idealPourCost !== null && report!.pourCost - report!.idealPourCost > 0.02
         },
         {
-            label: "Missing", to: "/reports",
+            label: t("Missing"), to: "/reports",
             value: hasSales ? formatMoney(missingDollars) : "—",
-            note: hasSales ? period : "poured but not rung in",
+            note: hasSales ? period : t("poured but not rung in"),
             bad: hasSales && missingDollars > 0
         },
         {
-            label: "Sales", to: "/sales",
+            label: t("Sales"), to: "/sales",
             value: hasSales ? formatMoney(report!.sales) : "—",
-            note: hasSales ? period : "import or connect your POS",
+            note: hasSales ? period : t("import or connect your POS"),
             bad: false
         },
         {
-            label: "On the shelf", to: "/inventory",
+            label: t("On the shelf"), to: "/inventory",
             value: shelf ? shelfValue(shelf) : "—",
-            note: latest ? "counted " + shortDay(latest.countedAt) : "no finished count yet",
+            note: latest ? t("counted {day}", { day: shortDay(latest.countedAt) }) : t("no finished count yet"),
             bad: false
         }
     ];
@@ -118,7 +124,7 @@ export default function Dashboard() {
     //     IF there's already data, ask first
     function loadSample() {
         const hasData = db.recipes.length + db.products.length > 0;
-        if (hasData && !confirm("This replaces all your current data with sample data. Continue?")) {
+        if (hasData && !confirm(t("This replaces all your current data with sample data. Continue?"))) {
             return;
         }
         replaceAll(sampleData());
@@ -128,29 +134,29 @@ export default function Dashboard() {
         <div className="page menu-page tile-page">
             <div className="page-header with-art">
                 <ArtNumbers />
-                <h1>Numbers</h1>
+                <h1>{t("Numbers")}</h1>
             </div>
 
             <div className="number-tiles">
-                {tiles.map((t) => (
-                    <Link key={t.label} to={t.to} className={"number-tile" + (t.bad ? " bad" : "")}>
-                        <span className="muted small">{t.label}</span>
-                        <strong>{t.value}</strong>
-                        <span className="muted small">{t.note}</span>
+                {tiles.map((tile) => (
+                    <Link key={tile.label} to={tile.to} className={"number-tile" + (tile.bad ? " bad" : "")}>
+                        <span className="muted small">{tile.label}</span>
+                        <strong>{tile.value}</strong>
+                        <span className="muted small">{tile.note}</span>
                     </Link>
                 ))}
             </div>
 
             {todo.length > 0 && (
                 <>
-                    <h2 className="section-label">Needs attention</h2>
+                    <h2 className="section-label">{t("Needs attention")}</h2>
                     <ul className="card menu-lines">
-                        {todo.map((t) => (
-                            <li key={t.text} className="menu-line">
-                                <Link to={t.to} className="menu-line-row menu-list-row todo-row">
+                        {todo.map((item) => (
+                            <li key={item.text} className="menu-line">
+                                <Link to={item.to} className="menu-line-row menu-list-row todo-row">
                                     <span className="todo-dot" aria-hidden="true" />
-                                    <span className="menu-list-name todo-text">{t.text}</span>
-                                    <span className="todo-action">{t.action}</span>
+                                    <span className="menu-list-name todo-text">{item.text}</span>
+                                    <span className="todo-action">{item.action}</span>
                                     <span className="chevron" aria-hidden="true">›</span>
                                 </Link>
                             </li>
@@ -163,24 +169,24 @@ export default function Dashboard() {
 
             {/* What's in Agave, small, at the bottom */}
             <div className="what-chips">
-                <Link to="/recipes" className="chip">{plural(db.recipes.length, "recipe")}</Link>
-                <Link to="/menus" className="chip">{plural(db.menus.length, "menu")}</Link>
-                <Link to="/products" className="chip">{plural(db.products.length, "product")}</Link>
-                <Link to="/vendors" className="chip">{plural(db.vendors.length, "vendor")}</Link>
+                <Link to="/recipes" className="chip">{t(db.recipes.length === 1 ? "{n} recipe" : "{n} recipes", { n: db.recipes.length })}</Link>
+                <Link to="/menus" className="chip">{t(db.menus.length === 1 ? "{n} menu" : "{n} menus", { n: db.menus.length })}</Link>
+                <Link to="/products" className="chip">{t(db.products.length === 1 ? "{n} product" : "{n} products", { n: db.products.length })}</Link>
+                <Link to="/vendors" className="chip">{t(db.vendors.length === 1 ? "{n} vendor" : "{n} vendors", { n: db.vendors.length })}</Link>
             </div>
 
             {/* Getting started only until there are recipes and products */}
             {starting && (
                 <section className="card">
-                    <h2>Getting started</h2>
+                    <h2>{t("Getting started")}</h2>
                     <ol className="steps">
-                        <li>Add your <Link to="/vendors">vendors</Link> and <Link to="/products">products</Link>, with what you pay.</li>
-                        <li>Write <Link to="/recipes">recipes</Link>. Ingredients can be added before any products exist.</li>
-                        <li>Pick house choices and compare sources on <Link to="/ingredients">Ingredients</Link>.</li>
-                        <li>Set pars on products, then do a <Link to="/inventory">stock count</Link> to get order suggestions.</li>
-                        <li>Approve <Link to="/invoices">invoices</Link> as deliveries arrive, and your costs stay current.</li>
+                        <li><Phrase text="Add your [vendors] and [products], with what you pay." links={["/vendors", "/products"]} /></li>
+                        <li><Phrase text="Write [recipes]. Ingredients can be added before any products exist." links={["/recipes"]} /></li>
+                        <li><Phrase text="Pick house choices and compare sources on [Ingredients]." links={["/ingredients"]} /></li>
+                        <li><Phrase text="Set pars on products, then do a [stock count] to get order suggestions." links={["/inventory"]} /></li>
+                        <li><Phrase text="Approve [invoices] as deliveries arrive, and your costs stay current." links={["/invoices"]} /></li>
                     </ol>
-                    <button className="secondary" onClick={loadSample}>Load sample data</button>
+                    <button className="secondary" onClick={loadSample}>{t("Load sample data")}</button>
                 </section>
             )}
         </div>
@@ -189,5 +195,5 @@ export default function Dashboard() {
 
 // "Nov 15"
 function shortDay(day: string): string {
-    return new Date(day.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return new Date(day.slice(0, 10) + "T12:00:00").toLocaleDateString(dateStyle(), { month: "short", day: "numeric" });
 }

@@ -21,6 +21,9 @@ import { useSession } from "../cloud/session";
 import { canRun } from "../cloud/roles";
 import { connectToast, disconnectPos, posStatus, syncDue, syncPos, type PosStatus } from "../cloud/pos";
 import { formatDate } from "../data/utils";
+import { t } from "../language";
+import { BoldName } from "./Phrase";
+import { plainError } from "../cloud/plainErrors";
 
 // The link that opens this card on the website, ready to connect
 const SETUP_LINK = WEB_ADDRESS + "#/sales?connect=toast";
@@ -76,7 +79,7 @@ export default function ToastCard() {
         return (
             <section className="card pos-card">
                 <h2>Toast</h2>
-                <p className="muted small">Sign in to connect Toast, so sales come in by themselves.</p>
+                <p className="muted small">{t("Sign in to connect Toast, so sales come in by themselves.")}</p>
             </section>
         );
     }
@@ -87,23 +90,23 @@ export default function ToastCard() {
         setNote(null);
         const error = await connectToast(place!.id, keys);
         if (error) {
-            setNote({ text: error, ok: false });
+            setNote({ text: plainError(error), ok: false });
             setBusy(false);
             return;
         }
         setKeys({ clientId: "", clientSecret: "", locationId: "", host: "" });     // gone from the screen
         setForm(false);
-        setNote({ text: "Toast is connected.", ok: true });
+        setNote({ text: t("Toast is connected."), ok: true });
         await load();
         setBusy(false);
         await sync();
     }
 
     async function disconnect() {
-        if (!confirm("Disconnect Toast? Sales already imported stay; new ones stop coming in. Also delete the keys in Toast Web (Integrations > Toast API access > Manage credentials).")) return;
+        if (!confirm(t("Disconnect Toast? Sales already imported stay; new ones stop coming in. Also delete the keys in Toast Web (Integrations > Toast API access > Manage credentials)."))) return;
         setBusy(true);
         const error = await disconnectPos(place!.id, "toast");
-        setNote(error ? { text: error, ok: false } : { text: "Toast disconnected. Delete the keys in Toast Web too.", ok: true });
+        setNote(error ? { text: plainError(error), ok: false } : { text: t("Toast disconnected. Delete the keys in Toast Web too."), ok: true });
         await load();
         setBusy(false);
     }
@@ -111,15 +114,15 @@ export default function ToastCard() {
     async function copyLink() {
         try {
             await navigator.clipboard.writeText(SETUP_LINK);
-            toast("Link copied", { sub: "Open it on your computer to connect Toast." });
+            toast(t("Link copied"), { sub: t("Open it on your computer to connect Toast.") });
         } catch {
-            setNote({ text: "Couldn't copy. The link is " + SETUP_LINK, ok: true });
+            setNote({ text: t("Couldn't copy. The link is {link}", { link: SETUP_LINK }), ok: true });
         }
     }
 
     const emailLink = "mailto:" + encodeURIComponent(session.email) +
-        "?subject=" + encodeURIComponent("Connect Toast to Agave") +
-        "&body=" + encodeURIComponent("Open this on your computer to connect Toast:\n\n" + SETUP_LINK);
+        "?subject=" + encodeURIComponent(t("Connect Toast to Agave")) +
+        "&body=" + encodeURIComponent(t("Open this on your computer to connect Toast:") + "\n\n" + SETUP_LINK);
 
     const set = (field: keyof typeof keys) => (e: React.ChangeEvent<HTMLInputElement>) => setKeys({ ...keys, [field]: e.target.value });
 
@@ -127,72 +130,70 @@ export default function ToastCard() {
         <section className="card pos-card">
             <div className="card-header">
                 <h2>Toast</h2>
-                {status && <span className="status status-active">Connected</span>}
+                {status && <span className="status status-active">{t("Connected")}</span>}
             </div>
-            {status === undefined && <p className="muted small">Checking…</p>}
+            {status === undefined && <p className="muted small">{t("Checking…")}</p>}
             {status === null && !form && (
                 <>
                     <p className="muted small">
-                        Connect Toast and each day's sales come in by themselves, matched to your recipes.
-                        Agave can only read orders and your menu; it can't change anything in Toast.
+                        {t("Connect Toast and each day's sales come in by themselves, matched to your recipes. Agave can only read orders and your menu; it can't change anything in Toast.")}
                     </p>
-                    {!runs ? <p className="muted small">Your owner or GM connects this.</p> : phone ? (
+                    {!runs ? <p className="muted small">{t("Your owner or GM connects this.")}</p> : phone ? (
                         <div className="toast-computer">
                             <p className="toast-computer-title">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z M2 19h20" /></svg>
-                                Best done on a computer
+                                {t("Best done on a computer")}
                             </p>
                             <p className="small">
-                                Connecting means copying keys out of Toast Web, and Toast's settings are hard to use on a phone.
-                                We recommend doing it from Agave on a computer's web browser. It takes about five minutes.
+                                {t("Connecting means copying keys out of Toast Web, and Toast's settings are hard to use on a phone. We recommend doing it from Agave on a computer's web browser. It takes about five minutes.")}
                             </p>
                             <div className="button-row">
-                                <a className="button" href={emailLink}>Email me the link</a>
-                                <button className="secondary" onClick={() => void copyLink()}>Copy link</button>
-                                {isNative && <button className="secondary" onClick={() => void openInSafari(SETUP_LINK)}>Open on the web</button>}
+                                <a className="button" href={emailLink}>{t("Email me the link")}</a>
+                                <button className="secondary" onClick={() => void copyLink()}>{t("Copy link")}</button>
+                                {isNative && <button className="secondary" onClick={() => void openInSafari(SETUP_LINK)}>{t("Open on the web")}</button>}
                             </div>
-                            <button className="link-button small muted toast-anyway" onClick={() => setForm(true)}>Set it up here anyway</button>
+                            <button className="link-button small muted toast-anyway" onClick={() => setForm(true)}>{t("Set it up here anyway")}</button>
                         </div>
                     ) : (
-                        <div className="button-row"><button onClick={() => setForm(true)}>Connect Toast</button></div>
+                        <div className="button-row"><button onClick={() => setForm(true)}>{t("Connect Toast")}</button></div>
                     )}
                 </>
             )}
             {status === null && form && (
                 <form className="toast-form" onSubmit={connect}>
                     <ol className="toast-steps small">
-                        <li>In <strong>Toast Web</strong>, go to <strong>Integrations › Toast API access › Manage credentials</strong>. (You need the "Manage Integrations" permission.)</li>
-                        <li>Choose <strong>Create new credentials › Standard API</strong>. Name it "Agave".</li>
-                        <li>Tick only <strong>orders:read</strong> and <strong>menus:read</strong>. Pick this location, then <strong>Confirm</strong>.</li>
-                        <li>Copy the <strong>Client ID</strong> and <strong>Client secret</strong> into the boxes below. The <strong>location ID</strong> is in the email Toast sends you.</li>
+                        <li><BoldName text={t("In Toast Web, go to {menu}. (You need the \"Manage Integrations\" permission.)")} name="Integrations › Toast API access › Manage credentials" /></li>
+                        <li><BoldName text={t("Choose {menu}. Name it \"Agave\".")} name="Create new credentials › Standard API" /></li>
+                        <li><BoldName text={t("Tick only {scopes}. Pick this location, then Confirm.")} name="orders:read, menus:read" /></li>
+                        <li>{t("Copy the Client ID and Client secret into the boxes below. The location ID is in the email Toast sends you.")}</li>
                     </ol>
                     <label>Client ID<input value={keys.clientId} onChange={set("clientId")} autoComplete="off" spellCheck={false} required /></label>
                     <label>Client secret<input type="password" value={keys.clientSecret} onChange={set("clientSecret")} autoComplete="new-password" spellCheck={false} required /></label>
-                    <label>Location ID<input value={keys.locationId} onChange={set("locationId")} placeholder="a1b2c3d4-e5f6-…" autoComplete="off" spellCheck={false} required /></label>
+                    <label>{t("Location ID")}<input value={keys.locationId} onChange={set("locationId")} placeholder="a1b2c3d4-e5f6-…" autoComplete="off" spellCheck={false} required /></label>
                     <details className="toast-more small">
-                        <summary>API address (usually leave blank)</summary>
-                        <label>API access URL<input value={keys.host} onChange={set("host")} placeholder="https://ws-api.toasttab.com" autoComplete="off" spellCheck={false} /></label>
+                        <summary>{t("API address (usually leave blank)")}</summary>
+                        <label>{t("API access URL")}<input value={keys.host} onChange={set("host")} placeholder="https://ws-api.toasttab.com" autoComplete="off" spellCheck={false} /></label>
                     </details>
-                    <p className="muted small">Agave checks the keys with Toast, then keeps them locked on its server. They're never shown again.</p>
+                    <p className="muted small">{t("Agave checks the keys with Toast, then keeps them locked on its server. They're never shown again.")}</p>
                     <div className="button-row">
-                        <button type="submit" disabled={busy}>{busy ? "Checking with Toast…" : "Connect"}</button>
-                        <button type="button" className="secondary" disabled={busy} onClick={() => { setForm(false); setNote(null); }}>Cancel</button>
+                        <button type="submit" disabled={busy}>{t(busy ? "Checking with Toast…" : "Connect")}</button>
+                        <button type="button" className="secondary" disabled={busy} onClick={() => { setForm(false); setNote(null); }}>{t("Cancel")}</button>
                     </div>
                 </form>
             )}
             {status && (
                 <>
                     <p className="small">
-                        Connected.{" "}
+                        {t("Connected.")}{" "}
                         <span className="muted">
-                            {status.lastSyncedAt ? "Last synced " + formatDate(status.lastSyncedAt) + "." : "Not synced yet."}
-                            {" "}One sales report per business day, including tonight so far.
+                            {status.lastSyncedAt ? t("Last synced {day}.", { day: formatDate(status.lastSyncedAt) }) : t("Not synced yet.")}
+                            {" "}{t("One sales report per business day, including tonight so far.")}
                         </span>
                     </p>
-                    {status.lastError && <p className="error small">Last sync failed: {status.lastError}</p>}
+                    {status.lastError && <p className="error small">{t("Last sync failed: {why}", { why: plainError(status.lastError) })}</p>}
                     <div className="button-row">
-                        <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync now"}</button>
-                        {runs && <button className="secondary" disabled={busy} onClick={disconnect}>Disconnect</button>}
+                        <button disabled={busy} onClick={sync}>{t(busy ? "Syncing…" : "Sync now")}</button>
+                        {runs && <button className="secondary" disabled={busy} onClick={disconnect}>{t("Disconnect")}</button>}
                     </div>
                 </>
             )}
