@@ -8,6 +8,10 @@
 //     Money = what was charged before tax: gross sales minus discounts
 //     Square sends money in cents and quantities as text ("2"), so both are converted
 //
+//     ADD-ONS    Square's modifiers ("Double", "Make it Tito's") come along with their drink, as a
+//               count per name. Their money is already in the drink's gross sales, so they add none.
+//               A modifier's quantity is for ONE drink: 2 drinks with a double each = 2 doubles.
+//
 //     REFUNDS    Square makes a separate order for each one, holding what was given back ("returns").
 //                It counts on the day it was given. A swap is one order with both: the new item
 //                is sold, the old one is refunded.
@@ -25,6 +29,7 @@ export interface SquareLineItem {
     item_type?: string;
     gross_sales_money?: SquareMoney;
     total_discount_money?: SquareMoney;
+    modifiers?: { name?: string; quantity?: string }[];
 }
 
 export interface SquareReturnLine {
@@ -49,6 +54,7 @@ export interface SaleRow {
     quantity: number;
     revenue: number;    // dollars, before refunds
     refunded?: number;  // dollars given back (missing = none)
+    addOns?: Record<string, number>;   // add-on name -> how many (missing = none)
 }
 
 // The row for money given back without saying which item (the app knows this name too, variance.ts)
@@ -105,6 +111,13 @@ export function salesByDay(orders: SquareOrder[], offsetMinutes: number): DaySal
             const row = day.items.get(name) ?? { itemName: name, quantity: 0, revenue: 0 };
             row.quantity += quantity;
             row.revenue += cents / 100;
+            for (const modifier of line.modifiers ?? []) {
+                const addOn = (modifier.name ?? "").trim();
+                const each = modifier.quantity === undefined ? 1 : Number.parseFloat(modifier.quantity) || 0;
+                if (addOn === "" || each * quantity <= 0) continue;
+                row.addOns = row.addOns ?? {};
+                row.addOns[addOn] = (row.addOns[addOn] ?? 0) + each * quantity;
+            }
             day.items.set(name, row);
         }
         const returned = refundWentThrough(order) ? (order.returns ?? []).flatMap((r) => r.return_line_items ?? []) : [];

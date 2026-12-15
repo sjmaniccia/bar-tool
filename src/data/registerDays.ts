@@ -273,6 +273,9 @@ function addRows(report: SalesImport, rows: ParsedSale[], matches: Map<string, s
         line.quantity += row.quantity;
         line.revenue = Math.round((line.revenue + row.revenue) * 100) / 100;
         if (row.refunded) line.refunded = Math.round(((line.refunded ?? 0) + row.refunded) * 100) / 100;
+        for (const [addOn, count] of Object.entries(row.addOns ?? {})) {
+            line.addOns = { ...line.addOns, [addOn]: (line.addOns?.[addOn] ?? 0) + count };
+        }
     }
 }
 

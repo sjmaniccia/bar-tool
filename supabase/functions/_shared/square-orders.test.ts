@@ -83,4 +83,15 @@ describe("square orders", () => {
             expect(salesByDay([sale, back("2026-11-21T01:00:00Z", { refunds: [{ status: "FAILED" }] })], NEW_YORK)[0].rows).toEqual([{ itemName: "Daiquiri", quantity: 2, revenue: 24 }]);
         });
     });
+
+    test("add-ons come in with their drink: each modifier's quantity is for one drink", () => {
+        const order: SquareOrder = {
+            state: "COMPLETED", closed_at: "2026-11-20T23:00:00Z",
+            line_items: [
+                { name: "Margarita", quantity: "2", gross_sales_money: { amount: 3000 }, modifiers: [{ name: "Double", quantity: "1" }, { name: "Tajin rim" }] },
+                { name: "Margarita", quantity: "1", gross_sales_money: { amount: 1500 }, modifiers: [{ name: "Double", quantity: "2" }] }
+            ]
+        };
+        expect(salesByDay([order], NEW_YORK)[0].rows).toEqual([{ itemName: "Margarita", quantity: 3, revenue: 45, addOns: { Double: 4, "Tajin rim": 2 } }]);
+    });
 });

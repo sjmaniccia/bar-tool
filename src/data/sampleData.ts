@@ -194,6 +194,7 @@ export function sampleData(): Database {
             { id: "sl-4", importId: "s-1", itemName: "Gift Card", quantity: 3, revenue: 75, recipeId: null }
         ],
         posLinks: [],
+        addOns: [],
         invoiceItemLinks: [],
         invoiceCharges: [],
         wasteEntries: [

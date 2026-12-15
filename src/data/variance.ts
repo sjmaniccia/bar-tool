@@ -4,6 +4,7 @@
 // Between two finished counts (opening and closing):
 //     ACTUAL used       = opening + purchased - closing          (what disappeared)
 //     THEORETICAL used  = what the drinks sold should have used   (from usage.ts)
+//                         plus or minus their register add-ons: doubles, upgrades (addOns.ts)
 //     WASTE             = what was logged as spilled, comped, broken
 //     VARIANCE          = actual - theoretical - waste             (positive = missing)
 //     POUR COST         = $ actually used ÷ $ sales
@@ -18,6 +19,7 @@ import { byCountTime, countPoint, countTotals, dayPoint, unitCost } from "./inve
 import { packOf } from "./packSizes";
 import { arrivalPoint } from "./deliveries";
 import { addRecipeUsage, batchesFor, emptyUsage, type UsageResult } from "./usage";
+import { addOnUsage } from "./addOns";
 import { findById, makeId, now } from "./utils";
 import type { PosLink, SalesLine, StockCount, WasteEntry } from "./types";
 
@@ -29,6 +31,7 @@ export interface ParsedSale {
     quantity: number;
     revenue: number;
     refunded?: number;     // $ given back
+    addOns?: Record<string, number>;   // add-on name -> how many
 }
 
 // ===== Refunds =====
@@ -194,6 +197,8 @@ export interface VarianceReport {
     pourCost: number | null;    // usedValue ÷ sales
     idealPourCost: number | null;   // theoreticalValue ÷ sales
     unmatchedSales: number;     // POS items sold but not matched to a recipe
+    unansweredAddOns: string[]; // register add-ons on matched drinks that nobody answered yet
+    noLiquor: { addOn: string; drink: string }[];   // "more" or "swap" on a drink with no liquor: not counted
     salesReports: number;
     splitReports: string[];     // sales reports that cover days on both sides of the opening count
     problems: string[];         // ingredients that couldn't be traced to a product
@@ -246,6 +251,8 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
     let sales = 0;
     let refunds = 0;
     let unmatchedSales = 0;
+    const unanswered = new Map<string, string>();     // lowercase -> as spelled
+    const noLiquor = new Map<string, { addOn: string; drink: string }>();
     let salesReports = 0;
     const splitReports: string[] = [];
     for (const report of db.salesImports) {
@@ -264,6 +271,11 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
                 continue;
             }
             addRecipeUsage(recipe.id, batchesFor(recipe, line.quantity), theoretical);
+            for (const [name, count] of Object.entries(line.addOns ?? {})) {
+                const result = addOnUsage(recipe, name, count, theoretical);
+                if (result === "unanswered") unanswered.set(name.trim().toLowerCase(), name.trim());
+                if (result === "no liquor") noLiquor.set(name.trim().toLowerCase() + "/" + recipe.id, { addOn: name.trim(), drink: recipe.name });
+            }
         }
     }
 
@@ -311,6 +323,8 @@ export function varianceReport(openingId: string, closingId: string): VarianceRe
         pourCost: sales > 0 ? usedValue / sales : null,
         idealPourCost: sales > 0 ? theoreticalValue / sales : null,
         unmatchedSales,
+        unansweredAddOns: [...unanswered.values()].sort(),
+        noLiquor: [...noLiquor.values()],
         salesReports,
         splitReports,
         problems: [...theoretical.problems, ...waste.problems],

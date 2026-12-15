@@ -9,6 +9,10 @@
 //             add its quantity and money to that day's total for that item
 //     Money = Toast's "price": after discounts, with modifiers, before tax (matches net sales)
 //
+//     ADD-ONS    Toast's modifiers ("Double", "Make it Tito's") come along with their drink, as a
+//               count per name. Their money is already in the drink's price, so they add none.
+//               Toast gives a modifier the same quantity as its drink (2 doubles on 2 drinks = 2).
+//
 //     REFUNDS    Toast keeps these on the original order, so they count on the night of the sale.
 //                Only the money comes off (refunded). The quantity sold stays, because the drink
 //                was poured, and Toast doesn't say how many of them were refunded anyway.
@@ -60,6 +64,7 @@ export interface SaleRow {
     quantity: number;
     revenue: number;    // dollars, before refunds
     refunded?: number;  // dollars given back (missing = none)
+    addOns?: Record<string, number>;   // add-on name -> how many (missing = none)
 }
 
 // The row for money given back without saying which item (the app knows this name too, variance.ts)
@@ -119,6 +124,20 @@ function noItemRefund(check: ToastCheck): number {
     return left * check.amount / total;
 }
 
+// Every add-on on an item, and the ones on those (a modifier can have its own), by name
+//     voided ones were taken off the drink, so they don't count
+export function addOnsOf(line: ToastSelection, into: Record<string, number>) {
+    const waiting = [...(line.modifiers ?? [])];
+    while (waiting.length > 0) {
+        const modifier = waiting.pop()!;
+        if (modifier.voided) continue;
+        const name = (modifier.displayName ?? "").trim();
+        const quantity = modifier.quantity ?? line.quantity ?? 0;
+        if (name !== "" && quantity > 0) into[name] = (into[name] ?? 0) + quantity;
+        waiting.push(...(modifier.modifiers ?? []));
+    }
+}
+
 function toCents(row: SaleRow): SaleRow {
     const rounded = { ...row, revenue: Math.round(row.revenue * 100) / 100 };
     if (row.refunded !== undefined) rounded.refunded = Math.round(row.refunded * 100) / 100;
@@ -153,6 +172,9 @@ export function salesByDay(orders: ToastOrder[]): DaySales[] {
                 row.revenue += line.price ?? 0;
                 const { money } = itemRefund(line);
                 if (money > 0) row.refunded = (row.refunded ?? 0) + money;
+                const addOns = row.addOns ?? {};
+                addOnsOf(line, addOns);
+                if (Object.keys(addOns).length > 0) row.addOns = addOns;
                 day.items.set(name, row);
             }
             const other = noItemRefund(check);

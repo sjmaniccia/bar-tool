@@ -115,11 +115,35 @@ describe("toast orders", () => {
             expect(rows({
                 payments: [{ amount: 33, refund: { refundAmount: 2.2 } }],
                 selections: [{ displayName: "Daiquiri", quantity: 2, price: 24, modifiers: [{ displayName: "Float", refundDetails: { refundAmount: 2, taxRefundAmount: 0.2 } }] }, { displayName: "Lager", quantity: 1, price: 6 }]
-            })[0]).toEqual({ ...SOLD[0], refunded: 2 });
+            })[0]).toEqual({ ...SOLD[0], refunded: 2, addOns: { Float: 2 } });
         });
 
         test("null refund fields are fine", () => {
             expect(rows({ payments: [{ amount: 33, refund: null }], selections: [{ displayName: "Daiquiri", quantity: 2, price: 24, refundDetails: null }] })).toEqual([SOLD[0]]);
+        });
+    });
+
+    describe("add-ons", () => {
+        const day = (selections: ToastOrder["checks"]) => salesByDay([{ guid: "a", businessDate: 20261120, checks: selections }])[0].rows;
+
+        test("come in with their drink, by name, and add no money", () => {
+            expect(day([{ selections: [
+                { displayName: "Margarita", quantity: 2, price: 30, modifiers: [{ displayName: "Double", quantity: 2, price: 6 }, { displayName: "Rocks", quantity: 2, price: 0 }] },
+                { displayName: "Margarita", quantity: 1, price: 12, modifiers: [{ displayName: "Double", quantity: 1, price: 3 }] },
+                { displayName: "Lager", quantity: 1, price: 6 }
+            ] }])).toEqual([
+                { itemName: "Margarita", quantity: 3, revenue: 42, addOns: { Double: 3, Rocks: 2 } },
+                { itemName: "Lager", quantity: 1, revenue: 6 }
+            ]);
+        });
+
+        test("voided ones don't count, and ones inside an add-on do", () => {
+            expect(day([{ selections: [
+                { displayName: "Old Fashioned", quantity: 1, price: 16, modifiers: [
+                    { displayName: "Double", quantity: 1, voided: true },
+                    { displayName: "Upgrade", quantity: 1, modifiers: [{ displayName: "Blanton's", quantity: 1 }] }
+                ] }
+            ] }])[0].addOns).toEqual({ Upgrade: 1, "Blanton's": 1 });
         });
     });
 });

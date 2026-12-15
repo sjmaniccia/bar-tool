@@ -769,6 +769,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
     background: var(--surface-2);
 }
 tr.needs-match td { background: color-mix(in srgb, var(--gilt) 10%, transparent); }
+/* Register add-ons on a sales report (AddOnsCard.tsx): name, then what it does */
+.add-ons li { justify-content: space-between; padding: 8px 10px; border-radius: 8px; }
+.add-ons li.needs-match { background: color-mix(in srgb, var(--gilt) 10%, transparent); }
+.add-ons .add-on-name { flex: 1 1 140px; min-width: 0; }
+.add-ons select { width: auto; max-width: 100%; }
+.add-on-amount { display: flex; gap: 8px; align-items: center; }
+.add-on-amount .qty-input { width: 125px; flex: none; }
+.add-on-amount select { flex: none; width: auto; min-width: 0; }
 tr.flagged td { background: var(--danger-soft); }
 td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 .flow-table { max-width: 520px; }

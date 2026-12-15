@@ -95,6 +95,11 @@ function ReportBody({ report }: { report: Report }) {
                     <Phrase text={t(report.unmatchedSales === 1 ? "1 POS item isn't matched to a recipe, so its usage counts as missing. [Match it]." : "{n} POS items aren't matched to a recipe, so their usage counts as missing. [Match them].", { n: report.unmatchedSales })} links={["/sales"]} />
                 </section>
             )}
+            {report.unansweredAddOns.length > 0 && (
+                <section className="card warn-box">
+                    <Phrase text={t(report.unansweredAddOns.length === 1 ? "1 register add-on isn't answered yet ({names}), so doubles and upgrades can look like missing liquor. [Answer it] on a sales report." : "{n} register add-ons aren't answered yet ({names}), so doubles and upgrades can look like missing liquor. [Answer them] on a sales report.", { n: report.unansweredAddOns.length, names: report.unansweredAddOns.slice(0, 4).join(", ") + (report.unansweredAddOns.length > 4 ? "…" : "") })} links={["/sales"]} />
+                </section>
+            )}
 
             {report.unpriced.length > 0 && (
                 <section className="card warn-box">
@@ -201,10 +206,11 @@ function ReportBody({ report }: { report: Report }) {
                 </section>
             )}
 
-            {report.problems.length > 0 && (
+            {(report.problems.length > 0 || report.noLiquor.length > 0) && (
                 <section className="card">
                     <h2>{t("Couldn't trace")}</h2>
-                    <p className="muted small">{t("These recipe ingredients have no product or prep to follow, so their usage isn't counted: {names}.", { names: report.problems.join(", ") })}</p>
+                    {report.problems.length > 0 && <p className="muted small">{t("These recipe ingredients have no product or prep to follow, so their usage isn't counted: {names}.", { names: report.problems.join(", ") })}</p>}
+                    {report.noLiquor.length > 0 && <p className="muted small">{t("These add-ons change the drink's liquor, but the drink has none, so they aren't counted: {names}.", { names: report.noLiquor.map((n) => t("{addOn} on {drink}", n)).join(", ") })}</p>}
                 </section>
             )}
             <p className="muted small">{t("Missing = used − should have used − waste. Positive means product left without being rung in (overpouring, giveaways, theft, missed invoices); negative means more was rung in than poured.")}</p>

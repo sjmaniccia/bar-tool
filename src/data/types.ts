@@ -351,6 +351,7 @@ export interface SalesLine {
     revenue: number;
     recipeId: string | null;   // matched recipe, null = not matched (or ignored)
     refunded?: number;     // $ given back (not taken off revenue; netSales in variance.ts does that)
+    addOns?: Record<string, number>;   // the register's add-ons on it: "Double" -> 12 (missing = none)
 }
 
 // Remembers how a POS item name matches a recipe, so the next import matches itself
@@ -360,6 +361,21 @@ export interface PosLink {
     posName: string;       // lowercase, trimmed
     recipeId: string | null;
     ignored: boolean;
+}
+
+// What a register add-on ("Double", "Make it Tito's") does to the drink it's on, answered once
+// by a manager for every drink (data/addOns.ts)
+//     more     more of the drink's own liquor: amount + unit, or no amount = the same pour again
+//     swap     the drink's liquor becomes ingredientId (same pour)
+//     adds     amount + unit of ingredientId on top ("Float", "Add Red Bull")
+//     ignore   uses nothing we count ("Rocks", "Salt rim")
+export interface AddOn {
+    id: string;
+    posName: string;       // lowercase, trimmed
+    action: "more" | "swap" | "adds" | "ignore";
+    ingredientId: string | null;
+    amount: number | null;
+    unit: string;
 }
 
 
@@ -449,6 +465,7 @@ export interface Database {
     salesImports: SalesImport[];
     salesLines: SalesLine[];
     posLinks: PosLink[];
+    addOns: AddOn[];
     invoiceItemLinks: InvoiceItemLink[];
     wasteEntries: WasteEntry[];
     placeSettings: PlaceSettings[];

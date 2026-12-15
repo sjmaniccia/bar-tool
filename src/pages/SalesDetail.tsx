@@ -2,6 +2,7 @@
 // One imported sales report: match each POS item to a recipe.
 // A match is remembered by name, so next week's import matches itself.
 // Refunds get one line at the bottom, only when there are some.
+// Register add-ons (doubles, upgrades) get their own card under it, to answer once each.
 // "Ignore" is for things that aren't drinks or dishes (gift cards, merch, service fees).
 
 import { Link, useNavigate, useParams } from "react-router";
@@ -10,6 +11,7 @@ import { deleteSalesImport, isIgnored, isRefundOnly, linkPosItem, needsMatch, ne
 import { findById, formatDate, formatMoney } from "../data/utils";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
+import AddOnsCard from "../components/AddOnsCard";
 
 export default function SalesDetail() {
     const db = useDb();
@@ -96,6 +98,7 @@ export default function SalesDetail() {
                     </table>
                 </div>
             </section>
+            <AddOnsCard lines={all.filter((l) => !isIgnored(l))} />
             {refunded > 0 && <p className="muted small">{t("Refunds come off sales, but the drinks still count as poured.")}</p>}
             <p className="muted small"><Phrase text="No recipe for an item yet? [Create it], then match it here." links={["/recipes"]} /></p>
         </div>

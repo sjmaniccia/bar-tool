@@ -1109,7 +1109,7 @@ describe("security.sql", () => {
         // Every kind the app has is on one side or the other. Added a new one? Decide here:
         // IF staff need it, add it to staff_can_read() in security.sql, ELSE add it to this list.
         const PRIVATE = ["vendors", "priceEntries", "orders", "orderLines", "invoices", "invoiceLines", "invoiceCharges",
-            "invoiceItemLinks", "salesImports", "salesLines", "posLinks"].sort();
+            "invoiceItemLinks", "salesImports", "salesLines", "posLinks", "addOns"].sort();
         // (put in straight from the server, past the rules about who writes what)
         await db.exec("alter table public.records disable trigger user");
         for (const kind of KINDS) {

@@ -14,7 +14,7 @@ import { db } from "./storage";
 import { convertFor, formatOf, isNotCosted, linesFor, sourceForLine } from "./costing";
 import { convert } from "./units";
 import { findById } from "./utils";
-import type { Recipe } from "./types";
+import type { Recipe, RecipeLine } from "./types";
 
 export interface UsageResult {
     units: Map<string, number>;    // formatId -> units used (bottles, bags...)
@@ -43,47 +43,50 @@ export function addRecipeUsage(recipeId: string, batches: number, into: UsageRes
     }
     inProgress.add(recipeId);
 
-    for (const line of linesFor(recipeId)) {
-        const amount = line.amount * batches;
-
-        // A sub-recipe on the line: use its share of a batch
-        if (line.subRecipeId !== null) {
-            const sub = findById(db.recipes, line.subRecipeId);
-            if (sub === null) continue;
-            const share = shareOfBatch(null, amount, line.unit, sub);
-            if (share === null) into.problems.add(sub.name);
-            else addRecipeUsage(sub.id, share, into, inProgress);
-            continue;
-        }
-
-        const ingredient = findById(db.ingredients, line.ingredientId);
-        const picked = sourceForLine(line, inProgress);
-        // Nothing to follow: worth mentioning, UNLESS it isn't costed anyway
-        const cantTrace = () => { if (!isNotCosted(line)) into.problems.add(ingredient?.name ?? "?"); };
-        if (picked === null) {
-            cantTrace();
-            continue;
-        }
-
-        if (picked.source.kind === "unit") {
-            // A product you buy: convert to the bottle's unit, divide by what's usable in a bottle
-            const format = formatOf(picked.source.unit);
-            if (format === null) continue;
-            const inBottleUnit = convertFor(line.ingredientId, amount, line.unit, format.sizeUnit);
-            const usable = format.unitSize * (format.yieldPercent / 100);
-            if (inBottleUnit === null || usable <= 0) {
-                cantTrace();
-                continue;
-            }
-            into.units.set(format.id, (into.units.get(format.id) ?? 0) + inBottleUnit / usable);
-        } else {
-            // A prep you make: its share of a batch, then its own lines
-            const share = shareOfBatch(line.ingredientId, amount, line.unit, picked.source.recipe);
-            if (share === null) cantTrace();
-            else addRecipeUsage(picked.source.recipe.id, share, into, inProgress);
-        }
-    }
+    for (const line of linesFor(recipeId)) addLineUsage(line, batches, into, inProgress);
     inProgress.delete(recipeId);
+}
+
+// Add what one recipe line uses for `batches` batches (a minus takes it back off: add-ons, addOns.ts)
+export function addLineUsage(line: RecipeLine, batches: number, into: UsageResult, inProgress = new Set<string>()) {
+    const amount = line.amount * batches;
+
+    // A sub-recipe on the line: use its share of a batch
+    if (line.subRecipeId !== null) {
+        const sub = findById(db.recipes, line.subRecipeId);
+        if (sub === null) return;
+        const share = shareOfBatch(null, amount, line.unit, sub);
+        if (share === null) into.problems.add(sub.name);
+        else addRecipeUsage(sub.id, share, into, inProgress);
+        return;
+    }
+
+    const ingredient = findById(db.ingredients, line.ingredientId);
+    const picked = sourceForLine(line, inProgress);
+    // Nothing to follow: worth mentioning, UNLESS it isn't costed anyway
+    const cantTrace = () => { if (!isNotCosted(line)) into.problems.add(ingredient?.name ?? "?"); };
+    if (picked === null) {
+        cantTrace();
+        return;
+    }
+
+    if (picked.source.kind === "unit") {
+        // A product you buy: convert to the bottle's unit, divide by what's usable in a bottle
+        const format = formatOf(picked.source.unit);
+        if (format === null) return;
+        const inBottleUnit = convertFor(line.ingredientId, amount, line.unit, format.sizeUnit);
+        const usable = format.unitSize * (format.yieldPercent / 100);
+        if (inBottleUnit === null || usable <= 0) {
+            cantTrace();
+            return;
+        }
+        into.units.set(format.id, (into.units.get(format.id) ?? 0) + inBottleUnit / usable);
+    } else {
+        // A prep you make: its share of a batch, then its own lines
+        const share = shareOfBatch(line.ingredientId, amount, line.unit, picked.source.recipe);
+        if (share === null) cantTrace();
+        else addRecipeUsage(picked.source.recipe.id, share, into, inProgress);
+    }
 }
 
 // What fraction of a recipe's batch an amount is (1 fl oz of a 32 fl oz batch = 1/32), or null

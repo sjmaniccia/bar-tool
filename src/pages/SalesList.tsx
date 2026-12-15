@@ -11,6 +11,7 @@ import { useSession } from "../cloud/session";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { findColumn, parseCsv, parseMoney } from "../data/csv";
+import { addOnsSeen, isAnswered } from "../data/addOns";
 import { deleteSalesImport, importSales, isIgnored, isRefundOnly, needsMatch, netSales, type ParsedSale } from "../data/variance";
 import { formatDate, formatMoney, today } from "../data/utils";
 import SquareCard from "../components/SquareCard";
@@ -139,7 +140,8 @@ export default function SalesList() {
                         <tbody>
                             {imports.map((imp) => {
                                 const lines = db.salesLines.filter((l) => l.importId === imp.id);
-                                const unmatched = lines.filter(needsMatch).length;
+                                // Items to match, and register add-ons to answer
+                                const unmatched = lines.filter(needsMatch).length + addOnsSeen(lines.filter((l) => !isIgnored(l))).filter((a) => !isAnswered(a.answer)).length;
                                 return (
                                     <tr key={imp.id} className="clickable" onClick={() => navigate("/sales/" + imp.id)}>
                                         <td><Link to={"/sales/" + imp.id} onClick={(e) => e.stopPropagation()}>{imp.name}</Link></td>
