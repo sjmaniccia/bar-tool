@@ -48,6 +48,7 @@ import { useRecipeStyle } from "../recipeStyle";
 import { saveRecipeWords } from "../cloud/readWords";
 import { measureText, unitText } from "../data/lineText";
 import Presence, { Fold } from "../components/Presence";
+import { TRASH_ICON } from "../components/LineIcon";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -294,7 +295,6 @@ interface FamilyProps {
 }
 
 const PRINT_ICON = "M7 9V4h10v5 M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2 M7 14h10v6H7z";
-const TRASH_ICON = "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3";
 
 function Icon({ d, size = 20 }: { d: string; size?: number }) {
     return (

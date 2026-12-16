@@ -18,6 +18,7 @@ import { FamilyMenuDetail } from "./FamilyMenus";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
 import { Fold } from "../components/Presence";
+import { TRASH_ICON } from "../components/LineIcon";
 
 export default function MenuDetail() {
     const db = useDb();
@@ -54,9 +55,12 @@ export default function MenuDetail() {
         <div className="page menu-page">
             <div className="family-top">
                 <Link to="/menus" className="back">← {t("Menus")}</Link>
-                <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label={t("Print the specs")} title={t("Print the specs")}>
-                    <Icon d={PRINT_ICON} />
-                </Link>
+                <span className="button-row">
+                    <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label={t("Print the specs")} title={t("Print the specs")}>
+                        <Icon d={PRINT_ICON} />
+                    </Link>
+                    <button className="icon-button plain delete-icon" aria-label={t("Delete menu")} title={t("Delete menu")} onClick={remove}><Icon d={TRASH_ICON} /></button>
+                </span>
             </div>
             <div>
                 {menu.archived && <p className="tag archived-tag">{t("Archived · staff can't see it")}</p>}
@@ -132,7 +136,6 @@ export default function MenuDetail() {
                 <button className="link-button family-delete" onClick={() => { updateMenu(menu.id, { archived: !menu.archived }); toast(menu.archived ? t("Back on the list") : t("Archived {what}", { what: menu.name }), { sub: menu.archived ? undefined : t("Staff can't see it. Its recipes stay as they are.") }); }}>
                     <Icon d="M3 4h18v4H3z M5 8v12h14V8 M10 12h4" size={16} /> {menu.archived ? t("Bring it back") : t("Archive menu")}
                 </button>
-                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> {t("Delete menu")}</button>
             </div>
         </div>
     );

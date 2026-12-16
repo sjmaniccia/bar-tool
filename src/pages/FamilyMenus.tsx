@@ -20,7 +20,7 @@ import TextInput from "../components/TextInput";
 import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
 import { BoldName } from "../components/Phrase";
-import { Icon } from "../components/LineIcon";
+import { Icon, TRASH_ICON } from "../components/LineIcon";
 import { MenuPeek } from "./MenusList";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
@@ -104,6 +104,7 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
         <div className="page menu-page">
             <div className="family-top">
                 <Link to="/menus" className="back">← {t("Menus")}</Link>
+                {runsIt && <button className="icon-button plain delete-icon" aria-label={t("Delete menu")} title={t("Delete menu")} onClick={remove}><Icon d={TRASH_ICON} /></button>}
             </div>
             <div>
                 <EditableTitle value={menu.name} label={t("Menu name")} readOnly={!runsIt} onSave={(name) => updateMenu(menu.id, { name })} />
@@ -165,10 +166,6 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                     <button className="secondary" disabled={adding === ""} onClick={() => { addToMenu(menu.id, adding); setAdding(""); }}>{t("Add")}</button>
                 </li>
             </ul>
-
-            {runsIt && (
-                <button className="link-button danger-link family-delete" onClick={remove}><Icon d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3" size={16} /> {t("Delete menu")}</button>
-            )}
         </div>
     );
 }
