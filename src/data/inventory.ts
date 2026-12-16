@@ -233,13 +233,19 @@ function pricesOn(day: string): Map<string, number> {
     return new Map([...picked].map(([unitId, entry]) => [unitId, priceToday(entry)]));
 }
 
-// The same totals at whatever prices are in use right now
-export function addUpCount(countId: string): CountTotals {
+// How many units of each format a count found, across every area (no prices)
+export function countedUnits(countId: string): Map<string, number> {
     const units = new Map<string, number>();
     for (const line of db.countLines) {
         if (line.countId !== countId) continue;
         units.set(line.formatId, (units.get(line.formatId) ?? 0) + lineUnits(line));
     }
+    return units;
+}
+
+// The same totals at whatever prices are in use right now
+export function addUpCount(countId: string): CountTotals {
+    const units = countedUnits(countId);
     let value = 0;
     let unpriced = 0;
     const costs = new Map<string, number | null>();
@@ -350,10 +356,16 @@ export function latestClosedCount(): StockCount | null {
     return latest;
 }
 
-// How many units of a format are on hand, from the latest closed count
+// Everything on hand, from the latest closed count: format -> units (not in it = 0)
 //     null = no closed count yet, so we don't know
-export function onHand(formatId: string): number | null {
+//     A list of products asks this once, instead of onHand() for each one
+export function allOnHand(): Map<string, number> | null {
     const latest = latestClosedCount();
-    if (latest === null) return null;
-    return countTotals(latest.id).units.get(formatId) ?? 0;
+    return latest === null ? null : countedUnits(latest.id);
+}
+
+// How many units of one format are on hand (null = we don't know yet)
+export function onHand(formatId: string): number | null {
+    const all = allOnHand();
+    return all === null ? null : all.get(formatId) ?? 0;
 }

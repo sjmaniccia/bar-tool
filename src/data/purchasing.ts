@@ -10,7 +10,7 @@
 
 import { db, commit } from "./storage";
 import { addPrice, currentEntry, currentPrice } from "./prices";
-import { latestClosedCount, onHand } from "./inventory";
+import { allOnHand, latestClosedCount } from "./inventory";
 import { packOf } from "./packSizes";
 import { cameAfter, closeCount, countSinceOrder } from "./deliveries";
 import { dayOf, findById, makeId, now, today } from "./utils";
@@ -84,26 +84,31 @@ export interface Suggestion {
     par: number;
 }
 
-// Units of a format that are already coming or came in after the latest count
+// Units that are already coming or came in after the latest count: format -> units
 //     on order  = lines on draft or sent orders
 //     delivered = invoice lines that arrived after the count (the count didn't see them; deliveries.ts)
 // so ordering everything below par makes the suggestions go away
-export function incomingUnits(formatId: string): number {
+//     Picks out the orders and invoices that matter first, then reads each line once: years of old ones stay quick
+export function allIncoming(): Map<string, number> {
     const latest = latestClosedCount();
-    let total = 0;
+    const coming = new Set(db.orders.filter((o) => o.status === "draft" || o.status === "sent").map((o) => o.id));
+    const arrived = new Set(latest === null ? [] : db.invoices.filter((i) => cameAfter(i, latest)).map((i) => i.id));
+    const total = new Map<string, number>();
+    const add = (unit: PurchaseUnit | null, units: (unit: PurchaseUnit) => number) => {
+        if (unit !== null) total.set(unit.formatId, (total.get(unit.formatId) ?? 0) + units(unit));
+    };
     for (const line of db.orderLines) {
-        const order = findById(db.orders, line.orderId);
-        const unit = findById(db.purchaseUnits, line.purchaseUnitId);
-        if (order === null || unit === null || unit.formatId !== formatId) continue;
-        if (order.status === "draft" || order.status === "sent") total += line.quantity * unit.unitAmount;
+        if (coming.has(line.orderId)) add(findById(db.purchaseUnits, line.purchaseUnitId), (unit) => line.quantity * unit.unitAmount);
     }
     for (const line of db.invoiceLines) {
-        const invoice = findById(db.invoices, line.invoiceId);
-        const unit = findById(db.purchaseUnits, line.purchaseUnitId);
-        if (invoice === null || unit === null || unit.formatId !== formatId) continue;
-        if (latest !== null && cameAfter(invoice, latest)) total += line.quantity * packOf(line);
+        if (arrived.has(line.invoiceId)) add(findById(db.purchaseUnits, line.purchaseUnitId), () => line.quantity * packOf(line));
     }
     return total;
+}
+
+// The same for one format
+export function incomingUnits(formatId: string): number {
+    return allIncoming().get(formatId) ?? 0;
 }
 
 // The purchase unit to reorder a format with, from one vendor
@@ -128,11 +133,13 @@ function reorderUnit(formatId: string, vendorId: string): PurchaseUnit | null {
 //     A format sold by several vendors goes to the vendor of the house choice, else the first one
 export function suggestions(): Map<string, Suggestion[]> {
     const byVendor = new Map<string, Suggestion[]>();
+    const shelf = allOnHand();
+    if (shelf === null) return byVendor;
+    const coming = allIncoming();
     for (const format of db.formats) {
         if (format.par === null || format.par <= 0) continue;
-        const have = onHand(format.id);
-        if (have === null) continue;
-        const incoming = incomingUnits(format.id);
+        const have = shelf.get(format.id) ?? 0;
+        const incoming = coming.get(format.id) ?? 0;
         if (have + incoming >= format.par) continue;
         const vendorIds = vendorsFor(format.id);
         if (vendorIds.length === 0) continue;

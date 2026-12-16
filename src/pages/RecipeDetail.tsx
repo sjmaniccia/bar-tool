@@ -89,13 +89,9 @@ export default function RecipeDetail() {
         );
     }
 
-    // The costs. A loop should be impossible, but show a message instead of crashing if one sneaks in.
-    let summary: RecipeSummary | null = null;
-    try {
-        summary = summarize(recipe);
-    } catch {
-        summary = null;
-    }
+    // The costs. IF it uses itself (two offline phones can do that), a message shows instead.
+    const costed = summarize(recipe);
+    const summary: RecipeSummary | null = costed.loops ? null : costed;
     const lines = linesFor(recipe.id);
     const makes = findById(db.ingredients, recipe.producesIngredientId);
     const usedBy = db.recipes.filter((r) => linesFor(r.id).some((l) => l.subRecipeId === recipe.id || l.ingredientId === recipe.producesIngredientId && recipe.producesIngredientId !== null));

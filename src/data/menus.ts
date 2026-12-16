@@ -68,13 +68,8 @@ export function menuRows(menuId: string): { item: MenuItem; recipe: Recipe; summ
     for (const item of itemsOf(menuId)) {
         const recipe = findById(db.recipes, item.recipeId);
         if (recipe === null) continue;
-        let summary: RecipeSummary | null = null;
-        try {
-            summary = summarize(recipe);
-        } catch {
-            summary = null;
-        }
-        rows.push({ item, recipe, summary });
+        const summary = summarize(recipe);
+        rows.push({ item, recipe, summary: summary.loops ? null : summary });
     }
     return rows;
 }

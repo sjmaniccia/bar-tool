@@ -55,6 +55,8 @@ function LineRow({ line }: { line: RecipeLine }) {
     let sourceNote = "";
     if (notCosted) {
         sourceNote = t("Not costed");
+    } else if (why === "loop") {
+        sourceNote = t("This goes in a circle: it uses this recipe");
     } else if (ingredient && sources.length === 0) {
         sourceNote = t("No products yet");
     } else if (cost === null && line.unit === "") {
@@ -111,7 +113,7 @@ function LineRow({ line }: { line: RecipeLine }) {
                 ) : pick ? (
                     <span>{sourceName(pick.source)}</span>
                 ) : null}
-                {sourceNote && <div className={"small " + (cost === null ? "warn" : "muted")}>
+                {sourceNote && <div className={"small " + (cost === null || why === "loop" ? "warn" : "muted")}>
                     {pick && sources.length > 1 ? sourceName(pick.source) + " · " : ""}{sourceNote}
                 </div>}
                 {/* Nothing to buy it as: maybe it's free. (IF it has a product, the fix is a price, so this isn't offered) */}

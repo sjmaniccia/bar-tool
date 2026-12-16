@@ -20,6 +20,7 @@ import { db, commit } from "./storage";
 import { findIngredientByName, getOrCreateIngredient } from "./actions";
 import { findById, formatFraction, makeId } from "./utils";
 import { addWords, keepWords } from "./cookWords";
+import { recipeUsesIngredient } from "./costing";
 import { directionsToUS, toUS } from "./measure";
 import { measures } from "../measures";
 import { language } from "../language";
@@ -242,6 +243,7 @@ export function draftWords(draft: RecipeDraft, english: string): string {
 //     IF it wasn't in English -> saved in English, the cook's words beside it (cookWords.ts)
 //     lines with no amount ("top with soda") are kept at 0 with no unit, the word as their note
 //     a prep recipe makes the ingredient with its name (so cocktails using it get its cost)
+//         UNLESS it uses that ingredient itself ("Tomato sauce" made from canned tomato sauce): that would be a loop
 //     each line keeps its count word and note ("3 cloves garlic, minced", "salt to taste")
 export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string, string>()): string {
     const words = wordsOf(draft);
@@ -265,7 +267,6 @@ export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string,
     if (draft.type === "Prep") {
         const makes = findById(db.ingredients, ingredientFor(draft.name))!;
         recipe.producesIngredientId = makes.id;
-        if (makes.housePurchaseUnitId === null && makes.houseRecipeId === null) makes.houseRecipeId = recipe.id;
     }
     db.recipes.push(recipe);
     for (const line of draft.lines) {
@@ -280,6 +281,11 @@ export function saveRecipeDraft(draft: RecipeDraft, shortNames = new Map<string,
             countWord: line.amount === null || (line.unit !== "each" && line.unit !== "") ? "" : line.countWord,
             note: line.note
         });
+    }
+    const makes = findById(db.ingredients, recipe.producesIngredientId);
+    if (makes !== null) {
+        if (recipeUsesIngredient(recipe.id, makes.id)) recipe.producesIngredientId = null;
+        else if (makes.housePurchaseUnitId === null && makes.houseRecipeId === null) makes.houseRecipeId = recipe.id;
     }
     if (Object.keys(words).length > 0) Object.assign(recipe, keepWords(recipe, words, languageOf(draft)));
     commit();

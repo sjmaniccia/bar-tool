@@ -14,9 +14,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import {
     addConversion, deleteIngredient, ingredientCost, recipesUsingIngredient, removeConversion,
-    safeCost, setHouseSource, setNoCost, updateIngredient
+    setHouseSource, setNoCost, updateIngredient
 } from "../data/library";
-import { houseSource, productOf, sourceKey, sourceName, sourceUnit, sourcesFor } from "../data/costing";
+import { houseSource, knownCostPerUnit, productOf, sourceKey, sourceName, sourceUnit, sourcesFor } from "../data/costing";
 import { PURCHASE_UNITS, displayUnitFor } from "../data/units";
 import { atLeast, findById, formatAmount, formatMoney, parseAmount } from "../data/utils";
 import TextInput from "../components/TextInput";
@@ -111,7 +111,7 @@ export default function IngredientDetail() {
                                     <td></td>
                                 </tr>
                                 {sources.map((source) => {
-                                    const cost = safeCost(source, compareUnit, ingredient.id);
+                                    const cost = knownCostPerUnit(source, compareUnit, ingredient.id);
                                     const key = sourceKey(source);
                                     const product = source.kind === "unit" ? productOf(source.unit) : null;
                                     return (

@@ -195,3 +195,16 @@ describe("counts on any day", () => {
         expect(guessCountTime(new Date(2026, 10, 21, 23, 0))).toEqual({ day: "2026-11-21", when: "close", lateNight: false });
     });
 });
+
+test("order suggestions read the counts, orders and invoices once, however many products there are", () => {
+    let reads = 0;
+    const lines = db.countLines;
+    Object.defineProperty(db, "countLines", { configurable: true, enumerable: true, get: () => { reads++; return lines; } });
+    try {
+        for (const format of db.formats) format.par = 1000;
+        expect([...suggestions().values()].flat().length).toBeGreaterThan(1);
+        expect(reads).toBe(1);
+    } finally {
+        Object.defineProperty(db, "countLines", { configurable: true, enumerable: true, writable: true, value: lines });
+    }
+});

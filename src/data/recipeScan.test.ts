@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "./storage";
 import { sampleData } from "./sampleData";
-import { recipeIngredientCost } from "./costing";
+import { recipeIngredientCost, usesItself } from "./costing";
 import { buildRecipeDrafts, matchIngredient, newIngredientNames, saveRecipeDraft, saveRecipeDrafts, type ScannedRecipe } from "./recipeScan";
 
 beforeEach(() => {
@@ -36,6 +36,14 @@ describe("drafts and saving", () => {
         const [daiquiri, spritz] = buildRecipeDrafts([recipe("Daiquiri", [[2, "fl oz", "White rum"]]), recipe("Spritz", [[2, "fl oz", "Aperol"]])], 1);
         expect(daiquiri).toMatchObject({ include: false, duplicateOf: "r-daiquiri" });
         expect(spritz).toMatchObject({ include: true, duplicateOf: null, page: 1 });
+    });
+
+    test("a prep that lists its own name doesn't become its own ingredient", () => {
+        const [draft] = buildRecipeDrafts([recipe("Tomato sauce", [[28, "fl oz", "Tomato sauce"], [1, "fl oz", "Olive oil"]], { type: "Prep", yieldAmount: 32, yieldUnit: "fl oz" })], 1);
+        const id = saveRecipeDraft(draft);
+        expect(db.recipes.find((r) => r.id === id)!.producesIngredientId).toBeNull();
+        expect(db.ingredients.find((i) => i.name === "Tomato sauce")!.houseRecipeId).toBeNull();
+        expect(usesItself(id)).toBe(false);
     });
 
     test("saves recipes with matched and new ingredients, preps first", () => {

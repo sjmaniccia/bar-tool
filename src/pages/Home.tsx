@@ -535,12 +535,12 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
                     let pct: number | null = null;
                     let priced = false;
                     let complete = true;
-                    if (!noCosts) try {
-                        const s = summarize(recipe);
+                    const s = noCosts ? null : summarize(recipe);
+                    if (s !== null && !s.loops) {       // a recipe that loops has no cost
                         priced = s.ingredientCost > 0;
                         pct = s.ingredientRatio;
                         complete = s.complete;
-                    } catch { /* a recipe that loops has no cost */ }
+                    }
                     const over = pct !== null && pct > (recipe.type === "Dish" || recipe.type === "Prep" ? 0.35 : 0.25);
                     return (
                         <Link key={recipe.id} to={"/recipes/" + recipe.id} className="recipe-tile">
@@ -553,7 +553,7 @@ function RecipeStrip({ db, noCosts = false, all = false }: { db: Database; noCos
                                 ? <span className="cost-chip ghost" title={t("Costs show up once Agave has prices")}>$ ?</span>
                                 : pct !== null
                                     ? <span className={"cost-chip" + (over ? " over" : "")}>{atLeast(pct, complete, formatPercent)}</span>
-                                    : <span className="cost-chip plain">{atLeast(summarize(recipe).ingredientCost, complete)}</span>}
+                                    : <span className="cost-chip plain">{atLeast(s!.ingredientCost, complete)}</span>}
                         </Link>
                     );
                 })}

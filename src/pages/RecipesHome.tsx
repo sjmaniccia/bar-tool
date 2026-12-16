@@ -81,13 +81,12 @@ export default function RecipesHome() {
 
     // Managers: what's over the cost target or missing a price
     const needs = staff ? [] : recipes.flatMap((r) => {
-        try {
-            const s = summarize(r);
-            if (s.missing.length > 0) return [{ recipe: r, text: t("No price yet for {what}", { what: s.missing.slice(0, 2).join(", ") }) }];
-            if (r.menuPrice !== null && s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + 0.05) {
-                return [{ recipe: r, text: "Costs " + formatPercent(s.ingredientRatio) + " · " + formatMoney(Math.ceil(s.suggestedPrice)) + " would fix it" }];
-            }
-        } catch { /* a recipe that can't be costed yet */ }
+        const s = summarize(r);
+        if (s.loops) return [{ recipe: r, text: t("Uses itself, so it can't be costed") }];
+        if (s.missing.length > 0) return [{ recipe: r, text: t("No price yet for {what}", { what: s.missing.slice(0, 2).join(", ") }) }];
+        if (r.menuPrice !== null && s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + 0.05) {
+            return [{ recipe: r, text: "Costs " + formatPercent(s.ingredientRatio) + " · " + formatMoney(Math.ceil(s.suggestedPrice)) + " would fix it" }];
+        }
         return [];
     }).slice(0, 4);
 

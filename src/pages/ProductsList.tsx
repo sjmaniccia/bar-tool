@@ -8,7 +8,7 @@ import { Link, useNavigate } from "react-router";
 import { useSession } from "../cloud/session";
 import { useDb } from "../data/storage";
 import { FAMILIES, createProduct, isSupplyFamily } from "../data/library";
-import { onHand, unitCost, unitWord } from "../data/inventory";
+import { allOnHand, unitCost, unitWord } from "../data/inventory";
 import { countText, sizeText } from "../data/lineText";
 import { findById, formatAmount, formatMoney } from "../data/utils";
 import { ArtBackBar } from "../components/HeaderArt";
@@ -28,6 +28,7 @@ export default function ProductsList() {
     const [vendorId, setVendorId] = useState("");
 
     const wanted = search.trim().toLowerCase();
+    const shelf = allOnHand();      // added up once for the whole list
 
     // Each product that passes the filters
     //     search matches the name, category or producer
@@ -124,7 +125,7 @@ export default function ProductsList() {
                                             </td>
                                             <td data-label={t("On hand / par")} className="num">
                                                 {formats.map((f) => {
-                                                    const have = onHand(f.id);
+                                                    const have = shelf === null ? null : shelf.get(f.id) ?? 0;
                                                     const low = have !== null && f.par !== null && have < f.par;
                                                     return (
                                                         <div key={f.id} className={low ? "warn" : ""}>

@@ -17,12 +17,8 @@ const MARGIN = 0.05;
 export function recipesOverTarget(): Recipe[] {
     return db.recipes.filter((recipe) => {
         if (recipe.menuPrice === null) return false;
-        try {
-            const s = summarize(recipe);
-            return s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + MARGIN;
-        } catch {
-            return false;
-        }
+        const s = summarize(recipe);
+        return !s.loops && s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + MARGIN;
     });
 }
 
@@ -35,12 +31,9 @@ export interface CostSnapshot {
 function snapshotOf(recipes: Recipe[]): Map<string, CostSnapshot> {
     const costs = new Map<string, CostSnapshot>();
     for (const recipe of recipes) {
-        try {
-            const s = summarize(recipe);
-            costs.set(recipe.id, { cost: s.ingredientCost, missing: s.missing.join("|") });
-        } catch {
-            // a recipe that loops has no cost to compare
-        }
+        const s = summarize(recipe);
+        // a recipe that loops has no cost to compare
+        if (!s.loops) costs.set(recipe.id, { cost: s.ingredientCost, missing: s.missing.join("|") });
     }
     return costs;
 }
@@ -67,16 +60,12 @@ export function costChanges(before: Map<string, CostSnapshot>): CostChange[] {
         if (recipe.type === "Prep") continue;
         const was = before.get(recipe.id);
         if (was === undefined) continue;
-        try {
-            const s = summarize(recipe);
-            if (was.missing !== s.missing.join("|") || Math.abs(s.ingredientCost - was.cost) < 0.005) continue;
-            changes.push({
-                recipe, before: was.cost, after: s.ingredientCost, ratio: s.ingredientRatio, complete: s.complete,
-                overTarget: s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + MARGIN
-            });
-        } catch {
-            continue;
-        }
+        const s = summarize(recipe);
+        if (s.loops || was.missing !== s.missing.join("|") || Math.abs(s.ingredientCost - was.cost) < 0.005) continue;
+        changes.push({
+            recipe, before: was.cost, after: s.ingredientCost, ratio: s.ingredientRatio, complete: s.complete,
+            overTarget: s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + MARGIN
+        });
     }
     return changes.sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
 }

@@ -32,13 +32,7 @@ export default function Dashboard() {
     const draftOrders = db.orders.filter((o) => o.status === "draft");
     const overTarget = recipesOverTarget();
     const shortages = latestShortages();
-    const missing = db.recipes.filter((r) => {
-        try {
-            return missingPrices(r.id).length > 0;
-        } catch {
-            return false;
-        }
-    });
+    const missing = db.recipes.filter((r) => missingPrices(r.id).length > 0);
 
     // The last period: between the two most recent finished counts
     const closed = closedCounts();

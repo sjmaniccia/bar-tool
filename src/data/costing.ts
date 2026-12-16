@@ -14,6 +14,10 @@
 //     The example location's prices are made up, so they only count when an example recipe is
 //     being costed. In anyone's own recipe they're "no price yet", like any missing price.
 //     The one exception: an ingredient someone marked "don't cost this" (water, ice) really is $0.
+//
+// A RECIPE THAT USES ITSELF (two phones with no signal can make one between them) can't be costed.
+//     The line that goes in a circle counts as "can't be worked out", like a missing price, so every
+//     screen keeps working. summarize() says so in `loops`, and the recipe's page tells you.
 
 import { db } from "./storage";
 import { currentEntry, currentPrice } from "./prices";
@@ -167,7 +171,7 @@ function usablePrice(unitId: string, inProgress: Set<string>): number | null {
 // What one `unit` of an ingredient costs from this source, or null if it can't be worked out
 //     IF the units can't be converted, null
 //     PURCHASE UNIT: price × share of it used      IF it has no price, null (not $0)
-//     RECIPE: batch cost × share of the batch used
+//     RECIPE: batch cost × share of the batch used     IF it's already being costed further up, null (a loop)
 export function knownCostPerUnit(source: Source, unit: string, ingredientId: string | null, inProgress = new Set<string>()): KnownCost | null {
     const share = sharePerUnit(source, unit, ingredientId);
     if (share === null) return null;
@@ -175,6 +179,7 @@ export function knownCostPerUnit(source: Source, unit: string, ingredientId: str
         const price = usablePrice(source.unit.id, inProgress);
         return price === null ? null : { cost: price * share, complete: true };
     }
+    if (inProgress.has(source.recipe.id)) return null;
     // Recursion: costing the ingredient means costing the recipe that makes it
     const batch = batchCost(source.recipe.id, inProgress);
     return { cost: batch.cost * share, complete: batch.complete };
@@ -201,20 +206,24 @@ export function houseSource(ingredient: Ingredient): Source | null {
 }
 
 // The cheapest source that can be priced in `unit`
-//     ELSE the first one that could be used once it has a price (so usage can still be traced), ELSE null
+//     ELSE the first one that could be used once it has a price (so usage can still be traced)
+//     ELSE one that would go in a circle (only so it can be pointed out), ELSE null
 function cheapestSource(ingredientId: string, unit: string, inProgress: Set<string>): Source | null {
     let best: Source | null = null;
     let bestCost: KnownCost | null = null;
     let unpriced: Source | null = null;
+    let circle: Source | null = null;
     for (const source of sourcesFor(ingredientId)) {
         const cost = knownCostPerUnit(source, unit, ingredientId, inProgress);
         if (cost !== null && beats(cost, bestCost)) {
             best = source;
             bestCost = cost;
         }
-        if (cost === null && unpriced === null && sharePerUnit(source, unit, ingredientId) !== null) unpriced = source;
+        if (cost !== null || sharePerUnit(source, unit, ingredientId) === null) continue;
+        if (source.kind === "recipe" && inProgress.has(source.recipe.id)) circle ??= source;
+        else unpriced ??= source;
     }
-    return best ?? unpriced;
+    return best ?? unpriced ?? circle;
 }
 
 // Which source a recipe line uses, and why (null if the ingredient has no sources yet)
@@ -247,13 +256,13 @@ export function isNotCosted(line: RecipeLine): boolean {
 
 // The in-house recipe behind a line (a sub-recipe line, or an ingredient made in-house), or null
 //     IF the line isn't costed, null: the labor and prices behind it don't count either
-//     costing = the recipe being costed (it decides whether example prices count)
-function recipeBehindLine(line: RecipeLine, costing: string): Recipe | null {
+//     inProgress = the recipes being costed, the one asked about first (it decides whether example prices count)
+function recipeBehindLine(line: RecipeLine, inProgress: Set<string>): Recipe | null {
     if (line.subRecipeId !== null) {
         return findById(db.recipes, line.subRecipeId);
     }
     if (isNotCosted(line)) return null;
-    const pick = sourceForLine(line, new Set([costing]));
+    const pick = sourceForLine(line, inProgress);
     return pick !== null && pick.source.kind === "recipe" ? pick.source.recipe : null;
 }
 
@@ -286,8 +295,10 @@ export function lineIngredientCost(line: RecipeLine, inProgress = new Set<string
 }
 
 // Why a line has no cost, for the note beside it ("" = it has one)
+//     it leads back to its own recipe -> "loop"
 //     no product or prep makes it -> "source"; the units don't convert -> "conversion"; ELSE "price"
-export function whyNoCost(line: RecipeLine): "" | "source" | "conversion" | "price" {
+export function whyNoCost(line: RecipeLine): "" | "loop" | "source" | "conversion" | "price" {
+    if (lineLoops(line)) return "loop";
     if (lineIngredientCost(line) !== null) return "";
     const source = lineSource(line, new Set());
     if (source === null) return line.ingredientId !== null && sourcesFor(line.ingredientId).length > 0 ? "conversion" : "source";
@@ -296,11 +307,8 @@ export function whyNoCost(line: RecipeLine): "" | "source" | "conversion" | "pri
 
 // Ingredient cost of one whole batch = add up every line that can be priced
 //     IF a line can't be priced, the total isn't complete
-//     IF this recipe is already being costed further up, it's a loop: stop
+//     (knownCostPerUnit never asks for one that's already being costed further up)
 function batchCost(recipeId: string, inProgress: Set<string>): KnownCost {
-    if (inProgress.has(recipeId)) {
-        throw new Error("Recipe loop found");
-    }
     inProgress.add(recipeId);
     const total: KnownCost = { cost: 0, complete: true };
     for (const line of linesFor(recipeId)) {
@@ -323,17 +331,17 @@ export function recipeIngredientCost(recipeId: string, inProgress = new Set<stri
 // Labor of one line: its share of the in-house recipe behind it (0 for bought ingredients)
 // e.g. 1 fl oz of an 8 fl oz lime juice batch that takes $1.60 of labor = $0.20
 export function lineLaborCost(line: RecipeLine, inProgress = new Set<string>()): number {
-    const behind = recipeBehindLine(line, [...inProgress][0] ?? line.recipeId);
+    const started = startedFrom(line, inProgress);
+    const behind = recipeBehindLine(line, started);
     if (behind === null) return 0;
     const share = shareOfBatch(line, behind);
-    return share === null ? 0 : recipeLaborCost(behind.id, inProgress) * share;
+    return share === null ? 0 : recipeLaborCost(behind.id, started) * share;
 }
 
 // Labor of one whole batch = own labor (wage × minutes ÷ 60) + every line's labor share
+//     IF this recipe is already being added up further up, it's a loop: 0, so nothing counts twice
 export function recipeLaborCost(recipeId: string, inProgress = new Set<string>()): number {
-    if (inProgress.has(recipeId)) {
-        throw new Error("Recipe loop found");
-    }
+    if (inProgress.has(recipeId)) return 0;
     const recipe = findById(db.recipes, recipeId);
     if (recipe === null) return 0;
     inProgress.add(recipeId);
@@ -377,6 +385,7 @@ export interface RecipeSummary {
     targetCost: number;
     missing: string[];          // ingredients with no price yet
     complete: boolean;          // false = something is missing: costs are "at least", profit is "at most"
+    loops: boolean;             // true = it uses itself somewhere, so it can't be costed until that's fixed
 }
 
 export function summarize(recipe: Recipe): RecipeSummary {
@@ -410,24 +419,27 @@ export function summarize(recipe: Recipe): RecipeSummary {
         suggestedPrice: ingredientCost / targetCost,
         targetCost,
         missing,
-        complete: missing.length === 0
+        complete: missing.length === 0,
+        loops: missing.length > 0 && usesItself(recipe.id)      // a loop always leaves something missing
     };
 }
 
 // Names of ingredients (or sub-recipes) that can't be priced yet, here or in anything this recipe uses
-export function missingPrices(recipeId: string, visited = new Set<string>()): string[] {
+//     visited = every recipe looked at (each once); above = the ones that led here, the one asked about first
+export function missingPrices(recipeId: string, visited = new Set<string>(), above: string[] = []): string[] {
     const missing: string[] = [];
     if (visited.has(recipeId)) return missing;
     visited.add(recipeId);
-    const costing = [...visited][0];        // the recipe first asked about
+    const path = [...above, recipeId];
     for (const line of linesFor(recipeId)) {
-        if (lineIngredientCost(line, new Set([costing])) === null) {
+        const inProgress = new Set(path);
+        if (lineIngredientCost(line, inProgress) === null) {
             missing.push(findById(db.ingredients, line.ingredientId)?.name ?? findById(db.recipes, line.subRecipeId)?.name ?? "?");
             continue;
         }
-        const behind = recipeBehindLine(line, costing);
+        const behind = recipeBehindLine(line, inProgress);
         if (behind !== null) {
-            missing.push(...missingPrices(behind.id, visited));
+            missing.push(...missingPrices(behind.id, visited, path));
         }
     }
     return missing;
@@ -436,6 +448,32 @@ export function missingPrices(recipeId: string, visited = new Set<string>()): st
 
 // ===== Loop checks =====
 // A recipe must never end up using itself, directly or through in-house sources.
+// The screens check before saving (usesRecipe, ingredientMakesLoop, recipeUsesIngredient), but two
+// phones with no signal can each save a fine change that makes a loop once they meet.
+
+// Does this line lead back to its own recipe, through the sources it really uses?
+//     FOLLOW the recipe behind the line, then the ones behind ITS lines, each once
+export function lineLoops(line: RecipeLine): boolean {
+    const first = recipeBehindLine(line, new Set([line.recipeId]));
+    const toFollow = first === null ? [] : [first.id];
+    const followed = new Set<string>();
+    while (toFollow.length > 0) {
+        const recipeId = toFollow.pop()!;
+        if (recipeId === line.recipeId) return true;
+        if (followed.has(recipeId)) continue;
+        followed.add(recipeId);
+        for (const next of linesFor(recipeId)) {
+            const behind = recipeBehindLine(next, new Set([line.recipeId, recipeId]));
+            if (behind !== null) toFollow.push(behind.id);
+        }
+    }
+    return false;
+}
+
+// Does this recipe use itself right now?
+export function usesItself(recipeId: string): boolean {
+    return linesFor(recipeId).some(lineLoops);
+}
 
 // Does recipeId use targetId anywhere down the chain?
 export function usesRecipe(recipeId: string, targetId: string, visited = new Set<string>()): boolean {

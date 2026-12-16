@@ -1276,6 +1276,8 @@ const PHRASES: Record<string, string> = {
     "Ingredient %": "% de ingredientes",
     "Profit": "Ganancia",
     "loop": "se repite",
+    "Uses itself, so it can't be costed": "Se usa a sí misma, así que no se puede costear",
+    "This goes in a circle: it uses this recipe": "Esto da vueltas: usa esta misma receta",
     "{n} picked": "{n} escogidas",
     "Add to a menu": "Agregar a un menú",
     "Menu": "Menú",

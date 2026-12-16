@@ -344,7 +344,7 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
         noServing: [...noServing].sort(),
         salesReports,
         splitReports,
-        problems: [...theoretical.problems, ...waste.problems],
+        problems: [...new Set([...theoretical.problems, ...waste.problems])],      // each name once
         unpriced: rows.filter((r) => r.unitCost === null).map((r) => r.formatId)
     };
 }

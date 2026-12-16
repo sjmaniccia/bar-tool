@@ -51,13 +51,10 @@ const TRASH_ICON = "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6";
 const ARCHIVE_ICON = "M3 4h18v4H3z M5 8v12h14V8 M10 12h4";
 const CAMERA_ICON = "M4 8h3l2-3h6l2 3h3v11H4z M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7";
 
-// Work out a recipe's summary without crashing the whole list if one has a loop
+// A recipe's summary, or null if it uses itself (the list says so instead of showing a cost)
 function safeSummary(recipe: Recipe): RecipeSummary | null {
-    try {
-        return summarize(recipe);
-    } catch {
-        return null;
-    }
+    const summary = summarize(recipe);
+    return summary.loops ? null : summary;
 }
 
 export default function RecipesList() {

@@ -12,7 +12,7 @@ import { db, commit } from "./storage";
 import { findById, makeId, now } from "./utils";
 import { addPrice } from "./prices";
 import { keepSizes } from "./packSizes";
-import { beats, houseSource, knownCostPerUnit, sourceUnit, sourcesFor, type KnownCost, type Source } from "./costing";
+import { beats, houseSource, knownCostPerUnit, sourceUnit, sourcesFor, type Source } from "./costing";
 import { displayUnitFor } from "./units";
 import { getOrCreateIngredient, newIngredient } from "./actions";
 import type { Format, Ingredient, PriceEntry, Product, PurchaseUnit, Vendor } from "./types";
@@ -353,23 +353,14 @@ export function ingredientCost(ingredient: Ingredient): IngredientCost | null {
     const house = houseSource(ingredient);
     if (house !== null) {
         const unit = displayUnitFor(sourceUnit(house));
-        const known = safeCost(house, unit, ingredient.id);
+        const known = knownCostPerUnit(house, unit, ingredient.id);
         return known === null ? null : { source: house, ...known, unit, isHouse: true };
     }
     let best: IngredientCost | null = null;
     for (const source of sourcesFor(ingredient.id)) {
         const unit: string = best?.unit ?? displayUnitFor(sourceUnit(source));
-        const known = safeCost(source, unit, ingredient.id);
+        const known = knownCostPerUnit(source, unit, ingredient.id);
         if (known !== null && beats(known, best)) best = { source, ...known, unit, isHouse: false };
     }
     return best;
-}
-
-// A source's cost, or null instead of crashing if a recipe loop sneaks in
-export function safeCost(source: Source, unit: string, ingredientId: string): KnownCost | null {
-    try {
-        return knownCostPerUnit(source, unit, ingredientId);
-    } catch {
-        return null;
-    }
 }

@@ -112,17 +112,12 @@ export function menuEngineering(type: RecipeType, today: string, days = 30, data
     for (const [recipeId, row] of sold) {
         const recipe = data.recipes.find((r) => r.id === recipeId);
         if (!recipe || recipe.type !== type) continue;
-        let cost = 0;
-        try {
-            const summary = summarize(recipe);
-            if (!summary.complete || !summary.perServing) {
-                unpriced.push(recipe);
-                continue;
-            }
-            cost = summary.totalCost;
-        } catch {
-            continue;   // a loop can't be costed
+        const summary = summarize(recipe);
+        if (!summary.complete || !summary.perServing) {
+            unpriced.push(recipe);
+            continue;
         }
+        const cost = summary.totalCost;
         const price = row.revenue > 0 ? row.revenue / row.quantity : recipe.menuPrice ?? 0;
         rows.push({ recipe, sold: row.quantity, revenue: row.revenue, price, cost, margin: price - cost });
     }
