@@ -86,6 +86,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./gm.sql", import.meta.url), "utf8"));                 // safe to run twice
     await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./price-alerts.sql", import.meta.url), "utf8"));        // safe to run twice
+    await db.exec(readFileSync(new URL("./nickname.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./nickname.sql", import.meta.url), "utf8"));   // safe to run twice
+    await db.exec(readFileSync(new URL("./note-alerts.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./note-alerts.sql", import.meta.url), "utf8"));   // safe to run twice
     await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));           // safe to run twice
     await db.exec(readFileSync(new URL("./invites.sql", import.meta.url), "utf8"));
@@ -1016,6 +1020,41 @@ describe("the GM", () => {
         expect(row.rows).toEqual([{ user_id: BOSS }]);
         await as(BOSS, "select public.forget_push_token($1)", ["a".repeat(64)]);
         expect((await db.query("select count(*)::int as n from public.push_tokens")).rows[0].n).toBe(0);
+    });
+
+    test("a note for tonight is claimed once, by the server only", async () => {
+        const today = new Date().toISOString().slice(0, 10);
+        await as(LEAD, upsert, [place, "preshiftNotes", "n1", JSON.stringify({ day: today, text: "Patio at 5", createdBy: LEAD })]);
+        await as(LEAD, upsert, [place, "preshiftNotes", "old", JSON.stringify({ day: "2020-01-01", text: "Old", createdBy: LEAD })]);
+        await expect(as(LEAD, "select * from public.claim_tonight_notes($1)", [place])).rejects.toThrow();
+        await expect(as(BOSS, "select * from public.note_pushes")).rejects.toThrow();
+        const claim = () => db.query("select * from public.claim_tonight_notes($1)", [place]);
+        expect((await claim()).rows).toEqual([{ note_id: "n1", posted_by: LEAD }]);
+        expect((await claim()).rows).toEqual([]);
+    });
+
+    test("a phone keeps its language, and nobody changes someone else's", async () => {
+        const phone = "b".repeat(64);
+        await as(LEAD, "select public.save_push_token($1)", [phone]);
+        await as(LEAD, "select public.set_push_language($1, 'es')", [phone]);
+        await as(GM, "select public.set_push_language($1, 'en')", [phone]);
+        expect((await db.query("select language from public.push_tokens where token = $1", [phone])).rows).toEqual([{ language: "es" }]);
+        await as(LEAD, "select public.forget_push_token($1)", [phone]);
+    });
+
+    test("a nickname shows in every location, comes along to new ones, and is on price alerts", async () => {
+        await as(LEAD, "select public.set_my_nickname('  Jess ')");
+        const mine = async () => (await as(LEAD, "select nickname from public.members where user_id = $1", [LEAD])).rows.map((r) => r.nickname);
+        expect(new Set(await mine())).toEqual(new Set(["Jess"]));
+        await expect(as(LEAD, "select public.set_my_nickname($1)", ["x".repeat(31)])).rejects.toThrow(/under 30/);
+        await as(LEAD, upsert, [place, "recipes", "r9", '{"name":"Paloma","menuPrice":10}']);
+        await as(LEAD, upsert, [place, "recipes", "r9", '{"name":"Paloma","menuPrice":11}']);
+        expect((await as(GM, "select by_name from public.alerts where recipe_id = 'r9'")).rows).toEqual([{ by_name: "Jess" }]);
+        await db.exec(`update auth.users set raw_user_meta_data = '{"nickname":"Jess"}' where id = '${LEAD}'`);
+        await as(LEAD, "select public.create_bar('Jess''s place')");
+        expect(new Set(await mine())).toEqual(new Set(["Jess"]));
+        await as(LEAD, "select public.set_my_nickname('')");
+        expect(new Set(await mine())).toEqual(new Set([""]));
     });
 
     test("taking GM away, or moving them to staff, makes them a plain member again", async () => {

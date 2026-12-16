@@ -26,7 +26,8 @@
     <h2>What Agave keeps</h2>
     <ul>
         <li><strong>Your account:</strong> your email address and a password (stored scrambled; nobody can read it), or your Apple or Google sign-in if you use one. With Apple, you can hide your real email; Apple then gives Agave a private relay address.</li>
-        <li><strong>About you:</strong> your name, and if you add them, your phone number and what you do (bartender, manager...). Your name is shown to the people in locations you belong to. Your phone number is shown only to the owners and managers of those locations, so they can text you an invite or help you get back in. Agave doesn't send texts itself: they come from your manager's own phone.</li>
+        <li><strong>About you:</strong> your name, and if you add them, a nickname, your phone number and what you do (bartender, manager...). Your name and nickname are shown to the people in locations you belong to. Your phone number is shown only to the owners and managers of those locations, so they can text you an invite or help you get back in. Agave doesn't send texts itself: they come from your manager's own phone.</li>
+        <li><strong>Notifications:</strong> if you turn them on in the iPhone app, an address Apple gives your phone, and the language Agave is in, so they reach you. Turning them off or signing out removes it.</li>
         <li><strong>Your profile picture</strong>, if you add one (or the one Google gives Agave when you sign in with Google). It's shown to people in locations you belong to; anyone with its web address can see it, but the address is random and can't be guessed. Remove it any time in Settings.</li>
         <li><strong>Your location's data:</strong> what you and your team put in: recipes, products, prices, vendors, invoices, counts, waste, menus, and recipe photos.</li>
         <li><strong>Your team:</strong> the names, email addresses and roles of the people in your location, and each person's training progress (which specs they've practiced), seen by the location's managers.</li>
@@ -43,7 +44,7 @@
     <ul>
         <li><strong>Supabase</strong> stores Agave's data and handles sign-in.</li>
         <li><strong>Anthropic (Claude)</strong> reads the invoice and recipe photos you scan and sends back the text. The photos aren't kept by Agave after they're read.</li>
-        <li><strong>Apple and Google</strong>, only if you sign in with them.</li>
+        <li><strong>Apple and Google</strong>, only if you sign in with them. Apple also delivers notifications, if you turn them on.</li>
         <li><strong>Square or Toast</strong>, only if you connect one, to send your sales to Agave.</li>
         <li><strong>7shifts</strong>, only if you connect it, to send your schedule to Agave.</li>
         <li><strong>Google Maps</strong> finds your location's address and shows the map.</li>

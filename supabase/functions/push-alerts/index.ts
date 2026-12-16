@@ -1,23 +1,65 @@
 // ===== push-alerts/index.ts =====
-// Sends the GM and owners a push notification for each new alert (price-alerts.sql),
-// like "Jess changed Gimlet: $12.00 → $13.00".
+// Sends the notifications for one location:
+//
+//     PRICES  a manager changed a menu price -> the owners and GM      (price-alerts.sql)
+//     NOTES   someone posted a note for tonight -> everyone else there (note-alerts.sql)
 //
 //     POST {barId} -> {pushed: n} or {pushed: 0, reason}
 //
-//     CHECK   the caller is signed in and part of this location (the manager's app calls this
-//             right after the change syncs; it can only nudge, it can't write or read alerts)
-//     FIND    alerts for this location from the last hour that haven't been pushed yet
-//     SEND    one notification per alert to every phone of every owner and GM (_shared/apns.ts)
-//     MARK    them pushed (even if nobody has a phone set up: they still show on Home in Agave)
+//     CHECK   the caller is signed in and part of this location (their app calls this right after
+//             the change syncs; it can only nudge, it can't pick what's said or who hears it)
+//     FIND    what's new in the last hour and hasn't been sent, and mark it sent FIRST,
+//             so two phones calling at once can't send the same thing twice
+//     SEND    to every phone those people turned notifications on for (_shared/apns.ts)
 // Phones that are gone (app deleted, notifications off) are forgotten.
 //
-// Secrets: see _shared/apns.ts. Until they're set this does nothing, and alerts still show in the app.
+// Secrets: see _shared/apns.ts. Until they're set this does nothing; everything still shows in the app.
 
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { admin, CORS, json } from "../_shared/scan-server.ts";
 import { apnsReady, sendPush } from "../_shared/apns.ts";
+import { calledBy, noteWords, priceWords, type Person } from "../_shared/push-words.ts";
 
-function money(n: number | null): string {
-    return n === null ? "no price" : "$" + Number(n).toFixed(2);
+interface Member extends Person {
+    user_id: string;
+    role: string;
+    gm?: boolean;
+}
+
+// One message to every phone of these people -> how many were sent
+async function tell(db: SupabaseClient, people: Member[], title: string, words: (language: string) => string, data: Record<string, string>): Promise<number> {
+    if (people.length === 0) return 0;
+    const { data: phones } = await db.from("push_tokens").select("*").in("user_id", people.map((p) => p.user_id));
+    const results = await Promise.all((phones ?? []).map(async (phone) => {
+        const result = await sendPush(phone.token, title, words(phone.language ?? "en"), data);
+        if (result === "gone") await db.from("push_tokens").delete().eq("token", phone.token);
+        return result;
+    }));
+    return results.filter((r) => r === "sent").length;
+}
+
+async function sendPrices(db: SupabaseClient, barId: string, members: Member[], title: string): Promise<number> {
+    const since = new Date(Date.now() - 3600 * 1000).toISOString();
+    const { data: alerts } = await db.from("alerts").update({ pushed_at: new Date().toISOString() })
+        .eq("bar_id", barId).is("pushed_at", null).gte("created_at", since).select("*");
+    const bosses = members.filter((m) => m.role === "owner" || (m.role === "manager" && m.gm === true));
+    let pushed = 0;
+    for (const alert of alerts ?? []) pushed += await tell(db, bosses, title, () => priceWords(alert), { barId, recipeId: alert.recipe_id });
+    return pushed;
+}
+
+async function sendNotes(db: SupabaseClient, barId: string, members: Member[], title: string): Promise<number> {
+    const { data: notes, error } = await db.rpc("claim_tonight_notes", { target: barId });
+    if (error) {
+        console.error("notes", error.message);      // note-alerts.sql isn't in yet: prices still go
+        return 0;
+    }
+    let pushed = 0;
+    for (const note of (notes ?? []) as { posted_by: string | null }[]) {
+        const poster = calledBy(members.find((m) => m.user_id === note.posted_by));
+        pushed += await tell(db, members.filter((m) => m.user_id !== note.posted_by), title, (language) => noteWords(poster, language), { barId });
+    }
+    return pushed;
 }
 
 Deno.serve(async (req) => {
@@ -30,34 +72,14 @@ Deno.serve(async (req) => {
         if (!who.user) return json({ error: "Sign in first." }, 401);
         const body = await req.json().catch(() => ({}));
         const barId = String(body.barId ?? "");
-        const { data: me } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", who.user.id).maybeSingle();
-        if (!me) return json({ error: "You're not part of this location." }, 403);
-
-        const since = new Date(Date.now() - 3600 * 1000).toISOString();
-        const { data: alerts } = await db.from("alerts").select("*").eq("bar_id", barId).is("pushed_at", null).gte("created_at", since).order("created_at");
-        if (!alerts || alerts.length === 0) return json({ pushed: 0 });
-        // Mark them first, so two phones calling at once can't send the same alert twice
-        const ids = alerts.map((a) => a.id);
-        await db.from("alerts").update({ pushed_at: new Date().toISOString() }).in("id", ids);
+        const { data: members } = await db.from("members").select("*").eq("bar_id", barId);
+        if (!(members ?? []).some((m) => m.user_id === who.user.id)) return json({ error: "You're not part of this location." }, 403);
         if (!apnsReady()) return json({ pushed: 0, reason: "Push notifications aren't set up yet." });
 
-        // Who hears about it: owners and the GM
-        const { data: bosses } = await db.from("members").select("*").eq("bar_id", barId);
-        const bossIds = (bosses ?? []).filter((m) => m.role === "owner" || (m.role === "manager" && m.gm === true)).map((m) => m.user_id);
-        if (bossIds.length === 0) return json({ pushed: 0 });
-        const { data: phones } = await db.from("push_tokens").select("token").in("user_id", bossIds);
         const { data: place } = await db.from("bars").select("name").eq("id", barId).maybeSingle();
-
-        let pushed = 0;
-        for (const alert of alerts) {
-            const title = place?.name ?? "Agave";
-            const text = alert.by_name + " changed " + alert.recipe_name + ": " + money(alert.old_price) + " → " + money(alert.new_price);
-            for (const phone of phones ?? []) {
-                const result = await sendPush(phone.token, title, text, { barId, recipeId: alert.recipe_id });
-                if (result === "sent") pushed++;
-                if (result === "gone") await db.from("push_tokens").delete().eq("token", phone.token);
-            }
-        }
+        const title = place?.name ?? "Agave";
+        const team = members as Member[];
+        const pushed = await sendPrices(db, barId, team, title) + await sendNotes(db, barId, team, title);
         return json({ pushed });
     } catch (e) {
         console.error(e);

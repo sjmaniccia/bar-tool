@@ -264,7 +264,7 @@ function FamilyHome() {
         <div className="page home">
             {session.mode === "ready" && session.name === "" && <AskMyName />}
             {/* Hello, a tip, the recipe book, then its recipes; adding more is the + button */}
-            <h1 className="hello">{hello(session.name, session.email)}</h1>
+            <h1 className="hello">{hello(session.profile.nickname || session.name, session.email)}</h1>
             <TipCard placeId={session.place?.id ?? "local"} tips={personal ? MINE_TIPS : BOOK_TIPS} />
             <PlaceCard name={personal ? t("My recipes") : session.place?.name ?? t("Your recipes")} role={session.place?.role ?? "owner"} kind={personal ? t("Only you") : t("Recipe book")} />
             <SetupTip kind="book" />

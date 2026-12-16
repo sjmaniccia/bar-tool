@@ -13,6 +13,7 @@ export interface Member {
     userId: string;
     email: string;
     name: string;           // what they call themselves ("Mom"), "" = not set (recipes-only.sql)
+    nickname: string;       // shown instead of the name ("Jess"), "" = none (nickname.sql)
     role: Role;
     gm: boolean;            // a manager who's the GM (gm.sql)
     joinedAt: string;
@@ -28,7 +29,7 @@ export interface Invite {
 export async function listMembers(placeId: string): Promise<Member[]> {
     const { data, error } = await supabase!.from("members").select("*").eq("bar_id", placeId).order("joined_at");
     if (error) throw error;
-    return data.map((m) => ({ userId: m.user_id, email: m.email, name: m.display_name ?? "", role: m.role, gm: m.gm === true, joinedAt: m.joined_at }));
+    return data.map((m) => ({ userId: m.user_id, email: m.email, name: m.display_name ?? "", nickname: m.nickname ?? "", role: m.role, gm: m.gm === true, joinedAt: m.joined_at }));
 }
 
 // The name others see on recipes I add ("Added by Mom"), in every location I'm in
@@ -41,8 +42,9 @@ export async function setMyName(name: string): Promise<string | null> {
     return null;
 }
 
-// What to call someone: their name, or the start of their email ("sarah" from sarah@…)
-export function nameOf(member: Pick<Member, "name" | "email">): string {
+// What to call someone: their nickname, their name, or the start of their email ("sarah" from sarah@…)
+export function nameOf(member: Pick<Member, "name" | "email"> & { nickname?: string }): string {
+    if (member.nickname) return member.nickname;
     if (member.name) return member.name;
     const start = member.email.split("@")[0].replace(/[._-]+/g, " ").trim();
     return start.charAt(0).toUpperCase() + start.slice(1);

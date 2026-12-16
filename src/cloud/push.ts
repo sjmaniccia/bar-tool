@@ -1,12 +1,15 @@
 // ===== push.ts =====
-// Price-change alerts for owners and the GM (supabase/price-alerts.sql):
+// Notifications on the iPhone (one switch per phone, in Settings > Notifications):
+//     TONIGHT'S NOTES   to everyone else at the location (supabase/note-alerts.sql)
+//     PRICE CHANGES     by a manager, to the owners and GM (supabase/price-alerts.sql)
 //
 //     ON THE iPHONE   turnOnPush()  asks iOS once, then saves this phone's token on my account,
 //                                   so push-alerts can reach it. Asked from a button, never on launch.
 //                     refreshPush() on each open: the token can change; keep the saved one current
 //                     forgetPush()  on sign-out: this phone stops getting my alerts
-//     AFTER A CHANGE  nudgeAlerts(placeId)  the manager's app pokes push-alerts once the change has
-//                                   synced (the alert itself is made by the database, not by this)
+//                     onPushTapped() a notification was tapped: open what it's about
+//     AFTER A CHANGE  nudgeAlerts(placeId)  my app pokes push-alerts once the change has synced
+//                                   (the server decides what's new, what it says and who hears it)
 //     IN THE APP      loadAlerts(placeId)   the last week's alerts, for the card on Home (owners and GM)
 //                     seen / markSeen     per phone: the card shows only what's new since "Heard!"
 // Push needs the Apple secrets (supabase/functions/_shared/apns.ts); without them the card on
@@ -15,6 +18,8 @@
 import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "./client";
 import { isNative } from "../native";
+import { plainError } from "./plainErrors";
+import { language, t } from "../language";
 
 const TOKEN_KEY = "agave.push.token";
 
@@ -32,46 +37,76 @@ export async function pushState(): Promise<PushState> {
 }
 
 // Register with Apple; the token arrives in a listener, then it's saved on my account
-function register(): Promise<string | null> {
-    return new Promise((resolve) => {
-        let done = false;
-        const finish = (value: string | null) => { if (!done) { done = true; resolve(value); } };
-        void PushNotifications.addListener("registration", async ({ value }) => {
-            const { error } = await supabase!.rpc("save_push_token", { new_token: value, new_platform: "ios" });
-            if (!error) localStorage.setItem(TOKEN_KEY, value);
-            finish(error ? error.message : null);
-        });
-        void PushNotifications.addListener("registrationError", (e) => finish(e.error || "iOS didn't give Agave a notification token."));
-        void PushNotifications.register();
-        setTimeout(() => finish("No answer from iOS. Try again in a minute."), 15000);
-    });
+//     the listeners go away afterward, so doing this on every open doesn't pile them up
+async function register(): Promise<string | null> {
+    let finish: (token: string | null) => void = () => {};
+    const answer = new Promise<string | null>((resolve) => { finish = resolve; });
+    const listeners = await Promise.all([
+        PushNotifications.addListener("registration", ({ value }) => finish(value)),
+        PushNotifications.addListener("registrationError", () => finish(null))
+    ]);
+    const tooLong = setTimeout(() => finish(null), 15000);
+    await PushNotifications.register();
+    const token = await answer;
+    clearTimeout(tooLong);
+    for (const listener of listeners) void listener.remove();
+    if (token === null) return t("Your iPhone didn't answer. Try again in a minute.");
+
+    const { error } = await supabase!.rpc("save_push_token", { new_token: token, new_platform: "ios" });
+    if (error) return plainError(error.message);
+    localStorage.setItem(TOKEN_KEY, token);
+    await supabase!.rpc("set_push_language", { my_token: token, new_language: language() });     // before note-alerts.sql: just English
+    return null;
 }
 
 // "Turn on" -> null when it worked, or what went wrong
 export async function turnOnPush(): Promise<string | null> {
-    if (!isNative) return "Notifications work in the Agave app on iPhone.";
-    const asked = await PushNotifications.requestPermissions();
-    if (asked.receive !== "granted") return "Notifications are off for Agave. Turn them on in the iPhone's Settings > Agave > Notifications.";
-    return register();
+    if (!isNative) return t("Notifications work in the Agave app on iPhone.");
+    try {
+        const asked = await PushNotifications.requestPermissions();
+        if (asked.receive !== "granted") return t("Notifications are off for Agave. Turn them on in your iPhone's Settings > Agave > Notifications.");
+        return await register();
+    } catch {
+        return t("Your iPhone didn't answer. Try again in a minute.");
+    }
 }
 
 export async function refreshPush() {
     if ((await pushState()) === "on") await register();
 }
 
-export async function forgetPush() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return;
-    localStorage.removeItem(TOKEN_KEY);
-    await supabase!.rpc("forget_push_token", { old_token: token });
+// A notification was tapped: which location it's for, and the page it's about
+//     also runs when the tap is what opened the app
+export function onPushTapped(open: (placeId: string, path: string) => void) {
+    if (!isNative) return;
+    void PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
+        const about = (notification.data ?? {}) as { barId?: string; recipeId?: string };
+        if (about.barId) open(about.barId, about.recipeId ? "/recipes/" + encodeURIComponent(about.recipeId) : "/tonight");
+    });
 }
 
-// A manager just changed a price: once it has synced, ask push-alerts to send it.
-// Twice, a little apart, in case the first try beat the sync (sending is only ever done once).
+// -> null when it worked. IF the server couldn't be told, the phone still counts as on: it would
+//    keep getting them, and the next person to sign in here takes it over (save_push_token)
+export async function forgetPush(): Promise<string | null> {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    const { error } = await supabase!.rpc("forget_push_token", { old_token: token });
+    if (error) return plainError(error.message);
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+}
+
+// I just changed a price or posted a note: once it has synced, ask push-alerts to send it.
+//     Twice, a little apart, in case the first try beat the sync (sending is only ever done once)
+//     IF there's no signal (the walk-in cooler) -> the same, once it's back
 export function nudgeAlerts(placeId: string) {
-    for (const wait of [4000, 15000]) {
-        setTimeout(() => void supabase!.functions.invoke("push-alerts", { body: { barId: placeId } }).catch(() => {}), wait);
-    }
+    const nudge = () => {
+        for (const wait of [4000, 15000]) {
+            setTimeout(() => void supabase!.functions.invoke("push-alerts", { body: { barId: placeId } }).catch(() => {}), wait);
+        }
+    };
+    if (navigator.onLine) nudge();
+    else window.addEventListener("online", nudge, { once: true });
 }
 
 export interface PriceAlert {

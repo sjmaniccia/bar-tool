@@ -1782,6 +1782,8 @@ button.nav-item { background: none; border: none; width: 100%; text-align: left;
 .preshift-kicker + .preshift-form, .preshift-kicker + .preshift-note, .preshift-kicker + .preshift-event { margin-top: 14px; }
 .preshift-meta { font-size: var(--fs-xs); }
 .preshift-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.push-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding-top: 10px; }
+.push-offer .error { flex-basis: 100%; }
 .preshift-remove { margin-left: auto; }
 .heard-faces { display: inline-flex; gap: 3px; flex-wrap: wrap; }
 .heard-face { width: 20px; height: 20px; border-radius: 50%; border: 1px dashed var(--input-border); color: var(--muted); font-size: var(--fs-2xs); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }

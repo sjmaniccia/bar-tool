@@ -73,7 +73,7 @@ import RestorePlace from "./pages/RestorePlace";
 import Feedback from "./pages/Feedback";
 import NewPlace from "./pages/NewPlace";
 import ScanWaste from "./pages/ScanWaste";
-import { startSession } from "./cloud/session";
+import { openAt, startSession } from "./cloud/session";
 import NotFound from "./pages/NotFound";
 // The fonts are bundled with the app (no outside requests): DM Sans for everything,
 // IM Fell English for the recipe names set big behind the Recipes title
@@ -89,6 +89,7 @@ import "./styles.css";
 import { applySavedTheme, currentTheme } from "./theme";
 import { applyTextSize } from "./textSize";
 import { applyLanguage } from "./language";
+import { onPushTapped } from "./cloud/push";
 
 // Show a saved light/dark choice, language and text size before the first draw (no flash)
 applySavedTheme();
@@ -98,6 +99,7 @@ applyTextSize();
 // Check who's signed in (does nothing if no Supabase project is set up)
 startSession();
 startNative(currentTheme() === "dark");
+onPushTapped((placeId, path) => void openAt(placeId, path));
 
 // Register the service worker so the app opens offline and can be installed
 //     Only in the built app: during `npm run dev` it would cache files you're still editing

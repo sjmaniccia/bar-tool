@@ -583,7 +583,7 @@ export function ProfileScreen() {
     const { profile, email } = useSession();
     return (
         <AuthCard title={t("Welcome to Agave")}>
-            <AboutYou start={profile} saveLabel="Continue" onSaved={profileSaved} askJob={false} />
+            <AboutYou start={profile} saveLabel="Continue" onSaved={profileSaved} full={false} />
             <p className="muted small auth-signed-in">{t("Signed in as {email}.", { email })}</p>
         </AuthCard>
     );

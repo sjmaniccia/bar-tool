@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { myRecipesBook, openMyRecipes, signOut, updateProfile, useSession } from "../cloud/session";
 import AboutYou from "../components/AboutYou";
-import { PRIVACY_URL, TERMS_URL } from "../native";
+import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 import { supabase } from "../cloud/client";
 import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/account";
 import { removeAvatar, saveAvatar } from "../cloud/avatar";
@@ -36,6 +36,8 @@ import { LANGUAGE_TITLE, languagePack, LANGUAGES, setLanguage, t, useLanguage } 
 import { plainError } from "../cloud/plainErrors";
 import Phrase, { BoldName } from "../components/Phrase";
 import { setMeasures, useMeasures, type Measures } from "../measures";
+import { canRun } from "../cloud/roles";
+import { usePush } from "../components/usePush";
 
 const SUPPORT = "support@getagaveapp.com";
 
@@ -56,6 +58,7 @@ export function AccountSection() {
     if (section === "sounds") return <SoundsScreen />;
     if (section === "help") return <HelpScreen />;
     if (section === "profile" && signedIn) return <ProfileScreen />;
+    if (section === "notifications" && signedIn) return <NotificationsScreen />;
     if (section === "emails" && signedIn) return <EmailsScreen />;
     if (section === "delete" && signedIn) return <DeleteAccountScreen />;
     return <NotFound />;
@@ -145,6 +148,7 @@ function AccountHome() {
 
             <Group caption={t("You")}>
                 <Row icon={ICONS.mail} title={t("Emails")} to="/account/emails" />
+                {isNative && <Row icon={ICONS.bell} title={t("Notifications")} to="/account/notifications" />}
                 <Row icon={ICONS.sound} title={t("Sounds and celebrations")} value={feedback.sounds ? t("On") : t("Off")} to="/account/sounds" />
                 <Row icon={ICONS.moon} title={t("Appearance")} value={appearance} to="/account/appearance" />
                 <LanguageRow />
@@ -241,7 +245,7 @@ function ProfileScreen() {
             </div>
             <section className="card">
                 <p className="muted small">{t("Your name and picture show on recipes you add (“Added by Jess”) and on your team's list. Your phone is for the people you work with.")}</p>
-                <AboutYou key={session.profile.name + session.profile.phone + session.profile.job} start={session.profile} onSaved={(profile) => {
+                <AboutYou key={session.profile.name + session.profile.nickname + session.profile.phone + session.profile.job} start={session.profile} onSaved={(profile) => {
                     updateProfile({ ...profile, avatar: session.profile.avatar });
                     reloadNames();
                     toast(t("Saved"), { sub: t("Your info is up to date."), sound: "tick" });
@@ -411,6 +415,28 @@ function SoundsScreen() {
                     </select>
                 </Row>
             </Group>
+        </div>
+    );
+}
+
+// Notifications on this iPhone: one switch, and what it brings (cloud/push.ts)
+function NotificationsScreen() {
+    const session = useSession();
+    const push = usePush();
+    const hearsPrices = session.places.some((p) => canRun(p) && !p.recipeBook);
+    return (
+        <div className="page page-narrow settings-page">
+            <ScreenTop title={t("Notifications")} />
+            {push.state === "unsupported" ? <p className="muted">{t("Notifications work in the Agave app on iPhone.")}</p> : (
+                <Group>
+                    <Row title={t("Notifications on this phone")}>
+                        <input type="checkbox" className="switch" checked={push.state === "on"} disabled={push.busy || push.state === null}
+                            onChange={(e) => void (e.target.checked ? push.turnOn() : push.turnOff())} aria-label={t("Notifications on this phone")} />
+                    </Row>
+                </Group>
+            )}
+            {push.error && <p className="error small" role="alert">{push.error}</p>}
+            <p className="muted small">{t("You'll hear when someone posts a note for tonight.")}{hearsPrices && " " + t("You'll also hear when a manager changes a menu price.")}</p>
         </div>
     );
 }

@@ -68,6 +68,15 @@ jobs:
                       PROVISIONING_PROFILE_SPECIFIER= \
                       CURRENT_PROJECT_VERSION=${{ github.run_number }}
 
+            # Ask Apple for notifications. The ad hoc build above can't carry that request (Xcode wants
+            # a full profile first), so it's put on here, and the App Store signing below keeps it.
+            # Needs Push Notifications ticked on the app's identifier (SETUP-PUSH.md, step 2).
+            - name: Allow notifications
+              run: |
+                  APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+                  codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
+                  codesign -d --entitlements - --xml "$APP" | grep -q aps-environment
+
             # Signs for the App Store (cloud signing) and uploads
             - name: Sign and upload to App Store Connect
               run: |

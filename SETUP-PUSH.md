@@ -1,15 +1,18 @@
-# Push notifications (price alerts)
+# Push notifications (notes for tonight, and price changes)
 
-When a manager changes a menu price, the owners and GM get a notification on their iPhone,
-like "Jess Park changed Gimlet: $12.00 → $13.00". It also shows on their Home in Agave either
-way, so this setup only adds the buzz in their pocket.
+Two things send a notification to an iPhone:
+
+- Someone posts a note for tonight → everyone else at that location: "Dana posted a note for tonight"
+- A manager changes a menu price → the owners and GM: "Jess changed Gimlet: $12.00 → $13.00"
+
+Both also show in Agave either way, so this setup only adds the buzz in their pocket.
 
 It goes straight through Apple (no other service, nothing to pay for).
 
-    manager changes a price
-        -> the database writes an alert (price-alerts.sql)
-        -> the manager's app pokes push-alerts (edge function)
-        -> push-alerts signs a note with your Apple key and sends it to each owner/GM phone
+    someone posts a note, or a manager changes a price
+        -> their app pokes push-alerts (edge function)
+        -> push-alerts looks up what's new (note-alerts.sql, price-alerts.sql) and who should hear
+        -> it signs a message with your Apple key and sends it to each of their phones
 
 ## 1. Make an Apple push key (once, ever)
 
@@ -21,8 +24,10 @@ It goes straight through Apple (no other service, nothing to pay for).
 ## 2. Turn on push for the app
 
 1. developer.apple.com → Identifiers → `com.getagaveapp.agave` → tick **Push Notifications** → Save.
-2. In Xcode, open `ios/App/App.xcworkspace` → the App target → **Signing & Capabilities** →
-   **+ Capability** → **Push Notifications**.
+
+   Do this before the next iPhone build: the build now asks Apple for notifications, and stops
+   if the app isn't allowed them. (Nothing to do in Xcode: `ios/App/App/App.entitlements` and the
+   "Allow notifications" step in `.github/workflows/ios.yml` take care of it.)
 
 ## 3. Supabase secrets
 
@@ -35,10 +40,14 @@ Edge Functions → Secrets → add:
 - `APNS_SANDBOX`: `true` only while running from Xcode on your own phone. Remove it for TestFlight
   and the App Store.
 
-## 4. Deploy
+## 4. Database and server
+
+Run `supabase/price-alerts.sql`, then `supabase/note-alerts.sql` in the SQL Editor (both are safe
+to run again). Then deploy:
 
     npx supabase functions deploy push-alerts --remote=vqzfshvnawcmifkzbrey --use-api
 
-## 5. Turn it on (each owner/GM, on their phone)
+## 5. Turn it on (each person, on their phone)
 
-Price changes show as a card on Home. Under it: **Get these as notifications**. iOS asks once.
+In the Agave app: **Settings → Notifications**, or **Get these as notifications** under tonight's
+notes. iOS asks once.

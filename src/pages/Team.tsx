@@ -194,7 +194,7 @@ export default function Team() {
                             <li key={m.userId} className="person">
                                 <span className="person-avatar" aria-hidden="true">{initials(nameOf(m))}</span>
                                 <span className="person-text">
-                                    <strong>{nameOf(m)}{me && <span className="muted small"> {t("(you)")}</span>}</strong>
+                                    <strong>{nameOf(m)}{m.nickname && m.name && m.nickname !== m.name && <span className="muted small"> ({m.name})</span>}{me && <span className="muted small"> {t("(you)")}</span>}</strong>
                                     <span className="muted small">{m.email}</span>
                                     {phone && <span className="muted small">{phone}</span>}
                                     {!me && canInvite && (

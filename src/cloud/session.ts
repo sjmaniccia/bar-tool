@@ -11,7 +11,7 @@
 //     ready          signed in with a place open and syncing
 
 import { forgetTyped } from "../data/typed";
-import { forgetPush } from "./push";
+import { forgetPush, refreshPush } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
 import { useSyncExternalStore } from "react";
@@ -78,7 +78,7 @@ let session: Session = {
     opening: false,
     notice: "",
     invite: null,
-    profile: { name: "", phone: "", job: "", avatar: "" }
+    profile: { name: "", nickname: "", phone: "", job: "", avatar: "" }
 };
 let engine: SyncEngine | null = null;
 const listeners = new Set<() => void>();
@@ -217,7 +217,7 @@ function openSavedCopy(): boolean {
     if (!place) return false;
     openedOffline = true;
     setMe(account.userId);
-    set({ email: account.email, userId: account.userId, name: account.profile.name, profile: account.profile, places: account.places });
+    set({ email: account.email, userId: account.userId, name: account.profile.name, profile: { ...account.profile, nickname: account.profile.nickname ?? "" }, places: account.places });
     void openPlace(place);
     return true;
 }
@@ -273,6 +273,7 @@ async function openAccount(user: User, fresh: boolean) {
         await checkAccess();
         return;
     }
+    void refreshPush().catch(() => {});     // iOS can change this phone's notification address
     const joinCode = read(JOIN_KEY);
     if (joinCode) {
         const link = await peekInviteLink(joinCode);
@@ -473,6 +474,24 @@ async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
 export async function switchPlace(placeId: string) {
     const place = session.places.find((b) => b.id === placeId);
     if (place && place.id !== session.place?.id) await openPlace(place);
+}
+
+// Go to a page in one location (a notification was tapped), opening that location first
+//     still signing in, or the app just opened -> wait for that
+//     IF it isn't one of mine anymore -> stay put
+export async function openAt(placeId: string, path: string) {
+    await new Promise<void>((resolve) => {
+        function check() {
+            if (session.mode !== "ready") return;
+            listeners.delete(check);
+            resolve();
+        }
+        listeners.add(check);
+        check();
+    });
+    if (!session.places.some((b) => b.id === placeId)) return;
+    location.hash = "#" + path;
+    await switchPlace(placeId);
 }
 
 // Wait until a location's data is on screen -> TRUE
@@ -767,7 +786,7 @@ export async function setNewPassword(password: string): Promise<string | null> {
 
 // Sign out and wipe this place's copy from the device (bar tablets are shared)
 export async function signOut() {
-    await forgetPush().catch(() => {});     // this phone stops getting my price alerts (cloud/push.ts)
+    await forgetPush().catch(() => {});     // this phone stops getting my notifications (cloud/push.ts)
     await leave(() => supabase!.auth.signOut());
 }
 

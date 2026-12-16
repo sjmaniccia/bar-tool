@@ -12,6 +12,8 @@
 import { useState } from "react";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
+import { nudgeAlerts } from "../cloud/push";
+import { usePush } from "./usePush";
 import { useMemberNames } from "../cloud/names";
 import {
     addEightySix, bringBackIn, canBringBack, canPostNotes, eightySixed, eightySixSuggestions,
@@ -62,6 +64,7 @@ export function PreshiftCard() {
         event.preventDefault();
         if (postNote(text) === null) return;
         setText("");
+        if (session.mode === "ready" && session.place) nudgeAlerts(session.place.id);      // to everyone else's phone
         toast(t("Posted for tonight"), { sub: t("Everyone sees it on their Home.") });
     }
 
@@ -81,7 +84,24 @@ export function PreshiftCard() {
             )}
             {events.map((event) => <EventNote key={event.id} event={event} manager={manager} />)}
             {notes.map((note) => <NoteRow key={note.id} note={note} manager={manager} />)}
+            {notes.length > 0 && <PushOffer />}
         </section>
+    );
+}
+
+// Under the notes, on an iPhone with notifications off: turn them on, or put this away for good
+const OFFER_KEY = "agave.push.offered";
+
+function PushOffer() {
+    const push = usePush();
+    const [hidden, setHidden] = useState(localStorage.getItem(OFFER_KEY) === "1");
+    if (hidden || push.state !== "off") return null;
+    return (
+        <div className="push-offer">
+            <button className="link-button small" disabled={push.busy} onClick={() => void push.turnOn()}>{t("Get these as notifications")}</button>
+            <button className="link-button small muted" onClick={() => { localStorage.setItem(OFFER_KEY, "1"); setHidden(true); }}>{t("No thanks")}</button>
+            {push.error && <p className="error small" role="alert">{push.error}</p>}
+        </div>
     );
 }
 
