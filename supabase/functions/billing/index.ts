@@ -10,7 +10,8 @@
 //     FIND    the place's Stripe customer, or make one (its id is kept in bar_plans, never sent out)
 //     OPEN    checkout for the monthly or yearly price, with a box for promotion codes
 //             (the founding-bar offer is a promotion code made in Stripe: no code change)
-//             already paying? -> the billing page instead, so nobody pays twice
+//             already paying? -> the billing page instead, so nobody pays twice. Stripe is asked,
+//             not just our own note, which can be a few seconds behind (_shared/one-plan.ts)
 //             still on the free trial? -> nothing is charged until the trial ends
 //     BACK    either way the person lands on pro-thanks.html (it says what happened, and
 //             works in the iPhone app's in-app browser, where the web app isn't signed in)
@@ -24,6 +25,7 @@
 import Stripe from "npm:stripe@17";
 import { admin, CORS, env, json } from "../_shared/scan-server.ts";
 import { priceFor, trialEndForCheckout } from "../_shared/billing.ts";
+import { type Checkouts, clearForCheckout } from "../_shared/one-plan.ts";
 import { resumePayments, stopPayments, type Subscriptions } from "../_shared/stop-billing.ts";
 
 const WEB_ADDRESS = "https://app.getagaveapp.com/";
@@ -64,20 +66,26 @@ Deno.serve(async (req) => {
         // FIND or make the Stripe customer
         let customer = plan?.stripe_customer_id as string | null;
         if (!customer) {
-            const made = await stripe.customers.create({ email: who.user.email, name: bar?.name ?? undefined, metadata: { barId } });
+            // Two taps at once get the same customer back, not two (that's what the key does)
+            const made = await stripe.customers.create({ email: who.user.email, name: bar?.name ?? undefined, metadata: { barId } },
+                { idempotencyKey: "customer-" + barId + "-" + who.user.id });
             customer = made.id;
-            await db.from("bar_plans").upsert({ bar_id: barId, stripe_customer_id: customer, updated_at: new Date().toISOString() });
+            const { error } = await db.from("bar_plans").upsert({ bar_id: barId, stripe_customer_id: customer, updated_at: new Date().toISOString() });
+            if (error) throw error;
         }
 
-        const paying = plan?.status === "active" || plan?.status === "past_due";
-        if (body.action === "portal" || (body.action === "checkout" && paying)) {
-            const portal = await stripe.billingPortal.sessions.create({ customer, return_url: WEB_ADDRESS + "pro-thanks.html?from=billing" });
+        const billingPage = async () => {
+            const portal = await stripe.billingPortal.sessions.create({ customer: customer!, return_url: WEB_ADDRESS + "pro-thanks.html?from=billing" });
             return json({ url: portal.url });
-        }
+        };
+        const paying = plan?.status === "active" || plan?.status === "past_due";
+        if (body.action === "portal" || (body.action === "checkout" && paying)) return await billingPage();
 
         if (body.action !== "checkout") return json({ error: "Unknown action." }, 400);
         const price = priceFor(body.interval, { month: env("STRIPE_PRICE_MONTHLY"), year: env("STRIPE_PRICE_YEARLY") });
         if (!price) return json({ error: "Pick monthly or yearly." }, 400);
+        const clear = await clearForCheckout(stripe.checkout.sessions as unknown as Checkouts, stripe.subscriptions as unknown as Subscriptions, customer);
+        if (!clear) return await billingPage();
         const session = await stripe.checkout.sessions.create({
             mode: "subscription",
             customer,

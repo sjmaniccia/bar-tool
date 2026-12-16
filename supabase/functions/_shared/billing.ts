@@ -25,6 +25,7 @@ export interface PlanUpdate {
 export interface SubscriptionLike {
     id: string;
     status: string;
+    created?: number;           // seconds
     cancel_at_period_end?: boolean;
     current_period_end?: number | null;
     metadata?: Record<string, string>;

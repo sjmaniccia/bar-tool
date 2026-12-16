@@ -18,6 +18,9 @@
 //     Signing out     the small storage lists which copies may be opened. Clearing that list is
 //                     instant, so a copy can't be opened again even if the app closes mid-wipe.
 //                     Leftovers are deleted the next time the app starts (sweep).
+//     Signed out by   nobody chose it (the sign-in ran out, or was ended), so UNSENT is set aside
+//     the server      under that person's name. It can't be opened, and it's handed back only when
+//                     the same person signs in here again.
 
 import { loadData } from "../data/storage";
 import { bigStore } from "./bigStore";
@@ -26,6 +29,7 @@ import { diff, recordKey, snapshot, stable, type Change, type Snapshot } from ".
 const OLD = "agave.cache.";         // the one big copy from before (moved over by moveOldCopy)
 const HAS = "agave.copy.";          // "1" = this location's BASE is in the large storage
 const UNSENT = "agave.unsent.";     // + location + "." + tab
+const ASIDE = "agave.aside.";       // + person + "/" + location + "." + tab: UNSENT waiting for them to sign in again
 const TAB = Math.random().toString(36).slice(2, 10);
 
 export interface DeviceCopy {
@@ -42,6 +46,7 @@ interface SavedUnsent {
     at: number;
     changes?: Change[];
     big?: string;
+    count?: number;     // how many are in the large one
 }
 
 
@@ -165,7 +170,7 @@ export async function saveUnsent(placeId: string, changes: Change[]): Promise<bo
         return false;
     }
     if (kept) {
-        const pointer = JSON.stringify({ at: Date.now(), big } satisfies SavedUnsent);
+        const pointer = JSON.stringify({ at: Date.now(), big, count: changes.length } satisfies SavedUnsent);
         if (!write(key, pointer)) {
             remove(key);
             kept = write(key, pointer);
@@ -252,6 +257,63 @@ export function forgetAllCopies() {
     for (const placeId of new Set([...copiedPlaces(), ...nextBase.keys(), ...saves.keys()])) forgetCopy(placeId);
 }
 
+// Their sign-in ended without them asking: set their unsent changes aside, then forget every copy
+//     -> how many changes are waiting for them
+//     Written before the wipe, so closing the app in the middle can't lose them
+export function setAsideUnsent(userId: string): number {
+    let count = 0;
+    const kept = new Set<string>();
+    for (const key of userId === "" ? [] : keysStarting(UNSENT)) {
+        const text = read(key);
+        if (text === null) continue;
+        const aside = ASIDE + userId + "/" + key.slice(UNSENT.length);
+        // IF there's no room for both -> move it instead
+        if (!write(aside, text)) {
+            remove(key);
+            if (!write(aside, text)) write(key, text);
+        }
+        if (read(aside) !== text) continue;
+        const saved = parseSaved(text);
+        count += saved?.changes?.length ?? saved?.count ?? 1;
+        if (saved?.big) kept.add(saved.big);
+    }
+    // The wipe below deletes this tab's large lists: not the ones just set aside
+    for (const [placeId, big] of bigLists) if (kept.has(big)) bigLists.delete(placeId);
+    forgetAllCopies();
+    return count;
+}
+
+// They signed in again: put their changes back, so opening the location sends them
+//     IF they can't get into that location anymore -> forgetPlacesNotIn (session.ts) clears them
+export function bringBackUnsent(userId: string) {
+    const start = ASIDE + userId + "/";
+    for (const key of keysStarting(start)) {
+        const text = read(key);
+        if (text === null) continue;
+        const back = UNSENT + key.slice(start.length);
+        if (write(back, text)) {
+            remove(key);
+            continue;
+        }
+        remove(key);                                // no room for both: move it
+        if (!write(back, text)) write(key, text);   // still no room: try again next time
+    }
+}
+
+function parseSaved(text: string): SavedUnsent | null {
+    try { return JSON.parse(text) as SavedUnsent; } catch { return null; }
+}
+
+// Large lists that are set aside for someone: the sweep must leave them alone
+function bigListsAside(): Set<string> {
+    const names = new Set<string>();
+    for (const key of keysStarting(ASIDE)) {
+        const big = parseSaved(read(key) ?? "")?.big;
+        if (big) names.add(big);
+    }
+    return names;
+}
+
 // Delete anything in the large storage that isn't a listed location's
 //     (what's left if the app closed in the middle of a wipe)
 //     It waits its turn with saveBase, so it can't delete a copy that's just being saved.
@@ -261,7 +323,7 @@ export function sweep(): Promise<void> {
         try {
             for (const key of await bigStore.keys()) {
                 const [, placeId, tab] = key.split("/");
-                if (tab !== TAB && !hasCopy(placeId)) await bigStore.remove(key);
+                if (tab !== TAB && !hasCopy(placeId) && !bigListsAside().has(key)) await bigStore.remove(key);
             }
         } catch (error) {
             console.log("Couldn't clear old copies:", error);

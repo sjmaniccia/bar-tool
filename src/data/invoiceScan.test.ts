@@ -8,8 +8,9 @@ import { invoiceTotal } from "./purchasing";
 import { sampleData } from "./sampleData";
 import {
     addUnmatchedAsProducts, buildDraft, createInvoiceFromDraft, draftTotals, createProductFromLine, guessFamily, matchLine,
-    matchVendor, packFromText, productName, setLineSupply, unitIsSupply, vendorDisplayName, words, type ScannedInvoice, type ScannedLine
+    matchVendor, packOfLine, productName, setLineSupply, unsureLines, unitIsSupply, vendorDisplayName, words, type ScannedInvoice, type ScannedLine
 } from "./invoiceScan";
+import { currentPrice } from "./prices";
 import { soundsLikeSupply } from "./library";
 
 beforeEach(() => {
@@ -134,17 +135,81 @@ describe("creating the invoice", () => {
 });
 
 describe("new products from lines", () => {
-    test("reads pack sizes", () => {
-        expect(packFromText("BLUE CURACAO 12/1L")).toMatchObject({ unitsPer: 12, size: 1000, unit: "ml" });
-        expect(packFromText("CAB SAUV 6/750ML")).toMatchObject({ unitsPer: 6, size: 750, unit: "ml" });
-        expect(packFromText("HAZY IPA 1/2BBL")).toMatchObject({ unitsPer: 1, size: 15.5, unit: "gal", packaging: "keg" });
-        expect(packFromText("LIMES 200CT")).toMatchObject({ unitsPer: 200, unit: "each" });
+    test("reads pack sizes off a line, its pack column and its unit column", () => {
+        const read = (description: string, packSize = "", unit = "CS") => {
+            const p = packOfLine(line(description, { packSize, unit }), false);
+            return [p.unitsPer, p.size, p.unit, p.packaging, p.sure ? "" : "check"].join(" ").trim();
+        };
+        // Liquor and wine
+        expect(read("BLUE CURACAO 12/1L")).toBe("12 1000 ml bottle");
+        expect(read("CAB SAUV", "6/750ML")).toBe("6 750 ml bottle");
+        for (const size of ["12X750ML", "12 x 750 ML", "12/750", "12/75CL"]) expect(read("TITOS VODKA", size)).toBe("12 750 ml bottle");
+        for (const size of ["12PK", "12 PK", "12", "12/CS", "12/750"]) expect(read("TITOS VODKA 750ML", size)).toBe("12 750 ml bottle");
+        expect(read("TITOS VODKA 1.75L/6")).toBe("6 1750 ml bottle");
+        expect(read("TITOS VODKA 750ML", "", "BTL")).toBe("1 750 ml bottle");
+        expect(read("TITOS VODKA", "12/750ML", "bottle")).toBe("1 750 ml bottle");       // the price is for one
+        // Beer
+        expect(read("BUD LIGHT BTL", "4/6/12 OZ")).toBe("24 12 fl oz bottle");
+        expect(read("MODELO CAN", "2/12/12OZ")).toBe("24 12 fl oz can");
+        expect(read("COORS LT 12OZ", "4/6")).toBe("24 12 fl oz can");
+        expect(read("PBR 4/6PK 16 OZ CANS")).toBe("24 16 fl oz can");
+        expect(read("HAZY IPA 1/2BBL", "", "EA")).toBe("1 15.5 gal keg");
+        expect(read("PILS 1/4 BBL", "", "KEG")).toBe("1 7.75 gal keg");
+        expect(read("IPA", "1/6BBL", "KEG")).toBe("1 5.17 gal keg");
+        // Food
+        expect(read("CHICKEN BREAST", "4/10 LB")).toBe("4 10 lb bag");
+        expect(read("CHEDDAR 4/5#")).toBe("4 5 lb bag");
+        expect(read("CHICKEN BREAST", "4/10 LB", "LB")).toBe("1 1 lb");                   // priced by the pound
+        expect(read("FLOUR AP", "50 LB", "BAG")).toBe("1 50 lb bag");
+        expect(read("SHRIMP 16/20 5/2 LB")).toBe("5 2 lb bag");
+        expect(read("GROUND BEEF 80/20 10 LB")).toBe("1 10 lb bag");
+        expect(read("BURGER PATTY", "40/6 OZ")).toBe("40 6 oz (wt) bag");
+        expect(read("HEAVY CREAM", "12/1 QT")).toBe("12 1 quart carton");
+        expect(read("MILK", "4/1 GAL")).toBe("4 1 gal jug");
+        expect(read("ORANGE JUICE", "9/1/2 GAL")).toBe("9 0.5 gal jug");
+        expect(read("FRYER OIL", "35 LB")).toBe("1 35 lb bag");
+        expect(read("KETCHUP", "6/#10")).toBe("6 1 each can");
+        expect(read("LIMES 200CT 40 LB")).toBe("200 1 each each");
+        expect(read("EGGS", "15 DZ")).toBe("180 1 each each");
+    });
+
+    test("says when a size needs a look, instead of guessing", () => {
+        const sure = (description: string, packSize: string, unit: string, supply = false) => packOfLine(line(description, { packSize, unit }), supply).sure;
+        expect(sure("TITOS VODKA 750ML", "", "CS")).toBe(false);         // a case of how many?
+        expect(sure("TITOS VODKA", "12/750ML", "EA")).toBe(false);       // one bottle, or one case?
+        expect(sure("BUD LIGHT 12OZ 6PK", "", "CS")).toBe(false);        // one six-pack, or four?
+        expect(sure("SHRIMP 16/20CT", "", "CS")).toBe(false);            // how big they are, not how many
+        expect(sure("MYSTERY ITEM", "", "CS")).toBe(false);
+        expect(sure("BEVERAGE NAPKINS", "", "CS", true)).toBe(true);     // a supply is counted as it comes
+    });
+
+    test("add all leaves the unsure ones, until someone types how they're packed", () => {
+        const scan: ScannedInvoice = {
+            vendorName: "Acme", invoiceNumber: "A-1", invoiceDate: "2026-11-20", subtotal: null, tax: null, total: null,
+            lines: [line("PLUM BRANDY 12X750ML", { unitPrice: 240 }), line("PEAR BRANDY 750ML", { unitPrice: 240 })]
+        };
+        const first = addUnmatchedAsProducts(buildDraft(scan));
+        expect(first.added).toBe(1);
+        expect(unsureLines(first.draft)).toEqual([1]);
+        expect(db.products.some((p) => p.name === "Pear Brandy")).toBe(false);
+        first.draft.lines[1].pack = { unitsPer: 12, size: 750, unit: "ml", packaging: "bottle", sure: true };
+        const second = addUnmatchedAsProducts(first.draft);
+        expect(second.added).toBe(1);
+        for (const l of second.draft.lines) {
+            const unit = db.purchaseUnits.find((u) => u.id === l.purchaseUnitId)!;
+            expect(currentPrice(unit.id) / unit.unitAmount).toBe(20);      // $20 a bottle, not $240
+        }
     });
 
     test("guesses the family and tidies the name", () => {
         expect(guessFamily("BLUE CURACAO LIQUEUR 12/1L")).toBe("Spirits");
         expect(guessFamily("HAZY IPA 1/2BBL")).toBe("Beer");
         expect(guessFamily("NAPKINS")).toBe("Other");
+        expect(productName(line("TITOS VODKA 12X750ML"))).toBe("Titos Vodka");
+        expect(productName(line("CHEDDAR 4/5#"))).toBe("Cheddar");
+        expect(productName(line("SHRIMP 16/20 5/2 LB"))).toBe("Shrimp 16/20");
+        expect(productName(line("BUD LIGHT 4/6/12 OZ"))).toBe("Bud Light");
+        expect(productName(line("HAZY IPA 1/2BBL"))).toBe("Hazy Ipa");
         expect(productName(line("BLUE CURACAO LIQUEUR 12/1L"))).toBe("Blue Curacao Liqueur");
         expect(productName(line("TITO'S HANDMADE VODKA 12/1L"))).toBe("Tito's Handmade Vodka");
         expect(guessFamily("CASAMIGOS BLANCO 6/750ML")).toBe("Spirits");

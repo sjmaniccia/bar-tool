@@ -11,6 +11,8 @@
 //     IF the lines don't add up to the invoice's subtotal  -> a warning on the invoice
 // Warnings don't block anything: they tell the manager where to look before approving.
 
+import { readPack } from "./pack-size.ts";
+
 export type LineKind = "item" | "supply" | "fee" | "credit";    // supply = bought, but never eaten or drunk
 
 export interface ScannedLine {
@@ -98,11 +100,10 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const close = (a: number, b: number) => Math.abs(a - b) <= 0.02;
 
-// "12/1L" or "6/750ML" -> 12 or 6 (how many bottles in a case), else null
+// "12/1L" -> 12, "4/6/12 OZ" -> 24 (how many bottles in a case), or null when the line doesn't clearly say
 export function packCount(text: string): number | null {
-    const match = text.match(/\b(\d+)\s*\/\s*\d/);
-    const count = match ? Number(match[1]) : null;
-    return count && count > 1 ? count : null;
+    const pack = readPack(text);
+    return pack.sure && pack.unitsPer > 1 ? pack.unitsPer : null;
 }
 
 // What was actually charged for, in the unit the price is for.

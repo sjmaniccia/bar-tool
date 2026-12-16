@@ -31,9 +31,11 @@ import { closeCount } from "./deliveries";
 import { importProductRows, type ProductRow } from "./backup";
 import type { PurchaseUnit } from "./types";
 import type { ScannedInvoice, ScannedLine } from "../../supabase/functions/_shared/invoice-scan";
+import { readPack, withoutSizes, type Pack } from "../../supabase/functions/_shared/pack-size";
+import { familyOf } from "./units";
 import { sizeText } from "./lineText";
 
-export type { ScannedInvoice, ScannedLine };
+export type { Pack, ScannedInvoice, ScannedLine };
 
 export type MatchHow = "remembered" | "code" | "suggested" | "picked" | "none";    // picked = by the manager
 
@@ -47,6 +49,7 @@ export interface DraftLine {
     supply: boolean;     // not an ingredient (paper, cleaning...): counted, never in recipes
     quantity: number;
     unitPrice: number;
+    pack?: Pack;         // how it's packed, IF the manager typed it (else it's read off the line)
 }
 
 // A charge the manager adds that wasn't a line on the scan
@@ -262,24 +265,40 @@ export function draftTotals(draft: Draft) {
 
 // ===== New product from a line =====
 
-// "12/1L" -> a case of 12 one-liter bottles; "6/750ML" -> 6 x 750 ml; "1/2BBL" -> a half-barrel keg
-export function packFromText(text: string): { unitsPer: number; size: number; unit: string; packaging: string } {
-    const t = text.toUpperCase();
-    const keg = t.match(/1\/2\s*BBL|HALF\s*BBL/) ? 0.5 : t.match(/1\/4\s*BBL|1\/6\s*BBL/) ? (t.includes("1/4") ? 0.25 : 1 / 6) : null;
-    if (keg !== null) return { unitsPer: 1, size: Math.round(keg * 31 * 100) / 100, unit: "gal", packaging: "keg" };
-    const pack = t.match(/(\d+)\s*\/\s*(\d+(?:\.\d+)?)\s*(ML|L|LTR|LT|OZ)\b/);
-    if (pack) {
-        const amount = Number(pack[2]);
-        const liquid = pack[3] === "OZ"
-            ? { size: amount, unit: "fl oz" }
-            : { size: pack[3] === "ML" ? amount : amount * 1000, unit: "ml" };
-        return { unitsPer: Number(pack[1]), ...liquid, packaging: pack[3] === "OZ" ? "can" : "bottle" };
+// What's in one of what was bought: "12/1L" -> 12 one-liter bottles (_shared/pack-size.ts reads it)
+//     a supply is counted as it comes: "MOP HEAD 24OZ" is one mop head, not 24 ounces of it
+//     sure = FALSE when a person should check it before it becomes a cost
+export function packOfLine(line: ScannedLine, supply: boolean): Pack {
+    const pack = readPack(line.description, line.packSize, line.unit);
+    if (!supply) return pack;
+    return pack.unitsPer === 1 && pack.packaging !== "jug" ? { unitsPer: 1, size: 1, unit: "each", packaging: "each", sure: true } : { ...pack, sure: true };
+}
+
+// Unmatched lines whose size needs a person's eye before they become products
+export function unsureLines(draft: Draft): number[] {
+    return unmatchedLines(draft).filter((i) => !packFor(draft.lines[i]).sure);
+}
+
+// The manager typed part of how a line is packed: that settles it
+//     IF the kind of unit changed (ml -> lb) -> the packaging word follows it
+export function typePack(line: DraftLine, change: Partial<Pick<Pack, "unitsPer" | "size" | "unit">>): DraftLine {
+    const was = packFor(line);
+    const pack = { ...was, ...change, sure: true };
+    if (familyOf(pack.unit) !== familyOf(was.unit)) {
+        const words: Record<string, string> = { volume: "bottle", weight: "bag", count: "each" };
+        pack.packaging = words[familyOf(pack.unit) ?? "count"] ?? "each";
     }
-    const single = t.match(/(\d+(?:\.\d+)?)\s*(ML|L|LTR|LT)\b/);
-    if (single) return { unitsPer: 1, size: single[2] === "ML" ? Number(single[1]) : Number(single[1]) * 1000, unit: "ml", packaging: "bottle" };
-    const count = t.match(/(\d+)\s*(CT|COUNT)\b/);
-    if (count) return { unitsPer: Number(count[1]), size: 1, unit: "each", packaging: "each" };
-    return { unitsPer: 1, size: 1, unit: "each", packaging: "each" };
+    return { ...line, pack };
+}
+
+// What one of them costs, so a wrong case size stands out ("$240.00 each" for a bottle of Tito's)
+export function eachCosts(line: DraftLine): number {
+    return line.unitPrice / packFor(line).unitsPer;
+}
+
+// The pack a new product would get: what the manager typed, ELSE what the line says
+export function packFor(line: DraftLine): Pack {
+    return line.pack ?? packOfLine(line.scanned, line.supply);
 }
 
 const FAMILY_WORDS: [string, RegExp][] = [
@@ -296,13 +315,8 @@ export function guessFamily(description: string): string {
 }
 
 // "ISLAND WHITE RUM 12/1L" -> "Island White Rum"
-export function productName(line: ScannedLine): string {
-    const name = line.description
-        .replace(/\b\d+\s*\/\s*\d+(\.\d+)?\s*(ML|L|LTR|LT|OZ)\b/gi, "")
-        .replace(/\b\d+(\.\d+)?\s*(ML|L|LTR|LT)\b/gi, "")
-        .replace(/\b1\/[246]\s*BBL\b/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
+export function productName(line: ScannedLine, supply = false): string {
+    const name = supply ? line.description.replace(/\b\d+\s*\/\s*\d+(\.\d+)?\s*(ML|L|LTR|LT|OZ)\b/gi, "").replace(/\s+/g, " ").trim() : withoutSizes(line.description);
     // Capitalize each word (not letters after an apostrophe: "Tito's", not "Tito'S")
     return name.toLowerCase().split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || line.description;
 }
@@ -312,12 +326,11 @@ export function productName(line: ScannedLine): string {
 //     a supply gets a supply family, so it never becomes an ingredient
 //     its first price is dated like the invoice (today IF the date is missing or a misread future one),
 //     so scanning an old invoice doesn't make its price look newer than it is
-export function createProductFromLine(line: ScannedLine, vendorId: string, supply: boolean, invoiceDate: string): string | null {
+export function createProductFromLine(line: ScannedLine, vendorId: string, supply: boolean, invoiceDate: string, pack = packOfLine(line, supply)): string | null {
     const vendor = findById(db.vendors, vendorId);
     if (!vendor) return null;
-    const pack = packFromText(line.description + " " + line.packSize);
     const row: ProductRow = {
-        line: 0, name: productName(line), family: supply ? guessSupplyFamily(line.description) : guessFamily(line.description), category: "",
+        line: 0, name: productName(line, supply), family: supply ? guessSupplyFamily(line.description) : guessFamily(line.description), category: "",
         size: pack.size, unit: pack.unit, packaging: pack.packaging, vendor: vendor.companyName,
         buyAs: pack.unitsPer > 1 ? "case" : pack.packaging === "keg" ? "keg" : "single",
         unitsPer: pack.unitsPer, price: line.unitPrice, par: null, barcode: "", status: "new", problem: ""
@@ -365,14 +378,16 @@ export function unmatchedLines(draft: Draft): number[] {
 
 // One click for a bar's first invoices: every unmatched line becomes a product
 //     add the vendor IF it's new
+//     IF it's not clear how a line is packed -> leave it, so nobody's costs are built on a guess
 //     FOR each unmatched line -> product, bottle size and way to buy it, at this price
 //     the new products are matched, so they're remembered when the invoice is created
 export function addUnmatchedAsProducts(draft: Draft): { draft: Draft; added: number } {
     const vendorId = ensureVendor(draft);
     let added = 0;
+    const unsure = unsureLines(draft);
     const lines = draft.lines.map((line, i) => {
-        if (!unmatchedLines(draft).includes(i)) return line;
-        const unitId = createProductFromLine({ ...line.scanned, unitPrice: line.unitPrice }, vendorId, line.supply, draft.date);
+        if (!unmatchedLines(draft).includes(i) || unsure.includes(i)) return line;
+        const unitId = createProductFromLine({ ...line.scanned, unitPrice: line.unitPrice }, vendorId, line.supply, draft.date, packFor(line));
         if (!unitId) return line;
         added++;
         return { ...line, purchaseUnitId: unitId, how: "picked" as MatchHow };

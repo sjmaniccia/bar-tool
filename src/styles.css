@@ -1032,6 +1032,11 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 .scan-table td { vertical-align: top; }
 .scan-table select { max-width: 340px; }
 .scan-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* How an item that isn't a product yet is packed: [12] x [750] [ml]  $20.00 each */
+.scan-pack { margin-top: 8px; display: grid; gap: 6px; }
+.scan-pack-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.scan-pack-row select { width: 110px; }
+.scan-pack.unsure { padding: 10px; border: 1px solid var(--danger); border-radius: var(--radius-sm); }
 .scan-skipped td:not(:last-child) { opacity: 0.5; }
 @media (max-width: 720px) {
     .scan-head { grid-template-columns: 1fr 1fr; }
@@ -1049,7 +1054,15 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
     .scan-table .qty-input { width: 100%; }
     .scan-table select { max-width: none; width: 100%; }
     .scan-table .scan-pick { flex-wrap: nowrap; }
+    .scan-table .scan-pack-row { gap: 6px; }
+    .scan-table .scan-pack-row .qty-input { width: 56px; flex: none; }
+    .scan-table .scan-pack-row select { width: 92px; flex: none; padding-left: 8px; }
     /* Recipe ingredient lines: amount and unit on one row, the ingredient under them */
+}
+
+@media (max-width: 360px) {
+    .scan-table tr { grid-template-columns: 3fr 5fr 4fr; }      /* room for "240.00" */
+    .scan-table .qty-input { padding: 6px; }
 }
 
 /* ===== Invite card ===== */

@@ -17,7 +17,7 @@ import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../nat
 import { useSyncExternalStore } from "react";
 import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase, supabaseTransport } from "./client";
-import { copiedPlaces, forgetAllCopies, forgetCopy, hasCopy, loadCopy, moveOldCopies, saveBase, saveUnsent } from "./deviceCopy";
+import { bringBackUnsent, copiedPlaces, forgetAllCopies, forgetCopy, hasCopy, loadCopy, moveOldCopies, saveBase, saveUnsent, setAsideUnsent } from "./deviceCopy";
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
 import { db, deviceData, emptyData, commit, setSaveHook, showData } from "../data/storage";
 import { exampleData } from "../data/examples";
@@ -162,7 +162,9 @@ export function startSession() {
 //     A sign-in has to be renewed about every hour. With no signal it can't be, and Supabase
 //     reports "no session" even though the person never signed out.
 //     IF it's only the connection -> keep everything on this device and open the saved copy
-//     ELSE (signed out, or the sign-in was ended) -> wipe this device's copies
+//     ELSE IF they tapped Sign out -> wipe this device's copies (signOut does it)
+//     ELSE the sign-in was ended for them (it ran out, a password changed) -> wipe the copies, but
+//         set aside what wasn't sent: a count from the walk-in comes back when they sign in again
 async function noSession(event: string) {
     if (event !== "SIGNED_OUT") {
         const { data, error } = await supabase!.auth.getSession();
@@ -172,7 +174,11 @@ async function noSession(event: string) {
             return;
         }
     }
+    if (leaving) return;
+    const waiting = setAsideUnsent(savedAccount()?.userId ?? session.userId);
     signedOutLocally();
+    if (waiting > 0) set({ notice: t(waiting === 1 ? "You were signed out. 1 change that hadn't been sent is safe on this device. Sign in with the same account to send it."
+        : "You were signed out. {n} changes that hadn't been sent are safe on this device. Sign in with the same account to send them.", { n: waiting }) });
 }
 
 // No connection: carry on with the saved copy
@@ -242,8 +248,10 @@ async function signedIn(user: User, fresh = false) {
         engine?.stop();         // first, or its next save would put a copy back
         engine = null;
         setSaveHook(null);
+        setAsideUnsent(before.userId);      // still theirs, for when they're back
         wipeCopies();
     }
+    bringBackUnsent(user.id);
     try {
         await openAccount(user, fresh);
     } catch (error) {
@@ -760,14 +768,27 @@ export async function setNewPassword(password: string): Promise<string | null> {
 // Sign out and wipe this place's copy from the device (bar tablets are shared)
 export async function signOut() {
     await forgetPush().catch(() => {});     // this phone stops getting my price alerts (cloud/push.ts)
-    await supabase!.auth.signOut();
-    signedOutLocally();
+    await leave(() => supabase!.auth.signOut());
 }
 
 // The account is gone on the server: forget the sign-in here without asking the server
 export async function signedOutAfterDeletion() {
-    await supabase!.auth.signOut({ scope: "local" });
-    signedOutLocally();
+    await leave(() => supabase!.auth.signOut({ scope: "local" }));
+}
+
+// TRUE while signing out on purpose, so noSession doesn't treat it as a sign-in that ended by itself
+let leaving = false;
+
+async function leave(askServer: () => Promise<unknown>) {
+    leaving = true;
+    try {
+        await askServer();
+        signedOutLocally();
+        // Supabase's own "signed out" message comes a moment later
+        await new Promise((done) => setTimeout(done, 0));
+    } finally {
+        leaving = false;
+    }
 }
 
 function signedOutLocally() {

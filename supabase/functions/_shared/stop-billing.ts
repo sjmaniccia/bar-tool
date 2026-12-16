@@ -29,12 +29,12 @@ const OVER = ["canceled", "incomplete_expired"];
 const PAID_UP = ["active", "trialing"];
 
 // Stripe doesn't know this customer or subscription (made in test mode, say): nothing there to charge
-function unknownToStripe(error: unknown): boolean {
+export function unknownToStripe(error: unknown): boolean {
     return (error as { code?: string } | null)?.code === "resource_missing";
 }
 
 // Every subscription that isn't over yet
-async function live(subs: Subscriptions, customer: string): Promise<SubscriptionLike[]> {
+export async function live(subs: Subscriptions, customer: string): Promise<SubscriptionLike[]> {
     try {
         const { data } = await subs.list({ customer, status: "all", limit: 100 });
         return data.filter((s) => !OVER.includes(s.status));

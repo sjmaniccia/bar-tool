@@ -515,3 +515,25 @@ test("an unreadable old copy doesn't stop the app, and is replaced", async () =>
     expect(small.has("agave.cache.bar-1")).toBe(false);
     a.engine.stop();
 });
+
+test("set aside when the sign-in ends: a list too big for the small storage survives the wipe", async () => {
+    const tab = await open();
+    server.online = false;
+    room = used() + 400;        // no room for the list itself, only for a note of where it is
+    tab.edit((d) => { for (let i = 0; i < 40; i++) d.recipes.push({ ...d.recipes[0], id: "new-" + i }); });
+    await wait();
+    expect([...big.rows.keys()].some((k) => k.startsWith("unsent/"))).toBe(true);
+    tab.engine.stop();
+    expect(tab.copy.setAsideUnsent("jess")).toBe(40);
+    await wait();
+    expect(tab.copy.hasCopy("bar-1")).toBe(false);          // it can't be opened
+    room = Infinity;
+    tab.copy.bringBackUnsent("sam");
+    expect(tab.copy.hasCopy("bar-1")).toBe(false);          // or handed to someone else
+    tab.copy.bringBackUnsent("jess");
+    server.online = true;
+    const again = await open();
+    await wait(2000);
+    expect(again.data.recipes.filter((r) => r.id.startsWith("new-"))).toHaveLength(40);
+    expect([...server.rows.keys()].filter((k) => k.startsWith("recipes/new-"))).toHaveLength(40);
+});

@@ -1,6 +1,6 @@
 // ===== session.test.ts =====
 // Opening the app with no connection: the saved copy opens, unsent changes are kept, and only
-// a real sign-out wipes the device. Supabase is a stand-in that can go offline.
+// a real sign-out wipes the device. A sign-in that ends by itself keeps what wasn't sent. Supabase is a stand-in that can go offline.
 
 import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -154,6 +154,67 @@ test("really signed out, or the sign-in was ended: the device is wiped", async (
         expect(app.currentSession().mode).toBe("signed-out");
         expect([...disk.keys()].filter((k) => /^agave\.(cache|copy|unsent|account|bar)/.test(k))).toEqual([]);
     }
+});
+
+const unsentHere = () => [...disk.keys()].filter((k) => /^agave\.(unsent|aside)/.test(k));
+
+test("the sign-in ended while counting in the walk-in: the count is kept, and sent when they sign in again", async () => {
+    for (const event of ["SIGNED_OUT", "INITIAL_SESSION"]) {
+        disk.clear();
+        Object.assign(server, { online: true, rows: [] });
+        await countOffline();
+        server.online = true;
+        const app = await openApp();
+        await tell(event, null);
+        expect(app.currentSession()).toMatchObject({ mode: "signed-out", notice: expect.stringMatching(/1 change .* safe on this device/) });
+        expect(app.db.countLines).toEqual([]);              // not on screen while signed out
+        await tell("SIGNED_IN", JESS);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(app.currentSession()).toMatchObject({ mode: "ready", sync: { state: "saved", pending: 0 } });
+        expect(server.rows.find((r) => r.id === "line-1")?.data?.units).toBe(5);
+        expect(unsentHere()).toEqual([]);
+    }
+});
+
+test("a shared tablet: the next person never sees the kept count, and it's still there for its owner", async () => {
+    await countOffline();
+    server.online = true;
+    const app = await openApp();
+    await tell("SIGNED_OUT", null);
+    await tell("SIGNED_IN", SAM);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.db.countLines).toEqual([]);
+    expect(server.rows).toEqual([]);
+    const leaving = app.signOut();                          // Sam signs out on purpose
+    await vi.advanceTimersByTimeAsync(50);
+    await leaving;
+    await tell("SIGNED_IN", JESS);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server.rows.find((r) => r.id === "line-1")?.data?.units).toBe(5);
+});
+
+test("tapping Sign out still wipes everything, whichever message comes first", async () => {
+    await countOffline();
+    const app = await openApp();
+    await tell("INITIAL_SESSION", JESS);
+    const leaving = app.signOut();
+    server.tell("SIGNED_OUT", null);
+    await vi.advanceTimersByTimeAsync(50);
+    await leaving;
+    expect(app.currentSession()).toMatchObject({ mode: "signed-out", notice: "" });
+    expect(unsentHere()).toEqual([]);
+});
+
+test("kept changes for a location they've been removed from are dropped, not sent", async () => {
+    await countOffline();
+    server.online = true;
+    await openApp();
+    await tell("SIGNED_OUT", null);
+    server.member = false;
+    await tell("SIGNED_IN", JESS);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server.rows).toEqual([]);
+    expect(unsentHere()).toEqual([]);
 });
 
 test("someone else signs in on the same device: the first person's unsent changes don't come along", async () => {

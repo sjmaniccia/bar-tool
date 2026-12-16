@@ -19,7 +19,7 @@ import { addUpCount, atCountPrices, byCountTime, countPoint, dayPoint, unitCost 
 import { packOf } from "./packSizes";
 import { arrivalPoint } from "./deliveries";
 import { servingsIn } from "./servings";
-import { addRecipeUsage, batchesFor, emptyUsage, type UsageResult } from "./usage";
+import { addRecipeUsage, batchesFor, emptyUsage, shareBetweenBottles, type UsageResult } from "./usage";
 import { addOnUsage } from "./addOns";
 import { findById, makeId, now } from "./utils";
 import type { PosLink, SalesLine, StockCount, WasteEntry } from "./types";
@@ -204,6 +204,7 @@ export interface VarianceReport {
     noServing: string[];        // recipes sold that make a volume or weight, with no serving size: not counted
     salesReports: number;
     splitReports: string[];     // sales reports that cover days on both sides of the opening count
+    shared: boolean;            // some sales were shared between sizes or brands of the same thing
     problems: string[];         // ingredients that couldn't be traced to a product
     unpriced: string[];         // formatIds with no price: the $ numbers leave them out
 }
@@ -293,24 +294,35 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
     }
 
     // Waste logged in the period
+    //     a bottle that broke is THAT bottle; a drink that was remade could have come from any size
     const waste = emptyUsage();
+    const remade = emptyUsage();
     for (const entry of db.wasteEntries) {
         if (!inPeriod(entry.date, opening, closing)) continue;
         const recipe = entry.kind === "recipe" ? findById(db.recipes, entry.recipeId) : null;
         if (recipe !== null && servingsIn(recipe) === null) noServing.add(recipe.name);
-        else wasteUsage(entry, waste);
+        else wasteUsage(entry, entry.kind === "recipe" ? remade : waste);
     }
 
+    // Sales don't say which size was poured: go by which ones went down (usage.ts)
+    const used = new Map<string, number>();
+    for (const id of new Set([...open.units.keys(), ...close.units.keys(), ...purchased.keys()])) {
+        used.set(id, (open.units.get(id) ?? 0) + (purchased.get(id) ?? 0) - (close.units.get(id) ?? 0) - (waste.units.get(id) ?? 0));
+    }
+    const poured = shareBetweenBottles(theoretical, used);
+    const wasted = shareBetweenBottles(remade, used).units;
+    for (const [id, units] of waste.units) wasted.set(id, (wasted.get(id) ?? 0) + units);
+
     // One row per format that shows up anywhere
-    const formatIds = new Set([...open.units.keys(), ...close.units.keys(), ...purchased.keys(), ...theoretical.units.keys(), ...waste.units.keys()]);
+    const formatIds = new Set([...open.units.keys(), ...close.units.keys(), ...purchased.keys(), ...poured.units.keys(), ...wasted.keys()]);
     const rows: VarianceRow[] = [];
     for (const formatId of formatIds) {
         if (findById(db.formats, formatId) === null || supplyFormat(formatId)) continue;
         const o = open.units.get(formatId) ?? 0;
         const p = purchased.get(formatId) ?? 0;
         const c = close.units.get(formatId) ?? 0;
-        const t = theoretical.units.get(formatId) ?? 0;
-        const w = waste.units.get(formatId) ?? 0;
+        const t = poured.units.get(formatId) ?? 0;
+        const w = wasted.get(formatId) ?? 0;
         const actual = o + p - c;
         rows.push({ formatId, opening: o, purchased: p, closing: c, actual, theoretical: t, waste: w, variance: actual - t - w, unitCost: unitCost(formatId) });
     }
@@ -344,7 +356,8 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
         noServing: [...noServing].sort(),
         salesReports,
         splitReports,
-        problems: [...new Set([...theoretical.problems, ...waste.problems])],      // each name once
+        shared: poured.moved,
+        problems: [...new Set([...theoretical.problems, ...waste.problems, ...remade.problems])],      // each name once
         unpriced: rows.filter((r) => r.unitCost === null).map((r) => r.formatId)
     };
 }

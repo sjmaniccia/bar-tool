@@ -10,6 +10,8 @@
 //                      "item code"   the vendor's code is on the product
 //                      "check"       a guess from the name and size: look at it
 //                      "pick one"    pick a product, add it as new, make it a charge, or skip it
+//                  a line that isn't a product yet shows how it's packed (12 x 750 ml) and what one
+//                  costs. IF that wasn't clear on the paper -> it's asked before "add all" takes it
 //                  plus any charge that isn't a line (a subscription, a fee written in by hand),
 //                  and products + charges + tax are checked against the confirmed total
 //     5. CREATE    makes a normal draft invoice and opens it. Approving it there records
@@ -22,11 +24,13 @@ import { useSession } from "../cloud/session";
 import { limitReached, MAX_PAGES, scanInvoice, scanUsage, shrinkPhoto, type ScanPage, type ScanUsage } from "../cloud/scan";
 import { sendInvoiceCopy } from "../cloud/invoiceCopy";
 import {
-    addUnmatchedAsProducts, buildDraft, createInvoiceFromDraft, createProductFromLine, draftTotals, ensureVendor,
-    lineAmount, rematch, setLineSupply, unitIsSupply, unitLabel, unmatchedLines, vendorDisplayName,
+    addUnmatchedAsProducts, buildDraft, createInvoiceFromDraft, createProductFromLine, draftTotals, eachCosts, ensureVendor,
+    lineAmount, packFor, rematch, setLineSupply, typePack, unitIsSupply, unitLabel, unmatchedLines, unsureLines, vendorDisplayName,
     type Draft, type DraftLine, type MatchHow
 } from "../data/invoiceScan";
 import { invoiceWithNumber } from "../data/doubles";
+import { PURCHASE_UNITS } from "../data/units";
+import { unitLabel as unitName } from "../data/lineText";
 import { formatDate, formatMoney, makeId } from "../data/utils";
 import AmountInput from "../components/AmountInput";
 import TextInput from "../components/TextInput";
@@ -241,6 +245,8 @@ export default function ScanInvoice() {
     const vendorOptions = vendorUnits.map((u) => ({ id: u.id, label: unitLabel(u) })).sort(byLabel);
     const otherOptions = otherUnits.map((u) => ({ id: u.id, label: unitLabel(u) })).sort(byLabel);
     const unmatched = unmatchedLines(d);
+    const unsure = unsureLines(d);
+    const ready = unmatched.length - unsure.length;
 
     function setLine(index: number, change: Partial<DraftLine>) {
         setDraft({ ...d, lines: d.lines.map((l, i) => (i === index ? { ...l, ...change } : l)) });
@@ -252,7 +258,7 @@ export default function ScanInvoice() {
         if (value === NEW_PRODUCT) {
             // A new product needs a vendor to buy it from: add the vendor now if it's new
             const vendorId = ensureVendor(d);
-            const unitId = createProductFromLine({ ...d.lines[index].scanned, unitPrice: d.lines[index].unitPrice }, vendorId, d.lines[index].supply, d.date);
+            const unitId = createProductFromLine({ ...d.lines[index].scanned, unitPrice: d.lines[index].unitPrice }, vendorId, d.lines[index].supply, d.date, packFor(d.lines[index]));
             setDraft({
                 ...d, vendorId,
                 lines: d.lines.map((l, i) => (i === index ? { ...l, use: "product", purchaseUnitId: unitId, how: "picked" } : l))
@@ -282,7 +288,7 @@ export default function ScanInvoice() {
     function addAll() {
         const { draft: next, added } = addUnmatchedAsProducts(d);
         setDraft(next);
-        if (added < unmatched.length) setError(t("Some lines couldn't be added. Pick a product for them, or skip them."));
+        if (added < ready) setError(t("Some lines couldn't be added. Pick a product for them, or skip them."));
     }
 
     function setExtra(id: string, change: { description?: string; amount?: number }) {
@@ -339,8 +345,9 @@ export default function ScanInvoice() {
                                 : t(unmatched.length === 1 ? "Add it as a new product: name, bottle size, case size and this price, plus {vendor} as a vendor." : "Add them as new products: name, bottle size, case size and this price, plus {vendor} as a vendor.", { vendor: vendorDisplayName(d.vendorName) })}
                             {" "}{t("Supplies (paper, cleaning, towels) get counted and ordered but never show up in recipes. If one is really a fee or a service, make it a charge instead.")}
                         </span>
+                        {unsure.length > 0 && <div className="warn small">{t(unsure.length === 1 ? "1 line doesn't clearly say how it's packed. Fill it in below first." : "{n} lines don't clearly say how they're packed. Fill them in below first.", { n: unsure.length })}</div>}
                     </div>
-                    <button onClick={addAll}>+ {t(unmatched.length === 1 ? "Add 1 as a new product" : "Add {n} as new products", { n: unmatched.length })}</button>
+                    {ready > 0 && <button onClick={addAll}>+ {t(ready === 1 ? "Add 1 as a new product" : "Add {n} as new products", { n: ready })}</button>}
                 </section>
             )}
 
@@ -404,6 +411,22 @@ export default function ScanInvoice() {
                                             {line.use === "skip" && <span className="muted small">{t("skipped")}</span>}
                                             {line.use !== "skip" && line.quantity === 0 && line.unitPrice > 0 && <span className="tag warn-tag">{t("qty is 0")}</span>}
                                         </div>
+                                        {line.use === "product" && !line.purchaseUnitId && !line.supply && (
+                                            <div className={"scan-pack" + (unsure.includes(i) ? " unsure" : "")}>
+                                                {unsure.includes(i) && <div className="warn small">{t("How many in one, and how big is each?")}</div>}
+                                                <div className="scan-pack-row">
+                                                    <AmountInput value={packFor(line).unitsPer} className="qty-input" ariaLabel={t("How many come in one")}
+                                                        onSave={(v) => v !== null && v > 0 && setLine(i, typePack(line, { unitsPer: v }))} />
+                                                    <span className="muted">×</span>
+                                                    <AmountInput value={packFor(line).size} className="qty-input" ariaLabel={t("Size of each")}
+                                                        onSave={(v) => v !== null && v > 0 && setLine(i, typePack(line, { size: v }))} />
+                                                    <select value={packFor(line).unit} aria-label={t("Unit")} onChange={(e) => setLine(i, typePack(line, { unit: e.target.value }))}>
+                                                        {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitName(u)}</option>)}
+                                                    </select>
+                                                    {packFor(line).unitsPer > 1 && line.unitPrice > 0 && <span className="muted small scan-each">{t("{money} each", { money: formatMoney(eachCosts(line)) })}</span>}
+                                                </div>
+                                            </div>
+                                        )}
                                     </td>
                                 </tr>
                             );

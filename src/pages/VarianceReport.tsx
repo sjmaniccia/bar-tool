@@ -197,6 +197,7 @@ function ReportBody({ report }: { report: Report }) {
                         </tbody>
                     </table>
                 </div>
+                {report.shared && <p className="card-pad muted small">{t("When you stock more than one size or brand of the same thing, sales don't say which bottle was poured. \"Should have\" is shared between them by how much of each was used.")}</p>}
             </section>
 
             {report.splitReports.length > 0 && (
