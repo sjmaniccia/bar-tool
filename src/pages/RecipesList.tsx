@@ -200,7 +200,7 @@ export default function RecipesList() {
                     {db.recipes.length === 0 && recipesOnly
                         ? <Phrase text="No recipes yet. [Scan a page] from a cookbook or a recipe card, or type one in with +." links={["/recipes/scan"]} />
                         : db.recipes.length === 0
-                        ? (demo ? <Phrase text="No recipes yet. Create one, start from the [classics library], or load sample data from the [Dashboard]." links={["/classics", "/dashboard"]} /> : <Phrase text="No recipes yet. Create one, or start from the [classics library]." links={["/classics"]} />)
+                        ? (demo ? <Phrase text="No recipes yet. Create one, start from the [classics library], or load sample data from the [Dashboard]." links={["/menus/classics", "/dashboard"]} /> : <Phrase text="No recipes yet. Create one, or start from the [classics library]." links={["/menus/classics"]} />)
                         : staff && rows.length === 0 && search === ""
                         ? t("No recipes shared with staff yet.")
                         : t("No recipes match that search.")}

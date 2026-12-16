@@ -98,6 +98,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./sent-order-notes.sql", import.meta.url), "utf8"));   // safe to run twice
     // Running an older file again doesn't show staff the prices
     await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./menu-visibility.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./menu-visibility.sql", import.meta.url), "utf8"));    // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -553,6 +555,16 @@ describe("what staff can see", () => {
         expect(await seen(STAFF, "menuItems")).toEqual(["v-i1", "v-i2", "v-i3"]);
         await put("recipes", "v-old", null);
         expect(await seen(STAFF, "recipes")).toEqual(["v-old", "v-open", "v-secret"]);
+    });
+
+    test("a managers-only menu and its spots are hidden from staff, but not its recipes", async () => {
+        await put("menus", "v-fall", { id: "v-fall", name: "Fall", staffCanSee: false });
+        expect(await seen(STAFF, "menus")).toEqual(["v-summer"]);
+        expect(await seen(STAFF, "menuItems")).toEqual(["v-i3"]);
+        expect(await seen(STAFF, "recipes")).toContain("v-open");
+        expect(await seen(OWNER, "menus")).toEqual(["v-fall", "v-summer"]);
+        await put("menus", "v-fall", { id: "v-fall", name: "Fall", staffCanSee: true });
+        expect(await seen(STAFF, "menus")).toEqual(["v-fall", "v-summer"]);
     });
 
     test("staff still can't change a recipe to show it to themselves", async () => {

@@ -42,6 +42,7 @@ import { SpecStamper } from "./TrainingParts";
 import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
 import CallIt from "./CallIt";
+import { useScrollMemory } from "./useScrollMemory";
 import { SMALL_TEAM, useTeamSize } from "./useTeam";
 import { t } from "../language";
 import BoldIcon, { type BoldName } from "./BoldIcon";
@@ -81,10 +82,9 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/prep", label: "Prep list" },
             { to: "/events", label: "Event calendar" },
             { to: "/ingredients", label: "Ingredients" },     // what recipes are made of (Products, in Stock, is what you buy)
-            { to: "/training", label: "Training" },
-            { to: "/classics", label: "Classics" }
+            { to: "/training", label: "Training" }
         ],
-        match: ["/hub/recipes", "/recipes", "/menus", "/prep", "/events", "/ingredients", "/training", "/classics"]
+        match: ["/hub/recipes", "/recipes", "/menus", "/prep", "/events", "/ingredients", "/training"]
     },
     {
         id: "stock", label: "Stock", to: "/inventory", icon: ICONS.stock,
@@ -112,13 +112,13 @@ const MANAGER_SECTIONS: Section[] = [
     }
 ];
 
-// My recipes: someone's own book; the classics to start from
+// My recipes: someone's own book
 const MINE_SECTIONS: Section[] = [
     MANAGER_SECTIONS[0],
     {
         id: "recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
-        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/classics", label: "Classics" }],
-        match: ["/recipes", "/menus", "/classics"]
+        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }],
+        match: ["/recipes", "/menus"]
     }
 ];
 
@@ -135,7 +135,7 @@ const FAMILY_SECTIONS: Section[] = [
 const STAFF_SECTIONS: Section[] = [
     { id: "home", label: "Home", to: "/", icon: ICONS.home, pages: [], match: [] },
     { id: "staff-recipes", label: "Recipes", to: "/recipes", icon: ICONS.recipes,
-        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/classics", label: "Classics" }], match: ["/recipes", "/menus", "/prep", "/classics"] },
+        pages: [{ to: "/recipes", label: "All recipes" }, { to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }], match: ["/recipes", "/menus", "/prep"] },
     { id: "staff-training", label: "Training", to: "/training", icon: ICONS.training, pages: [], match: ["/training"] }
 ];
 
@@ -145,7 +145,6 @@ export const PAGE_ICONS: Record<string, string> = {
     "/menus": "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4",
     "/ingredients": "M7 3h10 M9 3v5l-4 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L15 8V3 M7 14h10",
     "/training": ICONS.training,
-    "/classics": "M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z M20 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z",
     "/inventory": "M8 4h8v3H8z M6 5H5v16h14V5h-1 M9 12l2 2 4-4",
     "/products": ICONS.stock,
     "/orders": "M3 4h2l2.4 11h10.2L20 7H6.2 M9 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01",
@@ -261,7 +260,7 @@ function phoneTabs(sections: Section[], runs: boolean, staff: boolean, bookOnly:
         return [
             home,
             { id: "tonight", label: "Tonight", to: "/tonight", icon: "tonight", match: ["/tonight"] },
-            { id: "recipes", label: "Recipes", to: "/hub/recipes", icon: "recipes", match: ["/hub/recipes", "/recipes", "/menus", "/prep", "/classics"] },
+            { id: "recipes", label: "Recipes", to: "/hub/recipes", icon: "recipes", match: ["/hub/recipes", "/recipes", "/menus", "/prep"] },
             { id: "training", label: "Training", to: "/training", icon: "training", match: ["/training"] }
         ];
     }
@@ -307,6 +306,7 @@ export default function Layout() {
     const recipesOnly = useRecipesOnly();
     const personal = usePersonalBook();
     const [sheet, setSheet] = useState<"actions" | "invite" | null>(null);
+    useScrollMemory();
     const [navOpen, setNavOpen] = useState(false);      // the logo's menu of every page
     const [calling, setCalling] = useState(false);      // the round button opened Call it
 

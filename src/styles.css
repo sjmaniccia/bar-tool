@@ -47,6 +47,7 @@
     /* ===== The design system: every screen draws from these (see "Agave design system" at the end) ===== */
     /* Motion: how fast things open and close. components/Presence.tsx reads --motion-out from here */
     --motion-in: 220ms;         /* opening: quick to start, soft to land */
+    --motion-page: 300ms;       /* one page gliding in over another */
     --motion-out: 150ms;        /* closing: faster, nobody wants to wait for it */
     --ease-in-view: cubic-bezier(0.2, 0.8, 0.2, 1);
     --ease-out-view: cubic-bezier(0.4, 0, 1, 1);
@@ -840,11 +841,9 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 .quiz-choice.wrong { background: var(--danger-soft); border-color: var(--danger); color: var(--text); opacity: 1; }
 .quiz-feedback { margin-top: 16px; }
 .quiz-card { border-top: 1px solid var(--border); padding-top: 4px; margin-bottom: 14px; }
-.classic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-bottom: 18px; }
 .classic { margin: 0; display: flex; flex-direction: column; }
 .classic h2 { margin: 0; font-size: var(--fs-xl); }
 .classic .spec-build li { grid-template-columns: 96px 1fr; }
-.classic .button-row { margin-top: auto; }
 @media (max-width: 700px) {
     .quiz-choices { grid-template-columns: 1fr; }
     .training-controls input[type="search"] { min-width: 0; width: 100%; }
@@ -1131,6 +1130,8 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 .toast-action:hover { background: rgba(255,255,255,0.08); }
 .toast-close { background: none; border: none; color: var(--toast-close); padding: 2px 8px; font-size: var(--fs-xl); }
 .toast-close:hover { background: none; color: var(--toast-text); }
+.toast.leaving { animation: toast-out 180ms var(--ease-out-view) forwards; }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
@@ -1516,6 +1517,8 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 /* Menus list: one line per menu */
 .new-circle { font-size: var(--fs-2xl); line-height: 1; width: 40px; height: 40px; }
 .menu-list-row { color: var(--text); text-decoration: none; min-height: 60px; }
+button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-weight: 400; text-align: left; }
+.classics-note { margin: 2px 0 0; }
 .menu-list-name { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .menu-list-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chevron { color: var(--muted); font-size: var(--fs-2xl); transition: transform var(--motion-in) var(--ease-in-view); }
@@ -2298,7 +2301,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 }
 /* Reduce Motion: no sliding, spinning or bouncing anywhere */
 @media (prefers-reduced-motion: reduce) {
-    :root { --motion-in: 0ms; --motion-out: 0ms; }
+    :root { --motion-in: 0ms; --motion-out: 0ms; --motion-page: 0ms; }
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
@@ -3267,3 +3270,33 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 @keyframes undim { to { background-color: transparent; } }
 @keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; overflow: hidden; } to { grid-template-rows: 1fr; overflow: hidden; } }
 @keyframes refold { from { grid-template-rows: 1fr; overflow: hidden; } to { grid-template-rows: 0fr; opacity: 0; overflow: hidden; } }
+
+/* ----- Pages -----
+   smooth.ts has the phone take a picture of the old page, then the new one glides in over it.
+   The bars at the top, side and bottom are lifted out of the picture, so they hold still.
+   IF a sheet or menu is open they stay in it: lifted out, they'd pop in front of the dimmed part. */
+.app:not(:has(.sheet-backdrop, .nav-backdrop, .callit-backdrop)) {
+    .topbar { view-transition-name: topbar; }
+    .sidebar { view-transition-name: sidebar; }
+    .tabbar { view-transition-name: tabbar; }
+}
+::view-transition { background: var(--bg); }
+::view-transition-group(*) { animation-duration: var(--motion-page); animation-timing-function: var(--ease-in-view); }
+::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { --from: none; animation: appear var(--motion-page) var(--ease-in-view) both; }
+[data-move="in"]::view-transition-new(root) { --from: translateX(28px); }
+[data-move="out"]::view-transition-new(root) { --from: translateX(-28px); }
+::view-transition-old(topbar), ::view-transition-old(sidebar), ::view-transition-old(tabbar) { display: none; }
+::view-transition-new(topbar), ::view-transition-new(sidebar), ::view-transition-new(tabbar) { animation: none; }
+/* Older iPhones (before iOS 18): the new page fades in on its own */
+@supports not (view-transition-name: none) { .page { --from: translateY(6px); animation: appear var(--motion-in) var(--ease-in-view) backwards; } }
+
+/* ----- Small touches ----- */
+/* Tiles give a little under a finger */
+.home-tile, .home-line, .hub-card, .mini-tile { transition: transform var(--motion-out) var(--ease-in-view), background-color var(--motion-out) ease; -webkit-tap-highlight-color: transparent; }
+:is(.home-tile, .home-line, .hub-card, .mini-tile):active { transform: scale(0.97); }
+/* The tab you're on: its color fades over instead of jumping */
+.tab-link, .tab, .pill { transition: background-color var(--motion-in) ease, color var(--motion-in) ease; }
+/* Home's line can come a moment later (it waits to hear how big the team is): ease it in */
+.home-line { --from: translateY(8px); animation: appear var(--motion-in) var(--ease-in-view) backwards; }

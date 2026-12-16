@@ -10,7 +10,7 @@
 //     #/waste            Waste log
 //     #/data             Backup, exports, products import
 //     #/training         Flashcards and quizzes from your recipes
-//     #/classics         Classic cocktail library
+//     #/menus/classics   Classics: a menu of drinks to start from
 //     #/catalog          Bottle catalog: tick what you carry, add it all
 //     #/recipes/print    Picked recipes as spec cards, to print
 //     #/team             Team members, roles and invites (signed in)
@@ -90,6 +90,7 @@ import "./styles.css";
 import { applySavedTheme, currentTheme } from "./theme";
 import { applyTextSize } from "./textSize";
 import { applyLanguage } from "./language";
+import { smoothPages } from "./smooth";
 import { onPushTapped } from "./cloud/push";
 
 // Show a saved light/dark choice, language and text size before the first draw (no flash)
@@ -167,6 +168,7 @@ const router = createHashRouter([
             { path: "invoices/scan", element: <NeedsPlace><ProPage feature="invoices"><FreshForPlace><ScanInvoice /></FreshForPlace></ProPage></NeedsPlace> },
             { path: "invoices/:invoiceId", element: <NeedsPlace><InvoiceDetail /></NeedsPlace> },
             { path: "menus", element: <MenusList /> },
+            { path: "menus/classics", element: <Classics /> },
             { path: "menus/:menuId", element: <MenuDetail /> },
             { path: "menus/:menuId/specs", element: <SpecBook /> },
             { path: "sales", element: <NeedsPlace><ProPage feature="sales"><SalesList /></ProPage></NeedsPlace> },
@@ -179,7 +181,7 @@ const router = createHashRouter([
             { path: "waste/scan", element: <NeedsPlace><ProPage feature="waste"><FreshForPlace><ScanWaste /></FreshForPlace></ProPage></NeedsPlace> },
             { path: "data", element: <DataPage /> },
             { path: "training", element: <NeedsPlace><Training /></NeedsPlace> },
-            { path: "classics", element: <Classics /> },
+            { path: "classics", element: <Navigate to="/menus/classics" replace /> },     // old address: it's a menu now
             { path: "specs", element: <Navigate to="/menus" replace /> },     // old address: spec sheets are now on each menu and recipe
             { path: "team", element: <NeedsPlace><Team /></NeedsPlace> },
             { path: "upgrade", element: <Upgrade /> },                  // Agave Pro: the tab, trial, billing
@@ -193,6 +195,8 @@ const router = createHashRouter([
         ]
     }
 ]);
+
+smoothPages(router);      // pages glide instead of jump
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>

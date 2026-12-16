@@ -18,6 +18,8 @@ import { FamilyMenuDetail } from "./FamilyMenus";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
 import { Fold } from "../components/Presence";
+import StaffSwitch from "../components/StaffSwitch";
+import { smoothly } from "../smooth";
 import { TRASH_ICON } from "../components/LineIcon";
 
 export default function MenuDetail() {
@@ -69,6 +71,8 @@ export default function MenuDetail() {
                     ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
             </div>
 
+            {!menu.archived && <StaffSwitch on={menu.staffCanSee !== false} onChange={(staffCanSee) => updateMenu(menu.id, { staffCanSee })} />}
+
             {/* The numbers that matter, in one row */}
             <div className="menu-stats">
                 <span><strong>{rows.length}</strong> {t(rows.length === 1 ? "item" : "items")}</span>
@@ -111,10 +115,10 @@ export default function MenuDetail() {
                                     </span>
                                     <div className="line-editor-actions line-editor-wide">
                                         <span className="button-row">
-                                            <button type="button" className="secondary icon-button" aria-label={t("Move up")} disabled={i === 0} onClick={() => moveItem(item.id, -1)}>↑</button>
-                                            <button type="button" className="secondary icon-button" aria-label={t("Move down")} disabled={i === rows.length - 1} onClick={() => moveItem(item.id, 1)}>↓</button>
+                                            <button type="button" className="secondary icon-button" aria-label={t("Move up")} disabled={i === 0} onClick={() => smoothly(() => moveItem(item.id, -1))}>↑</button>
+                                            <button type="button" className="secondary icon-button" aria-label={t("Move down")} disabled={i === rows.length - 1} onClick={() => smoothly(() => moveItem(item.id, 1))}>↓</button>
                                         </span>
-                                        <button type="button" className="link-button danger-link" onClick={() => { removeFromMenu(item.id); setOpen(null); }}>{t("Take off the menu")}</button>
+                                        <button type="button" className="link-button danger-link" onClick={() => smoothly(() => { removeFromMenu(item.id); setOpen(null); })}>{t("Take off the menu")}</button>
                                         <button type="button" onClick={() => setOpen(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
@@ -127,13 +131,13 @@ export default function MenuDetail() {
                         <option value="">{t("+ Add a recipe…")}</option>
                         {canAdd.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
-                    <button className="secondary" disabled={adding === ""} onClick={() => { addToMenu(menu.id, adding); setAdding(""); }}>{t("Add")}</button>
+                    <button className="secondary" disabled={adding === ""} onClick={() => smoothly(() => { addToMenu(menu.id, adding); setAdding(""); })}>{t("Add")}</button>
                 </li>
             </ul>
 
             <div className="menu-bottom-actions">
                 {/* Archive: off the menus list, and staff can't see it (its recipes stay) */}
-                <button className="link-button family-delete" onClick={() => { updateMenu(menu.id, { archived: !menu.archived }); toast(menu.archived ? t("Back on the list") : t("Archived {what}", { what: menu.name }), { sub: menu.archived ? undefined : t("Staff can't see it. Its recipes stay as they are.") }); }}>
+                <button className="link-button family-delete" onClick={() => { smoothly(() => updateMenu(menu.id, { archived: !menu.archived })); toast(menu.archived ? t("Back on the list") : t("Archived {what}", { what: menu.name }), { sub: menu.archived ? undefined : t("Staff can't see it. Its recipes stay as they are.") }); }}>
                     <Icon d="M3 4h18v4H3z M5 8v12h14V8 M10 12h4" size={16} /> {menu.archived ? t("Bring it back") : t("Archive menu")}
                 </button>
             </div>

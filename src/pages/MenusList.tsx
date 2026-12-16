@@ -1,14 +1,17 @@
 // ===== MenusList.tsx =====
 // Menus: groups of recipes (the fall list, brunch) with their average cost and profit.
+// Classics sits under them: a menu Agave comes with, to start from.
 
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { createMenu, itemsOf, menuStats } from "../data/menus";
 import { findById, formatMoney, formatPercent } from "../data/utils";
-import { useRecipesOnly } from "../data/place";
 import { useState } from "react";
 import { useSession } from "../cloud/session";
+import { classicsForStaff, useRecipesOnly } from "../data/place";
 import { staffCanSee, visibleMenus } from "../data/visibility";
+import { CLASSICS } from "../data/classics";
+import { smoothly } from "../smooth";
 import { FamilyMenusList } from "./FamilyMenus";
 import Phrase from "../components/Phrase";
 import { TINTS } from "../data/tints";
@@ -40,7 +43,7 @@ function PlaceMenusList() {
                 {!staff && <button className="icon-circle new-circle" aria-label={t("New menu")} title={t("New menu")} onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>}
             </div>
 
-            {menus.length === 0 ? (
+            {menus.length === 0 && staff && classicsForStaff(db) ? null : menus.length === 0 ? (
                 <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : (demo ? <Phrase text="No menus yet. Make one with +, or load sample data from the [Dashboard]." links={["/dashboard"]} /> : t("No menus yet. Make one with +."))}</section>
             ) : (
                 // One line per menu: a peek at what's on it, the name, the count, avg cost · avg profit
@@ -54,7 +57,7 @@ function PlaceMenusList() {
                                     <MenuPeek name={menu.name} />
                                     <span className="menu-list-name">
                                         <strong>{menu.name}</strong>
-                                        <span className="muted small">{t(recipes.length === 1 ? "{n} item" : "{n} items", { n: recipes.length })}{menu.archived ? " · " + t("archived") : ""}</span>
+                                        <span className="muted small">{t(recipes.length === 1 ? "{n} item" : "{n} items", { n: recipes.length })}{menu.archived ? " · " + t("archived") : !staff && menu.staffCanSee === false ? " · " + t("managers only") : ""}</span>
                                     </span>
                                     {!staff && (
                                         <span className="menu-line-nums">
@@ -69,13 +72,32 @@ function PlaceMenusList() {
                     })}
                 </ul>
             )}
+            {(!staff || classicsForStaff(db)) && <ClassicsLine staffSee={staff || classicsForStaff(db)} />}
             {!staff && menus.length > 0 && <p className="muted small">{t("Avg cost of menu price · avg profit per item sold. Items with a price missing are left out.")}</p>}
             {!staff && archived > 0 && (
-                <button className="link-button" onClick={() => setShowArchived(!showArchived)}>
+                <button className="link-button" onClick={() => smoothly(() => setShowArchived(!showArchived))}>
                     {showArchived ? t("Hide archived menus") : t("Show archived menus ({n})", { n: archived })}
                 </button>
             )}
         </div>
+    );
+}
+
+// Classics, under their own menus: the same look, so it reads as a menu (pages/Classics.tsx)
+export function ClassicsLine({ staffSee = true }: { staffSee?: boolean }) {
+    return (
+        <ul className="card menu-lines">
+            <li className="menu-line">
+                <Link to="/menus/classics" className="menu-line-row menu-list-row">
+                    <MenuPeek name={t("Classics")} />
+                    <span className="menu-list-name">
+                        <strong>{t("Classics")}</strong>
+                        <span className="muted small">{t("{n} drinks to start from", { n: CLASSICS.length })}{staffSee ? "" : " · " + t("managers only")}</span>
+                    </span>
+                    <span className="chevron" aria-hidden="true">›</span>
+                </Link>
+            </li>
+        </ul>
     );
 }
 

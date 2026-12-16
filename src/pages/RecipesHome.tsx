@@ -91,8 +91,8 @@ export default function RecipesHome() {
     }).slice(0, 4);
 
     const more = staff
-        ? [{ to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/training", label: "Training" }, { to: "/classics", label: "Classics" }]
-        : [{ to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/events", label: "Events" }, { to: "/ingredients", label: "Ingredients" }, { to: "/training", label: "Training" }, { to: "/classics", label: "Classics" }];
+        ? [{ to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/training", label: "Training" }]
+        : [{ to: "/menus", label: "Menus" }, { to: "/prep", label: "Prep list" }, { to: "/events", label: "Events" }, { to: "/ingredients", label: "Ingredients" }, { to: "/training", label: "Training" }];
 
     const matches = search ? recipes.filter((r) => searchMatch(db, r, search) !== null) : [];
 

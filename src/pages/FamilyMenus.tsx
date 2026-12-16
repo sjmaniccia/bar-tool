@@ -13,6 +13,7 @@ import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { addToMenu, createMenu, deleteMenu, itemsOf, moveItem, removeFromMenu, updateMenu } from "../data/menus";
 import { findById } from "../data/utils";
+import { usePersonalBook } from "../data/place";
 import type { Menu } from "../data/types";
 import { useMemberNames, useRecipeRights } from "../cloud/names";
 import { useSession } from "../cloud/session";
@@ -21,7 +22,7 @@ import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
 import { BoldName } from "../components/Phrase";
 import { Icon, TRASH_ICON } from "../components/LineIcon";
-import { MenuPeek } from "./MenusList";
+import { ClassicsLine, MenuPeek } from "./MenusList";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
 import { Fold } from "../components/Presence";
@@ -32,6 +33,7 @@ export function FamilyMenusList() {
     const db = useDb();
     const navigate = useNavigate();
     const names = useMemberNames();
+    const personal = usePersonalBook();
     const [name, setName] = useState("");
 
     function make(event: FormEvent) {
@@ -74,6 +76,7 @@ export function FamilyMenusList() {
                     })}
                 </ul>
             )}
+            {personal && <ClassicsLine />}
         </div>
     );
 }

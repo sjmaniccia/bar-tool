@@ -22,7 +22,6 @@ import { PAGE_ICONS } from "../components/Layout";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { placesIManage } from "../cloud/places";
-import { CLASSICS } from "../data/classics";
 import { eventsAhead, invoicesWaiting, lastClosedCount, openCount, ordersToSend, prepLeft, wasteThisWeek } from "../data/glance";
 import type { Database } from "../data/types";
 import { dateStyle, t } from "../language";
@@ -60,8 +59,7 @@ function recipeCards(db: Database): Card[] {
             ? { to: "/events/" + next.id, label: "Events", sub: next.name, big: shortDate(next.date) }
             : { to: "/events", label: "Events", sub: "Nothing planned yet" },
         { to: "/ingredients", label: "Ingredients", sub: "What recipes are made of", big: String(db.ingredients.length) },
-        { to: "/training", label: "Training", sub: "Practice and sign-offs" },
-        { to: "/classics", label: "Classics", sub: "To start from", big: String(CLASSICS.length) }
+        { to: "/training", label: "Training", sub: "Practice and sign-offs" }
     ];
 }
 

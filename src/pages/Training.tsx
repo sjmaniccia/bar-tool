@@ -13,7 +13,7 @@
 //     #/training?practice=1   opens straight into a practice round (from Home)
 
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { PracticeSession, TeamTraining, studyCards } from "../components/TrainingParts";
 import { practiceLabel, practiceQueue, progressOn } from "../data/practice";
 import { useDb } from "../data/storage";
@@ -24,6 +24,7 @@ import { sellCards } from "../data/selling";
 import SellPractice from "../components/SellPractice";
 import { ArtFlashCards } from "../components/HeaderArt";
 import Phrase from "../components/Phrase";
+import { smoothly } from "../smooth";
 import { dateStyle, t } from "../language";
 
 type Mode = "practice" | "selling" | "cards" | "quiz" | "team";
@@ -43,6 +44,13 @@ export default function Training() {
     const cards = cardsFor(menuId === "all" ? null : menuId).filter((c) => c.lines.length > 0 && (!staff || staffCanSeeId(db, c.id)));
     const signedIn = useSession().mode === "ready";
     const selling = mode === "selling" ? sellCards(menuId === "all" ? null : menuId, staff) : [];
+
+    function pickMode(next: Mode) {
+        smoothly(() => {
+            setMode(next);
+            setRound(round + 1);
+        });
+    }
 
     function stopPracticing() {
         setPracticing(false);
@@ -67,7 +75,6 @@ export default function Training() {
                     <h1>{t("Training")}</h1>
                     <p className="muted">{t("Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.")}</p>
                 </div>
-                <Link to="/classics" className="button secondary-link">{t("Classics library")}</Link>
             </div>
 
             <div className="training-controls">
@@ -80,16 +87,16 @@ export default function Training() {
                 </label>}
                 <div className="tab-row" role="tablist">
                     <button role="tab" aria-selected={mode === "practice"} className={"tab" + (mode === "practice" ? " active" : "")}
-                        onClick={() => { setMode("practice"); setRound(round + 1); }}>{t("Practice")}</button>
+                        onClick={() => pickMode("practice")}>{t("Practice")}</button>
                     <button role="tab" aria-selected={mode === "selling"} className={"tab" + (mode === "selling" ? " active" : "")}
-                        onClick={() => { setMode("selling"); setRound(round + 1); }}>{t("Selling")}</button>
+                        onClick={() => pickMode("selling")}>{t("Selling")}</button>
                     <button role="tab" aria-selected={mode === "cards"} className={"tab" + (mode === "cards" ? " active" : "")}
-                        onClick={() => { setMode("cards"); setRound(round + 1); }}>{t("Flashcards")}</button>
+                        onClick={() => pickMode("cards")}>{t("Flashcards")}</button>
                     <button role="tab" aria-selected={mode === "quiz"} className={"tab" + (mode === "quiz" ? " active" : "")}
-                        onClick={() => { setMode("quiz"); setRound(round + 1); }}>{t("Quiz")}</button>
+                        onClick={() => pickMode("quiz")}>{t("Quiz")}</button>
                     {!staff && signedIn && (
                         <button role="tab" aria-selected={mode === "team"} className={"tab" + (mode === "team" ? " active" : "")}
-                            onClick={() => setMode("team")}>{t("Team")}</button>
+                            onClick={() => pickMode("team")}>{t("Team")}</button>
                     )}
                 </div>
             </div>
@@ -102,10 +109,10 @@ export default function Training() {
                     : <SellPractice key={round} cards={selling} canEdit={!staff} onRestart={() => setRound(round + 1)} />
             ) : cards.length === 0 ? (
                 <section className="card">
-                    <p className="muted"><Phrase text="No cocktails with a build to study yet. Add some [recipes], or start from the [classics]." links={["/recipes", "/classics"]} /></p>
+                    <p className="muted">{staff ? t("Nothing to study yet. Your manager adds the recipes.") : <Phrase text="No cocktails with a build to study yet. Add some [recipes], or start from the [classics]." links={["/recipes", "/menus/classics"]} />}</p>
                 </section>
             ) : mode === "practice" ? (
-                <PracticeStart cards={cards} onStart={() => setPracticing(true)} />
+                <PracticeStart cards={cards} onStart={() => smoothly(() => setPracticing(true))} />
             ) : mode === "cards" ? (
                 <Flashcards key={round} cards={cards} onRestart={() => setRound(round + 1)} />
             ) : (

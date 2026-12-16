@@ -1,7 +1,7 @@
 // ===== Phrase.tsx =====
 // A translated sentence with links inside it. [Brackets] mark the linked words, in order, so
 // each language can put them wherever its own sentence needs them:
-//     <Phrase text="Add some [recipes], or start from the [classics]." links={["/recipes", "/classics"]} />
+//     <Phrase text="Add some [recipes], or start from the [classics]." links={["/recipes", "/menus/classics"]} />
 
 import { Link } from "react-router";
 import { t } from "../language";

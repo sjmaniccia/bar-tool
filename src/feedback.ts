@@ -26,6 +26,7 @@ export interface Toast {
     sub: string;
     tone: "good" | "info" | "warn";
     action?: { label: string; run: () => void };
+    leaving?: boolean;          // fading out, about to be gone
 }
 
 
@@ -157,7 +158,10 @@ export function toast(title: string, options: { sub?: string; sound?: Sound; ton
 }
 
 export function dismissToast(id: number) {
-    setToasts(toasts.filter((t) => t.id !== id));
+    // Fade it out first (styles.css plays it while it's "leaving"), then take it off
+    if (!toasts.some((t) => t.id === id && !t.leaving)) return;
+    setToasts(toasts.map((t) => t.id === id ? { ...t, leaving: true } : t));
+    setTimeout(() => setToasts(toasts.filter((t) => t.id !== id)), 180);
 }
 
 export function useToasts(): Toast[] {

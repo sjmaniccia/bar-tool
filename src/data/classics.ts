@@ -1,6 +1,6 @@
 // ===== classics.ts =====
 // A starter library of classic cocktail specs, so a new bar doesn't type them all in.
-// "Add to my recipes" copies one into the bar's own recipes, where it gets costed
+// They show as the Classics menu (pages/Classics.tsx). "Add to my recipes" copies one into the bar's own recipes, where it gets costed
 // and can be changed to the house spec.
 //
 // Ingredient names match the sample bar ("White rum", "Lime juice", "Simple syrup")

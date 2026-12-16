@@ -93,7 +93,6 @@ const PHRASES: Record<string, string> = {
     // ===== Training: the page =====
     "Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.":
         "Apréndete los specs de la casa y cómo venderlos. Las tarjetas salen de las recetas de tu bar, así que siempre están al día.",
-    "Classics library": "Los clásicos",
     "Study": "Estudiar",
     "Everything we sell": "Todo lo que vendemos",
     "Every cocktail": "Todos los cocteles",
@@ -446,9 +445,12 @@ const PHRASES: Record<string, string> = {
     "Specs": "Specs",
 
     // ===== Classics =====
-    "{n} classic specs. Add one and it's costed with your products, ready to make your own.":
-        "{n} specs clásicos. Agrega uno y se costea con tus productos, listo para darle tu toque.",
     "Search by name or ingredient (e.g. gin)": "Busca por nombre o ingrediente (ej. gin)",
+    "{n} drinks to start from": "{n} tragos para empezar",
+    "{n} drinks to start from. They aren't in your recipes until you add them.": "{n} tragos para empezar. No están en tus recetas hasta que los agregues.",
+    "{n} classic drinks, good to know anywhere.": "{n} tragos clásicos que sirven en cualquier barra.",
+    "managers only": "solo managers",
+    "Nothing to study yet. Your manager adds the recipes.": "Todavía no hay nada que estudiar. Tu manager agrega las recetas.",
     "Search classics": "Buscar clásicos",
     "All": "Todos",
     "Sour": "Sour",
@@ -460,9 +462,7 @@ const PHRASES: Record<string, string> = {
     "No classics match.": "Ningún clásico coincide.",
     "Add {n} classics to your recipes?": "¿Agregar {n} clásicos a tus recetas?",
     "Add all {n} shown to my recipes": "Agregar los {n} a mis recetas",
-    "Add another copy": "Agregar otra copia",
     "Add to my recipes": "Agregar a mis recetas",
-    "In your recipes": "Ya está en tus recetas",
 
     // ===== Allergens =====
     // Safety words: plain names everyone knows. The U.S. "tree nuts" means almonds, walnuts, pecans...
@@ -1111,7 +1111,6 @@ const PHRASES: Record<string, string> = {
     "Nothing planned yet": "Todavía no hay nada planeado",
     "What recipes are made of": "Lo que llevan las recetas",
     "Practice and sign-offs": "Práctica y visto bueno",
-    "To start from": "Para empezar",
     "Open": "Abierto",
     "Last counted": "Último conteo",
     "Count once to start": "Haz un conteo para empezar",

@@ -119,7 +119,7 @@ function RecipesStep({ onNew }: { onNew: () => void }) {
                         <span>{t("Photograph the pages. About a minute each.")}</span>
                     </Link>
                 )}
-                <Link to="/classics" className="start-way">
+                <Link to="/menus/classics" className="start-way">
                     <span className="start-way-icon"><Ic d="M5 4h14l-7 8z M12 12v7 M8 20h8" /></span>
                     <span><strong>{t("Start from the classics")}</strong><span>{t("Pick the ones you make")}</span></span>
                 </Link>

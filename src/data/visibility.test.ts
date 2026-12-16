@@ -56,5 +56,9 @@ describe("who sees what", () => {
         db.menus[0].archived = true;
         expect(visibleMenus(db, false).map((m) => m.id)).not.toContain(db.menus[0].id);
         expect(visibleMenus(db, false, true).map((m) => m.id)).toContain(db.menus[0].id);
+        // managers only: still on their list, not on staff's
+        Object.assign(db.menus[0], { archived: false, staffCanSee: false });
+        expect(visibleMenus(db, false).map((m) => m.id)).toContain(db.menus[0].id);
+        expect(visibleMenus(db, true).map((m) => m.id)).not.toContain(db.menus[0].id);
     });
 });

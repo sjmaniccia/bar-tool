@@ -83,7 +83,7 @@ export default function ScanRecipes() {
                 <h1>{t("Scan recipes")}</h1>
                 <section className="card card-pad-all">
                     <p>{t("Sign in to scan recipes. The photos are read on Agave's server, which the demo doesn't use.")}</p>
-                    <p className="muted small"><Phrase text="You can still [add recipes by hand] or start from the [classics library]." links={["/recipes", "/classics"]} /></p>
+                    <p className="muted small"><Phrase text="You can still [add recipes by hand] or start from the [classics library]." links={["/recipes", "/menus/classics"]} /></p>
                 </section>
             </div>
         );

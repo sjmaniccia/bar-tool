@@ -13,7 +13,7 @@ import type { Role } from "./sync";
 // Page addresses staff can open (":" parts match anything)
 //     plus their own account things: feedback, account, starting a location of their own
 const STAFF_PAGES = ["/", "/tonight", "/hub/recipes", "/waste", "/training", "/classics",
-    "/recipes", "/recipes/:id", "/recipes/:id/cook", "/prep", "/menus", "/menus/:id/specs",
+    "/recipes", "/recipes/:id", "/recipes/:id/cook", "/prep", "/menus", "/menus/classics", "/menus/:id/specs",
     "/feedback", "/account", "/account/:section", "/account/place/:id", "/restore/:code", "/places/new", "/pitch"];
 
 export function canOpen(path: string, role: Role | null): boolean {

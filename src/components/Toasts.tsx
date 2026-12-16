@@ -9,7 +9,7 @@ export default function Toasts() {
     return (
         <div className="toasts no-print" aria-live="polite">
             {toasts.map((toast) => (
-                <div key={toast.id} className={"toast " + toast.tone} role="status">
+                <div key={toast.id} className={"toast " + toast.tone + (toast.leaving ? " leaving" : "")} role="status">
                     <span className="toast-icon" aria-hidden="true">
                         {toast.tone === "warn"
                             ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 7v6M12 17v.5"></path></svg>

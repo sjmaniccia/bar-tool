@@ -239,6 +239,7 @@ export interface PlaceSettings {
     lng?: number | null;
     brandColor?: string;        // the location's color (data/brand.ts BRAND_COLORS id); missing = Agave green
     logo?: string;              // the location's logo: a web address, or a small picture in the demo
+    classicsForStaff?: boolean;     // the Classics menu shows to staff too (missing = managers only)
     managerTitle?: "Manager" | "Shift lead";    // what this location calls its managers (cloud/roles.ts)
 }
 
@@ -421,6 +422,7 @@ export interface Menu {
     description: string;
     createdBy: string;      // who made it (an account id), "" = unknown; in a recipe book they run it
     archived?: boolean;     // retired: off the list, and staff can't see it
+    staffCanSee?: boolean;  // false = managers only (missing = staff can see it)
 }
 
 export interface MenuItem {

@@ -18,6 +18,7 @@ import { useDb } from "../data/storage";
 import { atLeast, findById, formatFraction, formatMoney } from "../data/utils";
 import { linesFor, summarize, type RecipeSummary } from "../data/costing";
 import { deleteRecipe, duplicateRecipe, linesUsingRecipe, makeMyVersion, updateRecipe } from "../data/actions";
+import StaffSwitch from "../components/StaffSwitch";
 import EditDetails from "../components/recipe/EditDetails";
 import CostingSummary from "../components/recipe/CostingSummary";
 import CostBreakdown from "../components/recipe/CostBreakdown";
@@ -458,11 +459,7 @@ function WhoSees({ recipe }: { recipe: Recipe }) {
     const shared = recipe.staffCanSee !== false;
     return (
         <div className="who-sees no-print">
-            <label className="switch-line">
-                <input type="checkbox" role="switch" checked={shared} onChange={(e) => updateRecipe(recipe.id, { staffCanSee: e.target.checked })} />
-                <span className="switch" aria-hidden="true" />
-                <span>{t(shared ? "Staff can see it" : "Managers only")}</span>
-            </label>
+            <StaffSwitch on={shared} onChange={(staffCanSee) => updateRecipe(recipe.id, { staffCanSee })} />
             <button className="link-button" onClick={() => { updateRecipe(recipe.id, { archived: true }); toast(t("Archived {name}", { name: recipe.name }), { sub: t("Staff can't see it. Bring it back from Archived on the recipe list.") }); }}>
                 {t("Archive")}
             </button>

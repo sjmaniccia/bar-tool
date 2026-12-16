@@ -57,6 +57,18 @@ export function setPlaceDetails(details: PlaceDetails) {
     commit();
 }
 
+// Can staff see the Classics menu? Not until a manager switches it on
+export function classicsForStaff(data: Database = db): boolean {
+    return data.placeSettings.find((s) => s.id === ROW_ID)?.classicsForStaff === true;
+}
+
+export function setClassicsForStaff(on: boolean) {
+    const row = db.placeSettings.find((s) => s.id === ROW_ID);
+    if (row) row.classicsForStaff = on;
+    else db.placeSettings.push({ id: ROW_ID, recipesOnly: false, classicsForStaff: on });
+    commit();
+}
+
 // For screens: re-renders when the setting changes
 export function useRecipesOnly(): boolean {
     return isRecipesOnly(useDb());

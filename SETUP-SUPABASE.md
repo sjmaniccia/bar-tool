@@ -51,6 +51,7 @@ ones above them):
 | `supabase/gm.sql` | The GM level, and who can send orders or change the team (after staff-waste.sql). Safe to run again |
 | `supabase/price-alerts.sql` | Tells the owners and GM when a manager changes a menu price (after gm.sql, see SETUP-PUSH.md). Safe to run again |
 | `supabase/nickname.sql` | An optional nickname, shown to the team instead of the name (after price-alerts.sql). Safe to run again |
+| `supabase/menu-visibility.sql` | "Staff can see it" on every menu (after staff-visibility.sql; run it again if you ever run that one again). Safe to run again |
 | `supabase/note-alerts.sql` | Notifications when someone posts a note for tonight (after price-alerts.sql, see SETUP-PUSH.md). Safe to run again |
 | `supabase/security.sql` | Only owners see owner links, old invite links stop when someone leaves, staff phones don't get prices or sales, scan caps per person and for all of Agave (after price-alerts.sql). Safe to run again |
 | `supabase/invites.sql` | Invites work when two locations share a name, or when one was deleted (last, after security.sql). Safe to run again |

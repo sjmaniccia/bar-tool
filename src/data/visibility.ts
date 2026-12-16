@@ -4,7 +4,7 @@
 //     MANAGERS ONLY  the "Staff can see it" switch is off: managers see it, staff don't
 //     EXAMPLES       the made-up drink a new location starts with: it's there to show the manager
 //                    how things work, so staff never see it (data/examples.ts)
-// The database enforces the staff part (staff-visibility.sql). This keeps staff
+// The database enforces the staff part (staff-visibility.sql, menu-visibility.sql). This keeps staff
 // screens right while an old copy is still on their phone.
 
 import { allCookWords } from "./cookWords";
@@ -21,7 +21,7 @@ export function menuIsLive(menu: Menu): boolean {
 }
 
 export function staffCanSeeMenu(menu: Menu): boolean {
-    return menuIsLive(menu) && !stillExample(menu);
+    return menuIsLive(menu) && menu.staffCanSee !== false && !stillExample(menu);
 }
 
 // The recipes this person should see in lists
