@@ -190,12 +190,12 @@ function ConversionForm({ ingredientId }: { ingredientId: string }) {
         <form className="add-line" onSubmit={submit}>
             <input className="qty-input" value={form.fromAmount} aria-label={t("From amount")} onChange={(e) => setForm({ ...form, fromAmount: e.target.value })} />
             <select value={form.fromUnit} aria-label={t("From unit")} onChange={(e) => setForm({ ...form, fromUnit: e.target.value })}>
-                {PURCHASE_UNITS.map((u) => <option key={u}>{u}</option>)}
+                {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
             </select>
             <span>=</span>
             <input className="qty-input" value={form.toAmount} placeholder="0.25" aria-label={t("To amount")} onChange={(e) => setForm({ ...form, toAmount: e.target.value })} />
             <select value={form.toUnit} aria-label={t("To unit")} onChange={(e) => setForm({ ...form, toUnit: e.target.value })}>
-                {PURCHASE_UNITS.map((u) => <option key={u}>{u}</option>)}
+                {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
             </select>
             <button type="submit" className="secondary">{t("Add")}</button>
             {error && <p className="error">{error}</p>}

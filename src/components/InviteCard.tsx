@@ -155,7 +155,7 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
             {typing ? (
                 <form className="invite-number" onSubmit={textTo}>
                     <input type="tel" autoComplete="off" autoFocus value={number} onChange={(e) => setNumber(e.target.value)} placeholder={t("Their phone number")} aria-label={t("Their phone number")} />
-                    <button type="submit" disabled={!link || number.replace(/[^0-9]/g, "").length < 7}>{t("Text")}</button>
+                    <button type="submit" disabled={!link || number.replace(/[^0-9]/g, "").length < 7}>{t("Text it")}</button>
                     <button type="button" className="link-button small" onClick={() => setTyping(false)}>{t("Cancel")}</button>
                 </form>
             ) : (

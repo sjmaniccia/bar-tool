@@ -27,7 +27,7 @@ import { convert } from "./units";
 import { findById, formatAmount } from "./utils";
 import type { Format, Ingredient, Product, PurchaseUnit, Recipe, RecipeLine } from "./types";
 import { t } from "../language";
-import { sizeText } from "./lineText";
+import { countText, sizeText } from "./lineText";
 
 // A source is one of two shapes; `kind` tells you which
 export type Source =
@@ -120,7 +120,8 @@ export function sourceName(source: Source): string {
     const unit = source.unit;
     const format = formatOf(unit);
     const vendor = findById(db.vendors, unit.vendorId);
-    const buy = unit.unitAmount === 1 ? unit.name : t("{name} of {n}", { name: unit.name, n: unit.unitAmount });
+    const word = countText(unit.name, 1);       // "caja" in Spanish
+    const buy = unit.unitAmount === 1 ? word : t("{name} of {n}", { name: word, n: unit.unitAmount });
     return [productOf(unit)?.name ?? "?", format ? sizeText(format) : "?", buy, vendor?.companyName]
         .filter(Boolean)
         .join(" · ");

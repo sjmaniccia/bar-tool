@@ -48,7 +48,7 @@ export default function CountsList() {
                     <span className="count-going-dot" aria-hidden="true" />
                     <span className="menu-list-name">
                         <strong>{t("{name} in progress", { name: count.name })}</strong>
-                        <span className="muted small">{t("{n} items counted so far · tap to keep going", { n: countTotals(count.id).units.size })}</span>
+                        <span className="muted small">{countedText(countTotals(count.id).units.size)}</span>
                     </span>
                     <span className="chevron" aria-hidden="true">›</span>
                 </Link>
@@ -125,6 +125,11 @@ const WHY = [
 // "Sun, Nov 15"
 function shortDay(day: string): string {
     return new Date(day.slice(0, 10) + "T12:00:00").toLocaleDateString(dateStyle(), { weekday: "short", month: "short", day: "numeric" });
+}
+
+// "8 items counted so far · tap to keep going"
+function countedText(n: number): string {
+    return t(n === 1 ? "1 item counted so far · tap to keep going" : "{n} items counted so far · tap to keep going", { n });
 }
 
 // "today", "1d ago", "13d ago"

@@ -17,7 +17,7 @@ import { onHand, shownLabel, unitCost, unitWord } from "../data/inventory";
 import { bottleWithBarcode, linkBarcode } from "../data/barcodes";
 import { changePack, fixPack, sizeMatters } from "../data/packSizes";
 import { currentEntry, currentPrice } from "../data/prices";
-import { countText, sizeText } from "../data/lineText";
+import { countText, sizeText, unitLabel } from "../data/lineText";
 import { PURCHASE_UNITS } from "../data/units";
 import { findById, formatAmount, formatDate, formatMoney, parseAmount } from "../data/utils";
 import type { Format, Product, PurchaseUnit } from "../data/types";
@@ -199,7 +199,7 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
                 <label className="form-field">
                     <span>{t("Unit")}</span>
                     <select value={format.sizeUnit} onChange={(e) => update({ sizeUnit: e.target.value })}>
-                        {PURCHASE_UNITS.map((u) => <option key={u}>{u}</option>)}
+                        {PURCHASE_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                     </select>
                 </label>
                 <label className="form-field">

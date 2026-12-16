@@ -33,7 +33,7 @@ export default function VendorsList() {
             ) : (
                 <div className="card table-card">
                     <div className="table-scroll">
-                        <table className="table">
+                        <table className="table stack">
                             <thead>
                                 <tr>
                                     <th>{t("Vendor")}</th>
@@ -53,7 +53,7 @@ export default function VendorsList() {
                                         <td>{v.repName || <span className="muted">—</span>}{v.repPhone && <div className="muted small">{v.repPhone}</div>}</td>
                                         <td className="small hide-phone">{v.orderDays || <span className="muted">—</span>}</td>
                                         <td className="small hide-phone">{[v.city, v.state].filter(Boolean).join(", ") || "—"}</td>
-                                        <td className="num">{unitsFromVendor(v.id).length}</td>
+                                        <td className="num" data-label={t("Items")}>{unitsFromVendor(v.id).length}</td>
                                     </tr>
                                 ))}
                             </tbody>

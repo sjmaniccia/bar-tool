@@ -1791,7 +1791,7 @@ button.eighty-six-chip { cursor: pointer; }
 .toast-computer-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-weight: 600; color: var(--accent); }
 .toast-computer p.small { margin: 0 0 10px; }
 .toast-computer .button-row { flex-wrap: wrap; }
-.toast-anyway { margin-top: 8px; padding: 0; }
+.toast-anyway { margin-top: 8px; padding: 0; text-align: left; }
 
 
 /* ===== Training that remembers (components/TrainingParts.tsx) ===== */
@@ -1994,18 +1994,20 @@ button.eighty-six-chip { cursor: pointer; }
 
 /* ----- Menu engineering ----- */
 
-.eng-axes { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 6px 10px; }
+.eng-axes { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 6px 10px; }
 .eng-axis-y { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; align-self: center; }
 .eng-axis-x { grid-column: 2; text-align: right; }
-.eng-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.eng-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .eng-box {
     display: grid; gap: 4px; align-content: start; text-align: left; min-height: 118px;
     padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 400;
 }
 .eng-box:hover { background: var(--surface); border-color: var(--input-border); }
 .eng-box.open { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.eng-box-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-lg); }
+.eng-box-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-lg); }
+.eng-box-head strong { min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
 .eng-count { font-size: var(--fs-2xl); font-weight: 700; }
+@media (max-width: 600px) { .eng-box { padding: 12px; } .eng-box-head { align-items: flex-start; line-height: 1.25; font-size: var(--fs-body); } .eng-count { line-height: 1; } }
 .eng-names { font-size: var(--fs-body); margin-top: 4px; }
 .eng-box.star { background: var(--accent-soft); }
 .eng-box.star .eng-count { color: var(--accent); }
@@ -3164,10 +3166,11 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 /* Tablets: no room for words, buttons and a picture */
 @media (min-width: 601px) and (max-width: 1100px) { .page-header.with-art > .art:has(~ .button-row, ~ .segmented) { display: none; } }
 /* The smallest phones: a wide button needs the whole line */
-@media (max-width: 350px) { .page-header.with-art > .art:has(~ .button) { display: none; } }
+@media (max-width: 350px) { .page-header.with-art > .art:has(~ .button, ~ button:not(.icon-circle)) { display: none; } }
 @media (max-width: 600px) {
     /* Two buttons under the words: the picture sits beside the words instead */
-    .page-header.with-art > .art:has(~ .button-row) { top: 0; bottom: auto; height: 84px; }
+    .page-header.with-art > .art:has(~ .button-row, ~ .segmented) { top: 0; bottom: auto; height: 84px; }
+    .page-header.with-art > .segmented { max-width: none; flex-wrap: nowrap; }
     /* Prep's button shares the line with the words, so there's no room for a picture */
     .prep-page .page-header > .art { display: none; }
 }
@@ -3226,8 +3229,10 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 /* The smallest phones: the count sheet's boxes sit closer together, so all of them fit */
 @media (max-width: 360px) {
     .count-sheet th, .count-sheet td { padding-left: 8px; padding-right: 8px; }
-    .mini-stats { grid-template-columns: 1.3fr 1.15fr 0.8fr; }
-    .open-bottle { margin-left: 0; white-space: nowrap; }
+    .table:not(.stack, .count-sheet, .ingredients) :is(th, td) { padding-left: 10px; padding-right: 10px; }
+    .mini-stats { grid-template-columns: 1.25fr 1.25fr 0.8fr; }
+    .mini-stats > div { padding-left: 10px; padding-right: 8px; }
+    .open-bottle { margin-left: 0; padding: 3px 6px; gap: 2px; font-size: var(--fs-xs); white-space: nowrap; }
 }
 
 /* A picker with long names never grows past its card */

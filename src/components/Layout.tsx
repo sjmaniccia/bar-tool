@@ -575,7 +575,7 @@ function SyncBadge({ session }: { session: Session }) {
         error: t("Saved")
     };
     return (
-        <span className={"sync-badge " + state} title={message || "Changes are saved to your account"} role="status">
+        <span className={"sync-badge " + state} title={message || t("Changes are saved to your account")} role="status">
             <span className="sync-dot" aria-hidden="true" />{labels[state]}
         </span>
     );
