@@ -34,7 +34,7 @@ import { useRecipesOnly } from "../data/place";
 import { findById } from "../data/utils";
 import { ownRecipes } from "../data/examples";
 import InviteCard from "../components/InviteCard";
-import { useTeam } from "../components/useTeam";
+import { useTeamSize } from "../components/useTeam";
 import PhotoPicker from "../components/PhotoPicker";
 import { blankLine, DraftCard } from "../components/recipe/DraftCard";
 import { t } from "../language";
@@ -63,7 +63,7 @@ export default function ScanRecipes() {
     const [saving, setSaving] = useState("");     // "Saving pictures 2 of 5…" while saving
     const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
     const recipesOnly = useRecipesOnly();
-    const team = useTeam(placeId, placeId !== null && !recipesOnly);
+    const teamSize = useTeamSize(placeId, placeId !== null && !recipesOnly);
 
     useEffect(() => {
         if (!placeId) return;
@@ -187,7 +187,7 @@ export default function ScanRecipes() {
     // ===== After saving =====
     if (saved !== null) {
         const mine = ownRecipes(db).length;
-        const alone = !recipesOnly && team.joined === 1;
+        const alone = !recipesOnly && teamSize === 1;
         return (
             <div className="page">
                 <h1>{t(saved.length === 1 ? "Saved 1 recipe" : "Saved {n} recipes", { n: saved.length })}</h1>

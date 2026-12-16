@@ -1,7 +1,7 @@
 // ===== CallIt.tsx =====
 // The bottom of the phone screen, above the floating tabs (Layout.tsx):
 //
-//     [ what's new, one at a time ]   the notices strip (Notices.tsx): unseen notes, 86s, reminders
+//     [ what's new, one at a time ]   the notices strip (Notices.tsx): unseen notes, 86s, changed specs
 //     ( Home  Recipes  Stock )  (⌕)   the round button opens Call it
 //
 // Call it is a sheet with one box: type what you want, the way you'd say it behind the bar
@@ -50,9 +50,9 @@ const STARTER_LABELS: Record<string, string> = { preshift: "Pre-shift note", pra
 
 // opened: the round button was tapped (Layout.tsx); onClosed tells it Call it closed again
 // onAdd: "Scan or add" opens the add sheet (managers and owners)
-// onInvite: owners and managers get "Invite your team" first, and a notice while nobody's joined
-export default function CallIt({ staff, onAdd, onInvite, team, opened = false, onClosed }: {
-    staff: boolean; onAdd: () => void; onInvite?: () => void; team?: { joined: number | null; waiting: number };
+// onInvite: owners and managers get "Invite your team" first
+export default function CallIt({ staff, onAdd, onInvite, opened = false, onClosed }: {
+    staff: boolean; onAdd: () => void; onInvite?: () => void;
     opened?: boolean; onClosed?: () => void;
 }) {
     const db = useDb();
@@ -71,7 +71,7 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
 
     // What's new, on the strip above the tabs (Notices.tsx). Only on Home, so work screens stay clear
     const onHome = useLocation().pathname === "/";
-    const notices = useNotices({ staff, onInvite, team });
+    const notices = useNotices();
 
     const hits = callIt(db, typed, staff);
 

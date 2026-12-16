@@ -9,7 +9,7 @@
 // Every path is drawn on a 24 × 24 grid. Each string in a shape is one <path>; holes inside a
 // path are cut with even-odd filling.
 
-export type BoldName = "home" | "recipes" | "stock" | "numbers" | "team" | "training" | "tonight" | "invite" | "search" | "scan";
+export type BoldName = "home" | "recipes" | "stock" | "numbers" | "team" | "training" | "tonight" | "invite" | "menus" | "add" | "search" | "scan";
 
 const SHAPES: Record<Exclude<BoldName, "search" | "scan">, string[]> = {
     home: ["M2.8 10.3L12 2.6l9.2 7.7V20a1.5 1.5 0 0 1-1.5 1.5H15v-6.5H9v6.5H4.3A1.5 1.5 0 0 1 2.8 20z"],
@@ -30,6 +30,8 @@ const SHAPES: Record<Exclude<BoldName, "search" | "scan">, string[]> = {
         "M7 2.5h2.6v4H7z M14.4 2.5H17v4h-2.6z",
         "M7.5 13h3.5v3.5H7.5z"
     ],
+    menus: ["M6.5 2h11A1.5 1.5 0 0 1 19 3.5v17a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20.5v-17A1.5 1.5 0 0 1 6.5 2z M8 6h8v2.4H8z M8 10.8h8v2.4H8z M8 15.6h5V18H8z"],
+    add: ["M10.2 3.5h3.6v6.7h6.7v3.6h-6.7v6.7h-3.6v-6.7H3.5v-3.6h6.7z"],
     invite: ["M9 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M1.5 20.5c0-4.1 3.4-7.5 7.5-7.5s7.5 3.4 7.5 7.5v.5h-15z M18.2 7.5h2.3v2.8h2.8v2.3h-2.8v2.8h-2.3v-2.8h-2.8v-2.3h2.8z"]
 };
 

@@ -65,13 +65,10 @@ function listedWords(): string[] {
     const parts = [files["./components/TrainingParts.tsx"], files["./components/SellPractice.tsx"], files["./components/recipe/GridMaker.tsx"]]
         .flatMap((source) => [...source.matchAll(/const (?:PART_NAMES|ASK|WHY)\b[^=]*= \{([^}]*)\}/g)])
         .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote)).filter((text) => text !== "");
-    // Home's steps, the one-time tips, and Call it's starters
-    const home = [files["./pages/Home.tsx"], files["./components/CallIt.tsx"]]
-        .flatMap((source) => [...source.matchAll(/const (?:STEP_NAMES|LATER_NAMES|ROLE_NAMES|STARTER_LABELS)\b[^=]*= \{([^}]*)\}/g)])
+    // The setup steps, and Call it's starters
+    const home = [files["./data/setup.ts"], files["./components/CallIt.tsx"]]
+        .flatMap((source) => [...source.matchAll(/const (?:STEP_NAMES|LATER_NAMES|STARTER_LABELS)\b[^=]*= \{([^}]*)\}/g)])
         .flatMap((m) => [...m[1].matchAll(/: ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
-    const tips = [files["./pages/Home.tsx"], files["./components/SetupTip.tsx"]]
-        .flatMap((source) => [...source.matchAll(/\{ id: "[^"]*", title: .*\}/g)])
-        .flatMap((m) => [...m[0].matchAll(/\b(?:title|body|text|action): ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
     // Cards, choices and page names: { label: "Spill" }, { sub: open ? "Ready to send" : "None waiting" }
     const cards = ["./data/brand.ts", "./pages/Places.tsx", "./pages/Hub.tsx", "./data/callIt.ts", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx", "./pages/Feedback.tsx", "./textSize.ts", "./theme.ts"]
         .flatMap((path) => [...files[path].matchAll(/\b(?:label|sub|title|line|hint|name): (?:[^,"]*\? )?("(?:[^"\\\n]|\\.)*")(?: : ("(?:[^"\\\n]|\\.)*"))?/g)])
@@ -82,7 +79,7 @@ function listedWords(): string[] {
     // Pairs kept in a list: const WHY = [["Find what's missing.", "Two counts..."], ...]
     const pairs = ["./pages/CountsList.tsx", "./pages/Upgrade.tsx"].flatMap((path) => [...files[path].matchAll(/^const (?:WHY|FAQ) = \[([\s\S]*?)^\];/gm)])
         .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote));
-    return [...labels, ...parts, ...home, ...tips, ...holidays, ...kinds, ...pairs, ...cards, ...SORT_LABELS, AT_LEAST_NOTE, "Owner", "Manager", "Staff", ...JOBS.map((job) => job.label),
+    return [...labels, ...parts, ...home, ...holidays, ...kinds, ...pairs, ...cards, ...SORT_LABELS, AT_LEAST_NOTE, "Owner", "Manager", "Staff", ...JOBS.map((job) => job.label),
         "Shift lead", "the owner", "staff", "Address", "Continue",
         "This invite link doesn't work anymore. Ask for a new one.", "You can't make that kind of invite link", "Keep your name under 60 characters",
         "Couldn't stop your Agave Pro payments, so nothing was deleted. Try again in a minute.",
@@ -178,7 +175,7 @@ describe("finished screens", () => {
     const finished = ["./pages/Training.tsx", "./components/TrainingParts.tsx", "./components/SellPractice.tsx",
         "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/RecipesHome.tsx", "./pages/Classics.tsx",
         "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx",
-        "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./components/SetupTip.tsx",
+        "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./pages/Setup.tsx",
         "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx",
         "./pages/Tonight.tsx", "./components/Tonight.tsx", "./components/TonightCrew.tsx", "./pages/PrepList.tsx", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx",
         "./components/PhotoPicker.tsx", "./pages/MenusList.tsx", "./pages/MenuDetail.tsx", "./pages/FamilyMenus.tsx", "./pages/Hub.tsx", "./pages/Events.tsx",

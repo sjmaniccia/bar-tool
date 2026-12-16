@@ -23,7 +23,8 @@ import { deleteAccount, previewDeletion, type DeletionPlan } from "../cloud/acco
 import { removeAvatar, saveAvatar } from "../cloud/avatar";
 import { daysLeft, deletedPlaces, restorePlace, type DeletedPlace } from "../cloud/placeLife";
 import { useRecipesOnly } from "../data/place";
-import { setShowEverything, useSetupPrefs } from "../data/setup";
+import { useDb } from "../data/storage";
+import { setShowEverything, setupSteps, useSetupPrefs } from "../data/setup";
 import { APPEARANCES, savedAppearance, setAppearance, type Appearance } from "../theme";
 import { TEXT_SIZES, savedTextSize, setTextSize, type TextSize } from "../textSize";
 import { reloadNames } from "../cloud/names";
@@ -68,6 +69,7 @@ export function AccountSection() {
 // ===== The list =====
 
 function AccountHome() {
+    const db = useDb();
     const session = useSession();
     const navigate = useNavigate();
     const feedback = useFeedbackSettings();
@@ -98,6 +100,9 @@ function AccountHome() {
         await signOut();
     }
 
+    // Setup steps left at the open location (the team step is on Home's own line)
+    const unfinished = session.place !== null && !session.place.personal && !session.place.recipeBook && session.place.role !== "staff"
+        && setupSteps(db, null).some((s) => !s.done);
     const textSize = savedTextSize();
     const appearance = t(APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + t(textSize === "large" ? "Large text" : "Larger text"));
     return (
@@ -124,6 +129,7 @@ function AccountHome() {
                             sub={sub || undefined} value={<RoleTag role={b.role} gm={b.gm} />} to={"/account/place/" + b.id} />
                     );
                 })}
+                {unfinished && <Row icon={ICONS.eye} title={t("Get set up")} sub={t("What's left for {place}", { place: session.place?.name ?? "" })} to="/setup" />}
                 <Row icon={ICONS.plus} title={session.places.some((b) => !b.personal) ? t("Add a location") : t("Join a team or open a location")} to="/places/new" tone="accent" />
             </Group>
 

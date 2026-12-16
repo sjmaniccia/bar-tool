@@ -7,7 +7,7 @@
 // The locations they're already in stay as they are.
 
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { JoinCard, PlaceSetupForm, StartChoices } from "./AuthScreens";
 import { myRecipesBook, openMyRecipes } from "../cloud/session";
 import { t } from "../language";
@@ -42,6 +42,8 @@ export default function NewPlace() {
                             setStep(choice);
                         }
                     }} />
+                    {/* Not theirs to set up? One to send to whoever runs the place */}
+                    <Link to="/pitch" className="small get-location-ask">{t("Want Agave at work?")} {t("Send your manager an invite.")}</Link>
                     <button className="link-button small start-back" onClick={() => navigate(-1)}>{t("Cancel")}</button>
                 </>
             )}

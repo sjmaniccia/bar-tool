@@ -63,6 +63,7 @@ import WasteLog from "./pages/WasteLog";
 import DataPage from "./pages/DataPage";
 import Training from "./pages/Training";
 import Classics from "./pages/Classics";
+import Setup from "./pages/Setup";
 import PrintRecipes from "./pages/PrintRecipes";
 import Team from "./pages/Team";
 import Account, { AccountSection } from "./pages/Account";
@@ -131,7 +132,8 @@ const router = createHashRouter([
         path: "/",
         element: <Gate />,                   // sign-in screens, or the sidebar + header around every page
         children: [
-            { index: true, element: <Home /> },   // the next setup step, or what needs you today
+            { index: true, element: <Home /> },   // four big tiles, and one line for what's next
+            { path: "setup", element: <NeedsPlace><Setup /></NeedsPlace> },         // getting a location set up, a step at a time
             // Pages that belong to a location: a recipe book gets "join a location" instead (NeedsPlace)
             { path: "tonight", element: <NeedsPlace><Tonight /></NeedsPlace> },     // pre-shift notes, the 86 list, who's on
             { path: "scan", element: <Scan /> },                // "What are you scanning?" (the top bar's Scan button)

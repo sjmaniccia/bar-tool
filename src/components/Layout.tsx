@@ -42,7 +42,7 @@ import { SpecStamper } from "./TrainingParts";
 import Sheet from "./Sheet";
 import InviteCard from "./InviteCard";
 import CallIt from "./CallIt";
-import { SMALL_TEAM, useTeam } from "./useTeam";
+import { SMALL_TEAM, useTeamSize } from "./useTeam";
 import { t } from "../language";
 import BoldIcon, { type BoldName } from "./BoldIcon";
 import { canRun } from "../cloud/roles";
@@ -377,9 +377,9 @@ export default function Layout() {
     const sections = multi ? unlockedSections : unlockedSections.map((s) => s.id === "numbers" ? { ...s, pages: s.pages.filter((p) => p.to !== "/all-places") } : s);
     // Family places: the owner invites (everyone joins able to add recipes)
     const canInvite = session.mode === "ready" && !staff && !personal && (!recipesOnly || role === "owner");
-    const team = useTeam(session.place?.id ?? null, canInvite, location.pathname);
+    const teamSize = useTeamSize(session.place?.id ?? null, canInvite, location.pathname);
     // While the team is small, the Invite button says so (an icon alone is easy to miss)
-    const inviteLoud = team.joined !== null && team.joined < SMALL_TEAM;
+    const inviteLoud = teamSize !== null && teamSize < SMALL_TEAM;
     const tabs = phoneTabs(sections, canRun(session.place), staff, personal || recipesOnly);
     const currentTab = tabOf(location.pathname, tabs);
     // Scan: managers and owners; a recipe book only scans recipes, so it goes straight there
@@ -471,7 +471,7 @@ export default function Layout() {
             </main>
 
             {/* Phones: what's new above the tabs, the tabs floating, and the round button that opens Call it (CallIt.tsx) */}
-            <CallIt staff={staff} onAdd={() => setSheet("actions")} onInvite={canInvite ? () => setSheet("invite") : undefined} team={team}
+            <CallIt staff={staff} onAdd={() => setSheet("actions")} onInvite={canInvite ? () => setSheet("invite") : undefined}
                 opened={calling} onClosed={() => setCalling(false)} />
             <nav className="tabbar floating no-print" aria-label={t("Main menu")}>
                 <div className="tab-capsule">

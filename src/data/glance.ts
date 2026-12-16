@@ -1,11 +1,12 @@
 // ===== glance.ts =====
-// The live numbers on Home's "Before open" / "Needs you" list and on the section hubs
+// The live numbers on Home's tiles, the Tonight page and the section hubs
 // (pages/Hub.tsx): small questions with quick answers, all from the data already here.
 //
 //     prepLeft        4 of 9 still to make today
 //     openCount       the count somebody started and hasn't finished
 //     ordersToSend    drafts, with their vendors' names
 //     invoicesWaiting scanned or typed in, not approved yet
+//     stockLine       the one thing in Stock that most needs someone (Home's Stock tile)
 //     wasteThisWeek   entries since Sunday
 //     eventsAhead     planned events from today on, soonest first
 //     weekDays        this week, Sunday to Saturday, and what's on each day (the week strip)
@@ -45,6 +46,23 @@ export function invoicesWaiting(data: Database): { invoices: Invoice[]; vendors:
     const invoices = data.invoices.filter((i) => i.status !== "approved");
     const vendors = [...new Set(invoices.map((i) => data.vendors.find((v) => v.id === i.vendorId)?.companyName ?? "").filter(Boolean))];
     return { invoices, vendors };
+}
+
+const COUNT_EVERY = 7;     // days after a count before the next one is due
+
+// What to say about Stock, in a few words: the first of these that's true
+//     invoices to approve, a count left open  -> orange, they're holding things up
+//     orders to send, a count that's due      -> just said
+//     nothing waiting                         -> what Stock is for
+export function stockLine(data: Database, day = businessDay()): { text: string; warn: boolean } {
+    const invoices = invoicesWaiting(data).invoices.length;
+    if (invoices > 0) return { text: t(invoices === 1 ? "{n} invoice to approve" : "{n} invoices to approve", { n: invoices }), warn: true };
+    if (openCount(data)) return { text: t("Finish the count"), warn: true };
+    const orders = ordersToSend(data).orders.length;
+    if (orders > 0) return { text: orders === 1 ? t("An order is ready") : t("{n} orders are ready", { n: orders }), warn: false };
+    const last = lastClosedCount(data);
+    if (last && Date.parse(day) - Date.parse(last.countedAt.slice(0, 10)) >= COUNT_EVERY * 86400000) return { text: t("A count is due"), warn: false };
+    return { text: t("Count, order, invoices"), warn: false };
 }
 
 // "YYYY-MM-DD" of the Sunday that starts the week holding this day

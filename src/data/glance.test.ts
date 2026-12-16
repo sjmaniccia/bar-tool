@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { emptyData, showData } from "./storage";
-import { eventsAhead, invoicesWaiting, openCount, ordersToSend, wasteThisWeek, weekDays, weekStart } from "./glance";
+import { eventsAhead, invoicesWaiting, openCount, ordersToSend, stockLine, wasteThisWeek, weekDays, weekStart } from "./glance";
 import type { Database, EventPlan } from "./types";
 
 let data: Database;
@@ -35,6 +35,20 @@ describe("the week strip", () => {
 });
 
 describe("what's waiting", () => {
+    test("Home's Stock tile says the one thing that most needs someone", () => {
+        const say = () => stockLine(data, "2027-03-17");
+        expect(say()).toEqual({ text: "Count, order, invoices", warn: false });
+        data.stockCounts.push({ id: "c1", name: "", countedAt: "2027-03-11", status: "closed" });
+        expect(say().text).toBe("Count, order, invoices");
+        data.stockCounts[0].countedAt = "2027-03-10";
+        expect(say()).toEqual({ text: "A count is due", warn: false });
+        data.orders.push({ id: "o1", vendorId: "v1", status: "draft", createdAt: "", note: "" });
+        expect(say().text).toBe("An order is ready");
+        data.stockCounts.push({ id: "c2", name: "", countedAt: "2027-03-17", status: "open" });
+        expect(say()).toEqual({ text: "Finish the count", warn: true });
+        data.invoices.push({ id: "i1", vendorId: "v1", orderId: null, number: "1", invoiceDate: "", status: "unreconciled", note: "" });
+        expect(say()).toEqual({ text: "1 invoice to approve", warn: true });
+    });
     test("orders to send are drafts, with their vendors' names", () => {
         data.vendors.push({ id: "v1", companyName: "Breakthru" } as Database["vendors"][number]);
         data.orders.push({ id: "o1", vendorId: "v1", status: "draft", createdAt: "", note: "" }, { id: "o2", vendorId: "v1", status: "sent", createdAt: "", note: "" });

@@ -8,7 +8,7 @@
 //     4. SALES     any sales report or POS sync
 //     5. COUNT     a closed stock count
 //
-// The home screen shows ONE next step: the first that isn't done and wasn't put off
+// Home has ONE next step in a line (pages/Setup.tsx does it): the first that isn't done and wasn't put off
 // with "Later". Put-off steps wait in a short "set up later" list.
 // Tabs show up as their step is done, so a new location sees only Home and Recipes:
 //     Stock     once there are products, prices or counts
@@ -27,6 +27,23 @@ export interface Step {
     id: StepId;
     done: boolean;
 }
+
+// A finished step ("Step done: First count done"), and one still to do ("Count once")
+export const STEP_NAMES: Record<StepId, string> = {
+    recipes: "Recipes in",
+    team: "Team on the recipes",
+    costs: "Costs on your recipes",
+    sales: "Sales coming in",
+    count: "First count done"
+};
+
+export const LATER_NAMES: Record<StepId, string> = {
+    recipes: "Add recipes",
+    team: "Invite your team",
+    costs: "Find out what recipes cost",
+    sales: "Connect your register",
+    count: "Count once"
+};
 
 export const STEP_ORDER: StepId[] = ["recipes", "team", "costs", "sales", "count"];
 
