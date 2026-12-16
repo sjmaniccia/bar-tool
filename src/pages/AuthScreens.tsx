@@ -374,8 +374,7 @@ export function PlaceSetupScreen() {
 }
 
 // The answers, as big tappable rows
-//     withMine: false when they already keep their own recipes ("Add a location" in Settings)
-export function StartChoices({ onPick, withMine = true }: { onPick: (choice: "join" | "setup" | "mine") => void; withMine?: boolean }) {
+function StartChoices({ onPick }: { onPick: (choice: "join" | "setup" | "mine") => void }) {
     const choices: { id: "join" | "setup" | "mine"; title: string; sub: string; icon: string }[] = [
         { id: "join", title: t("Join a location"), sub: t("My team already uses Agave"), icon: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" },
         { id: "setup", title: t("Start a location"), sub: t("We're new to Agave"), icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
@@ -383,7 +382,7 @@ export function StartChoices({ onPick, withMine = true }: { onPick: (choice: "jo
     ];
     return (
         <div className="start-choices">
-            {choices.filter((c) => withMine || c.id !== "mine").map((c) => (
+            {choices.map((c) => (
                 <button key={c.id} className="start-choice-row" onClick={() => onPick(c.id)}>
                     <span className="start-choice-icon" aria-hidden="true"><StartIcon d={c.icon} /></span>
                     <span className="start-choice-text"><strong>{c.title}</strong><span className="muted small">{c.sub}</span></span>

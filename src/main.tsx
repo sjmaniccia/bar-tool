@@ -90,7 +90,7 @@ import "./styles.css";
 import { applySavedTheme, currentTheme } from "./theme";
 import { applyTextSize } from "./textSize";
 import { applyLanguage } from "./language";
-import { smoothPages } from "./smooth";
+import { keepTaps, smoothPages } from "./smooth";
 import { onPushTapped } from "./cloud/push";
 
 // Show a saved light/dark choice, language and text size before the first draw (no flash)
@@ -197,6 +197,7 @@ const router = createHashRouter([
 ]);
 
 smoothPages(router);      // pages glide instead of jump
+keepTaps();               // and a quick tap meanwhile still counts
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>

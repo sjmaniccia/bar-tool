@@ -2458,6 +2458,8 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .start-choice-text { display: grid; gap: 2px; flex: 1; }
 .start-choice-text strong { font-size: var(--fs-lg); }
 .start-choice-row .start-choice-go { color: var(--muted); font-size: var(--fs-2xl); line-height: 1; }
+.back-button, .back-button:hover { justify-self: start; align-self: flex-start; min-height: 44px; padding: 0; color: var(--muted); font-size: var(--fs-md); font-weight: 400; text-decoration: none; }
+.place-start { margin-top: 12px; color: var(--text); text-decoration: none; }
 .start-back { display: block; margin-top: 16px; }
 .join-step { display: grid; gap: 12px; margin-top: 18px; justify-items: start; }
 .join-step .join-code { width: 100%; }

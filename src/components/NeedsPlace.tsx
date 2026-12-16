@@ -4,12 +4,14 @@
 //     IF they're in a location too   -> "This belongs to your location"   [Open Shady's Corner]
 //     ELSE                           -> "You're not part of a location yet" [Join a location]
 //                                       or set one up for their team
+//     Either way: Back to where they were, or Home
 // Also FreshForPlace, for pages that hold unsaved work from one location (the scan pages).
 
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { pickPlace, useSession } from "../cloud/session";
 import { useRecipesOnly } from "../data/place";
+import BackButton from "./BackButton";
 import { SvgIcon } from "./SettingsList";
 import { t } from "../language";
 
@@ -28,6 +30,7 @@ export function NeedsPlace({ children }: { children: ReactNode }) {
     const place = session.mode === "ready" ? session.places.find((b) => !b.personal && !b.recipeBook) : undefined;
     return (
         <div className="page page-narrow pro-locked place-locked">
+            <BackButton />
             <span className="pro-locked-icon" aria-hidden="true"><SvgIcon d={PLACE_ICON} size={30} /></span>
             {place ? (
                 <>
@@ -39,10 +42,11 @@ export function NeedsPlace({ children }: { children: ReactNode }) {
                 <>
                     <h1>{t("You're not part of a location yet")}</h1>
                     <p className="pro-locked-lede">{t("Join your team's location to see this. Your manager can send you a code.")}</p>
-                    <Link className="button pro-locked-cta" to="/places/new?step=join">{t("Join a location")}</Link>
+                    <Link className="button pro-locked-cta" to="/places/new">{t("Join a location")}</Link>
                     <Link className="link-button small" to="/places/new?step=setup">{t("Or set one up for your team")}</Link>
                 </>
             )}
+            <Link className="link-button small" to="/">{t("Go to Home")}</Link>
         </div>
     );
 }

@@ -581,8 +581,6 @@ const PHRASES: Record<string, string> = {
 
     // ===== Starting out =====
     "How will you be using Agave?": "¿Cómo vas a usar Agave?",
-    "How will you be using it?": "¿Cómo lo vas a usar?",
-    "Your other locations stay as they are.": "Tus otros locales se quedan como están.",
     "My team already uses Agave": "Mi equipo ya usa Agave",
     "Start a location": "Abrir un local",
     "Work at a bar, restaurant or brewery?": "¿Trabajas en un bar, restaurante o cervecería?",
@@ -590,7 +588,6 @@ const PHRASES: Record<string, string> = {
     "Just for me": "Solo para mí",
     "My own specs and recipes": "Mis propios specs y recetas",
     "Set up your location": "Arma tu local",
-    "Set up a location": "Arma un local",
     "What's your location called?": "¿Cómo se llama tu local?",
     "Give your location a name.": "Ponle nombre a tu local.",
     "Start with": "Empieza con",
@@ -1135,6 +1132,7 @@ const PHRASES: Record<string, string> = {
     "Open {place}": "Abrir {place}",
     "You're not part of a location yet": "Todavía no estás en ningún local",
     "Join your team's location to see this. Your manager can send you a code.": "Entra al local de tu equipo para ver esto. Tu manager te puede mandar un código.",
+    "Go to Home": "Ir al inicio",
     "Join a location": "Entrar a un local",
     "Or set one up for your team": "O abre uno para tu equipo",
     "Page not found": "No encontramos esa página",

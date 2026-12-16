@@ -4,7 +4,7 @@
 //
 //     Hi Dana!
 //     The Copper Still
-//     ┌ Tonight ─────┐ ┌ Recipes ─────┐     the first tile is green: the one used most
+//     ┌ Tonight ─────┐ ┌ Recipes ─────┐     Tonight is green; My recipes has no green tile
 //     │ 1 note       │ │ 12 recipes   │     each says one thing: what's new there, or what it's for
 //     └──────────────┘ └──────────────┘
 //     ┌ Training ────┐ ┌ Stock ───────┐
@@ -97,7 +97,7 @@ function BookHome() {
         : alone ? { to: "/places/new", title: t("Join or start a location"), sub: t("Work at a bar, restaurant or brewery?") } : null;
     return (
         <HomePage line={line}>
-            <RecipesTile db={db} main />
+            <RecipesTile db={db} />
             <HomeTile to="/menus" icon="menus" label={t("Menus")} sub={menus === 0 ? t("Group your recipes") : t(menus === 1 ? "{n} menu" : "{n} menus", { n: menus })} />
             {cloudEnabled && <HomeTile to="/recipes/scan" icon="scan" label={t("Scan")} sub={t("From a photo")} />}
             <HomeTile onClick={() => navigate(startNewRecipe())} icon="add" label={t("New recipe")} sub={t("Type one in")} />
@@ -154,11 +154,11 @@ function TonightTile({ db }: { db: Database }) {
 }
 
 // How many are theirs (the examples don't count, unless that's all there is)
-function RecipesTile({ db, staff = false, main = false }: { db: Database; staff?: boolean; main?: boolean }) {
+function RecipesTile({ db, staff = false }: { db: Database; staff?: boolean }) {
     const all = visibleRecipes(db, staff);
     const own = all.filter((r) => !stillExample(r)).length;
     const n = own > 0 ? own : all.length;
-    return <HomeTile main={main} to="/hub/recipes" icon="recipes" label={t("Recipes")} sub={n === 0 ? t("None yet") : t(n === 1 ? "{n} recipe" : "{n} recipes", { n })} />;
+    return <HomeTile to="/hub/recipes" icon="recipes" label={t("Recipes")} sub={n === 0 ? t("None yet") : t(n === 1 ? "{n} recipe" : "{n} recipes", { n })} />;
 }
 
 // Staff: how many drinks are due today. Managers: what it's for
