@@ -22,7 +22,7 @@ const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
 
 const HOW_TAG: Partial<Record<IngredientHow, { text: string; className: string; title: string }>> = {
     suggested: { text: "check", className: "tag", title: "A close match. Make sure it's the right ingredient." },
-    new: { text: "new", className: "tag warn-tag", title: "Not in Agave yet. It'll be added when you save." }
+    new: { text: "new", className: "tag", title: "Not in Agave yet. It'll be added when you save." }
 };
 
 // A line added by hand when the scan missed one

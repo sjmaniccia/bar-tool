@@ -16,6 +16,8 @@
 //                 a "Just recipes" place sees no ingredient matching, prices or glassware
 //     4. SAVE     the ticked recipes (prep recipes first, so cocktails can use them),
 //                 then their pictures are kept (Supabase Storage) and added one by one
+//     5. NEXT     IF nobody else is in the location yet -> invite them right there
+//                 ELSE on to the recipes
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -30,6 +32,9 @@ import {
 } from "../data/recipeScan";
 import { useRecipesOnly } from "../data/place";
 import { findById } from "../data/utils";
+import { ownRecipes } from "../data/examples";
+import InviteCard from "../components/InviteCard";
+import { useTeam } from "../components/useTeam";
 import PhotoPicker from "../components/PhotoPicker";
 import { blankLine, DraftCard } from "../components/recipe/DraftCard";
 import { t } from "../language";
@@ -58,6 +63,7 @@ export default function ScanRecipes() {
     const [saving, setSaving] = useState("");     // "Saving pictures 2 of 5…" while saving
     const placeId = session.mode === "ready" ? session.place?.id ?? null : null;
     const recipesOnly = useRecipesOnly();
+    const team = useTeam(placeId, placeId !== null && !recipesOnly);
 
     useEffect(() => {
         if (!placeId) return;
@@ -180,6 +186,8 @@ export default function ScanRecipes() {
 
     // ===== After saving =====
     if (saved !== null) {
+        const mine = ownRecipes(db).length;
+        const alone = !recipesOnly && team.joined === 1;
         return (
             <div className="page">
                 <h1>{t(saved.length === 1 ? "Saved 1 recipe" : "Saved {n} recipes", { n: saved.length })}</h1>
@@ -196,10 +204,18 @@ export default function ScanRecipes() {
                         </p>
                     )}
                     <div className="button-row">
-                        <button onClick={() => setSaved(null)}>{t("Scan more pages")}</button>
-                        <Link className="button secondary" to="/recipes">{t("All recipes")}</Link>
+                        <Link className={alone ? "button secondary" : "button"} to="/recipes">{t("All recipes")}</Link>
+                        <button className="secondary" onClick={() => setSaved(null)}>{t("Scan more pages")}</button>
                     </div>
                 </section>
+                {alone && (
+                    <section className="card step-card">
+                        <div className="step-kicker">{t("Next step · {time}", { time: t("1 minute") })}</div>
+                        <h2 className="step-title">{t(mine === 1 ? "Get your {n} recipe on everyone's phone" : "Get your {n} recipes on everyone's phone", { n: mine })}</h2>
+                        <p className="step-body">{t("Specs, prep and quizzes on their phones. Never your costs.")}</p>
+                        <InviteCard compact />
+                    </section>
+                )}
             </div>
         );
     }

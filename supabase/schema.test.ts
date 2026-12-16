@@ -90,6 +90,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./security.sql", import.meta.url), "utf8"));           // safe to run twice
     await db.exec(readFileSync(new URL("./invites.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./invites.sql", import.meta.url), "utf8"));            // safe to run twice
+    await db.exec(readFileSync(new URL("./sent-order-notes.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./sent-order-notes.sql", import.meta.url), "utf8"));   // safe to run twice
     // Running an older file again doesn't show staff the prices
     await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
     await db.exec(`
@@ -988,6 +990,7 @@ describe("the GM", () => {
         await expect(as(LEAD, upsert, [place, "orders", "o1", '{"status":"sent","vendorId":"v1"}'])).rejects.toThrow(/GM or an owner can send/);
         await expect(as(LEAD, upsert, [place, "orders", "o2", '{"status":"sent","vendorId":"v1"}'])).rejects.toThrow(/GM or an owner can send/);
         await as(GM, upsert, [place, "orders", "o1", '{"status":"sent","vendorId":"v1"}']);
+        await as(LEAD, upsert, [place, "orders", "o1", '{"status":"sent","vendorId":"v1","note":"back door"}']);      // a note on a sent one is fine
         await as(LEAD, upsert, [place, "orders", "o1", '{"status":"received","vendorId":"v1"}']);       // receiving is fine
     });
 

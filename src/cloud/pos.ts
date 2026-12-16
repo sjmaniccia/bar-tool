@@ -21,8 +21,9 @@
 import { isNative, WEB_ADDRESS } from "../native";
 import { supabase } from "./client";
 import { whenLoaded } from "./session";
-import { mergeDays, planSync, REGISTER_NAMES, saveDays, squareWindows, type Register, type RegisterDay } from "../data/registerDays";
+import { addDays, mergeDays, planSync, REGISTER_NAMES, saveDays, squareWindows, type Register, type RegisterDay } from "../data/registerDays";
 import { nightsToCheck, refundDays, refundsChecked, saveLateRefunds, type RefundedNight } from "../data/lateRefunds";
+import { businessDay } from "../data/tonight";
 import { t } from "../language";
 import { plainError } from "./plainErrors";
 import { formatDate } from "../data/utils";
@@ -116,7 +117,10 @@ export interface SyncResult {
 // Fetch the missing days from Square (or Toast) and save each as a sales report
 //     IF Square doesn't have all the sales an old report has -> that report is kept,
 //         and the sync runs once more for the days after it
+//     IF that didn't reach today (a long gap, or the bar was closed for a season) -> carry on with
+//         the next month until it does, even when a month had no sales at all
 // Only one sync at a time for each location: a second call while one is running gets the same result
+const MAX_STRETCHES = 24;       // a month each: two years
 const running = new Map<string, Promise<SyncResult | string>>();
 
 export function syncSquare(placeId: string): Promise<SyncResult | string> {
@@ -138,8 +142,11 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
     // The days to ask for come from this location's own sales, so wait for them
     if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
     const name = NAMES[provider];
-    for (let tries = 0; tries < 2; tries++) {
-        const plan = planSync(provider);
+    const total = { added: 0, orders: 0, redone: false, from: "", to: "" };
+    let next = "";              // where the next stretch starts ("" = wherever the reports say)
+    let short = 0;
+    for (let stretch = 0; stretch < MAX_STRETCHES; stretch++) {
+        const plan = planSync(provider, new Date(), next);
         // Toast takes days; Square takes moments (two lots IF the clocks changed in between)
         const asks: Record<string, unknown>[] = provider === "toast" ? [{ start: plan.start, end: plan.end }] : squareWindows(plan);
         const answers: RegisterDay[][] = [];
@@ -155,13 +162,26 @@ async function runSync(placeId: string, provider: Provider): Promise<SyncResult 
         // That took a few seconds: is this still the location on screen?
         if (!(await whenLoaded(placeId))) return switchedAway(placeId, provider);
         const saved = saveDays(provider, plan, mergeDays(answers));
-        if (saved === "short") continue;
-        const message = saved.added === 0
-            ? t("No {register} sales from {from} to {to}.", { register: name, from: formatDate(plan.start), to: formatDate(plan.end) })
-            : t(saved.added === 1 ? "Updated 1 day of {register} sales ({orders} orders), through today so far." : "Updated {n} days of {register} sales ({orders} orders), through today so far.", { n: saved.added, register: name, orders })
-                + (saved.redone ? " " + t("Sales after midnight now count on the night before.") : "");
+        if (saved === "short") {
+            if (++short > 1) break;
+            continue;
+        }
+        total.added += saved.added;
+        total.orders += orders;
+        total.redone ||= saved.redone;
+        total.from ||= plan.start;
+        total.to = plan.end;
+        if (plan.end < businessDay() && stretch < MAX_STRETCHES - 1) {
+            next = addDays(plan.end, 1);
+            continue;
+        }
+
+        const message = total.added === 0
+            ? t("No {register} sales from {from} to {to}.", { register: name, from: formatDate(total.from), to: formatDate(total.to) })
+            : t(total.added === 1 ? "Updated 1 day of {register} sales ({orders} orders), through today so far." : "Updated {n} days of {register} sales ({orders} orders), through today so far.", { n: total.added, register: name, orders: total.orders })
+                + (total.redone ? " " + t("Sales after midnight now count on the night before.") : "");
         const late = provider === "toast" ? await lateRefunds(placeId) : "";
-        return { days: saved.added, orders, message: message + late };
+        return { days: total.added, orders: total.orders, message: message + late };
     }
     return t("Couldn't update {register} sales. Try Sync now again.", { register: name });
 }

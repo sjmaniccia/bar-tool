@@ -51,6 +51,29 @@ function oldSync() {
     }
 }
 
+test("a season with no sales doesn't stop the sync: it carries on from the month after", () => {
+    vi.useFakeTimers();
+    db.salesImports = [];
+    db.salesLines = [];
+    orders = [];
+    usual("2026-01-01", "2026-01-03");
+    at("2026-01-05T12:00:00");
+    sync();
+    usual("2026-04-20", "2026-04-20");
+    at("2026-04-21T12:00:00");
+    // Each stretch that comes back empty hands over to the next, until today
+    let from = "", stretches = 0;
+    for (; stretches < 24; stretches++) {
+        const plan = planSync("square", new Date(), from);
+        saveDays("square", plan, mergeDays(squareWindows(plan).map(ask)));
+        if (plan.end >= "2026-04-21") break;
+        from = addDays(plan.end, 1);
+    }
+    expect(stretches).toBe(3);
+    expect(nights()["2026-04-20"]).toBe(16);
+    vi.useRealTimers();
+});
+
 // What Agave has: { "2026-11-20": 16 }
 function nights(): Record<string, number> {
     const all: Record<string, number> = {};

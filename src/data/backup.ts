@@ -13,7 +13,7 @@ import { keepSizes } from "./packSizes";
 import { addPrice, currentPrice } from "./prices";
 import { summarize } from "./costing";
 import { FAMILIES, isSupplyFamily, shownBuy } from "./library";
-import { countTotals, formatLabel, unitCost } from "./inventory";
+import { countTotals, formatLabel } from "./inventory";
 import { getOrCreateIngredient } from "./actions";
 import { parseMoney, findColumn, toCsv } from "./csv";
 import { familyOf, YIELD_UNITS } from "./units";
@@ -88,7 +88,7 @@ export function countCsv(countId: string): string {
         const format = findById(db.formats, formatId);
         const product = findById(db.products, format?.productId ?? null);
         if (format === null || product === null) continue;
-        const cost = unitCost(formatId);
+        const cost = totals.costs.get(formatId) ?? null;
         rows.push([
             product.name, formatLabel(format), product.family, round(units),
             cost === null ? null : round(cost), cost === null ? null : round(units * cost)

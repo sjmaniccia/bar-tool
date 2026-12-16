@@ -56,7 +56,8 @@ export function initialsOf(name: string, email = ""): string {
 }
 
 // Ask a new account once: made in the last week and never saved
-//     (accounts from before this step aren't stopped on their way in)
+//     (accounts from before this step aren't stopped on their way in, and neither is anyone who
+//     just typed their name to sign up: signUp in session.ts marks it saved)
 export function needsProfile(user: User, now = Date.now()): boolean {
     if (user.user_metadata?.profile_saved === true) return false;
     const made = Date.parse(user.created_at ?? "");

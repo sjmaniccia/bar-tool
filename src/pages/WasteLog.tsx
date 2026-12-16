@@ -17,7 +17,8 @@ import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { addWaste, deleteWaste, wasteTotal, wasteValue } from "../data/variance";
 import { shownLabel } from "../data/inventory";
-import { atLeast, findById, formatAmount, formatDate, formatMoney, parseAmount, today } from "../data/utils";
+import { atLeast, findById, formatAmount, formatDate, formatMoney, parseAmount } from "../data/utils";
+import { businessDay } from "../data/tonight";
 import { matchParts, searchItems, usualItems, wasteItems, type WasteItem } from "../data/wasteSearch";
 import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
@@ -118,7 +119,7 @@ function QuickLog({ staff }: { staff: boolean }) {
     const db = useDb();
     // Worked out fresh each time: the data changes in place as other phones sync (and it's quick)
     const items = wasteItems(db, staff);
-    const usual = usualItems(db, items, today());
+    const usual = usualItems(db, items, businessDay());
     const [typed, setTyped] = useState("");
     const [active, setActive] = useState(0);
     // Picked already when it came from Call it ("spilled tito's")
@@ -170,7 +171,7 @@ function QuickLog({ staff }: { staff: boolean }) {
         if (isNaN(quantity) || quantity <= 0) return setError(t("Enter how many, like 1 or 1/2."));
         if (!reason) return setError(t("Pick why it was wasted."));
         addWaste({
-            date: date ?? today(), kind: picked.kind,
+            date: date ?? businessDay(), kind: picked.kind,
             recipeId: picked.kind === "recipe" ? picked.id : null,
             formatId: picked.kind === "product" ? picked.id : null,
             quantity, reason, note: (note ?? "").trim()
@@ -216,8 +217,8 @@ function QuickLog({ staff }: { staff: boolean }) {
                         ? <button type="button" className="link-button small" onClick={() => setNote("")}>+ {t("Add a note")}</button>
                         : <input className="waste-note" autoFocus value={note} placeholder={t("Birthday table, dropped on restock…")} aria-label={t("Note")} onChange={(e) => setNote(e.target.value)} />}
                     {date === null
-                        ? <span className="muted small">{t("Today")} · <button type="button" className="link-button small" onClick={() => setDate(today())}>{t("Change")}</button></span>
-                        : <input type="date" value={date} max={today()} aria-label={t("Date")} onChange={(e) => setDate(e.target.value || today())} />}
+                        ? <span className="muted small">{t("Today")} · <button type="button" className="link-button small" onClick={() => setDate(businessDay())}>{t("Change")}</button></span>
+                        : <input type="date" value={date} max={businessDay()} aria-label={t("Date")} onChange={(e) => setDate(e.target.value || businessDay())} />}
                 </div>
 
                 {error && <p className="error small" role="alert">{error}</p>}

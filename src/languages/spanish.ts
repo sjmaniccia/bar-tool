@@ -2670,6 +2670,7 @@ const PHRASES: Record<string, string> = {
     "Unknown unit \"{unit}\"": "Unidad desconocida \"{unit}\"",
     "{what} from {vendor}": "{what} de {vendor}",
     "Data": "Datos",
+    "Your data is saved to your account. Keep a copy, take it to a spreadsheet, or bring a price list in.": "Tus datos están guardados en tu cuenta. Guarda una copia, pásalos a una hoja de cálculo, o trae una lista de precios.",
     "Your data lives in this browser. Back it up, take it to a spreadsheet, or bring a price list in.": "Tus datos viven en este navegador. Respáldalos, pásalos a una hoja de cálculo, o trae una lista de precios.",
     "Backup": "Respaldo",
     "One file with everything: recipes, products, counts, invoices, sales. Keep a copy somewhere safe.": "Un archivo con todo: recetas, productos, conteos, facturas, ventas. Guarda una copia en un lugar seguro.",

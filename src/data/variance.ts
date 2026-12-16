@@ -15,7 +15,7 @@
 
 import { isSupply } from "./library";
 import { db, commit } from "./storage";
-import { byCountTime, countPoint, countTotals, dayPoint, unitCost } from "./inventory";
+import { addUpCount, atCountPrices, byCountTime, countPoint, dayPoint, unitCost } from "./inventory";
 import { packOf } from "./packSizes";
 import { arrivalPoint } from "./deliveries";
 import { addRecipeUsage, batchesFor, emptyUsage, type UsageResult } from "./usage";
@@ -221,13 +221,18 @@ function supplyFormat(formatId: string): boolean {
 }
 
 // Build the report between two finished counts
+//     Everything is priced as of the closing count, the opening stock too: then a price going up
+//     between the two doesn't look like missing bottles, and an old report's numbers stay put
 export function varianceReport(openingId: string, closingId: string): VarianceReport | null {
     const opening = findById(db.stockCounts, openingId);
     const closing = findById(db.stockCounts, closingId);
     if (opening === null || closing === null || byCountTime(opening, closing) >= 0) return null;
+    return atCountPrices(closing, () => buildReport(opening, closing));
+}
 
-    const open = countTotals(opening.id);
-    const close = countTotals(closing.id);
+function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
+    const open = addUpCount(opening.id);
+    const close = addUpCount(closing.id);
 
     // Purchases: invoice lines that arrived in the period, converted to units
     //     supplies (paper, cleaning...) are added up on their own: they aren't cost of goods

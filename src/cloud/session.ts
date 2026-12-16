@@ -738,7 +738,7 @@ export async function signIn(email: string, password: string): Promise<string | 
 //     name -> kept on the account; every location I join shows it ("Added by Mom", recipes-only.sql)
 export async function signUp(email: string, password: string, name = ""): Promise<string | null> {
     const { data, error } = await supabase!.auth.signUp({
-        email: email.trim(), password, options: { emailRedirectTo: returnAddress(), data: { name: name.trim() } }
+        email: email.trim(), password, options: { emailRedirectTo: returnAddress(), data: { name: name.trim(), profile_saved: true } }
     });
     if (error) return plainError(error.message);
     return data.session === null ? "confirm" : null;

@@ -103,13 +103,16 @@ function endsAtMidnight(report: SalesImport | undefined, register: Register): bo
 // What the next sync should ask for
 //     start = the day after the newest settled one, or the oldest one to redo IF that's earlier
 //     IF the first day, or the one before it, was split at midnight -> start at midnight, not 5am
-export function planSync(register: Register, at = new Date()): SyncPlan {
+//     from = the days before this were just asked for, so carry on from here. (A month with no sales
+//         saves no reports, so without it the next plan would be the same empty month again.)
+export function planSync(register: Register, at = new Date(), from = ""): SyncPlan {
     const todayDate = businessDay(at);
     const reports = reportsFrom(register);
     const settled = reports.filter((r) => isSettled(r, register, todayDate));
     const redo = reports.filter((r) => needsRedo(r, register, todayDate)).map((r) => r.startDate).sort();
     let { start } = daysToSync(todayDate, settled.map((r) => ({ day: r.startDate, importedOn: "9999" })));
     if (redo.length > 0 && (settled.length === 0 || redo[0] < start)) start = redo[0];
+    if (from > start) start = from;
     if (start > todayDate) start = todayDate;
     const on = (day: string) => reports.find((r) => r.startDate === day);
     return { start, end: capped(start, todayDate), fromMidnight: endsAtMidnight(on(start), register) || endsAtMidnight(on(addDays(start, -1)), register) };

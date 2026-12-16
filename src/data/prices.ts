@@ -42,14 +42,15 @@ export function currentPrice(purchaseUnitId: string): number {
 }
 
 // Cost things as if some prices were different (to show what a recipe cost before a price change)
-//     SET the pretend prices, RUN, then always clear them again
+//     SET the pretend prices, RUN, then always put back what was there
 let pretend: Map<string, number> | null = null;
 export function withPrices<T>(prices: Map<string, number>, run: () => T): T {
+    const before = pretend;
     pretend = prices;
     try {
         return run();
     } finally {
-        pretend = null;
+        pretend = before;
     }
 }
 

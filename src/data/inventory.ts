@@ -5,13 +5,16 @@
 //     unopened cases + loose units      e.g. 2 cases + 4.3 bottles
 //     total units = cases × case size + loose units
 //     value       = total units × cost of one unit
+//
+// A finished count keeps its value: it uses the prices from the day it was counted, so December's
+// number doesn't move when gin goes up in March. An open count uses today's.
 
 import { db, commit } from "./storage";
-import { currentPrice } from "./prices";
+import { currentPrice, priceToday, withPrices } from "./prices";
 import { arrivalPoint } from "./deliveries";
 import { atLeast, findById, makeId } from "./utils";
 import { sizeText } from "./lineText";
-import type { CountTime, CountLine, Format, StockCount } from "./types";
+import type { CountTime, CountLine, Format, PriceEntry, StockCount } from "./types";
 import { t } from "../language";
 
 
@@ -30,12 +33,29 @@ export function renameArea(areaId: string, name: string) {
 }
 
 // Delete an area; anything counted there moves to "No area" so totals don't change
+//     IF that bottle already has a "No area" line in the same count, add the two together
 export function deleteArea(areaId: string) {
     db.areas = db.areas.filter((a) => a.id !== areaId);
     for (const line of db.countLines) {
-        if (line.areaId === areaId) line.areaId = null;
+        if (line.areaId !== areaId) continue;
+        const there = findCountLine(line.countId, null, line.formatId);
+        if (there === null) line.areaId = null;
+        else addLine(there, line);
     }
+    db.countLines = db.countLines.filter((l) => l.areaId !== areaId);
     commit();
+}
+
+// Add one count line to another
+//     cases stay cases IF they're the same size, ELSE they're added as loose units
+function addLine(there: CountLine, line: CountLine) {
+    if (line.cases > 0 && (there.cases === 0 || countedCase(there) === countedCase(line))) {
+        there.caseSize = countedCase(line);
+        there.cases += line.cases;
+        there.units += line.units;
+    } else {
+        there.units += lineUnits(line);
+    }
 }
 
 
@@ -143,8 +163,14 @@ export function findCountLine(countId: string, areaId: string | null, formatId: 
 //     ELSE update the line, or add one
 //     Cases remember how many were in them: the size picked (or startingCase) the first time they're
 //         typed, and that size from then on (so correcting last month's count doesn't use this month's case)
+//     The line's id comes from what it's a count of, so two phones counting the same shelf (even with
+//         no signal) write the same line: the last one wins, instead of adding up to double
+//     Copies left from before that are removed when the number is typed again
 export function setCount(countId: string, areaId: string | null, formatId: string, cases: number, units: number, picked?: number) {
     const line = findCountLine(countId, areaId, formatId);
+    if (line !== null && areaId !== null) {
+        db.countLines = db.countLines.filter((l) => l === line || l.countId !== countId || l.areaId !== areaId || l.formatId !== formatId);
+    }
     const size = cases === 0 ? undefined : line !== null && line.cases > 0 ? countedCase(line) : picked ?? startingCase(countId, formatId);
     if (cases === 0 && units === 0) {
         if (line !== null) db.countLines = db.countLines.filter((l) => l !== line);
@@ -153,7 +179,7 @@ export function setCount(countId: string, areaId: string | null, formatId: strin
         line.units = units;
         line.caseSize = size;
     } else {
-        db.countLines.push({ id: makeId(), countId, areaId, formatId, cases, units, caseSize: size });
+        db.countLines.push({ id: [countId, areaId ?? "none", formatId].join("-"), countId, areaId, formatId, cases, units, caseSize: size });
     }
     commit();
 }
@@ -178,10 +204,37 @@ export interface CountTotals {
     units: Map<string, number>;   // formatId -> total units across every area
     value: number;                // total $ of everything that has a price
     unpriced: number;             // how many formats were counted with no price
+    costs: Map<string, number | null>;     // formatId -> what one unit cost
 }
 
-// Add up a count across all areas
+// Add up a count across all areas, at the prices it was counted at
 export function countTotals(countId: string): CountTotals {
+    return atCountPrices(findById(db.stockCounts, countId), () => addUpCount(countId));
+}
+
+// Work something out with the prices from the day a finished count was taken
+export function atCountPrices<T>(count: StockCount | null, run: () => T): T {
+    return count === null || count.status !== "closed" ? run() : withPrices(pricesOn(count.countedAt.slice(0, 10)), run);
+}
+
+// Every price as it was at the end of a business day
+//     the newest one recorded by then
+//     IF there wasn't one yet -> the first one after it (they counted first and added the price later)
+function pricesOn(day: string): Map<string, number> {
+    const known = (e: PriceEntry) => (e.recordedAt.length > 10 ? guessCountTime(new Date(e.recordedAt)).day : e.recordedAt) <= day;
+    const picked = new Map<string, PriceEntry>();
+    for (const entry of db.priceEntries) {
+        if (entry.amount <= 0) continue;
+        const other = picked.get(entry.purchaseUnitId);
+        const better = other === undefined
+            || (known(entry) ? !known(other) || entry.recordedAt >= other.recordedAt : !known(other) && entry.recordedAt < other.recordedAt);
+        if (better) picked.set(entry.purchaseUnitId, entry);
+    }
+    return new Map([...picked].map(([unitId, entry]) => [unitId, priceToday(entry)]));
+}
+
+// The same totals at whatever prices are in use right now
+export function addUpCount(countId: string): CountTotals {
     const units = new Map<string, number>();
     for (const line of db.countLines) {
         if (line.countId !== countId) continue;
@@ -189,12 +242,14 @@ export function countTotals(countId: string): CountTotals {
     }
     let value = 0;
     let unpriced = 0;
+    const costs = new Map<string, number | null>();
     for (const [formatId, total] of units) {
         const cost = unitCost(formatId);
+        costs.set(formatId, cost);
         if (cost === null) unpriced++;
         else value += total * cost;
     }
-    return { units, value, unpriced };
+    return { units, value, unpriced, costs };
 }
 
 // The value to show: "$412.50", "$412.50+" when something counted has no price, "—" when nothing has one

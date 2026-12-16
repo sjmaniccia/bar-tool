@@ -1,6 +1,6 @@
 // ===== DataPage.tsx =====
 // Backup, restore, exports and the products spreadsheet import, all in one place.
-//     Backup     download everything as one file (do this weekly until Step 6 adds a server)
+//     Backup     download everything as one file (signed in, it's also kept on the server; this copy is theirs)
 //     Restore    pick a backup -> see what's in it -> replace everything
 //     Exports    CSVs for the accountant or a spreadsheet
 //     Import     a products sheet -> preview -> add or update the library
@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
+import { useSession } from "../cloud/session";
 import { download, parseCsv } from "../data/csv";
 import {
     backupFileName, backupJson, countCsv, importProductRows, productsCsv, readBackup, readProductRows, recipesCsv,
@@ -20,6 +21,7 @@ import { countText, unitText } from "../data/lineText";
 
 export default function DataPage() {
     const db = useDb();
+    const signedIn = useSession().mode === "ready";
     const [backup, setBackup] = useState<BackupPreview | null>(null);
     const [backupError, setBackupError] = useState("");
     const [restored, setRestored] = useState(false);
@@ -71,7 +73,9 @@ export default function DataPage() {
             <div className="page-header">
                 <div>
                     <h1>{t("Data")}</h1>
-                    <p className="muted">{t("Your data lives in this browser. Back it up, take it to a spreadsheet, or bring a price list in.")}</p>
+                    <p className="muted">{t(signedIn
+                        ? "Your data is saved to your account. Keep a copy, take it to a spreadsheet, or bring a price list in."
+                        : "Your data lives in this browser. Back it up, take it to a spreadsheet, or bring a price list in.")}</p>
                 </div>
             </div>
 

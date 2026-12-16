@@ -357,3 +357,24 @@ for (const step of ["refunds", "sync"]) test("switching locations during the lat
     expect(through("bar-a")).toEqual([]);
     expect(app.syncDue("bar-a", "toast")).toBe(true);
 });
+
+test("closed for a season: one sync goes month by month until it reaches today", async () => {
+    server.rows["bar-a"] = [{
+        kind: "salesImports", id: "square-2026-08-01", deleted: false,
+        data: { id: "square-2026-08-01", name: "Square 2026-08-01", startDate: "2026-08-01", endDate: "2026-08-01", importedAt: "2026-08-03T18:00:00.000Z", split: "night" }
+    }] as never;
+    const app = await openAnchor();
+    const sync = app.syncSquare("bar-a");
+    let answered = 0;
+    for (let i = 0; i < 12; i++) {
+        await wait();
+        while (answered < server.calls.length) {
+            const body = server.calls[answered].body as { start: string; end: string };
+            server.calls[answered++].answer(body.end > "2026-11-20T12" ? day("2026-11-20", "Anchor Daiquiri") : { days: [], orders: 0 });
+        }
+    }
+    expect(await sync).toMatchObject({ days: 1, orders: expect.any(Number) });
+    expect(answered).toBeGreaterThanOrEqual(4);
+    await wait();
+    expect(salesAt("bar-a").days).toEqual(["Square 2026-08-01", "Square 2026-11-20"]);
+});

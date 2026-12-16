@@ -199,7 +199,7 @@ export default function CountDetail() {
                     {db.formats.length === 0 ? <Phrase text="No products to count yet. Add some on [Products]." links={["/products"]} /> : t("Nothing matches.")}
                 </section>
             ) : tab === SUMMARY ? (
-                <SummaryTable formats={formats.map((f) => f.format)} totals={totals.units} complete={totals.unpriced === 0} />
+                <SummaryTable costs={totals.costs} formats={formats.map((f) => f.format)} totals={totals.units} complete={totals.unpriced === 0} />
             ) : (
                 <section className="card table-card">
                     <div className="table-scroll">
@@ -337,7 +337,7 @@ function MiniBottle({ level }: { level: number }) {
 
 
 // Totals across all areas, against par, with value
-function SummaryTable({ formats, totals, complete }: { formats: Format[]; totals: Map<string, number>; complete: boolean }) {
+function SummaryTable({ formats, totals, costs, complete }: { formats: Format[]; totals: Map<string, number>; costs: Map<string, number | null>; complete: boolean }) {
     let grand = 0;
     return (
         <section className="card table-card">
@@ -355,7 +355,7 @@ function SummaryTable({ formats, totals, complete }: { formats: Format[]; totals
                     <tbody>
                         {formats.map((format) => {
                             const have = totals.get(format.id) ?? 0;
-                            const cost = unitCost(format.id);
+                            const cost = costs.get(format.id) ?? unitCost(format.id);       // a finished count: what it cost then
                             const value = cost === null ? null : have * cost;
                             if (value !== null) grand += value;
                             const low = format.par !== null && have < format.par;

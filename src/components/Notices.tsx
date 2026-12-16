@@ -22,6 +22,9 @@
 // Pre-shift notes, 86s and spec changes use Heard! (data/tonight.ts, data/practice.ts), so managers
 // still see "3 of 5 heard". The rest are remembered on this phone.
 //
+// DURING SETUP (first recipes, then the team) reminders wait: they'd cover the step's own buttons.
+// Pre-shift notes, 86s, changed specs and prices still come up.
+//
 // A finger on it keeps it up. With Reduce Motion on it fades without sliding.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -38,6 +41,7 @@ import { summarize } from "../data/costing";
 import { hiddenHolidays, upcomingHolidays, whenLabel } from "../data/holidays";
 import { eventFor } from "../data/events";
 import { isRecipesOnly } from "../data/place";
+import { nextStep, setupSteps, useSetupPrefs } from "../data/setup";
 import { atLeast, findById, formatMoney, formatPercent } from "../data/utils";
 import { useMemberNames } from "../cloud/names";
 import { t } from "../language";
@@ -96,6 +100,7 @@ export function useNotices({ staff, onInvite, team }: {
     const [seen, setSeen] = useState<string[]>(() => loadSeen(key));
     const [alerts, setAlerts] = useState<PriceAlert[]>([]);
     const today = businessDay();
+    const { later } = useSetupPrefs(placeId || "local");
 
     useEffect(() => setSeen(loadSeen(key)), [key]);
 
@@ -210,6 +215,10 @@ export function useNotices({ staff, onInvite, team }: {
             open: () => { dealt("holiday-" + next.key); navigate("/events?holiday=" + next.key); }
         });
     }
+
+    // Still on the first two setup steps? (the team counts as just them until it's loaded)
+    const step = staff || isRecipesOnly(db) ? null : nextStep(setupSteps(db, session.mode === "ready" ? team?.joined ?? 1 : null), later);
+    if (step?.id === "recipes" || step?.id === "team") return list.filter((n) => n.tone !== "plain" && n.id !== "invites");
     return list;
 }
 

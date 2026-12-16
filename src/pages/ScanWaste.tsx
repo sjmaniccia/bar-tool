@@ -18,7 +18,8 @@ import { buildWasteDrafts, itemLabel, productQuantity, saveWasteDrafts, type Was
 import Phrase from "../components/Phrase";
 import PencilIcon from "../components/PencilIcon";
 import { formatLabel } from "../data/inventory";
-import { today, formatAmount, parseAmount } from "../data/utils";
+import { formatAmount, parseAmount } from "../data/utils";
+import { businessDay } from "../data/tonight";
 import type { WasteReason } from "../data/types";
 import PhotoPicker from "../components/PhotoPicker";
 import { plural } from "../data/lineText";
@@ -84,7 +85,7 @@ export default function ScanWaste() {
             const reply = await scanWaste(placeId!, pages);
             if (!reply.ok) setError(reply.error);
             else {
-                setDrafts(buildWasteDrafts(reply.lines, today()));
+                setDrafts(buildWasteDrafts(reply.lines, businessDay()));
                 setWarnings(reply.warnings);
             }
         } catch (e) {
