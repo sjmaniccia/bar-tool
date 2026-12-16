@@ -2350,6 +2350,7 @@ const PHRASES: Record<string, string> = {
     "1 line doesn't clearly say how it's packed. Fill it in below first.": "1 línea no dice bien cómo viene empacada. Complétala abajo primero.",
     "{n} lines don't clearly say how they're packed. Fill them in below first.": "{n} líneas no dicen bien cómo vienen empacadas. Complétalas abajo primero.",
     "How many in one, and how big is each?": "¿Cuántas trae y de qué tamaño es cada una?",
+    "You buy {name}, but not packed like this. Add it and both prices stay right.": "Compras {name}, pero no empacado así. Agrégalo y los dos precios quedan bien.",
     "How many come in one": "Cuántas trae",
     "Size of each": "Tamaño de cada una",
     "{money} each": "{money} cada una",

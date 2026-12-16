@@ -11,6 +11,7 @@ import {
     matchVendor, packOfLine, productName, setLineSupply, unsureLines, unitIsSupply, vendorDisplayName, words, type ScannedInvoice, type ScannedLine
 } from "./invoiceScan";
 import { currentPrice } from "./prices";
+import { approveInvoice } from "./purchasing";
 import { soundsLikeSupply } from "./library";
 
 beforeEach(() => {
@@ -173,6 +174,19 @@ describe("new products from lines", () => {
         expect(read("EGGS", "15 DZ")).toBe("180 1 each each");
     });
 
+    test("whatever is printed, a pack is always a real amount", () => {
+        const bits = ["0", "1", "6", "12", "750", "1.75", "/", "X", " ", "-", "#", "ML", "L", "OZ", "LB", "CT", "PK", "DZ", "GAL", "BBL", "1/2", "KEG", "CS", "VODKA", "."];
+        let seed = 7;
+        const next = () => bits[(seed = (seed * 1103515245 + 12345) % 2147483648) % bits.length];
+        for (let i = 0; i < 5000; i++) {
+            const text = Array.from({ length: 7 }, next).join("");
+            for (const unit of ["CS", "BTL", "EA", "LB", ""]) {
+                const p = packOfLine(line(text, { packSize: i % 2 ? next() + next() + next() : "", unit }), false);
+                expect(Number.isFinite(p.unitsPer * p.size) && p.unitsPer > 0 && p.size > 0, text + " | " + unit).toBe(true);
+            }
+        }
+    });
+
     test("says when a size needs a look, instead of guessing", () => {
         const sure = (description: string, packSize: string, unit: string, supply = false) => packOfLine(line(description, { packSize, unit }), supply).sure;
         expect(sure("TITOS VODKA 750ML", "", "CS")).toBe(false);         // a case of how many?
@@ -254,6 +268,69 @@ describe("filling in a new bar from an invoice", () => {
         expect(again.vendorId).toBe(draft.vendorId);
         expect(again.lines.slice(0, 2).map((l) => l.how)).toEqual(["remembered", "remembered"]);
         expect(db.vendors.filter((v) => v.companyName.startsWith("Breakthru"))).toHaveLength(1);
+    });
+});
+
+describe("the same product, packed differently", () => {
+    const CASE = { packSize: "12/750ML", unit: "CS", unitPrice: 240, lineTotal: 240 };
+    const BOTTLE = { packSize: "12/750ML", unit: "BTL", unitPrice: 20, lineTotal: 20 };
+    const scanned = (description: string, more: Partial<ScannedLine>, n: string): ScannedInvoice =>
+        ({ vendorName: "Southern Glazer's", invoiceNumber: n, invoiceDate: "2026-11-2" + n, lines: [line(description, more)], subtotal: null, tax: null, total: null });
+    // Scan, add what's new, create and approve
+    const buy = (description: string, more: Partial<ScannedLine>, n: string) => {
+        const start = buildDraft(scanned(description, more, n));
+        const { draft } = addUnmatchedAsProducts(start);
+        approveInvoice(createInvoiceFromDraft(draft));
+        return start.lines[0];
+    };
+    const prices = (name: string) => {
+        const ids = db.formats.filter((f) => db.products.find((p) => p.id === f.productId)?.name === name).map((f) => f.id);
+        return db.purchaseUnits.filter((u) => ids.includes(u.formatId)).map((u) => [u.unitAmount, currentPrice(u.id)]);
+    };
+
+    test("a case, then one bottle, then a case again: each keeps its own price", () => {
+        for (const sku of ["", "PB-1"]) {
+            Object.assign(db, sampleData());
+            buy("PLUM BRANDY", { ...CASE, sku }, "1");
+            expect(buy("PLUM BRANDY", { ...BOTTLE, sku }, "2")).toMatchObject({ purchaseUnitId: null, knownAs: expect.any(String) });
+            expect(prices("Plum Brandy")).toEqual([[12, 240], [1, 20]]);
+            expect(buy("PLUM BRANDY", { ...CASE, sku }, "3").purchaseUnitId).not.toBeNull();       // it finds the case again
+            expect(prices("Plum Brandy")).toEqual([[12, 240], [1, 20]]);
+        }
+    });
+
+    test("the new way goes under the product it already is, whatever the invoice calls it", () => {
+        db.products.push({ ...db.products[0], id: "p-mine", name: "House Plum", ingredientId: null });
+        db.formats.push({ ...db.formats[0], id: "f-mine", productId: "p-mine", unitSize: 750, sizeUnit: "ml" });
+        db.purchaseUnits.push({ id: "pu-mine", formatId: "f-mine", vendorId: "v-sg", name: "case", unitAmount: 12, sku: "PB-9" });
+        buy("PLUM BRANDY", { ...BOTTLE, sku: "PB-9" }, "1");
+        expect(db.products.some((p) => p.name === "Plum Brandy")).toBe(false);
+        expect(prices("House Plum")).toEqual([[12, 0], [1, 20]]);
+    });
+
+    test("a pack the manager set by hand isn't questioned every week", () => {
+        const { draft } = { draft: buildDraft(scanned("PLUM BRANDY", CASE, "1")) };
+        draft.lines[0].pack = { unitsPer: 6, size: 750, unit: "ml", packaging: "bottle", sure: true };
+        createInvoiceFromDraft(addUnmatchedAsProducts(draft).draft);
+        expect(buildDraft(scanned("PLUM BRANDY", CASE, "2")).lines[0].how).toBe("remembered");
+    });
+
+    test("by the pound after by the case", () => {
+        buy("CHICKEN BREAST", { packSize: "4/10 LB", unit: "CS", unitPrice: 100 }, "1");
+        buy("CHICKEN BREAST", { packSize: "4/10 LB", unit: "LB", unitPrice: 2.49 }, "2");
+        expect(prices("Chicken Breast")).toEqual([[4, 100], [1, 2.49]]);
+    });
+
+    test("a guess from the name doesn't decide where a new pack is filed", () => {
+        // The sample bar buys Island White Rum by the liter
+        const match = matchLine(line("ISLAND WHITE RUM", { packSize: "6/1.75L" }), "v-sg");
+        expect(match).toMatchObject({ purchaseUnitId: null, how: "none" });
+        expect(match.knownAs).toBeUndefined();
+    });
+
+    test("another vendor's item code is never taken for this one's", () => {
+        db.vendors.push({ ...db.vendors[0], id: "v-other", companyName: "Other Vendor" });
+        expect(matchLine(line("MYSTERY THING", { sku: "LVL-HALF" }), "v-other").how).toBe("none");
     });
 });
 

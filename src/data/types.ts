@@ -390,6 +390,7 @@ export interface InvoiceItemLink {
     key: string;
     purchaseUnitId: string;    // "" when asCharge
     asCharge?: boolean;
+    packed?: string;           // how that line said it was packed ("12 x 750 ml"): a change means it was bought differently
 }
 
 

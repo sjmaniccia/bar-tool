@@ -597,7 +597,7 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
 
     // Signing out wipes this device's copy, so warn if changes haven't reached the server
     async function out() {
-        if (session.sync.pending > 0 && !confirm(session.sync.pending + " changes haven't been sent yet (no connection). Sign out and lose them?")) return;
+        if (session.sync.pending > 0 && !confirm(t("{n} changes haven't been sent yet (no connection). Sign out and lose them?", { n: session.sync.pending }))) return;
         await signOut();
     }
 

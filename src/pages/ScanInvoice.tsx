@@ -258,7 +258,7 @@ export default function ScanInvoice() {
         if (value === NEW_PRODUCT) {
             // A new product needs a vendor to buy it from: add the vendor now if it's new
             const vendorId = ensureVendor(d);
-            const unitId = createProductFromLine({ ...d.lines[index].scanned, unitPrice: d.lines[index].unitPrice }, vendorId, d.lines[index].supply, d.date, packFor(d.lines[index]));
+            const unitId = createProductFromLine({ ...d.lines[index].scanned, unitPrice: d.lines[index].unitPrice }, vendorId, d.lines[index].supply, d.date, packFor(d.lines[index]), d.lines[index].knownAs);
             setDraft({
                 ...d, vendorId,
                 lines: d.lines.map((l, i) => (i === index ? { ...l, use: "product", purchaseUnitId: unitId, how: "picked" } : l))
@@ -413,6 +413,7 @@ export default function ScanInvoice() {
                                         </div>
                                         {line.use === "product" && !line.purchaseUnitId && !line.supply && (
                                             <div className={"scan-pack" + (unsure.includes(i) ? " unsure" : "")}>
+                                                {line.knownAs && <div className="muted small">{t("You buy {name}, but not packed like this. Add it and both prices stay right.", { name: db.products.find((p) => p.id === line.knownAs)?.name ?? s.description })}</div>}
                                                 {unsure.includes(i) && <div className="warn small">{t("How many in one, and how big is each?")}</div>}
                                                 <div className="scan-pack-row">
                                                     <AmountInput value={packFor(line).unitsPer} className="qty-input" ariaLabel={t("How many come in one")}

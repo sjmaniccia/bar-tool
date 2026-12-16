@@ -7,6 +7,9 @@
 //                1. REMEMBERED: this vendor's line was matched before (by item code or name)
 //                2. CODE: the item code equals a purchase unit's SKU
 //                3. SUGGESTED: the product's name words appear in the line, with a size bonus
+//              IF it's a product we know, but packed differently (a case last week, one bottle
+//              today) -> use that product's matching way to buy it, or ask to add one. Using the
+//              case's would make a $20 bottle the price of twelve.
 //              Each line is used as a PRODUCT, a CHARGE (money that isn't a product:
 //              fees, deposits, subscriptions, credits) or SKIPPED:
 //                  fees and credits -> charges
@@ -32,7 +35,7 @@ import { importProductRows, type ProductRow } from "./backup";
 import type { PurchaseUnit } from "./types";
 import type { ScannedInvoice, ScannedLine } from "../../supabase/functions/_shared/invoice-scan";
 import { readPack, withoutSizes, type Pack } from "../../supabase/functions/_shared/pack-size";
-import { familyOf } from "./units";
+import { convert, familyOf } from "./units";
 import { sizeText } from "./lineText";
 
 export type { Pack, ScannedInvoice, ScannedLine };
@@ -49,6 +52,7 @@ export interface DraftLine {
     supply: boolean;     // not an ingredient (paper, cleaning...): counted, never in recipes
     quantity: number;
     unitPrice: number;
+    knownAs?: string;    // a product we know, but not in this pack: adding it makes a new way to buy it
     pack?: Pack;         // how it's packed, IF the manager typed it (else it's read off the line)
 }
 
@@ -160,18 +164,26 @@ export function looksLikeSupply(line: ScannedLine): boolean {
 
 // Remembered links and item codes are trusted as they are; name SUGGESTIONS only come
 // from the same side (a bar towel is never suggested as a towel-named liqueur)
-export function matchLine(line: ScannedLine, vendorId: string | null): { purchaseUnitId: string | null; how: MatchHow; asCharge?: boolean } {
+export interface Match {
+    purchaseUnitId: string | null;
+    how: MatchHow;
+    asCharge?: boolean;
+    knownAs?: string;
+}
+
+export function matchLine(line: ScannedLine, vendorId: string | null): Match {
     const key = lineKey(line);
     if (vendorId) {
         const link = db.invoiceItemLinks.find((l) => l.vendorId === vendorId && l.key === key);
         if (link?.asCharge) return { purchaseUnitId: null, how: "remembered", asCharge: true };
-        if (link && findById(db.purchaseUnits, link.purchaseUnitId)) return { purchaseUnitId: link.purchaseUnitId, how: "remembered" };
+        if (link && findById(db.purchaseUnits, link.purchaseUnitId)) return inThisPack(line, link.purchaseUnitId, "remembered", link.packed);
     }
     if (line.sku) {
         const sku = line.sku.toLowerCase();
         const bySku = db.purchaseUnits.filter((u) => u.sku && u.sku.toLowerCase() === sku);
-        const pick = bySku.find((u) => u.vendorId === vendorId) ?? bySku[0];
-        if (pick) return { purchaseUnitId: pick.id, how: "code" };
+        // Only this vendor's codes: another vendor's 10432 is a different product
+        const pick = bySku.find((u) => vendorId !== null && u.vendorId === vendorId) ?? bySku.find((u) => u.vendorId === null);
+        if (pick) return inThisPack(line, pick.id, "code");
     }
     // This vendor's products first; any vendor's if none fit
     const supply = looksLikeSupply(line);
@@ -183,14 +195,50 @@ export function matchLine(line: ScannedLine, vendorId: string | null): { purchas
             const score = fitScore(line, unit);
             if (score >= 0.6 && (best === null || score > best.score)) best = { id: unit.id, score };
         }
-        if (best) return { purchaseUnitId: best.id, how: "suggested" };
+        if (best) return inThisPack(line, best.id, "suggested");
     }
     return { purchaseUnitId: null, how: "none" };
 }
 
+// We know the product. Is this the same pack as the way to buy it we matched?
+//     before = how the line said it was packed when it was remembered
+//     IF it's packed the same as last time, or holds the same amount, or the line isn't clear -> yes
+//     ELSE this vendor's other way to buy that product with the same amount in it, IF there is one
+//     ELSE ask to add it, under the product it already is (not IF that was only a guess from the name)
+function inThisPack(line: ScannedLine, unitId: string, how: MatchHow, before?: string): Match {
+    const same: Match = { purchaseUnitId: unitId, how };
+    const unit = findById(db.purchaseUnits, unitId);
+    const format = findById(db.formats, unit?.formatId ?? null);
+    if (!unit || !format || unitIsSupply(unitId)) return same;
+    const pack = packOfLine(line, false);
+    if (!pack.sure || packText(pack) === before) return same;
+    const matches = holdsSame(pack, unit);
+    if (matches === true || (matches === null && before === undefined)) return same;
+    for (const other of db.purchaseUnits) {
+        if (other.vendorId !== unit.vendorId || findById(db.formats, other.formatId)?.productId !== format.productId) continue;
+        if (holdsSame(pack, other) === true) return { purchaseUnitId: other.id, how };
+    }
+    return { purchaseUnitId: null, how: "none", knownAs: how === "suggested" ? undefined : format.productId };
+}
+
+// "12 x 750 ml"
+export function packText(pack: Pack): string {
+    return pack.unitsPer + " x " + pack.size + " " + pack.unit;
+}
+
+// Does a pack hold the same amount as a way to buy it? (12 x 750 ml = a case of 12 750s; null = can't compare)
+function holdsSame(pack: Pack, unit: PurchaseUnit): boolean | null {
+    const format = findById(db.formats, unit.formatId);
+    const one = format === null ? null : convert(format.unitSize, format.sizeUnit, pack.unit);
+    if (one === null) return null;
+    const theirs = one * unit.unitAmount;
+    const ours = pack.size * pack.unitsPer;
+    return Math.abs(ours - theirs) <= Math.max(ours, theirs) * 0.02;      // a 1/6 barrel is 5.16 or 5.17 gal
+}
+
 // How one line starts out: as a product (matched or not), a charge, or skipped
 //     supply: from the matched product IF there is one, else from how the line looks
-function startLine(line: ScannedLine, vendorId: string | null): Pick<DraftLine, "purchaseUnitId" | "how" | "use" | "supply"> {
+function startLine(line: ScannedLine, vendorId: string | null): Pick<DraftLine, "purchaseUnitId" | "how" | "use" | "supply" | "knownAs"> {
     const supply = looksLikeSupply(line);
     // Nothing shipped and nothing charged (out of stock): nothing to enter
     if (line.quantity === 0 && !line.lineTotal) return { purchaseUnitId: null, how: "none", use: "skip", supply };
@@ -200,7 +248,7 @@ function startLine(line: ScannedLine, vendorId: string | null): Pick<DraftLine, 
     // Printed as 0 but charged, and not a product we know: most likely a service
     if (match.purchaseUnitId === null && line.zeroQuantity) return { purchaseUnitId: null, how: "none", use: "charge", supply: false };
     return {
-        purchaseUnitId: match.purchaseUnitId, how: match.how, use: "product",
+        purchaseUnitId: match.purchaseUnitId, how: match.how, use: "product", knownAs: match.knownAs,
         supply: match.purchaseUnitId ? unitIsSupply(match.purchaseUnitId) : supply
     };
 }
@@ -232,7 +280,7 @@ export function rematch(draft: Draft, vendorId: string | null): Draft {
     return {
         ...draft,
         vendorId,
-        lines: draft.lines.map((l) => (l.how !== "picked" ? { ...l, ...startLine(l.scanned, vendorId) } : l))
+        lines: draft.lines.map((l) => (l.how !== "picked" ? { ...l, knownAs: undefined, ...startLine(l.scanned, vendorId) } : l))
     };
 }
 
@@ -324,19 +372,21 @@ export function productName(line: ScannedLine, supply = false): string {
 // Make a product, size and way-to-buy from a line, through the same code as the
 // spreadsheet import (so it's tested), and return the new purchase unit's id
 //     a supply gets a supply family, so it never becomes an ingredient
+//     knownAs = the product it already is, bought a new way: its name is used, so it isn't made twice
 //     its first price is dated like the invoice (today IF the date is missing or a misread future one),
 //     so scanning an old invoice doesn't make its price look newer than it is
-export function createProductFromLine(line: ScannedLine, vendorId: string, supply: boolean, invoiceDate: string, pack = packOfLine(line, supply)): string | null {
+export function createProductFromLine(line: ScannedLine, vendorId: string, supply: boolean, invoiceDate: string, pack = packOfLine(line, supply), knownAs?: string): string | null {
     const vendor = findById(db.vendors, vendorId);
     if (!vendor) return null;
+    const known = findById(db.products, knownAs ?? null);
     const row: ProductRow = {
-        line: 0, name: productName(line, supply), family: supply ? guessSupplyFamily(line.description) : guessFamily(line.description), category: "",
+        line: 0, name: known?.name ?? productName(line, supply), family: supply ? guessSupplyFamily(line.description) : guessFamily(line.description), category: "",
         size: pack.size, unit: pack.unit, packaging: pack.packaging, vendor: vendor.companyName,
         buyAs: pack.unitsPer > 1 ? "case" : pack.packaging === "keg" ? "keg" : "single",
         unitsPer: pack.unitsPer, price: line.unitPrice, par: null, barcode: "", status: "new", problem: ""
     };
     importProductRows([row], invoiceDate !== "" && invoiceDate < today() ? invoiceDate : now());
-    const product = db.products.find((p) => p.name.toLowerCase() === row.name.toLowerCase());
+    const product = known ?? db.products.find((p) => p.name.toLowerCase() === row.name.toLowerCase());
     const format = db.formats.find((f) => f.productId === product?.id && f.unitSize === row.size && f.sizeUnit === row.unit);
     const unit = db.purchaseUnits.find((u) => u.formatId === format?.id && u.vendorId === vendorId && u.unitAmount === row.unitsPer);
     if (unit && line.sku && !unit.sku) {
@@ -387,7 +437,7 @@ export function addUnmatchedAsProducts(draft: Draft): { draft: Draft; added: num
     const unsure = unsureLines(draft);
     const lines = draft.lines.map((line, i) => {
         if (!unmatchedLines(draft).includes(i) || unsure.includes(i)) return line;
-        const unitId = createProductFromLine({ ...line.scanned, unitPrice: line.unitPrice }, vendorId, line.supply, draft.date, packFor(line));
+        const unitId = createProductFromLine({ ...line.scanned, unitPrice: line.unitPrice }, vendorId, line.supply, draft.date, packFor(line), line.knownAs);
         if (!unitId) return line;
         added++;
         return { ...line, purchaseUnitId: unitId, how: "picked" as MatchHow };
@@ -433,7 +483,7 @@ export function createInvoiceFromDraft(draft: Draft): string {
         if (!asCharge && !(line.use === "product" && line.purchaseUnitId)) continue;
         const key = lineKey(line.scanned);
         const link = db.invoiceItemLinks.find((l) => l.vendorId === vendorId && l.key === key);
-        const remembered = { purchaseUnitId: asCharge ? "" : line.purchaseUnitId!, asCharge };
+        const remembered = { purchaseUnitId: asCharge ? "" : line.purchaseUnitId!, asCharge, packed: packText(packOfLine(line.scanned, line.supply)) };
         if (link) Object.assign(link, remembered);
         else db.invoiceItemLinks.push({ id: makeId(), vendorId, key, ...remembered });
     }

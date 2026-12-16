@@ -40,18 +40,24 @@ const CHUNK = 500;    // rows sent per request
 
 export const supabaseTransport: Transport = {
     // Every live record of the place, oldest first, a page at a time
+    //     Each page starts after the last row of the one before. Counting rows instead ("skip 1000")
+    //     would miss one whenever somebody changed something partway through.
     async fetchAll(placeId) {
         const rows: RemoteRow[] = [];
-        for (let from = 0; ; from += PAGE) {
+        for (let after = -1; ;) {
             const { data, error } = await supabase!
                 .from("records")
-                .select("kind, id, data, deleted")
+                .select("kind, id, data, deleted, seq")
                 .eq("bar_id", placeId)
                 .eq("deleted", false)
+                .gt("seq", after)
                 .order("seq")
-                .range(from, from + PAGE - 1);
+                .limit(PAGE);
             if (error) throw error;
-            rows.push(...(data as RemoteRow[]));
+            for (const { seq, ...row } of data as (RemoteRow & { seq: number })[]) {
+                rows.push(row);
+                after = seq;
+            }
             if (data.length < PAGE) return rows;
         }
     },

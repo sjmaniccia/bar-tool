@@ -154,7 +154,9 @@ export function readPack(description: string, packColumn = "", unit = ""): Pack 
     }
     if (by === "gallon") return { unitsPer: 1, size: 1, unit: "gal", packaging: "jug", sure: true };
 
-    const pack = packOnLine(t, packColumn, by);
+    const read = packOnLine(t, packColumn, by);
+    // A zero is a misread ("0/750ML"): ask, and never make a case of nothing
+    const pack = read.unitsPer > 0 && read.size > 0 ? read : { ...read, unitsPer: read.unitsPer || 1, size: read.size || 1, sure: false };
     // Sold by the bottle: the price is for one, however many the case holds
     if (by === "single") return { ...pack, unitsPer: 1 };
     // "EA" next to "12/750ML" could be one bottle or one case
