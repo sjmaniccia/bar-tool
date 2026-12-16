@@ -17,11 +17,23 @@ export function findIngredientByName(name: string): Ingredient | null {
     return db.ingredients.find((i) => i.name.toLowerCase() === wanted) ?? null;
 }
 
+// Plain water and ice: nobody buys them by the ounce, so they start as "Don't cost this"
+//     "hot water", "crushed ice", "agua" -> yes      "soda water", "rose water", "ice cream" -> no
+const FREE = /^(?:(?:hot|cold|warm|boiling|tap|filtered|ice|iced|still|plain|room temperature) )?water$|^(?:(?:crushed|cubed|pebble|shaved) )?ice(?: cubes?)?$|^agua(?: (?:caliente|fría|fria|tibia|hirviendo|filtrada))?$|^hielo(?: (?:picado|triturado))?$/i;
+
+// A new ingredient, ready to add
+export function newIngredient(name: string): Ingredient {
+    const clean = name.trim();
+    const ingredient: Ingredient = { id: makeId(), name: clean, housePurchaseUnitId: null, houseRecipeId: null };
+    if (FREE.test(clean)) ingredient.noCost = true;
+    return ingredient;
+}
+
 // Find an ingredient by name, or create it (saved with the next commit)
 export function getOrCreateIngredient(name: string): Ingredient {
     const existing = findIngredientByName(name);
     if (existing !== null) return existing;
-    const ingredient: Ingredient = { id: makeId(), name: name.trim(), housePurchaseUnitId: null, houseRecipeId: null };
+    const ingredient = newIngredient(name);
     db.ingredients.push(ingredient);
     return ingredient;
 }

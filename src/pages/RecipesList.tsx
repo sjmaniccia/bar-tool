@@ -5,7 +5,7 @@
 // the detailed table with the list icon.
 
 import { startNewRecipe } from "../cloud/newRecipe";
-import { clearExamples, hasExamples, isExample } from "../data/examples";
+import { clearExamples, hasExamples, isExample, stillExample } from "../data/examples";
 import { useState } from "react";
 import HeaderBox from "../components/HeaderBox";
 import { ArtRecipes } from "../components/HeaderArt";
@@ -150,9 +150,11 @@ export default function RecipesList() {
         navigate(startNewRecipe());
     }
 
-    // For the header box: how many drinks and dishes there are
-    const served = db.recipes.filter((r) => !r.archived && r.type !== "Prep").length;
-    const countLine = t(served === 1 ? "{n} recipe" : "{n} recipes", { n: served });
+    // For the header box: how many recipes there are, preps included (the same number as Home and a scan's "Saved 3 recipes")
+    //     the examples only count while there's nothing else
+    const listed = visibleRecipes(db, staff);
+    const count = listed.filter((r) => !stillExample(r)).length || listed.length;
+    const countLine = t(count === 1 ? "{n} recipe" : "{n} recipes", { n: count });
 
     return (
         <div className="page tile-page">

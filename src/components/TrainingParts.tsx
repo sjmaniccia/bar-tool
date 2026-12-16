@@ -217,7 +217,7 @@ export function TeamTraining() {
     const db = useDb();
     const session = useSession();
     const names = useMemberNames();
-    const menus = visibleMenus(db);
+    const menus = visibleMenus(db, false);
     const [menuId, setMenuId] = useState<string>(menus[0]?.id ?? "all");
     const cards = studyCards(db, menuId === "all" ? null : menuId, true);
     const ids = cards.map((c) => c.id);

@@ -75,7 +75,7 @@ export default function Training() {
                     <span>{t("Study")}</span>
                     <select value={menuId} onChange={(e) => { setMenuId(e.target.value); setRound(round + 1); }}>
                         <option value="all">{mode === "selling" ? t("Everything we sell") : t("Every cocktail")}</option>
-                        {visibleMenus(db).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        {visibleMenus(db, staff).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                 </label>}
                 <div className="tab-row" role="tablist">

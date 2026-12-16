@@ -14,7 +14,7 @@ import { addPrice } from "./prices";
 import { keepSizes } from "./packSizes";
 import { beats, houseSource, knownCostPerUnit, sourceUnit, sourcesFor, type KnownCost, type Source } from "./costing";
 import { displayUnitFor } from "./units";
-import { getOrCreateIngredient } from "./actions";
+import { getOrCreateIngredient, newIngredient } from "./actions";
 import type { Format, Ingredient, PriceEntry, Product, PurchaseUnit, Vendor } from "./types";
 import { t } from "../language";
 import { countText } from "./lineText";
@@ -277,7 +277,7 @@ export function unitsFromVendor(vendorId: string): PurchaseUnit[] {
 // ===== Ingredients =====
 
 export function createIngredient(name: string): string {
-    const ingredient: Ingredient = { id: makeId(), name: name.trim() || "New ingredient", housePurchaseUnitId: null, houseRecipeId: null };
+    const ingredient = newIngredient(name.trim() || "New ingredient");
     db.ingredients.push(ingredient);
     commit();
     return ingredient.id;

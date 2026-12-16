@@ -8,7 +8,7 @@ import { useDb } from "../data/storage";
 import { menuRows } from "../data/menus";
 import { findById } from "../data/utils";
 import SpecCard, { PrintButton } from "../components/SpecCard";
-import { menuIsLive, staffCanSee } from "../data/visibility";
+import { staffCanSee, staffCanSeeMenu } from "../data/visibility";
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
 import { t } from "../language";
@@ -21,7 +21,7 @@ export default function SpecBook() {
     // Staff come here from Menus; managers from the menu
     const back = canEdit(session.place?.role ?? null) && menu ? { to: "/menus/" + menu.id, label: menu.name } : { to: "/menus", label: t("Menus") };
 
-    if (menu === null || (session.place?.role === "staff" && !menuIsLive(menu))) {
+    if (menu === null || (session.place?.role === "staff" && !staffCanSeeMenu(menu))) {
         return (
             <div className="page">
                 <h1>{t("Menu not found")}</h1>

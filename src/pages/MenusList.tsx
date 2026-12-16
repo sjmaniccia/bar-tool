@@ -26,7 +26,7 @@ function PlaceMenusList() {
     const [showArchived, setShowArchived] = useState(false);
     const archived = db.menus.filter((m) => m.archived).length;
     // Staff: live menus, to read and print (no costs). Managers: archived ones on request.
-    const menus = visibleMenus(db, showArchived && !staff).sort((a, b) => a.name.localeCompare(b.name));
+    const menus = visibleMenus(db, staff, showArchived).sort((a, b) => a.name.localeCompare(b.name));
 
     return (
         <div className="page menu-page tile-page">

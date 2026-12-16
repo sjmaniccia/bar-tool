@@ -21,6 +21,7 @@ import { ArtRecipes } from "../components/HeaderArt";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
+import { stillExample } from "../data/examples";
 import { searchMatch, visibleRecipes } from "../data/visibility";
 import { summarize } from "../data/costing";
 import { mostOpened } from "../data/opened";
@@ -63,7 +64,11 @@ export default function RecipesHome() {
 
     const recipes = visibleRecipes(db, staff, false);
     const served = recipes.filter((r) => r.type !== "Prep");
-    const preps = recipes.length - served.length;
+    // The header's count: theirs, not the examples (unless that's all there is)
+    const mine = recipes.filter((r) => !stillExample(r));
+    const counted = mine.length > 0 ? mine : recipes;
+    const servedCount = counted.filter((r) => r.type !== "Prep").length;
+    const preps = counted.length - servedCount;
     const tile = (r: Recipe) => (
         <MiniTile key={r.id} name={r.name} photo={r.photo || undefined} tint={TYPE_TINTS[r.type]} to={"/recipes/" + r.id}
             meta={!staff && r.menuPrice !== null ? formatMoney(r.menuPrice) : t(r.type)} />
@@ -99,7 +104,7 @@ export default function RecipesHome() {
     return (
         <div className="page recipes-home">
             <HeaderBox heading compact title={t("Recipes")}
-                lines={[{ icon: "glass", text: t(served.length === 1 ? "{n} drink or dish" : "{n} drinks and dishes", { n: served.length }) + (preps > 0 ? " · " + t(preps === 1 ? "{n} prep" : "{n} preps", { n: preps }) : "") }]}
+                lines={[{ icon: "glass", text: t(servedCount === 1 ? "{n} drink or dish" : "{n} drinks and dishes", { n: servedCount }) + (preps > 0 ? " · " + t(preps === 1 ? "{n} prep" : "{n} preps", { n: preps }) : "") }]}
                 art={<ArtRecipes />} />
 
             <div className="list-tools">

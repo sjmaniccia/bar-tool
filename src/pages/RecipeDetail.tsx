@@ -131,7 +131,7 @@ export default function RecipeDetail() {
 
     const shortPercent = (ratio: number) => Math.round(ratio * 1000) / 10 + "%";   // 0.2 -> "20%"
     // Ingredient cost, so it matches the pour cost beside it (labor is under Costs and pricing)
-    const costLabel = summary === null ? t("Can't cost") : atLeast(summary.ingredientCost, summary.complete)
+    const costLabel = summary === null ? t("Can't cost") : summary.ingredientCost === 0 && !summary.complete ? t("missing prices") : atLeast(summary.ingredientCost, summary.complete)
         + (summary.ingredientRatio !== null ? " · " + atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "");
     const empty = lines.length === 0;
 
@@ -177,24 +177,29 @@ export default function RecipeDetail() {
 
             {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
 
-            {/* The three numbers that matter, at a glance */}
-            {summary !== null && !empty && (
+            {summary === null && (
+                <section className="card warn-box">{t("This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.")}</section>
+            )}
+
+            {/* The recipe itself comes first, the way staff see it; preps link to their own recipe */}
+            {!empty && <SpecCard recipe={recipe} hideName linkPreps canGrid />}
+            {!empty && <GridMaker recipe={recipe} />}
+
+            {/* Then the three numbers that matter. With no prices at all there's nothing to show yet, so just the note */}
+            {summary !== null && !empty && (summary.ingredientCost > 0 || summary.complete) && (
                 <div className="cost-strip">
                     <div><span className="field-label">{t("Cost")}</span><strong>{atLeast(summary.ingredientCost, summary.complete)}</strong></div>
                     <div><span className="field-label">{t("Pour cost")}</span><strong>{summary.ingredientRatio !== null ? atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "—"}</strong></div>
                     <div><span className="field-label">{t("Price")}</span><strong>{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</strong></div>
                 </div>
             )}
-            {summary === null && (
-                <section className="card warn-box">{t("This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.")}</section>
-            )}
+            {/* A missing price is a next step, not a mistake: said quietly, with somewhere to go */}
             {summary !== null && summary.missing.length > 0 && (
-                <p className="warn small missing-note">{t(summary.ingredientCost > 0 ? "No price yet for {what}, so this costs at least what's shown." : "No price yet for {what}.", { what: summary.missing.join(", ") })}</p>
+                <p className="muted small missing-note no-print">
+                    {t(summary.ingredientCost > 0 ? "No price yet for {what}, so this costs at least what's shown." : "No price yet for {what}.", { what: summary.missing.join(", ") })}{" "}
+                    <Link to="/ingredients">{t("Add prices")}</Link>
+                </p>
             )}
-
-            {/* The recipe itself, the way staff see it; preps link to their own recipe */}
-            {!empty && <SpecCard recipe={recipe} hideName linkPreps canGrid />}
-            {!empty && <GridMaker recipe={recipe} />}
 
             {/* Everything else, folded: tap to open (each remembers if you leave it open) */}
             <Disclosure id="ingredients" title={t("Ingredients and products")} value={empty ? t("Add some") : t(lines.length === 1 ? "1 ingredient" : "{n} ingredients", { n: lines.length })} defaultOpen={empty}>

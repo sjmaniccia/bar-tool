@@ -672,6 +672,7 @@ const PHRASES: Record<string, string> = {
     "First count done": "Primer conteo hecho",
     "Add recipes": "Agregar recetas",
     "Invite your team": "Invita a tu equipo",
+    "Add prices": "Agregar precios",
     "Find out what recipes cost": "Ver cuánto cuestan tus recetas",
     "Connect your register": "Conectar tu caja",
     "Count once": "Hacer un conteo",

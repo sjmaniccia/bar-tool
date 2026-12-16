@@ -38,6 +38,7 @@ import { canRun } from "../cloud/roles";
 import { invoicesWaiting, lastClosedCount, openCount, ordersToSend, prepLeft, weekDays } from "../data/glance";
 import { mostOpened } from "../data/opened";
 import { staffCanSee } from "../data/visibility";
+import { ownRecipes } from "../data/examples";
 import { cloudEnabled } from "../cloud/client";
 import { listMembers, nameOf, setMyName } from "../cloud/team";
 import { summarize } from "../data/costing";
@@ -151,7 +152,7 @@ function OpenedMost({ staff }: { staff: boolean }) {
 function StaffHome() {
     const session = useSession();
     const db = useDb();
-    const prep = prepLeft(db);
+    const prep = prepLeft(db, true);
     return (
         <div className="page home clean-home">
             <TonightBox />
@@ -318,6 +319,7 @@ function BusinessHome() {
         return () => { current = false; };
     }, [session.mode, session.place]);
 
+    const mine = ownRecipes(db).length;           // the examples aren't theirs, so they aren't counted
     const steps = setupSteps(db, teamSize === undefined ? null : teamSize);
     const doneCount = steps.filter((s) => s.done).length;
     const step = teamSize === undefined ? null : nextStep(steps, prefs.later);
@@ -362,7 +364,7 @@ function BusinessHome() {
             {step?.id === "recipes" && <StepCard minutes={t("1 min a page")} onLater={() => later("recipes")}><RecipesStep onNew={() => navigate(startNewRecipe())} /></StepCard>}
             {step?.id === "team" && (
                 <StepCard minutes={t("1 minute")} onLater={() => later("team")}>
-                    <h2 className="step-title">{t(db.recipes.length === 1 ? "Get your {n} recipe on everyone's phone" : "Get your {n} recipes on everyone's phone", { n: db.recipes.length })}</h2>
+                    <h2 className="step-title">{mine === 0 ? t("Invite your team") : t(mine === 1 ? "Get your {n} recipe on everyone's phone" : "Get your {n} recipes on everyone's phone", { n: mine })}</h2>
                     <p className="step-body">{t("Specs, prep and quizzes on their phones. Never your costs.")}</p>
                     <InviteCard compact />
                 </StepCard>

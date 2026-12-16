@@ -14,11 +14,13 @@ import { prepRows, prepState } from "./prep";
 import { businessDay } from "./tonight";
 import { byCountTime } from "./inventory";
 import { upcomingHolidays } from "./holidays";
+import { staffCanSee } from "./visibility";
 import { t } from "../language";
 import type { Database, EventPlan, Invoice, Order, StockCount } from "./types";
 
-export function prepLeft(data: Database, day = businessDay()): { left: number; total: number; next: string[] } {
-    const rows = prepRows(prepState(day, data)).filter((r) => r.batches > 0 || r.done);
+// staff: only the preps they can open, like the Prep page
+export function prepLeft(data: Database, staff = false, day = businessDay()): { left: number; total: number; next: string[] } {
+    const rows = prepRows(prepState(day, data)).filter((r) => (r.batches > 0 || r.done) && (!staff || staffCanSee(r.recipe)));
     const left = rows.filter((r) => !r.done);
     return { left: left.length, total: rows.length, next: left.slice(0, 3).map((r) => r.recipe.name) };
 }

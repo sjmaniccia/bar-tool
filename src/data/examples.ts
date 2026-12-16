@@ -11,7 +11,12 @@
 //
 // Everything a person sees is named "(Example)", and every id starts with "ex-", so:
 //     isExample(id)     setup steps don't count examples as the owner's own work (data/setup.ts)
+//     stillExample(row) an example nobody has made theirs (renamed or kept): staff don't see it
+//     ownRecipes()      the recipes that are really the owner's, for "you have 3 recipes"
 //     removeExamples()  one tap in Settings takes them all out
+//
+// Made-up prices only count inside the examples: the owner's Margarita can use the example lime
+// juice, but its limes show "no price yet" until a real price is added (data/costing.ts).
 //
 // Removing is careful about what the owner built on top:
 //     KEEP  an example recipe or ingredient that one of THEIR recipes uses (their Margarita
@@ -27,6 +32,17 @@ const PREFIX = "ex-";
 
 export function isExample(id: string): boolean {
     return id.startsWith(PREFIX);
+}
+
+// An example that's still just an example
+//     IF the owner renamed it, or it was kept when the examples were removed, it's theirs now
+export function stillExample(row: { id: string; name: string }): boolean {
+    return isExample(row.id) && row.name.endsWith(EXAMPLE);
+}
+
+// The owner's own recipes, preps included (not the examples, not archived ones)
+export function ownRecipes(data: Database): Recipe[] {
+    return data.recipes.filter((r) => !r.archived && !stillExample(r));
 }
 
 export function hasExamples(data: Database): boolean {
@@ -102,13 +118,13 @@ export function exampleData(today: string): Database {
         recipe({
             id: "ex-r-limejuice", name: "Fresh Lime Juice" + EXAMPLE, type: "Prep",
             yieldAmount: 8, yieldUnit: "fl oz", producesIngredientId: "ex-i-limejuice",
-            laborWage: 18, laborMinutes: 10, prepPar: 16,
+            prepPar: 16,        // no labor: a made-up wage would end up in their own drinks' costs
             directions: "Roll the limes on the counter, halve and press them. Strain out the seeds. About an ounce of juice per lime. Keeps 24 hours."
         }),
         recipe({
             id: "ex-r-syrup", name: "Simple Syrup" + EXAMPLE, type: "Prep",
             yieldAmount: 32, yieldUnit: "fl oz", producesIngredientId: "ex-i-syrup",
-            laborWage: 18, laborMinutes: 5, prepPar: 32,
+            prepPar: 32,
             directions: "Stir equal parts sugar and hot water until dissolved. Cool before using. Keeps 2 weeks in the fridge."
         }),
         recipe({

@@ -2,19 +2,26 @@
 // Who sees a recipe or menu.
 //     ARCHIVED       retired: off everyone's lists (managers can bring it back), staff can't see it
 //     MANAGERS ONLY  the "Staff can see it" switch is off: managers see it, staff don't
+//     EXAMPLES       the made-up drink a new location starts with: it's there to show the manager
+//                    how things work, so staff never see it (data/examples.ts)
 // The database enforces the staff part (staff-visibility.sql). This keeps staff
 // screens right while an old copy is still on their phone.
 
 import { allCookWords } from "./cookWords";
+import { stillExample } from "./examples";
 import type { Database, Menu, Recipe } from "./types";
 import { findById } from "./utils";
 
 export function staffCanSee(recipe: Recipe): boolean {
-    return !recipe.archived && recipe.staffCanSee !== false;
+    return !recipe.archived && recipe.staffCanSee !== false && !stillExample(recipe);
 }
 
 export function menuIsLive(menu: Menu): boolean {
     return !menu.archived;
+}
+
+export function staffCanSeeMenu(menu: Menu): boolean {
+    return menuIsLive(menu) && !stillExample(menu);
 }
 
 // The recipes this person should see in lists
@@ -23,8 +30,8 @@ export function visibleRecipes(db: Database, staff: boolean, withArchived = fals
     return db.recipes.filter((r) => staff ? staffCanSee(r) : withArchived || !r.archived);
 }
 
-export function visibleMenus(db: Database, withArchived = false): Menu[] {
-    return db.menus.filter((m) => withArchived || menuIsLive(m));
+export function visibleMenus(db: Database, staff: boolean, withArchived = false): Menu[] {
+    return db.menus.filter((m) => staff ? staffCanSeeMenu(m) : withArchived || menuIsLive(m));
 }
 
 // Can staff open this recipe? (a menu line or a sub-recipe pointing at a hidden one)

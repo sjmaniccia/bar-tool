@@ -25,7 +25,7 @@
 import { startNewRecipe } from "../cloud/newRecipe";
 import { usePlan } from "../cloud/plan";
 import { Avatar } from "./SettingsList";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { leaveDemo, openMyRecipes, signOut, switchPlace, useSession, clearNotice, type Session } from "../cloud/session";
 import { placesIManage } from "../cloud/places";
@@ -311,6 +311,17 @@ export default function Layout() {
     // WHEN the page changes, close any open sheet
     useEffect(() => setSheet(null), [location.pathname]);
 
+    // Phones: slide the row of page pills so the open page's pill shows
+    //     (Waste is the last one in Stock: without this, nothing looks picked)
+    const pills = useRef<HTMLElement>(null);
+    useEffect(() => {
+        const row = pills.current;
+        const on = row?.querySelector<HTMLElement>(".active");
+        if (!row || !on) return;
+        const past = on.getBoundingClientRect().left - row.getBoundingClientRect().left;
+        row.scrollLeft += past - (row.clientWidth - on.offsetWidth) / 2;
+    }, [location.pathname]);
+
     // The place's own color and logo (data/brand.ts): on while it's open, off when it isn't
     const brand = placeBrand(data, usePlan().isPro);
     useEffect(() => {
@@ -450,7 +461,7 @@ export default function Layout() {
                 )}
                 {/* On phones: the current section's pages, as pills */}
                 {current && current.pages.length > 1 && !onHub && (
-                    <nav className="section-pills no-print" aria-label={t(current.label)}>
+                    <nav ref={pills} className="section-pills no-print" aria-label={t(current.label)}>
                         {current.pages.map((p) => <NavLink key={p.to} to={p.to} className="pill">{t(p.label)}</NavLink>)}
                     </nav>
                 )}

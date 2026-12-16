@@ -14,6 +14,7 @@
 //     matchParts(name, query)     the name split around the match, to show it in bold
 
 import type { Database, WasteEntry } from "./types";
+import { stillExample } from "./examples";
 import { visibleRecipes } from "./visibility";
 import { t } from "../language";
 import { shownLabel } from "./inventory";
@@ -36,7 +37,9 @@ export function wasteItems(db: Database, staff: boolean): WasteItem[] {
     const recipes: WasteItem[] = visibleRecipes(db, staff)
         .filter((r) => r.type !== "Prep")
         .map((r) => ({ kind: "recipe", id: r.id, name: r.name, sub: r.type ? t(r.type) : t("Drink or dish") }));
-    const products: WasteItem[] = db.formats.map((f) => {
+    // Staff don't see the example bottles either
+    const examples = new Set(staff ? db.products.filter(stillExample).map((p) => p.id) : []);
+    const products: WasteItem[] = db.formats.filter((f) => !examples.has(f.productId)).map((f) => {
         const label = shownLabel(f);
         const cut = label.indexOf(" · ");
         return { kind: "product", id: f.id, name: cut > 0 ? label.slice(0, cut) : label, sub: cut > 0 ? label.slice(cut + 3) : t("Product") };

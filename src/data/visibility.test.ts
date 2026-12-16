@@ -54,7 +54,7 @@ describe("who sees what", () => {
 
     test("archived menus are off the list", () => {
         db.menus[0].archived = true;
-        expect(visibleMenus(db).map((m) => m.id)).not.toContain(db.menus[0].id);
-        expect(visibleMenus(db, true).map((m) => m.id)).toContain(db.menus[0].id);
+        expect(visibleMenus(db, false).map((m) => m.id)).not.toContain(db.menus[0].id);
+        expect(visibleMenus(db, false, true).map((m) => m.id)).toContain(db.menus[0].id);
     });
 });

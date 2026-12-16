@@ -11,10 +11,13 @@
 // NO PRICE IS NOT $0. A product nobody has priced yet costs "unknown" (null), never free:
 //     it can't win "cheapest", and any recipe using it is marked not complete.
 //     A recipe that isn't complete costs AT LEAST what's shown (screens write "$1.32+").
+//     The example location's prices are made up, so they only count when an example recipe is
+//     being costed. In anyone's own recipe they're "no price yet", like any missing price.
 //     The one exception: an ingredient someone marked "don't cost this" (water, ice) really is $0.
 
 import { db } from "./storage";
-import { currentPrice } from "./prices";
+import { currentEntry, currentPrice } from "./prices";
+import { isExample } from "./examples";
 import { convert } from "./units";
 import { findById, formatAmount } from "./utils";
 import type { Format, Ingredient, Product, PurchaseUnit, Recipe, RecipeLine } from "./types";
@@ -143,6 +146,23 @@ function sharePerUnit(source: Source, unit: string, ingredientId: string | null)
     return converted === null ? null : converted / makes;
 }
 
+// The recipe being costed is the first one in `inProgress` (the ones it uses come after it).
+// Starting from a line, that's the line's own recipe.
+function startedFrom(line: RecipeLine, inProgress: Set<string>): Set<string> {
+    return inProgress.size > 0 ? inProgress : new Set([line.recipeId]);
+}
+
+// A purchase unit's price, or null if there's no price to go by
+//     IF the newest price is one of the made-up example ones:
+//         it counts for an example recipe, or with no recipe at all (the product's own page)
+//         ELSE it's the same as no price
+function usablePrice(unitId: string, inProgress: Set<string>): number | null {
+    const costing = [...inProgress][0];
+    if (costing !== undefined && !isExample(costing) && isExample(unitId) && isExample(currentEntry(unitId)?.id ?? "")) return null;
+    const price = currentPrice(unitId);
+    return price <= 0 ? null : price;
+}
+
 // What one `unit` of an ingredient costs from this source, or null if it can't be worked out
 //     IF the units can't be converted, null
 //     PURCHASE UNIT: price × share of it used      IF it has no price, null (not $0)
@@ -151,8 +171,8 @@ export function knownCostPerUnit(source: Source, unit: string, ingredientId: str
     const share = sharePerUnit(source, unit, ingredientId);
     if (share === null) return null;
     if (source.kind === "unit") {
-        const price = currentPrice(source.unit.id);
-        return price <= 0 ? null : { cost: price * share, complete: true };
+        const price = usablePrice(source.unit.id, inProgress);
+        return price === null ? null : { cost: price * share, complete: true };
     }
     // Recursion: costing the ingredient means costing the recipe that makes it
     const batch = batchCost(source.recipe.id, inProgress);
@@ -208,7 +228,7 @@ export function sourceForLine(line: RecipeLine, inProgress = new Set<string>()):
     if (house !== null) {
         return { source: house, reason: "house" };
     }
-    const cheapest = cheapestSource(ingredient.id, line.unit, inProgress);
+    const cheapest = cheapestSource(ingredient.id, line.unit, startedFrom(line, inProgress));
     return cheapest === null ? null : { source: cheapest, reason: "cheapest" };
 }
 
@@ -226,12 +246,13 @@ export function isNotCosted(line: RecipeLine): boolean {
 
 // The in-house recipe behind a line (a sub-recipe line, or an ingredient made in-house), or null
 //     IF the line isn't costed, null: the labor and prices behind it don't count either
-function recipeBehindLine(line: RecipeLine): Recipe | null {
+//     costing = the recipe being costed (it decides whether example prices count)
+function recipeBehindLine(line: RecipeLine, costing: string): Recipe | null {
     if (line.subRecipeId !== null) {
         return findById(db.recipes, line.subRecipeId);
     }
     if (isNotCosted(line)) return null;
-    const pick = sourceForLine(line);
+    const pick = sourceForLine(line, new Set([costing]));
     return pick !== null && pick.source.kind === "recipe" ? pick.source.recipe : null;
 }
 
@@ -254,7 +275,7 @@ export function lineKnownCost(line: RecipeLine, inProgress = new Set<string>()):
     if (isNotCosted(line)) return { cost: 0, complete: true };
     const source = lineSource(line, inProgress);
     if (source === null) return null;
-    const perUnit = knownCostPerUnit(source, line.unit, line.ingredientId, inProgress);
+    const perUnit = knownCostPerUnit(source, line.unit, line.ingredientId, startedFrom(line, inProgress));
     return perUnit === null ? null : { cost: perUnit.cost * line.amount, complete: perUnit.complete };
 }
 
@@ -301,7 +322,7 @@ export function recipeIngredientCost(recipeId: string, inProgress = new Set<stri
 // Labor of one line: its share of the in-house recipe behind it (0 for bought ingredients)
 // e.g. 1 fl oz of an 8 fl oz lime juice batch that takes $1.60 of labor = $0.20
 export function lineLaborCost(line: RecipeLine, inProgress = new Set<string>()): number {
-    const behind = recipeBehindLine(line);
+    const behind = recipeBehindLine(line, [...inProgress][0] ?? line.recipeId);
     if (behind === null) return 0;
     const share = shareOfBatch(line, behind);
     return share === null ? 0 : recipeLaborCost(behind.id, inProgress) * share;
@@ -392,12 +413,13 @@ export function missingPrices(recipeId: string, visited = new Set<string>()): st
     const missing: string[] = [];
     if (visited.has(recipeId)) return missing;
     visited.add(recipeId);
+    const costing = [...visited][0];        // the recipe first asked about
     for (const line of linesFor(recipeId)) {
-        if (lineIngredientCost(line) === null) {
+        if (lineIngredientCost(line, new Set([costing])) === null) {
             missing.push(findById(db.ingredients, line.ingredientId)?.name ?? findById(db.recipes, line.subRecipeId)?.name ?? "?");
             continue;
         }
-        const behind = recipeBehindLine(line);
+        const behind = recipeBehindLine(line, costing);
         if (behind !== null) {
             missing.push(...missingPrices(behind.id, visited));
         }
