@@ -1,6 +1,6 @@
 // ===== Pitch.tsx =====
 // "Bring Agave to work": an invite a bartender sends their boss, so Agave spreads
-// through the people who already use it (My recipes → Want Agave at work?).
+// through the people who already use it (Home → Want Agave at work?).
 //
 //     A short note in their own words (filled in, editable): all the screen shows
 //     To: their phone (a text: the note and the link) or email (also what Agave does, in six lines);

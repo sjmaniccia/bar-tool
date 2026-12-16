@@ -23,6 +23,7 @@ import type { EventPlan, PreshiftNote } from "../data/types";
 import { eventsOn, eventMath } from "../data/events";
 import { businessDay } from "../data/tonight";
 import { t } from "../language";
+import Presence from "./Presence";
 
 const PIN = "M12 17v5 M9 3h6l-1 6 3 3H7l3-3z";
 
@@ -196,7 +197,7 @@ export function EightySixCard({ startOpen = false }: { startOpen?: boolean }) {
                     ))}
                 </div>
             )}
-            {adding && <EightySixSheet onClose={() => setAdding(false)} />}
+            <Presence>{adding && <EightySixSheet onClose={() => setAdding(false)} />}</Presence>
         </section>
     );
 }

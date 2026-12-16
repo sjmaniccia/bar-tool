@@ -29,6 +29,7 @@ import { TYPE_TINTS } from "../data/tints";
 import { formatMoney, formatPercent } from "../data/utils";
 import type { Recipe, RecipeType } from "../data/types";
 import { t } from "../language";
+import { SCAN_ICON } from "../components/LineIcon";
 
 const KINDS: { type: RecipeType; label: string }[] = [
     { type: "Cocktail", label: "Cocktails" },
@@ -39,7 +40,6 @@ const KINDS: { type: RecipeType; label: string }[] = [
 
 const ICON = {
     search: "M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14 M16 16l4.5 4.5",
-    camera: "M4 8h3l2-3h6l2 3h3v11H4z M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
     warn: "M12 4l9 16H3z M12 10v4 M12 17v.01"
 };
 
@@ -117,7 +117,7 @@ export default function RecipesHome() {
                     <button className="icon-circle" aria-label={t("Search recipes")} title={t("Search")} onClick={() => setSearching(true)}><Ic d={ICON.search} /></button>
                 )}
                 {!(searching || search) && <span className="list-tools-gap" />}
-                {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Ic d={ICON.camera} /></Link>}
+                {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Ic d={SCAN_ICON} /></Link>}
                 {!staff && <button className="icon-circle new-circle solid" aria-label={t("New recipe")} title={t("New recipe")} onClick={newRecipe}>+</button>}
             </div>
 

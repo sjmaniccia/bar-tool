@@ -17,6 +17,7 @@ import { useRecipesOnly } from "../data/place";
 import { FamilyMenuDetail } from "./FamilyMenus";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
+import { Fold } from "../components/Presence";
 
 export default function MenuDetail() {
     const db = useDb();
@@ -96,7 +97,7 @@ export default function MenuDetail() {
                                 <button type="button" className="pencil" aria-label={t("Edit {name}", { name: recipe.name })} aria-expanded={isOpen}
                                     onClick={() => setOpen(isOpen ? null : item.id)}><PencilIcon /></button>
                             </div>
-                            {isOpen && (
+                            <Fold open={isOpen}>
                                 <div className="line-editor menu-line-editor">
                                     <span className="muted small line-editor-wide">
                                         {t("Costs {amount}", { amount: summary === null ? "—" : atLeast(summary.totalCost, summary.complete) })}
@@ -113,7 +114,7 @@ export default function MenuDetail() {
                                         <button type="button" onClick={() => setOpen(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
-                            )}
+                            </Fold>
                         </li>
                     );
                 })}

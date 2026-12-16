@@ -102,7 +102,7 @@ export function useAskLanguage(): boolean {
     }, notPicked);
 }
 
-// Ask again: the "Language" link on the sign-in screen
+// Ask again: the globe on the sign-in screen
 export function askLanguage() {
     asking = true;
     for (const listener of listeners) listener();

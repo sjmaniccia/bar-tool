@@ -24,6 +24,7 @@ import { Icon } from "../components/LineIcon";
 import { MenuPeek } from "./MenusList";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
+import { Fold } from "../components/Presence";
 
 // ===== All menus =====
 
@@ -139,7 +140,7 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                                         onClick={() => setOpen(isOpen ? null : item.id)}><PencilIcon /></button>
                                 )}
                             </div>
-                            {isOpen && (
+                            <Fold open={isOpen}>
                                 <div className="line-editor menu-line-editor">
                                     <div className="line-editor-actions line-editor-wide">
                                         {runsIt && (
@@ -152,7 +153,7 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
                                         <button type="button" onClick={() => setOpen(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
-                            )}
+                            </Fold>
                         </li>
                     );
                 })}

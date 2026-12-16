@@ -24,6 +24,7 @@ import { PrintButton } from "../components/SpecCard";
 import type { EventPlan } from "../data/types";
 import { EventsArt } from "../components/SectionArt";
 import { dateStyle, t } from "../language";
+import Presence from "../components/Presence";
 
 // Make the event for a holiday (once), with its idea in the notes
 export function planHoliday(key: string): string {
@@ -124,7 +125,7 @@ export function EventsList() {
                 </section>
             )}
 
-            {ignoring && <IgnoreHoliday upcoming={ignoring} placeId={placeId} onClose={(changed) => { setIgnoring(null); if (changed) refresh(); }} />}
+            <Presence>{ignoring && <IgnoreHoliday upcoming={ignoring} placeId={placeId} onClose={(changed) => { setIgnoring(null); if (changed) refresh(); }} />}</Presence>
 
             {/* Settings last: the content comes first */}
             <label className="switch-row">

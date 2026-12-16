@@ -20,6 +20,8 @@
 //     no recipes yet   "Let's get your family's recipes in": scan or type one
 //     after that       the recipes, front and center (inviting family is the top bar's button)
 //     no steps, costs or "Today"
+//     My recipes, and in no location yet: "Join a location" and "Start a location", on top
+//     while it's empty, under the recipes after that
 
 import { startNewRecipe } from "../cloud/newRecipe";
 import { openBilling, usePlan } from "../cloud/plan";
@@ -31,6 +33,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { openMyRecipes, useSession } from "../cloud/session";
+import { StartChoices } from "./AuthScreens";
 import HeaderBox, { HeaderWeek } from "../components/HeaderBox";
 import { PAGE_ICONS } from "../components/Layout";
 import { useTeam } from "../components/useTeam";
@@ -55,6 +58,7 @@ import { mapPicture, mapsEnabled } from "../cloud/maps";
 import { reloadNames } from "../cloud/names";
 import { businessDay, eightySixed, todaysNotes } from "../data/tonight";
 import { TYPE_TINTS } from "../data/tints";
+import { SCAN_ICON } from "../components/LineIcon";
 
 const STEP_NAMES: Record<StepId, string> = {
     recipes: "Recipes in",
@@ -245,11 +249,13 @@ function FamilyHome() {
     const personal = session.place?.personal === true;
     const navigate = useNavigate();
     const newRecipe = () => navigate(startNewRecipe());
+    const alone = personal && session.mode === "ready" && session.places.every((p) => p.personal);
 
     if (db.recipes.length === 0) {
         return (
             <div className="page home">
                 {session.mode === "ready" && session.name === "" && <AskMyName />}
+                {alone && <GetALocation />}
                 <RecipesStep onNew={newRecipe} big book={personal ? "mine" : "shared"} />
             </div>
         );
@@ -267,7 +273,21 @@ function FamilyHome() {
                 <CountTile label={t("Menus")} n={db.menus.length} to="/menus" />
             </div>
             <RecipeStrip db={db} noCosts all />
+            {alone && <GetALocation />}
         </div>
+    );
+}
+
+// In no location yet: both ways into one, each straight to its own screen
+function GetALocation() {
+    const navigate = useNavigate();
+    return (
+        <section className="get-location">
+            <h2 className="step-title">{t("Work at a bar, restaurant or brewery?")}</h2>
+            <StartChoices withMine={false} onPick={(choice) => navigate("/places/new?step=" + choice)} />
+            {/* Not theirs to set up? One to send to whoever runs the place */}
+            <Link to="/pitch" className="small get-location-ask">{t("Want Agave at work?")} {t("Send your manager an invite.")}</Link>
+        </section>
     );
 }
 
@@ -447,7 +467,7 @@ function RecipesStep({ onNew, big = false, book }: { onNew: () => void; big?: bo
                 {cloudEnabled ? (
                     <Link to="/recipes/scan" className="start-way primary">
                         <span className="start-way-top">
-                            <span className="start-way-icon"><Ic d="M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7" /></span>
+                            <span className="start-way-icon"><Ic d={SCAN_ICON} /></span>
                             <span className="start-way-badge">{t("Fastest")}</span>
                         </span>
                         <strong>{book ? t("Scan your notebook") : t("Scan your recipe book")}</strong>

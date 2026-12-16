@@ -21,6 +21,7 @@ import PencilIcon from "../PencilIcon";
 import { readIngredient } from "../../cloud/readWords";
 import { cookWords } from "../../data/cookWords";
 import { t } from "../../language";
+import { Fold } from "../Presence";
 
 // The name a line shows: its ingredient, or the sub-recipe it uses
 function nameOf(line: RecipeLine): string {
@@ -78,7 +79,7 @@ function LineItem({ recipe, line, open, readOnly, onToggle }: { recipe: Recipe; 
                 <span className="recipe-scan-line-text">{lineText({ ...shown, note: cookWords(recipe, line.note) }, cookWords(recipe, name) || "?")}</span>
                 {!readOnly && <button type="button" className="pencil no-print" aria-label={t("Edit {name}", { name: cookWords(recipe, name) })} aria-expanded={open} onClick={onToggle}><PencilIcon /></button>}
             </div>
-            {open && !readOnly && (
+            <Fold open={open && !readOnly}>
                 <div className="line-editor no-print">
                     <label><span className="small muted">{t("Amount")}</span>
                         <AmountInput value={amount} allowBlank placeholder="—" className="qty-input" ariaLabel={t("Amount")}
@@ -102,7 +103,7 @@ function LineItem({ recipe, line, open, readOnly, onToggle }: { recipe: Recipe; 
                         <button type="button" onClick={onToggle}>{t("Done")}</button>
                     </div>
                 </div>
-            )}
+            </Fold>
         </li>
     );
 }

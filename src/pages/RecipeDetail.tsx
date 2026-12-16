@@ -47,6 +47,7 @@ import { recipeGrid } from "../data/grid";
 import { useRecipeStyle } from "../recipeStyle";
 import { saveRecipeWords } from "../cloud/readWords";
 import { measureText, unitText } from "../data/lineText";
+import Presence, { Fold } from "../components/Presence";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -161,17 +162,19 @@ export default function RecipeDetail() {
             </div>
 
             {recipe.archived && <WhoSees recipe={recipe} />}
-            {sending && <SendToPlaces recipeId={recipe.id} recipeName={recipe.name} onClose={() => setSending(false)} />}
-            {more && (
-                <Sheet title={recipe.name} onClose={() => setMore(false)}>
-                    {!recipe.archived && <WhoSees recipe={recipe} />}
-                    <div className="more-actions">
-                        <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>{t("Duplicate")}</button>
-                        {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>{t("Send to another location")}</button>}
-                        <button className="danger" onClick={() => { setMore(false); remove(); }}>{t("Delete")}</button>
-                    </div>
-                </Sheet>
-            )}
+            <Presence>{sending && <SendToPlaces recipeId={recipe.id} recipeName={recipe.name} onClose={() => setSending(false)} />}</Presence>
+            <Presence>
+                {more && (
+                    <Sheet title={recipe.name} onClose={() => setMore(false)}>
+                        {!recipe.archived && <WhoSees recipe={recipe} />}
+                        <div className="more-actions">
+                            <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>{t("Duplicate")}</button>
+                            {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>{t("Send to another location")}</button>}
+                            <button className="danger" onClick={() => { setMore(false); remove(); }}>{t("Delete")}</button>
+                        </div>
+                    </Sheet>
+                )}
+            </Presence>
 
             {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
 
@@ -270,7 +273,7 @@ function Disclosure({ id, title, value, defaultOpen = false, children }: { id: s
                 {value && <span className="disclosure-value">{value}</span>}
                 <span className="disclosure-chevron" aria-hidden="true">›</span>
             </button>
-            {open && <div className="disclosure-body">{children}</div>}
+            <Fold open={open}><div className="disclosure-body">{children}</div></Fold>
         </section>
     );
 }
@@ -278,11 +281,10 @@ function Disclosure({ id, title, value, defaultOpen = false, children }: { id: s
 
 // ===== Just recipes =====
 // Reads like a recipe card, and every part is edited where it sits:
-//     picture (camera)  name (the title)  "Serves 8" (tap it)        🖨 (print, top right)
+//     picture (camera)  name (the title)  "Serves 8" (tap it)        ⛶ 🖨 🗑 (full screen, print, delete: top right)
 //     Ingredients  ✎ per line
 //     Directions   ✎
 //     Notes        ✎ (where it's from, tips)
-//     🗑 Delete recipe (at the very bottom)
 // Someone else's recipe: the same page with nothing to edit; at the bottom,
 // "Make my version" (a copy that's mine).
 interface FamilyProps {
@@ -328,6 +330,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                 <span className="button-row">
                     <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label={t("Full screen")} title={t("Full screen, for making it")}><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
                     <button className="icon-button plain" aria-label={t("Print")} title={t("Print")} onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
+                    {canEdit && <button className="icon-button plain delete-icon" aria-label={t("Delete recipe")} title={t("Delete recipe")} onClick={remove}><Icon d={TRASH_ICON} /></button>}
                 </span>
             </div>
             {/* With a picture: the picture big and centered, the name under it */}
@@ -363,11 +366,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                     onSave={(typed) => saveRecipeWords(recipe, "description", typed)} />
             )}
 
-            {canEdit ? (
-                <button className="link-button danger-link family-delete no-print" onClick={remove}>
-                    <Icon d={TRASH_ICON} size={16} /> {t("Delete recipe")}
-                </button>
-            ) : (
+            {!canEdit && (
                 <div className="recipe-bottom-actions no-print">
                     <p className="muted small">
                         {addedBy ? t("This is {name}'s recipe, so you can't change it.", { name: addedBy }) : t("Someone else added this recipe, so you can't change it.")}

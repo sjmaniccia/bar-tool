@@ -21,6 +21,7 @@ import { planHoliday } from "./Events";
 import { priceChanges } from "../data/alerts";
 import PriceChanges from "../components/PriceChanges";
 import { t } from "../language";
+import Presence from "../components/Presence";
 
 export default function Week() {
     useDb();
@@ -49,7 +50,7 @@ export default function Week() {
                         <button onClick={() => navigate("/events/" + planHoliday(week.holiday!.key))}>{t("Plan it")}</button>
                         <button className="secondary" onClick={() => setAsking(true)}>{t("Ignore")}</button>
                     </div>
-                    {asking && <IgnoreHoliday upcoming={week.holiday} placeId={placeId} onClose={(changed) => { setAsking(false); if (changed) setHide(hiddenHolidays(placeId)); }} />}
+                    <Presence>{asking && <IgnoreHoliday upcoming={week.holiday} placeId={placeId} onClose={(changed) => { setAsking(false); if (changed) setHide(hiddenHolidays(placeId)); }} />}</Presence>
                 </section>
             )}
 

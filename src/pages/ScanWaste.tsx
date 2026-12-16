@@ -25,6 +25,7 @@ import PhotoPicker from "../components/PhotoPicker";
 import { plural } from "../data/lineText";
 import { toast } from "../feedback";
 import { dateStyle, t } from "../language";
+import { Fold } from "../components/Presence";
 
 const REASONS: { value: WasteReason; label: string }[] = [
     { value: "spill", label: "Spill" },
@@ -167,7 +168,7 @@ export default function ScanWaste() {
                                 <button type="button" className="pencil" aria-label={t("Edit {name}", { name: d.written.item })} aria-expanded={open}
                                     onClick={() => setOpenKey(open ? null : d.key)}><PencilIcon /></button>
                             </div>
-                            {open && (
+                            <Fold open={open}>
                                 <div className="line-editor">
                                     <p className="muted small line-editor-wide waste-written-note">{t("Written: {what}", { what: writtenText(d) })}</p>
                                     <label className="line-editor-wide"><span className="small muted">{t("What it was")}</span>
@@ -196,7 +197,7 @@ export default function ScanWaste() {
                                         <button type="button" onClick={() => setOpenKey(null)}>{t("Done")}</button>
                                     </div>
                                 </div>
-                            )}
+                            </Fold>
                         </li>
                     );
                 })}

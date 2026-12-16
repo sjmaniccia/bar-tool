@@ -16,6 +16,7 @@ import type { Ingredient, RecipeType } from "../../data/types";
 import AmountInput from "../AmountInput";
 import PencilIcon from "../PencilIcon";
 import { t } from "../../language";
+import { Fold } from "../Presence";
 
 const NEW = "__new";
 const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
@@ -82,7 +83,7 @@ export function DraftCard({ draft: d, recipesOnly, ingredientOptions, onChange, 
                 </p>
             )}
 
-            {detailsOpen && (
+            <Fold open={detailsOpen}>
                 <div className="line-editor">
                     <label><span className="small muted">{t("Name")}</span>
                         <input value={d.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
@@ -121,7 +122,7 @@ export function DraftCard({ draft: d, recipesOnly, ingredientOptions, onChange, 
                         <button type="button" onClick={() => onChange({ open: null })}>{t("Done")}</button>
                     </div>
                 </div>
-            )}
+            </Fold>
 
             <ul className="recipe-scan-lines">
                 {d.lines.map((line, i) => (
@@ -167,7 +168,7 @@ function DraftLine({ draft, line, open, recipesOnly, ingredientOptions, onToggle
                 {tag && <span className={tag.className} title={t(tag.title)}>{t(tag.text)}</span>}
                 <button type="button" className="pencil" aria-label={t("Edit {name}", { name: draftWords(draft, name) || t("(no name)") })} aria-expanded={open} onClick={onToggle}><PencilIcon /></button>
             </div>
-            {open && (
+            <Fold open={open}>
                 <div className="line-editor">
                     <label><span className="small muted">{t("Amount")}</span>
                         <AmountInput value={line.amount} allowBlank placeholder="—" className="qty-input" ariaLabel={t("Amount")}
@@ -207,7 +208,7 @@ function DraftLine({ draft, line, open, recipesOnly, ingredientOptions, onToggle
                         <button type="button" onClick={() => { onChange({ checkCount: false }); onToggle(); }}>{t("Done")}</button>
                     </div>
                 </div>
-            )}
+            </Fold>
         </li>
     );
 }

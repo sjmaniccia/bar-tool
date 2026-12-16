@@ -29,6 +29,7 @@ import type { Role } from "../cloud/sync";
 import { useRecipesOnly } from "../data/place";
 import ConfirmRole from "./ConfirmRole";
 import { aLevel, canRun, useManagerTitle } from "../cloud/roles";
+import Presence from "./Presence";
 
 export default function InviteCard({ compact = false }: { compact?: boolean }) {
     const session = useSession();
@@ -125,10 +126,12 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
 
     return (
         <div className={"invite-card" + (compact ? " compact" : "") + (role === "manager" && !recipesOnly ? " manager-link" : "")}>
-            {askManager && (
-                <ConfirmRole who={null} level="manager" title={title} place={session.place?.name ?? t("this location")}
-                    onConfirm={() => { setRole("manager"); setAskManager(false); }} onCancel={() => setAskManager(false)} />
-            )}
+            <Presence>
+                {askManager && (
+                    <ConfirmRole who={null} level="manager" title={title} place={session.place?.name ?? t("this location")}
+                        onConfirm={() => { setRole("manager"); setAskManager(false); }} onCancel={() => setAskManager(false)} />
+                )}
+            </Presence>
             {hires && !recipesOnly && (
                 <div className="invite-roles" role="radiogroup" aria-label={t("They join as")}>
                     <button role="radio" aria-checked={role === "staff"} className={role === "staff" ? "active" : ""} onClick={() => setRole("staff")}>{t("Staff")}</button>
@@ -177,14 +180,14 @@ export default function InviteCard({ compact = false }: { compact?: boolean }) {
                     <button className="link-button small" onClick={() => void fresh()}>{t("New link")}</button>
                 </p>
             )}
-            {full && qr && createPortal(
-                <div className="qr-full" role="dialog" aria-modal="true" aria-label={t("QR code to join")} onClick={() => setFull(false)}>
+            {createPortal(
+                <Presence>{full && qr && <div className="qr-full" role="dialog" aria-modal="true" aria-label={t("QR code to join")} onClick={() => setFull(false)}>
                     <img src={qr} alt={t("QR code to join")} />
                     <strong>{t("Join {place}", { place: session.place?.name ?? "" })}</strong>
                     <span>{t("Point your phone's camera here")}</span>
                     {link?.shortCode && <span className="qr-code-text"><BoldName text={t("or type {code}")} name={showCode(link.shortCode)} /></span>}
                     <button type="button" className="secondary">{t("Done")}</button>
-                </div>,
+                </div>}</Presence>,
                 document.body
             )}
         </div>

@@ -11,6 +11,8 @@ import { clearNotice, createPlace, enabledProviders, signInWith, type Provider, 
 import { appJoinUrl, peekInviteLink } from "../cloud/team";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
+import { Icon } from "../components/LineIcon";
+import { ICONS } from "../components/SettingsList";
 import AboutYou from "../components/AboutYou";
 import AddressInput, { NOWHERE, onTheMap, type Where } from "../components/AddressInput";
 import HeaderBox, { HeaderMap } from "../components/HeaderBox";
@@ -20,13 +22,20 @@ import { askLanguage, language, LANGUAGE_TITLE, LANGUAGES, setLanguage, t } from
 
 // The card every screen sits in
 //     a one-time notice (like "that link didn't work") shows at the top until dismissed
-// tagline: the one line about Agave under the card, only on the sign-in screens (not once they're in)
-function AuthCard({ title, subtitle, children, tagline = false }: { title: string; subtitle?: string; children: ReactNode; tagline?: boolean }) {
+// pickLanguage: the globe in the corner, only on the sign-in screens (once they're in, it's in Settings)
+function AuthCard({ title, subtitle, children, pickLanguage = false }: { title: string; subtitle?: string; children: ReactNode; pickLanguage?: boolean }) {
     const { notice } = useSession();
     return (
         <div className="auth-page">
             <div className="auth-card">
-                <div className="auth-brand"><BrandMark />Agave</div>
+                <div className="auth-top">
+                    <div className="auth-brand"><BrandMark />Agave</div>
+                    {pickLanguage && (
+                        <button type="button" className="auth-language" aria-label={LANGUAGE_TITLE} title={LANGUAGE_TITLE} onClick={askLanguage}>
+                            <Icon d={ICONS.globe} size={18} />{language().toUpperCase()}
+                        </button>
+                    )}
+                </div>
                 {notice && (
                     <div className="auth-notice" role="status">
                         <span>{notice}</span>
@@ -37,7 +46,6 @@ function AuthCard({ title, subtitle, children, tagline = false }: { title: strin
                 {subtitle && <p className="muted">{subtitle}</p>}
                 {children}
             </div>
-            {tagline && <p className="auth-foot muted small">{t("Recipe costing, inventory and ordering for bars, kitchens and breweries.")}</p>}
         </div>
     );
 }
@@ -136,7 +144,7 @@ export function SignInScreen() {
 
     const titles: Record<Tab, string> = { in: t("Sign in"), up: t("Create your account"), forgot: t("Reset your password") };
     return (
-        <AuthCard tagline title={titles[tab]} subtitle={tab === "forgot" ? t("We'll email you a link to set a new one.") : undefined}>
+        <AuthCard pickLanguage title={titles[tab]} subtitle={tab === "forgot" ? t("We'll email you a link to set a new one.") : undefined}>
             {joining && joining !== "bad" && (
                 <div className="auth-joining" role="status">
                     {joining.role === "owner"
@@ -193,7 +201,7 @@ export function SignInScreen() {
                     <button className="secondary" onClick={startDemo}>{t("Try it without an account")}</button>
                 </div>
             )}
-            <p className="muted small auth-legal"><button type="button" className="link-button" onClick={askLanguage}>{LANGUAGE_TITLE}</button> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">{t("Terms")}</a></p>
+            <p className="muted small auth-legal"><a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a> · <a href={TERMS_URL} target="_blank" rel="noreferrer">{t("Terms")}</a></p>
         </AuthCard>
     );
 }
@@ -329,8 +337,8 @@ export function PlaceSetupForm({ onCancel, onDone, onTitle, first = false }: {
 
 // Signed in, in no location yet: ONE question, then one screen for the answer
 //     How will you be using Agave?
-//         Joining my team           -> type the code from a manager (or paste their link) -> Join
-//         Setting it up for my team -> name the location -> in, with the worked example
+//         Join a location           -> type the code from a manager (or paste their link) -> Join
+//         Start a location          -> name the location -> in, with the worked example
 //         Just for me               -> My recipes
 //     Anyone with an invite link, or an email invite waiting, never sees this: they go straight in.
 type StartStep = "ask" | "join" | "setup";
@@ -369,8 +377,8 @@ export function PlaceSetupScreen() {
 //     withMine: false when they already keep their own recipes ("Add a location" in Settings)
 export function StartChoices({ onPick, withMine = true }: { onPick: (choice: "join" | "setup" | "mine") => void; withMine?: boolean }) {
     const choices: { id: "join" | "setup" | "mine"; title: string; sub: string; icon: string }[] = [
-        { id: "join", title: t("Joining my team"), sub: t("My team already uses Agave"), icon: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" },
-        { id: "setup", title: t("Setting it up for my team"), sub: t("We're new to Agave"), icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
+        { id: "join", title: t("Join a location"), sub: t("My team already uses Agave"), icon: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35 M15.5 5.2a3 3 0 0 1 0 5.6" },
+        { id: "setup", title: t("Start a location"), sub: t("We're new to Agave"), icon: "M3 21h18 M5 21V8l7-4 7 4v13 M10 21v-5h4v5" },
         { id: "mine", title: t("Just for me"), sub: t("My own specs and recipes"), icon: "M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z M9 3v18 M12 8h3" }
     ];
     return (

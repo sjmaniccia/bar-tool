@@ -21,6 +21,7 @@ import { canEdit } from "../cloud/access";
 import { TINTS } from "../data/tints";
 import { measureText } from "../data/lineText";
 import { t } from "../language";
+import Presence from "../components/Presence";
 
 export default function Classics() {
     useDb();   // redraw after adding, so "In your recipes" updates
@@ -70,11 +71,13 @@ export default function Classics() {
                         badge={hasRecipeNamed(classic.name) ? t("✓ yours") : undefined} onClick={() => setOpen(classic)} />
                 ))}
             </MiniGrid>
-            {open && (
-                <Sheet title={open.name} onClose={() => setOpen(null)}>
-                    <ClassicCard classic={open} editable={editable} onAdd={() => navigate("/recipes/" + addClassic(open))} />
-                </Sheet>
-            )}
+            <Presence>
+                {open && (
+                    <Sheet title={open.name} onClose={() => setOpen(null)}>
+                        <ClassicCard classic={open} editable={editable} onAdd={() => navigate("/recipes/" + addClassic(open))} />
+                    </Sheet>
+                )}
+            </Presence>
             {shown.length === 0 && <p className="muted">{t("No classics match.")}</p>}
             {shown.length > 1 && editable && (
                 <div className="button-row">

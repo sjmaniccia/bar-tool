@@ -17,10 +17,11 @@ import { addEightySix } from "../data/tonight";
 import { toast } from "../feedback";
 import { languagePack, t } from "../language";
 import { NoticeStrip, useNotices } from "./Notices";
+import Presence from "./Presence";
+import { SCAN_ICON } from "./LineIcon";
 
 const ICON = {
     invite: "M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M18 8v6 M15 11h6",
-    camera: "M4 8h3l2-3h6l2 3h3v11H4z M12 10.5a3 3 0 1 1 0 6a3 3 0 1 1 0-6",
     search: "M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14 M16 16l4.5 4.5",
     recipe: "M5 4h14l-7 8z M12 12v7 M8 20h8",
     product: "M9 3h6v4l2 3v11H7V10l2-3z M7 14h10",
@@ -118,9 +119,10 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
 
     return (
         <>
-            {open && <div className="callit-backdrop" onClick={close} />}
-            <div className={"callit no-print" + (open ? " open" : "")}>
-                {open ? (
+            {!open && <div className="callit no-print">{onHome && <NoticeStrip notices={notices} />}</div>}
+            <Presence>{open && <>
+                <div className="callit-backdrop" onClick={close} />
+                <div className="callit open no-print">
                     <div className="callit-panel" role="listbox" aria-label={t("Matches")}>
                         {typed.trim() === "" ? (
                             <>
@@ -129,7 +131,7 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
                                         <button className="callit-chip invite" onClick={invite}><Icon d={ICON.invite} size={18} /> {t("Invite your team")}</button>
                                     )}
                                     {!staff && (
-                                        <button className="callit-chip add" onClick={add}><Icon d={ICON.camera} size={18} /> {t("Scan or add")}</button>
+                                        <button className="callit-chip add" onClick={add}><Icon d={SCAN_ICON} size={18} /> {t("Scan or add")}</button>
                                     )}
                                     {starters.map((s) => (
                                         <button key={s} className="callit-chip" onClick={() => { if (s === "practice" || s === "preshift") { close(); navigate(s === "practice" ? "/training" : "/tonight"); } else { setTyped(s === "spilled " ? languagePack()?.callIt.spilled ?? s : s); box.current?.focus(); } }}>{t(STARTER_LABELS[s])}</button>
@@ -153,17 +155,17 @@ export default function CallIt({ staff, onAdd, onInvite, team, opened = false, o
                             </button>
                         ))}
                     </div>
-                ) : onHome && <NoticeStrip notices={notices} />}
-                {open && <div className="callit-row">
-                    <label className="callit-box">
-                        <Icon d={ICON.search} size={20} />
-                        <input ref={box} value={typed} placeholder={t("Call it… “gimlet”, “86 limes”")}
-                            aria-label={t("Call it")} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
-                            onFocus={() => setOpen(true)} onChange={(e) => { setTyped(e.target.value); setActive(0); }} onKeyDown={key} />
-                        <button className="callit-cancel" onClick={close}>{t("Cancel")}</button>
-                    </label>
-                </div>}
-            </div>
+                    <div className="callit-row">
+                        <label className="callit-box">
+                            <Icon d={ICON.search} size={20} />
+                            <input ref={box} value={typed} placeholder={t("Call it… “gimlet”, “86 limes”")}
+                                aria-label={t("Call it")} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+                                onFocus={() => setOpen(true)} onChange={(e) => { setTyped(e.target.value); setActive(0); }} onKeyDown={key} />
+                            <button className="callit-cancel" onClick={close}>{t("Cancel")}</button>
+                        </label>
+                    </div>
+                </div>
+            </>}</Presence>
         </>
     );
 }

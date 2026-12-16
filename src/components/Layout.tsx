@@ -46,6 +46,8 @@ import { SMALL_TEAM, useTeam } from "./useTeam";
 import { t } from "../language";
 import BoldIcon, { type BoldName } from "./BoldIcon";
 import { canRun } from "../cloud/roles";
+import Presence, { Fold } from "./Presence";
+import { SCAN_ICON } from "./LineIcon";
 
 type SectionId = "home" | "recipes" | "stock" | "numbers" | "staff-recipes" | "staff-training" | "staff-counts" | "staff-waste";
 
@@ -209,7 +211,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
                                 <span>{t(section.label)}</span>
                                 <span className={"nav-chevron" + (folded.has(section.id) ? " folded" : "")} aria-hidden="true">⌃</span>
                             </button>
-                            {!folded.has(section.id) && section.pages.map((page) => item(page.to, page.label, PAGE_ICONS[page.to] ?? section.icon))}
+                            <Fold open={!folded.has(section.id)}>{section.pages.map((page) => item(page.to, page.label, PAGE_ICONS[page.to] ?? section.icon))}</Fold>
                         </div>
                     ))}
                     {/* At the bottom: your other locations, then your own recipes (kept apart from this place's pages) */}
@@ -401,7 +403,7 @@ export default function Layout() {
                         : <><BrandMark />Agave</>}
                     <span className="brand-caret" aria-hidden="true">⌄</span>
                 </button>
-                {navOpen && <NavMenu sections={sections} home="/" extras={menuExtras} onClose={() => setNavOpen(false)} />}
+                <Presence>{navOpen && <NavMenu sections={sections} home="/" extras={menuExtras} onClose={() => setNavOpen(false)} />}</Presence>
                 {session.mode === "ready" && <PlaceName session={session} />}
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
@@ -486,12 +488,14 @@ export default function Layout() {
 
             <Toasts />
             <SpecStamper />
-            {sheet === "actions" && <ActionSheet staff={staff} recipesOnly={recipesOnly} canInvite={canInvite} onInvite={() => setSheet("invite")} onClose={() => setSheet(null)} />}
-            {sheet === "invite" && (
-                <Sheet title={t("Share recipes")} onClose={() => setSheet(null)}>
-                    <InviteCard compact />
-                </Sheet>
-            )}
+            <Presence>{sheet === "actions" && <ActionSheet staff={staff} recipesOnly={recipesOnly} canInvite={canInvite} onInvite={() => setSheet("invite")} onClose={() => setSheet(null)} />}</Presence>
+            <Presence>
+                {sheet === "invite" && (
+                    <Sheet title={t("Share recipes")} onClose={() => setSheet(null)}>
+                        <InviteCard compact />
+                    </Sheet>
+                )}
+            </Presence>
         </div>
     );
 }
@@ -538,7 +542,7 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
         <Sheet title={recipesOnly ? t("Add a recipe") : t("What's happening?")} onClose={onClose}>
             {!staff && !recipesOnly && (
                 <button className="action-hero" onClick={() => go("/invoices/scan")}>
-                    <span className="action-hero-icon"><Icon d="M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7" size={26} /></span>
+                    <span className="action-hero-icon"><Icon d={SCAN_ICON} size={26} /></span>
                     <span><strong>{t("A delivery came in")}</strong><span>{t("Scan the invoice")}</span></span>
                 </button>
             )}
@@ -606,33 +610,35 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
             <button className="account-button" aria-label={t("Profile and settings")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {ready ? <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={34} /> : <Icon d="M12 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" size={20} />}
             </button>
-            {open && (
-                <div className="account-menu" role="menu">
-                    {ready && (
-                        <>
-                            {/* Who and where: tap it for the Account page */}
-                            <Link to="/account" role="menuitem" className="menu-who" onClick={() => setOpen(false)}>
-                                <span className="account-email">{session.email}</span>
-                                <span className="muted small">{session.place?.name}</span>
-                            </Link>
-                            <div className="menu-rule" />
-                            {session.place?.role !== "staff" && (
-                                <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? t("People") : t("Team")}</Link>
-                            )}
-                        </>
-                    )}
-                    <Link to="/feedback" state={{ from: location.pathname }} role="menuitem" className="menu-item" onClick={() => setOpen(false)}>
-                        <Icon d={MENU_ICONS.feedback} size={18} />{t("Send feedback")}
-                    </Link>
-                    <Link to="/account" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.settings} size={18} />{t("Settings")}</Link>
-                    {ready && (
-                        <button className="link-button menu-item" role="menuitem" onClick={() => void out()}>
-                            <Icon d={MENU_ICONS.signOut} size={18} />{t("Sign out")}
-                        </button>
-                    )}
-                    {session.demo && cloudEnabled && <button className="link-button" role="menuitem" onClick={leaveDemo}>{t("Sign in")}</button>}
-                </div>
-            )}
+            <Presence>
+                {open && (
+                    <div className="account-menu" role="menu">
+                        {ready && (
+                            <>
+                                {/* Who and where: tap it for the Account page */}
+                                <Link to="/account" role="menuitem" className="menu-who" onClick={() => setOpen(false)}>
+                                    <span className="account-email">{session.email}</span>
+                                    <span className="muted small">{session.place?.name}</span>
+                                </Link>
+                                <div className="menu-rule" />
+                                {session.place?.role !== "staff" && (
+                                    <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? t("People") : t("Team")}</Link>
+                                )}
+                            </>
+                        )}
+                        <Link to="/feedback" state={{ from: location.pathname }} role="menuitem" className="menu-item" onClick={() => setOpen(false)}>
+                            <Icon d={MENU_ICONS.feedback} size={18} />{t("Send feedback")}
+                        </Link>
+                        <Link to="/account" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.settings} size={18} />{t("Settings")}</Link>
+                        {ready && (
+                            <button className="link-button menu-item" role="menuitem" onClick={() => void out()}>
+                                <Icon d={MENU_ICONS.signOut} size={18} />{t("Sign out")}
+                            </button>
+                        )}
+                        {session.demo && cloudEnabled && <button className="link-button" role="menuitem" onClick={leaveDemo}>{t("Sign in")}</button>}
+                    </div>
+                )}
+            </Presence>
         </div>
     );
 }

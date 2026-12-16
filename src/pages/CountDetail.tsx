@@ -38,6 +38,7 @@ import { canListen } from "../voice";
 import { t, dateStyle } from "../language";
 import Phrase from "../components/Phrase";
 import { countText } from "../data/lineText";
+import Presence from "../components/Presence";
 
 const SUMMARY = "summary";
 
@@ -168,9 +169,9 @@ export default function CountDetail() {
                 </button>
             </div>
 
-            {finishing && <FinishSheet countId={count.id} onClose={() => setFinishing(false)} />}
-            {newCode !== null && <WhichBottle code={newCode} onClose={() => setNewCode(null)}
-                onPick={(format) => { setNewCode(null); if (linkBarcode(format.id, newCode)) addOne(format); }} />}
+            <Presence>{finishing && <FinishSheet countId={count.id} onClose={() => setFinishing(false)} />}</Presence>
+            <Presence>{newCode !== null && <WhichBottle code={newCode} onClose={() => setNewCode(null)}
+                onPick={(format) => { setNewCode(null); if (linkBarcode(format.id, newCode)) addOne(format); }} />}</Presence>
 
             <div className="toolbar no-print">
                 <input type="search" placeholder={t("Search or scan a barcode…")} value={search} aria-label={t("Search or scan")}

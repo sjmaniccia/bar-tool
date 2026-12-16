@@ -14,6 +14,7 @@ import { toast } from "../../feedback";
 import type { Recipe } from "../../data/types";
 import { t } from "../../language";
 import { plainError } from "../../cloud/plainErrors";
+import { CAMERA_ICON, Icon } from "../LineIcon";
 
 export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
     const session = useSession();
@@ -41,7 +42,7 @@ export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Reci
         dropIfUnused(old, recipe.id);
     }
 
-    const CAMERA = <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>;
+    const CAMERA = <Icon d={CAMERA_ICON} size={17} />;
     const TRASH = <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3"></path></svg>;
 
     if (readOnly) {
@@ -53,7 +54,7 @@ export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Reci
             <label className={"recipe-photo empty no-print" + (busy ? " busy" : "")} aria-label={t("Add a picture")} title={t("Add a picture")}>
                 <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
                 {busy ? <span className="small">{t("Saving…")}</span>
-                    : <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>}
+                    : <Icon d={CAMERA_ICON} size={30} />}
             </label>
         );
     }

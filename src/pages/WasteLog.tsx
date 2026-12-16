@@ -24,6 +24,7 @@ import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
 import { ArtSpill } from "../components/HeaderArt";
 import { t } from "../language";
+import { Icon, SCAN_ICON } from "../components/LineIcon";
 
 const REASONS: { value: WasteReason; label: string }[] = [
     { value: "spill", label: "Spill" },
@@ -62,7 +63,7 @@ export default function WasteLog() {
                 </div>
                 {cloudEnabled && !staff && (
                     <Link className="button secondary" to="/waste/scan">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                        <Icon d={SCAN_ICON} size={18} />
                         {" "}{t("Scan the paper log")}
                     </Link>
                 )}

@@ -45,6 +45,11 @@
     --header-box-radius: 22px;
 
     /* ===== The design system: every screen draws from these (see "Agave design system" at the end) ===== */
+    /* Motion: how fast things open and close. components/Presence.tsx reads --motion-out from here */
+    --motion-in: 220ms;         /* opening: quick to start, soft to land */
+    --motion-out: 150ms;        /* closing: faster, nobody wants to wait for it */
+    --ease-in-view: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-out-view: cubic-bezier(0.4, 0, 1, 1);
     --radius-xs: 6px;           /* tiny tags and bars */
     --radius-sm: 12px;          /* inputs, chips, small boxes */
     --radius-md: 16px;          /* boxes inside cards */
@@ -915,10 +920,13 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 /* The smallest phones (iPhone SE): the two tabs stay on one line, the demo button goes under its question */
 @media (max-width: 350px) {
     .auth-tabs .tab { padding-left: 4px; padding-right: 4px; }
+    .auth-card button.social-button { font-size: var(--fs-body); padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 }
 /* Phones: the question sits centered over its button */
 @media (max-width: 480px) { .auth-demo { grid-template-columns: 1fr; text-align: center; } }
-.auth-foot { max-width: 440px; text-align: center; }
+.auth-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.auth-language { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-size: var(--fs-md); font-weight: 600; }
+.auth-language:hover { background: var(--accent-soft); color: var(--text); }
 .auth-loading { display: grid; justify-items: center; gap: 12px; }
 .auth-loading svg { width: 44px; height: 44px; color: var(--gilt); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
@@ -1371,6 +1379,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .family-top { display: flex; align-items: center; justify-content: space-between; }
 .icon-button.plain { background: none; border: 1px solid transparent; color: var(--muted); padding: 6px; border-radius: var(--radius-sm); }
 .icon-button.plain:hover { border-color: var(--border); color: var(--text); }
+.icon-button.plain.delete-icon, .icon-button.plain.delete-icon:hover { color: var(--danger); margin-left: 8px; }     /* a little apart, so it isn't hit by mistake */
 .family-sub { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 4px 0 0; }
 .serves-button { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; font-size: inherit; }
 .serves-edit .qty-input { width: 64px; }
@@ -1529,7 +1538,8 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .menu-list-row { color: var(--text); text-decoration: none; min-height: 60px; }
 .menu-list-name { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .menu-list-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chevron { color: var(--muted); font-size: var(--fs-2xl); }
+.chevron { color: var(--muted); font-size: var(--fs-2xl); transition: transform var(--motion-in) var(--ease-in-view); }
+.chevron.open { transform: rotate(90deg); }
 .menu-peek { flex: 0 0 auto; width: 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 700; color: rgba(0, 0, 0, 0.45); }
 @media (max-width: 700px) { .tile-page .page-header { flex-wrap: nowrap; align-items: center; } }
 
@@ -1637,7 +1647,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .nav-group:last-child { border-bottom: 0; }
 .nav-menu .nav-head, .nav-menu .nav-head:hover { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: 0; color: var(--text);
     padding: 8px 10px 4px; font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
-.nav-chevron { color: var(--muted); font-size: var(--fs-base); transition: transform 0.15s; }
+.nav-chevron { color: var(--muted); font-size: var(--fs-base); transition: transform var(--motion-in) var(--ease-in-view); }
 .nav-chevron.folded { transform: rotate(180deg); }
 .nav-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-weight: 500; }
 .nav-item svg { color: var(--muted); flex: 0 0 auto; }
@@ -1737,7 +1747,9 @@ button.nav-item { background: none; border: none; width: 100%; text-align: left;
 .notebook-list { list-style: none; margin: 0; padding: 0;
     background-image: repeating-linear-gradient(transparent 0 43px, var(--border) 43px 44px); }
 .notebook-list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 44px; color: var(--text); text-decoration: none; padding: 0 4px; }
-.notebook-list .notebook-name { font-family: "Caveat", cursive; font-weight: 600; font-size: var(--fs-2xl); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* a picture sits inside the ruled line, so the lines stay evenly spaced */
+.notebook-photo { flex: 0 0 auto; width: 36px; height: 36px; object-fit: cover; border-radius: var(--radius-sm); }
+.notebook-list .notebook-name { flex: 1; min-width: 0; font-family: "Caveat", cursive; font-weight: 600; font-size: var(--fs-2xl); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .notebook-list .notebook-meta { flex: 0 0 auto; }
 .notebook-list a:hover .notebook-name { color: var(--accent); }
 
@@ -2116,8 +2128,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 
 /* ----- Bring Agave to work (the invite) ----- */
 
-.pitch-invite { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--text); text-decoration: none; }
-.pitch-invite > span:first-child { display: grid; }
 .pitch-page { max-width: 760px; }
 .pitch-form { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
 .pitch-sheet { display: grid; gap: 18px; padding: 28px 30px; }
@@ -2308,7 +2318,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .disclosure-head:hover { background: var(--hover); border-color: var(--border); }
 .disclosure.open .disclosure-head { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .disclosure-value { margin-left: auto; color: var(--muted); font-weight: 400; font-size: var(--fs-body); white-space: nowrap; }
-.disclosure-chevron { color: var(--muted); font-size: var(--fs-2xl); line-height: 1; transition: transform 0.15s; }
+.disclosure-chevron { color: var(--muted); font-size: var(--fs-2xl); line-height: 1; transition: transform var(--motion-in) var(--ease-in-view); }
 .disclosure.open .disclosure-chevron { transform: rotate(90deg); }
 .disclosure-body { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--radius-sm) var(--radius-sm); padding: 12px; background: var(--bg); display: grid; gap: 12px; }
 .disclosure-body > .card { margin: 0; }
@@ -2352,6 +2362,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 }
 /* Reduce Motion: no sliding, spinning or bouncing anywhere */
 @media (prefers-reduced-motion: reduce) {
+    :root { --motion-in: 0ms; --motion-out: 0ms; }
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
@@ -2507,6 +2518,8 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 
 /* ===== The one question: How will you be using Agave? ===== */
 .start-choices { display: grid; gap: 10px; margin-top: 20px; }
+.get-location .start-choices { margin-top: 12px; }
+.get-location-ask { display: block; text-align: center; padding: 14px 0 4px; }
 .start-choice-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px; border-radius: var(--radius-md);
     border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
 .start-choice-row:hover { border-color: var(--accent); background: var(--surface); color: var(--text); }
@@ -3286,3 +3299,37 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
     /* Long words in a recipe's name fit beside its picture without breaking */
     .recipe-title .title-input, .recipe-title h1 { font-size: var(--fs-lg); }
 }
+
+/* ===== Motion =====
+   How menus, sheets and folding sections open and close. Speeds are the --motion- variables at the top.
+       OPENING   plays by itself when the thing appears
+       CLOSING   plays while components/Presence.tsx marks it data-leaving, just before it's gone
+   Only opacity and transform move (the phone draws those smoothly), except the fold, which has to push the page down.
+   Reduce Motion sets both speeds to 0. A new kind of pop-up: give it a --from, and add it to the lists below. */
+.presence { display: contents; }
+
+.sheet { --from: translateY(8px) scale(0.98); }
+.account-menu, .pop-menu { --from: translateY(-4px) scale(0.96); transform-origin: top right; }
+.nav-menu { --from: translateY(-6px) scale(0.97); transform-origin: top left; }
+.callit.open { --from: translateY(28px); }
+.qr-full { --from: scale(0.98); }
+@media (width <= 800px) { .sheet { --from: translateY(48px); } }       /* phones: up from the bottom */
+
+.sheet, .account-menu, .pop-menu, .nav-menu, .callit.open, .qr-full { animation: appear var(--motion-in) var(--ease-in-view) backwards; }
+.sheet-backdrop, .nav-backdrop, .callit-backdrop { animation: dim var(--motion-in) ease-out backwards; }
+.fold { display: grid; grid-template-rows: 1fr; animation: unfold var(--motion-in) var(--ease-in-view) backwards; }
+.fold-inner { min-width: 0; min-height: 0; }
+.presence[data-still] > .fold { animation: none; }
+
+/* On the way out it can't be tapped, and holds its last frame until it's taken off */
+.presence[data-leaving] * { pointer-events: none; }
+.presence[data-leaving] :is(.sheet, .account-menu, .pop-menu, .nav-menu, .callit.open, .qr-full) { animation: vanish var(--motion-out) var(--ease-out-view) forwards; }
+.presence[data-leaving] :is(.sheet-backdrop, .nav-backdrop, .callit-backdrop) { animation: undim var(--motion-out) ease-in forwards; }
+.presence[data-leaving] > .fold { animation: refold var(--motion-out) var(--ease-out-view) forwards; }
+
+@keyframes appear { from { opacity: 0; transform: var(--from); } }
+@keyframes vanish { to { opacity: 0; transform: var(--from); } }
+@keyframes dim { from { background-color: transparent; } }
+@keyframes undim { to { background-color: transparent; } }
+@keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; overflow: hidden; } to { grid-template-rows: 1fr; overflow: hidden; } }
+@keyframes refold { from { grid-template-rows: 1fr; overflow: hidden; } to { grid-template-rows: 0fr; opacity: 0; overflow: hidden; } }

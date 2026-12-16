@@ -24,6 +24,7 @@ import { setRecipeStyle } from "../../recipeStyle";
 import { useOnline } from "../../useOnline";
 import Sheet from "../Sheet";
 import RecipeGrid, { stepText } from "./RecipeGrid";
+import Presence, { Fold } from "../Presence";
 
 const WHY: Record<CantSort, string> = {
     few: "A grid needs at least 2 ingredients.",
@@ -77,9 +78,11 @@ export default function GridMaker({ recipe }: { recipe: Recipe }) {
                 ? <button type="button" className="link-button small" onClick={() => setSteps(recipe.grid!)}>{t("Fix the grid")}</button>
                 : <button type="button" className="link-button small" disabled={busy || !online} onClick={make}>{busy ? t("Sorting the steps…") : online ? t("Make a grid") : t("Make a grid (needs a signal)")}</button>}
             {message && <p className="small muted" role="status">{message}</p>}
-            {steps !== null && (
-                <GridCheck recipe={recipe} lines={lines} start={steps} onClose={() => setSteps(null)} />
-            )}
+            <Presence>
+                {steps !== null && (
+                    <GridCheck recipe={recipe} lines={lines} start={steps} onClose={() => setSteps(null)} />
+                )}
+            </Presence>
         </div>
     );
 }
@@ -133,7 +136,7 @@ function GridCheck({ recipe, lines, start, onClose }: { recipe: Recipe; lines: G
                                         <span className="muted small">{[...step.uses.map(nameOf), ...step.takes.filter((i) => earlier.includes(i)).map((i) => t("what step {n} made", { n: i + 1 }))].join(", ") || t("nothing goes in")}</span>
                                     </span>
                                 </button>
-                                {open === s && (
+                                <Fold open={open === s}>
                                     <div className="grid-picks">
                                         {earlier.map((i) => (
                                             <label key={"t" + i} className="check-row">
@@ -151,7 +154,7 @@ function GridCheck({ recipe, lines, start, onClose }: { recipe: Recipe; lines: G
                                             );
                                         })}
                                     </div>
-                                )}
+                                </Fold>
                             </li>
                         );
                     })}

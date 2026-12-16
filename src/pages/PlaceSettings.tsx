@@ -41,6 +41,7 @@ import NotFound from "./NotFound";
 import { t } from "../language";
 import { BoldName } from "../components/Phrase";
 import { plainError } from "../cloud/plainErrors";
+import Presence from "../components/Presence";
 
 type Open = "" | "details" | "rename" | "handover" | "leave" | "delete" | "brand";
 
@@ -157,12 +158,12 @@ export default function PlaceSettings() {
                 </div>
             )}
 
-            {sheet === "details" && open && <DetailsSheet onClose={close} />}
-            {sheet === "brand" && open && plan.isPro && <BrandSheet placeId={place.id} onClose={close} />}
-            {sheet === "rename" && <RenameSheet place={place} onClose={close} />}
-            {sheet === "handover" && <HandOverSheet place={place} book={book} onClose={close} />}
-            {sheet === "leave" && <LeaveSheet place={place} onClose={close} />}
-            {sheet === "delete" && <DeleteSheet place={place} people={people} onClose={close} />}
+            <Presence>{sheet === "details" && open && <DetailsSheet onClose={close} />}</Presence>
+            <Presence>{sheet === "brand" && open && plan.isPro && <BrandSheet placeId={place.id} onClose={close} />}</Presence>
+            <Presence>{sheet === "rename" && <RenameSheet place={place} onClose={close} />}</Presence>
+            <Presence>{sheet === "handover" && <HandOverSheet place={place} book={book} onClose={close} />}</Presence>
+            <Presence>{sheet === "leave" && <LeaveSheet place={place} onClose={close} />}</Presence>
+            <Presence>{sheet === "delete" && <DeleteSheet place={place} people={people} onClose={close} />}</Presence>
         </div>
     );
 }

@@ -478,7 +478,6 @@ const PHRASES: Record<string, string> = {
 
     // ===== Signing in =====
     // The Apple and Google button words are the ones each company uses in Spanish. Leave those as they are.
-    "Recipe costing, inventory and ordering for bars, kitchens and breweries.": "Costos de recetas, inventario y pedidos para bares, cocinas y cervecerías.",
     "Dismiss": "Quitar",
     "Opening Agave…": "Abriendo Agave…",
     "Sign in": "Iniciar sesión",
@@ -584,9 +583,9 @@ const PHRASES: Record<string, string> = {
     "How will you be using Agave?": "¿Cómo vas a usar Agave?",
     "How will you be using it?": "¿Cómo lo vas a usar?",
     "Your other locations stay as they are.": "Tus otros locales se quedan como están.",
-    "Joining my team": "Voy a entrar a mi equipo",
     "My team already uses Agave": "Mi equipo ya usa Agave",
-    "Setting it up for my team": "Lo voy a armar para mi equipo",
+    "Start a location": "Abrir un local",
+    "Work at a bar, restaurant or brewery?": "¿Trabajas en un bar, restaurante o cervecería?",
     "We're new to Agave": "Apenas vamos a empezar con Agave",
     "Just for me": "Solo para mí",
     "My own specs and recipes": "Mis propios specs y recetas",

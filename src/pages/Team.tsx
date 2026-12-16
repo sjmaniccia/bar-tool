@@ -27,6 +27,7 @@ import ConfirmRole from "../components/ConfirmRole";
 import { TeamArt } from "../components/SectionArt";
 import { t } from "../language";
 import { plainError } from "../cloud/plainErrors";
+import Presence from "../components/Presence";
 
 export default function Team() {
     const session = useSession();
@@ -144,10 +145,12 @@ export default function Team() {
 
     return (
         <div className="page">
-            {promote && (
-                <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={place.name}
-                    onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
-            )}
+            <Presence>
+                {promote && (
+                    <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={place.name}
+                        onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
+                )}
+            </Presence>
             <div className="page-header with-art">
                 <TeamArt />
                 <div>

@@ -14,6 +14,7 @@ import { canEdit } from "../cloud/access";
 import { ArtInventory } from "../components/HeaderArt";
 import { t, dateStyle } from "../language";
 import Phrase from "../components/Phrase";
+import { Fold } from "../components/Presence";
 
 export default function CountsList() {
     const db = useDb();
@@ -90,7 +91,7 @@ export default function CountsList() {
                     <button className="link-button areas-toggle" aria-expanded={showAreas} onClick={() => setShowAreas(!showAreas)}>
                         <PencilIcon /> {t("Storage areas: {areas}", { areas: db.areas.map((a) => a.name).join(", ") || t("none yet") })}
                     </button>
-                    {showAreas && <AreasCard />}
+                    <Fold open={showAreas}><AreasCard /></Fold>
                 </>
             )}
         </div>
@@ -103,13 +104,13 @@ function WhyCount() {
     return (
         <section className="card why-count">
             <button className="why-count-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-                <span>{t("Why count?")}</span><span className="chevron" aria-hidden="true">{open ? "⌄" : "›"}</span>
+                <span>{t("Why count?")}</span><span className={"chevron" + (open ? " open" : "")} aria-hidden="true">›</span>
             </button>
-            {open && (
+            <Fold open={open}>
                 <ul className="why-list">
                     {WHY.map(([title, body]) => <li key={title}><strong>{t(title)}</strong> {t(body)}</li>)}
                 </ul>
-            )}
+            </Fold>
         </section>
     );
 }

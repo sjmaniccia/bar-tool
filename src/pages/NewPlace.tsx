@@ -1,8 +1,8 @@
 // ===== NewPlace.tsx =====
 // "Add a location" from Settings or the menu: the same one question as a new account,
 // then one screen for the answer.
-//     Joining my team            -> the code (or link) -> "Join Shady's Corner?"
-//     Setting it up for my team  -> name the location -> open it
+//     Join a location            -> the code (or link) -> "Join Shady's Corner?"
+//     Start a location           -> name the location -> open it
 //     Just for me                -> only if they don't keep their own recipes yet
 // The locations they're already in stay as they are.
 

@@ -23,12 +23,13 @@ import { atLeast, findById, formatFraction, formatMoney, formatPercent } from ".
 import { usePersonalBook, useRecipesOnly } from "../data/place";
 import { useMemberNames } from "../cloud/names";
 import Phrase from "../components/Phrase";
-import { Icon } from "../components/LineIcon";
+import { Icon, SCAN_ICON } from "../components/LineIcon";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { MenuPeek } from "./MenusList";
 import type { Recipe } from "../data/types";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
+import Presence from "../components/Presence";
 
 
 type SortKey = "name" | "type" | "cost" | "ingredientRatio" | "profit";
@@ -49,7 +50,6 @@ const SELECT_ICON = "M9 11.5l2.2 2.2L15.5 9.5 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-1
 const MENU_ICON = "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4";
 const TRASH_ICON = "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6";
 const ARCHIVE_ICON = "M3 4h18v4H3z M5 8v12h14V8 M10 12h4";
-const CAMERA_ICON = "M4 8h3l2-3h6l2 3h3v11H4z M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7";
 
 // A recipe's summary, or null if it uses itself (the list says so instead of showing a cost)
 function safeSummary(recipe: Recipe): RecipeSummary | null {
@@ -186,7 +186,7 @@ export default function RecipesList() {
                         <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? t("Done picking") : t("Pick recipes")} title={picked ? t("Done") : t("Pick")}
                             onClick={() => setPicked(picked ? null : new Set())}><Icon d={SELECT_ICON} size={18} /></button>
                     )}
-                    {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Icon d={CAMERA_ICON} size={18} /></Link>}
+                    {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Icon d={SCAN_ICON} size={18} /></Link>}
                     {!staff && <button className="icon-circle new-circle solid" aria-label={t("New recipe")} title={t("New recipe")} onClick={newRecipe}>+</button>}
                 </div>
             </div>
@@ -210,6 +210,7 @@ export default function RecipesList() {
                     {rows.map(({ recipe }) => (
                         <li key={recipe.id}>
                             <Link to={"/recipes/" + recipe.id}>
+                                {recipe.photo && <img className="notebook-photo" src={recipe.photo} alt="" loading="lazy" />}
                                 <span className="notebook-name">{recipe.name}</span>
                                 <span className="notebook-meta muted small">{search && rowMatch(recipe.id) ? t("has {what}", { what: rowMatch(recipe.id) }) : [recipe.type === "Dish" ? "" : t(recipe.type), recipe.glass].filter(Boolean).join(" · ")}</span>
                             </Link>
@@ -306,14 +307,7 @@ export default function RecipesList() {
                     </span>
                 </div>
             )}
-            {menuSheet && picked && <AddToMenuSheet recipeIds={[...picked]} onClose={() => setMenuSheet(false)} onDone={() => { setMenuSheet(false); setPicked(null); }} />}
-            {/* Under the recipes: content first */}
-            {personal && !picked && (
-                <Link to="/pitch" className="pitch-invite">
-                    <span><strong>{t("Want Agave at work?")}</strong><span className="muted small">{t("Send your manager an invite.")}</span></span>
-                    <span className="mine-go" aria-hidden="true">›</span>
-                </Link>
-            )}
+            <Presence>{menuSheet && picked && <AddToMenuSheet recipeIds={[...picked]} onClose={() => setMenuSheet(false)} onDone={() => { setMenuSheet(false); setPicked(null); }} />}</Presence>
         </div>
     );
 }
@@ -329,32 +323,34 @@ function ViewMenu({ sort, onSort, view, onView, archived, showArchived, onShowAr
             <button className={"icon-circle" + (sort !== "name" || view !== "grid" || showArchived ? " on" : "")} aria-label={t("Sort and view")} title={t("Sort and view")} aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Icon d={SORT_ICON} size={18} />
             </button>
-            {open && (
-                <>
-                    <span className="pop-backdrop" onClick={() => setOpen(false)} />
-                    <span className="pop-menu" role="menu">
-                        <span className="pop-title">{t("Show as")}</span>
-                        <span className="pop-segment">
-                            <button aria-pressed={view === "grid"} onClick={() => { onView("grid"); setOpen(false); }}><Icon d={GRID_ICON} size={16} /> {t("Tiles")}</button>
-                            <button aria-pressed={view === "list"} onClick={() => { onView("list"); setOpen(false); }}><Icon d={LIST_ICON} size={16} /> {t("List")}</button>
-                        </span>
-                        <span className="pop-title">{t("Sort by")}</span>
-                        {SORTS.map((s) => (
-                            <button key={s.key} role="menuitemradio" aria-checked={sort === s.key} className="pop-item" onClick={() => { onSort(s.key); setOpen(false); }}>
-                                <span>{t(s.label)}</span>{sort === s.key && <span aria-hidden="true">✓</span>}
-                            </button>
-                        ))}
-                        {archived > 0 && (
-                            <>
-                                <span className="pop-title">{t("Archived")}</span>
-                                <button role="menuitemcheckbox" aria-checked={showArchived} className="pop-item" onClick={() => { onShowArchived(!showArchived); setOpen(false); }}>
-                                    <span>{t("Show archived ({n})", { n: archived })}</span>{showArchived && <span aria-hidden="true">✓</span>}
+            <Presence>
+                {open && (
+                    <>
+                        <span className="pop-backdrop" onClick={() => setOpen(false)} />
+                        <span className="pop-menu" role="menu">
+                            <span className="pop-title">{t("Show as")}</span>
+                            <span className="pop-segment">
+                                <button aria-pressed={view === "grid"} onClick={() => { onView("grid"); setOpen(false); }}><Icon d={GRID_ICON} size={16} /> {t("Tiles")}</button>
+                                <button aria-pressed={view === "list"} onClick={() => { onView("list"); setOpen(false); }}><Icon d={LIST_ICON} size={16} /> {t("List")}</button>
+                            </span>
+                            <span className="pop-title">{t("Sort by")}</span>
+                            {SORTS.map((s) => (
+                                <button key={s.key} role="menuitemradio" aria-checked={sort === s.key} className="pop-item" onClick={() => { onSort(s.key); setOpen(false); }}>
+                                    <span>{t(s.label)}</span>{sort === s.key && <span aria-hidden="true">✓</span>}
                                 </button>
-                            </>
-                        )}
-                    </span>
-                </>
-            )}
+                            ))}
+                            {archived > 0 && (
+                                <>
+                                    <span className="pop-title">{t("Archived")}</span>
+                                    <button role="menuitemcheckbox" aria-checked={showArchived} className="pop-item" onClick={() => { onShowArchived(!showArchived); setOpen(false); }}>
+                                        <span>{t("Show archived ({n})", { n: archived })}</span>{showArchived && <span aria-hidden="true">✓</span>}
+                                    </button>
+                                </>
+                            )}
+                        </span>
+                    </>
+                )}
+            </Presence>
         </span>
     );
 }

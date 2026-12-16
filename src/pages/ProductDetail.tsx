@@ -28,6 +28,7 @@ import BarcodeScanner from "../components/BarcodeScanner";
 import { cameraScanAvailable } from "../components/barcodeReader";
 import { toast } from "../feedback";
 import { t } from "../language";
+import Presence from "../components/Presence";
 
 export default function ProductDetail() {
     const db = useDb();
@@ -305,7 +306,7 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                 </td>
                 <td data-label={t("{things} in it", { things: countText(word, 2) })}><AmountInput key={asked} value={unit.unitAmount} className="qty-input" ariaLabel={t("Units in it")}
                     onSave={(v) => v !== null && v > 0 && resize(v)} />
-                    {newSize !== null && <PackSheet unit={unit} size={newSize} word={word} onClose={() => { setNewSize(null); setAsked(asked + 1); }} />}</td>
+                    <Presence>{newSize !== null && <PackSheet unit={unit} size={newSize} word={word} onClose={() => { setNewSize(null); setAsked(asked + 1); }} />}</Presence></td>
                 <td data-label={t("Vendor")}>
                     <select value={unit.vendorId ?? ""} aria-label={t("Vendor")} onChange={(e) => update({ vendorId: e.target.value || null })}>
                         <option value="">{t("No vendor")}</option>

@@ -4,12 +4,10 @@
 // these carry the brand's weight: the tabs, Invite, Scan and the search button use them.
 //
 //     <BoldIcon name="home" />            24px, the text color
-//     <BoldIcon name="scan" size={22} />  the camera with a plus (a gap cut around the plus)
+//     <BoldIcon name="scan" size={22} />  lines of writing inside a frame
 //
 // Every path is drawn on a 24 × 24 grid. Each string in a shape is one <path>; holes inside a
 // path are cut with even-odd filling.
-
-import { useId } from "react";
 
 export type BoldName = "home" | "recipes" | "stock" | "numbers" | "team" | "training" | "tonight" | "invite" | "search" | "scan";
 
@@ -35,12 +33,7 @@ const SHAPES: Record<Exclude<BoldName, "search" | "scan">, string[]> = {
     invite: ["M9 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M1.5 20.5c0-4.1 3.4-7.5 7.5-7.5s7.5 3.4 7.5 7.5v.5h-15z M18.2 7.5h2.3v2.8h2.8v2.3h-2.8v2.8h-2.3v-2.8h-2.8v-2.3h2.8z"]
 };
 
-// The camera, and the plus on its top right corner (9 wide, 3 thick)
-const CAMERA = "M1.5 10a2.5 2.5 0 0 1 2.5-2.5h2.8L8.5 5h6l1.7 2.5H19A2.5 2.5 0 0 1 21.5 10v9A2.5 2.5 0 0 1 19 21.5H4A2.5 2.5 0 0 1 1.5 19z M11.5 10.3a4 4 0 1 0 0 8a4 4 0 1 0 0-8z";
-const PLUS = "M17.5 0.5h3v3h3v3h-3v3h-3v-3h-3v-3h3z";
-
 export default function BoldIcon({ name, size = 24 }: { name: BoldName; size?: number }) {
-    const id = "cut" + useId().replace(/:/g, "");
     if (name === "search") {
         return (
             <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true">
@@ -49,17 +42,10 @@ export default function BoldIcon({ name, size = 24 }: { name: BoldName; size?: n
         );
     }
     if (name === "scan") {
-        // A round gap cut out of the camera around the plus, so the two read apart when small
+        // The same frame and writing as LineIcon's SCAN_ICON, heavier (so one line fewer)
         return (
-            <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-                <defs>
-                    <mask id={id}>
-                        <rect width="24" height="24" fill="#fff" />
-                        <circle cx="19" cy="5" r="6" fill="#000" />
-                    </mask>
-                </defs>
-                <path d={CAMERA} fill="currentColor" fillRule="evenodd" mask={"url(#" + id + ")"} />
-                <path d={PLUS} fill="currentColor" />
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2.5 7.5V5A2.5 2.5 0 0 1 5 2.5h2.5 M16.5 2.5H19A2.5 2.5 0 0 1 21.5 5v2.5 M21.5 16.5V19a2.5 2.5 0 0 1-2.5 2.5h-2.5 M7.5 21.5H5A2.5 2.5 0 0 1 2.5 19v-2.5 M8 9.5h8 M8 14.5h5" />
             </svg>
         );
     }
