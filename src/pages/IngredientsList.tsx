@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useSession } from "../cloud/session";
 import { useDb } from "../data/storage";
 import { createIngredient, ingredientCost, recipesUsingIngredient } from "../data/library";
 import { sourceName, sourcesFor } from "../data/costing";
@@ -16,6 +17,7 @@ import { unitLabel } from "../data/lineText";
 
 export default function IngredientsList() {
     const db = useDb();
+    const demo = useSession().mode === "local";       // sample data is only for the demo
     const navigate = useNavigate();
     const [search, setSearch] = useState("");
 
@@ -45,7 +47,7 @@ export default function IngredientsList() {
             {rows.length === 0 ? (
                 <section className="card empty">
                     {db.ingredients.length === 0
-                        ? <Phrase text="No ingredients yet. They're added as you write recipes, or load sample data from the [Dashboard]." links={["/dashboard"]} />
+                        ? (demo ? <Phrase text="No ingredients yet. They're added as you write recipes, or load sample data from the [Dashboard]." links={["/dashboard"]} /> : t("No ingredients yet. They're added as you write recipes."))
                         : t("No ingredients match that search.")}
                 </section>
             ) : (

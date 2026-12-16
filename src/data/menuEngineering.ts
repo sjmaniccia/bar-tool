@@ -100,6 +100,7 @@ function soldByRecipe(today: string, days: number, data: Database) {
 // The matrix for one recipe type
 //     FOR each recipe of that type that sold
 //         IF an ingredient has no price, leave it out (it would look more profitable than it is)
+//         the same IF nobody has said how big one serving is
 //         price = revenue ÷ sold (or the menu price if the POS sent no $); refunds don't lower it
 //         margin = price - cost per serving
 //     popular line = 70% × (1 ÷ items); margin line = Σ(margin × sold) ÷ Σ sold
@@ -114,7 +115,7 @@ export function menuEngineering(type: RecipeType, today: string, days = 30, data
         let cost = 0;
         try {
             const summary = summarize(recipe);
-            if (!summary.complete) {
+            if (!summary.complete || !summary.perServing) {
                 unpriced.push(recipe);
                 continue;
             }

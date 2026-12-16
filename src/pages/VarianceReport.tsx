@@ -206,10 +206,11 @@ function ReportBody({ report }: { report: Report }) {
                 </section>
             )}
 
-            {(report.problems.length > 0 || report.noLiquor.length > 0) && (
+            {(report.problems.length > 0 || report.noLiquor.length > 0 || report.noServing.length > 0) && (
                 <section className="card">
                     <h2>{t("Couldn't trace")}</h2>
                     {report.problems.length > 0 && <p className="muted small">{t("These recipe ingredients have no product or prep to follow, so their usage isn't counted: {names}.", { names: report.problems.join(", ") })}</p>}
+                    {report.noServing.length > 0 && <p className="muted small">{t("Agave doesn't know how big one serving of these is, so what they used isn't counted: {names}. Open the recipe, then Edit details.", { names: report.noServing.join(", ") })}</p>}
                     {report.noLiquor.length > 0 && <p className="muted small">{t("These add-ons change the drink's liquor, but the drink has none, so they aren't counted: {names}.", { names: report.noLiquor.map((n) => t("{addOn} on {drink}", n)).join(", ") })}</p>}
                 </section>
             )}

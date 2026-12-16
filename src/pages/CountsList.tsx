@@ -17,6 +17,7 @@ import Phrase from "../components/Phrase";
 
 export default function CountsList() {
     const db = useDb();
+    const demo = useSession().mode === "local";       // sample data is only for the demo
     const managing = canEdit(useSession().place?.role ?? null);   // staff count, managers set up areas
     const navigate = useNavigate();
     const counts = [...db.stockCounts].sort((a, b) => byCountTime(b, a));
@@ -62,7 +63,7 @@ export default function CountsList() {
             <WhyCount />
 
             {counts.length === open.length ? (
-                <section className="card empty"><Phrase text="No finished counts yet. Tap + to start one, or load sample data from the [Dashboard]." links={["/dashboard"]} /></section>
+                <section className="card empty">{demo ? <Phrase text="No finished counts yet. Tap + to start one, or load sample data from the [Dashboard]." links={["/dashboard"]} /> : t("No finished counts yet. Tap + to start one.")}</section>
             ) : (
                 <ul className="card menu-lines">
                     {counts.filter((c) => c.status === "closed").map((count) => {

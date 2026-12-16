@@ -2,6 +2,7 @@
 // Every distributor and supplier, with their rep and when they deliver.
 
 import { Link, useNavigate } from "react-router";
+import { useSession } from "../cloud/session";
 import { useDb } from "../data/storage";
 import { createVendor, unitsFromVendor } from "../data/library";
 import { ArtTruck } from "../components/HeaderArt";
@@ -10,6 +11,7 @@ import Phrase from "../components/Phrase";
 
 export default function VendorsList() {
     const db = useDb();
+    const demo = useSession().mode === "local";       // sample data is only for the demo
     const navigate = useNavigate();
     const vendors = [...db.vendors].sort((a, b) => a.companyName.localeCompare(b.companyName));
 
@@ -26,7 +28,7 @@ export default function VendorsList() {
 
             {vendors.length === 0 ? (
                 <section className="card empty">
-                    <Phrase text="No vendors yet. Add one, or load sample data from the [Dashboard]." links={["/dashboard"]} />
+                    {demo ? <Phrase text="No vendors yet. Add one, or load sample data from the [Dashboard]." links={["/dashboard"]} /> : t("No vendors yet. Tap + to add one.")}
                 </section>
             ) : (
                 <div className="card table-card">

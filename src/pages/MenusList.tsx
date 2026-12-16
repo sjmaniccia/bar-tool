@@ -21,6 +21,7 @@ export default function MenusList() {
 
 function PlaceMenusList() {
     const db = useDb();
+    const demo = useSession().mode === "local";       // sample data is only for the demo
     const navigate = useNavigate();
     const staff = useSession().place?.role === "staff";
     const [showArchived, setShowArchived] = useState(false);
@@ -40,7 +41,7 @@ function PlaceMenusList() {
             </div>
 
             {menus.length === 0 ? (
-                <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : <Phrase text="No menus yet. Make one with +, or load sample data from the [Dashboard]." links={["/dashboard"]} />}</section>
+                <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : (demo ? <Phrase text="No menus yet. Make one with +, or load sample data from the [Dashboard]." links={["/dashboard"]} /> : t("No menus yet. Make one with +."))}</section>
             ) : (
                 // One line per menu: a peek at what's on it, the name, the count, avg cost · avg profit
                 <ul className="card menu-lines">

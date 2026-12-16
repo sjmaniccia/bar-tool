@@ -91,6 +91,8 @@ export interface Recipe {
     type: RecipeType;
     yieldAmount: number;
     yieldUnit: string;
+    servingAmount?: number;               // how big one serving is, when it makes a volume or weight: 16 (data/servings.ts)
+    servingUnit?: string;                 // "fl oz"
     menuPrice: number | null;             // per serving; null = not sold
     producesIngredientId: string | null;  // the ingredient this prep recipe makes
     laborWage: number | null;             // $ per hour

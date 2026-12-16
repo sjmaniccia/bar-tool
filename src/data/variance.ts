@@ -18,6 +18,7 @@ import { db, commit } from "./storage";
 import { addUpCount, atCountPrices, byCountTime, countPoint, dayPoint, unitCost } from "./inventory";
 import { packOf } from "./packSizes";
 import { arrivalPoint } from "./deliveries";
+import { servingsIn } from "./servings";
 import { addRecipeUsage, batchesFor, emptyUsage, type UsageResult } from "./usage";
 import { addOnUsage } from "./addOns";
 import { findById, makeId, now } from "./utils";
@@ -135,7 +136,8 @@ export function wasteUsage(entry: WasteEntry, into: UsageResult) {
         into.units.set(entry.formatId, (into.units.get(entry.formatId) ?? 0) + entry.quantity);
     } else if (entry.kind === "recipe" && entry.recipeId !== null) {
         const recipe = findById(db.recipes, entry.recipeId);
-        if (recipe) addRecipeUsage(recipe.id, batchesFor(recipe, entry.quantity), into);
+        if (recipe && servingsIn(recipe) === null) into.problems.add(recipe.name);
+        else if (recipe) addRecipeUsage(recipe.id, batchesFor(recipe, entry.quantity), into);
     }
 }
 
@@ -199,6 +201,7 @@ export interface VarianceReport {
     unmatchedSales: number;     // POS items sold but not matched to a recipe
     unansweredAddOns: string[]; // register add-ons on matched drinks that nobody answered yet
     noLiquor: { addOn: string; drink: string }[];   // "more" or "swap" on a drink with no liquor: not counted
+    noServing: string[];        // recipes sold that make a volume or weight, with no serving size: not counted
     salesReports: number;
     splitReports: string[];     // sales reports that cover days on both sides of the opening count
     problems: string[];         // ingredients that couldn't be traced to a product
@@ -258,6 +261,7 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
     let unmatchedSales = 0;
     const unanswered = new Map<string, string>();     // lowercase -> as spelled
     const noLiquor = new Map<string, { addOn: string; drink: string }>();
+    const noServing = new Set<string>();
     let salesReports = 0;
     const splitReports: string[] = [];
     for (const report of db.salesImports) {
@@ -275,6 +279,10 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
                 unmatchedSales++;
                 continue;
             }
+            if (servingsIn(recipe) === null) {
+                noServing.add(recipe.name);
+                continue;
+            }
             addRecipeUsage(recipe.id, batchesFor(recipe, line.quantity), theoretical);
             for (const [name, count] of Object.entries(line.addOns ?? {})) {
                 const result = addOnUsage(recipe, name, count, theoretical);
@@ -287,7 +295,10 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
     // Waste logged in the period
     const waste = emptyUsage();
     for (const entry of db.wasteEntries) {
-        if (inPeriod(entry.date, opening, closing)) wasteUsage(entry, waste);
+        if (!inPeriod(entry.date, opening, closing)) continue;
+        const recipe = entry.kind === "recipe" ? findById(db.recipes, entry.recipeId) : null;
+        if (recipe !== null && servingsIn(recipe) === null) noServing.add(recipe.name);
+        else wasteUsage(entry, waste);
     }
 
     // One row per format that shows up anywhere
@@ -330,6 +341,7 @@ function buildReport(opening: StockCount, closing: StockCount): VarianceReport {
         unmatchedSales,
         unansweredAddOns: [...unanswered.values()].sort(),
         noLiquor: [...noLiquor.values()],
+        noServing: [...noServing].sort(),
         salesReports,
         splitReports,
         problems: [...theoretical.problems, ...waste.problems],

@@ -18,6 +18,7 @@
 import { db } from "./storage";
 import { currentEntry, currentPrice } from "./prices";
 import { isExample } from "./examples";
+import { servingsIn } from "./servings";
 import { convert } from "./units";
 import { findById, formatAmount } from "./utils";
 import type { Format, Ingredient, Product, PurchaseUnit, Recipe, RecipeLine } from "./types";
@@ -381,22 +382,27 @@ export interface RecipeSummary {
 export function summarize(recipe: Recipe): RecipeSummary {
     const batchIngredientCost = recipeIngredientCost(recipe.id);
     const batchLaborCost = recipeLaborCost(recipe.id);
-    const divisor = recipe.yieldAmount > 0 ? recipe.yieldAmount : 1;
+    // Per serving IF it's known how many it makes, ELSE per fl oz (or lb...)
+    //     A prep isn't sold, so it stays per fl oz. A price per glass can't be compared with a cost
+    //     per fl oz, so then there's no profit or cost % to show.
+    const servings = recipe.type === "Prep" && recipe.yieldUnit !== "serving" ? null : servingsIn(recipe);
+    const divisor = servings ?? (recipe.yieldAmount > 0 ? recipe.yieldAmount : 1);
     const ingredientCost = batchIngredientCost / divisor;
     const laborCost = batchLaborCost / divisor;
     const totalCost = ingredientCost + laborCost;
-    const price = recipe.menuPrice !== null && recipe.menuPrice > 0 ? recipe.menuPrice : null;
+    const menuPrice = recipe.menuPrice !== null && recipe.menuPrice > 0 ? recipe.menuPrice : null;
+    const price = servings === null ? null : menuPrice;
     const targetCost = TARGET_COST[recipe.type];
     const missing = [...new Set(missingPrices(recipe.id))];   // each name once
     return {
-        perServing: recipe.yieldUnit === "serving",
+        perServing: servings !== null,
         divisor,
         ingredientCost,
         laborCost,
         totalCost,
         batchIngredientCost,
         batchLaborCost,
-        menuPrice: price,
+        menuPrice,
         profit: price === null ? null : price - totalCost,
         ingredientRatio: price === null ? null : ingredientCost / price,
         laborRatio: price === null ? null : laborCost / price,

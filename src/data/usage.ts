@@ -12,6 +12,7 @@
 
 import { db } from "./storage";
 import { convertFor, formatOf, isNotCosted, linesFor, sourceForLine } from "./costing";
+import { servingsIn } from "./servings";
 import { convert } from "./units";
 import { findById } from "./utils";
 import type { Recipe, RecipeLine } from "./types";
@@ -28,9 +29,11 @@ export function emptyUsage(): UsageResult {
 // How many batches `servings` sold is
 //     A drink usually makes 1 serving per batch, so 214 sold = 214 batches.
 //     A recipe that makes 4 servings: 214 sold = 53.5 batches.
+//     A beer that makes 5 gal, poured by the pint: 214 sold = 5.35 batches.
+//     IF we don't know how big a serving is -> 0, and the report says which recipe (variance.ts)
 export function batchesFor(recipe: Recipe, servings: number): number {
-    if (recipe.yieldUnit === "serving" && recipe.yieldAmount > 0) return servings / recipe.yieldAmount;
-    return servings;   // FIXME: items sold by volume (a pitcher in fl oz) count as 1 batch each
+    const each = servingsIn(recipe);
+    return each === null ? 0 : servings / each;
 }
 
 // Add what `batches` batches of a recipe use into `into`

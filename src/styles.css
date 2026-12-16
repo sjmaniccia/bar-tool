@@ -612,10 +612,12 @@ textarea { resize: vertical; }
     gap: 14px;
     margin-bottom: 16px;
 }
-.edit-form label { display: grid; gap: 4px; font-size: var(--fs-md); font-weight: 600; }
+.edit-form label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: var(--fs-md); font-weight: 600; }
 .edit-form .span-2 { grid-column: span 2; }
+.edit-form .form-grid > * { min-width: 0; }      /* a long choice in a list can't push the boxes past the card */
+.edit-form input, .edit-form select, .edit-form textarea { min-width: 0; max-width: 100%; }
 @media (max-width: 600px) {
-    .edit-form .form-grid { grid-template-columns: 1fr; }
+    .edit-form .form-grid { grid-template-columns: minmax(0, 1fr); }
     .edit-form .span-2 { grid-column: auto; }
 }
 
@@ -629,7 +631,7 @@ textarea { resize: vertical; }
     margin-bottom: 14px;
 }
 .form-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.form-field { display: grid; gap: 4px; align-content: start; }
+.form-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; }
 .form-field > span:first-child { font-size: var(--fs-md); font-weight: 600; color: var(--muted); }
 .form-field strong { padding-top: 8px; }
 .span-2 { grid-column: span 2; }
@@ -637,7 +639,7 @@ textarea { resize: vertical; }
     .form-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-    .form-grid, .form-grid.four { grid-template-columns: 1fr; }
+    .form-grid, .form-grid.four { grid-template-columns: minmax(0, 1fr); }
     .span-2 { grid-column: auto; }
 }
 
@@ -2046,7 +2048,7 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .pair-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pair-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-soft-text); font-size: var(--fs-body); }
 .pair-chip button { border: 0; background: transparent; color: inherit; padding: 0 4px; font-size: var(--fs-base); line-height: 1; }
-.pair-chips select { width: auto; }
+.pair-chips select { width: auto; max-width: 100%; }
 
 
 /* ----- Accounting export ----- */

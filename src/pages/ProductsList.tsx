@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useSession } from "../cloud/session";
 import { useDb } from "../data/storage";
 import { FAMILIES, createProduct, isSupplyFamily } from "../data/library";
 import { onHand, unitCost, unitWord } from "../data/inventory";
@@ -20,6 +21,7 @@ const SUPPLIES = "__supplies";
 
 export default function ProductsList() {
     const db = useDb();
+    const demo = useSession().mode === "local";       // sample data is only for the demo
     const navigate = useNavigate();
     const [search, setSearch] = useState("");
     const [family, setFamily] = useState("");
@@ -81,7 +83,7 @@ export default function ProductsList() {
             {rows.length === 0 ? (
                 <section className="card empty">
                     {db.products.length === 0
-                        ? <Phrase text="No products yet. [Tick what you carry in the bottle catalog], or load sample data from the [Dashboard]." links={["/catalog", "/dashboard"]} />
+                        ? (demo ? <Phrase text="No products yet. [Tick what you carry in the bottle catalog], or load sample data from the [Dashboard]." links={["/catalog", "/dashboard"]} /> : <Phrase text="No products yet. [Tick what you carry in the bottle catalog]." links={["/catalog"]} />)
                         : t("No products match those filters.")}
                 </section>
             ) : (

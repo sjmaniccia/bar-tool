@@ -6,7 +6,8 @@
 
 import { useState, type FormEvent } from "react";
 import type { Recipe, RecipeType } from "../../data/types";
-import { YIELD_UNITS } from "../../data/units";
+import { familyOf, unitsInFamily, YIELD_UNITS } from "../../data/units";
+import { servingSize } from "../../data/servings";
 import { formatFraction, parseAmount, findById } from "../../data/utils";
 import { db } from "../../data/storage";
 import { getOrCreateIngredient, findIngredientByName, updateRecipe } from "../../data/actions";
@@ -33,6 +34,8 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
         type: recipe.type,
         yieldAmount: formatFraction(recipe.yieldAmount),
         yieldUnit: recipe.yieldUnit,
+        servingAmount: recipe.servingAmount ? formatFraction(recipe.servingAmount) : "",
+        servingUnit: recipe.servingUnit ?? "",
         menuPrice: recipe.menuPrice === null ? "" : recipe.menuPrice.toFixed(2),
         makes: makes?.name ?? "",
         glass: recipe.glass,
@@ -49,6 +52,13 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
         setForm({ ...form, [field]: value });
     }
 
+    // How big one serving is: only asked when it makes a volume, weight or number of things
+    //     Left blank, the gray number in the box is what's used (a pint for beer)
+    const family = familyOf(form.yieldUnit);
+    const asksServing = !recipesOnly && form.type !== "Prep" && family !== null && family !== "serving";
+    const guess = servingSize({ type: form.type as RecipeType, yieldAmount: 1, yieldUnit: form.yieldUnit, glass: form.glass });
+    const servingUnit = familyOf(form.servingUnit) === family ? form.servingUnit : guess?.unit ?? (family === "weight" ? "oz (wt)" : "fl oz");
+
     // WHEN Save is clicked
     //     CHECK the yield and price are numbers, and "makes" wouldn't make a loop
     //     SAVE everything, then close the form
@@ -58,6 +68,9 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
         const menuPrice = form.menuPrice.trim() === "" ? null : parseFloat(form.menuPrice);
         if (isNaN(yieldAmount) || yieldAmount <= 0) return setError(t(recipesOnly ? "Enter how many it serves, like 4." : "Enter how much it makes, like 1 or 1 1/2."));
         if (menuPrice !== null && (isNaN(menuPrice) || menuPrice < 0)) return setError(t("Enter a valid menu price, or leave it blank."));
+
+        const servingAmount = !asksServing || form.servingAmount.trim() === "" ? undefined : parseAmount(form.servingAmount);
+        if (servingAmount !== undefined && (isNaN(servingAmount) || servingAmount <= 0)) return setError(t("Enter how big one serving is, like 16, or leave it blank."));
 
         let producesIngredientId: string | null = null;
         if (form.makes.trim() !== "") {
@@ -74,6 +87,8 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
             type: form.type as RecipeType,
             yieldAmount,
             yieldUnit: recipesOnly ? "serving" : form.yieldUnit,
+            servingAmount,
+            servingUnit: servingAmount === undefined ? undefined : servingUnit,
             menuPrice,
             producesIngredientId,
             glass: form.glass.trim(),
@@ -111,6 +126,18 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
                                 {YIELD_UNITS.map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
                             </select>
                         </label>
+                        {asksServing && (
+                            <>
+                                <label>{t("One serving is")}
+                                    <input value={form.servingAmount} inputMode="decimal" placeholder={guess ? formatFraction(guess.amount) : t("How much you sell at a time")} onChange={(e) => set("servingAmount", e.target.value)} />
+                                </label>
+                                <label>{t("Serving unit")}
+                                    <select value={servingUnit} onChange={(e) => set("servingUnit", e.target.value)}>
+                                        {unitsInFamily(family).map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
+                                    </select>
+                                </label>
+                            </>
+                        )}
                         <label className="span-2">{t("Makes ingredient (for preps like \"Lime juice\")")}
                             <input value={form.makes} list="ingredient-name-list" placeholder={t("Optional")} onChange={(e) => set("makes", e.target.value)} />
                             <datalist id="ingredient-name-list">

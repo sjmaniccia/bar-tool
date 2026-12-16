@@ -36,6 +36,7 @@ import { useSession } from "../cloud/session";
 import { toast } from "../feedback";
 import SpecCard, { PrintButton } from "../components/SpecCard";
 import Sheet from "../components/Sheet";
+import { servingSize } from "../data/servings";
 import { staffCanSee } from "../data/visibility";
 import SendToPlaces, { useOtherPlaces } from "../components/SendToPlaces";
 import { noteOpened } from "../data/opened";
@@ -45,7 +46,7 @@ import { shownDirections } from "../data/measure";
 import { recipeGrid } from "../data/grid";
 import { useRecipeStyle } from "../recipeStyle";
 import { saveRecipeWords } from "../cloud/readWords";
-import { unitText } from "../data/lineText";
+import { measureText, unitText } from "../data/lineText";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -134,6 +135,7 @@ export default function RecipeDetail() {
     const costLabel = summary === null ? t("Can't cost") : summary.ingredientCost === 0 && !summary.complete ? t("missing prices") : atLeast(summary.ingredientCost, summary.complete)
         + (summary.ingredientRatio !== null ? " · " + atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "");
     const empty = lines.length === 0;
+    const oneServing = servingSize(recipe);      // "16 fl oz", when it makes a volume or weight
 
     return (
         <div className="page recipe-page">
@@ -219,6 +221,13 @@ export default function RecipeDetail() {
                             <span className="field-label">{t("Makes")}</span>
                             <span className="field-value">{formatFraction(recipe.yieldAmount)} {unitText(recipe.yieldUnit, recipe.yieldAmount)}</span>
                         </div>
+                        {recipe.type !== "Prep" && recipe.yieldUnit !== "serving" && (
+                            <div className="field">
+                                <span className="field-label">{t("One serving is")}</span>
+                                <span className="field-value">{oneServing ? measureText(oneServing.amount, oneServing.unit)
+                                    : <button type="button" className="link-button" onClick={() => setEditing(true)}>{t("Add it")}</button>}</span>
+                            </div>
+                        )}
                         <label className="field">
                             <span className="field-label">{t("Labor wage ($/hr)")}</span>
                             <AmountInput value={recipe.laborWage} money allowBlank placeholder="20.00"

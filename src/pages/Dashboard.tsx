@@ -5,6 +5,7 @@
 
 import { Link } from "react-router";
 import { useDb, replaceAll } from "../data/storage";
+import { useSession } from "../cloud/session";
 import { sampleData } from "../data/sampleData";
 import { shelfValue, countTotals, latestClosedCount } from "../data/inventory";
 import { invoiceTotal, suggestions } from "../data/purchasing";
@@ -21,6 +22,7 @@ import Phrase from "../components/Phrase";
 import { countText } from "../data/lineText";
 
 export default function Dashboard() {
+    const demo = useSession().mode === "local";
     const db = useDb();   // redraws whenever data changes
 
     const latest = latestClosedCount();
@@ -120,7 +122,7 @@ export default function Dashboard() {
     ];
     const starting = db.recipes.length === 0 || db.products.length === 0;
 
-    // Replace everything with the sample bar
+    // Replace everything with the sample bar (only in the demo: a real location would lose its recipes)
     //     IF there's already data, ask first
     function loadSample() {
         const hasData = db.recipes.length + db.products.length > 0;
@@ -186,7 +188,7 @@ export default function Dashboard() {
                         <li><Phrase text="Set pars on products, then do a [stock count] to get order suggestions." links={["/inventory"]} /></li>
                         <li><Phrase text="Approve [invoices] as deliveries arrive, and your costs stay current." links={["/invoices"]} /></li>
                     </ol>
-                    <button className="secondary" onClick={loadSample}>{t("Load sample data")}</button>
+                    {demo && <button className="secondary" onClick={loadSample}>{t("Load sample data")}</button>}
                 </section>
             )}
         </div>
