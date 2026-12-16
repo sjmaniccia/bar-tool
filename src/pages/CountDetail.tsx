@@ -342,7 +342,7 @@ function SummaryTable({ formats, totals, costs, complete }: { formats: Format[];
     return (
         <section className="card table-card">
             <div className="table-scroll">
-                <table className="table">
+                <table className="table stack">
                     <thead>
                         <tr>
                             <th>{t("Product")}</th>
@@ -362,10 +362,10 @@ function SummaryTable({ formats, totals, costs, complete }: { formats: Format[];
                             return (
                                 <tr key={format.id}>
                                     <td><Link to={"/products/" + format.productId}>{shownLabel(format)}</Link></td>
-                                    <td className={"num" + (low ? " warn" : "")}>{formatAmount(have)} {countText(unitWord(format), have === 1 ? 1 : 2)}</td>
-                                    <td className="num">{format.par === null ? "—" : formatAmount(format.par)}</td>
-                                    <td className="num">{cost === null ? "—" : formatMoney(cost)}</td>
-                                    <td className="num">{value === null ? "—" : formatMoney(value)}</td>
+                                    <td data-label={t("Counted")} className={"num" + (low ? " warn" : "")}>{formatAmount(have)} {countText(unitWord(format), have === 1 ? 1 : 2)}</td>
+                                    <td data-label={t("Par")} className="num">{format.par === null ? "—" : formatAmount(format.par)}</td>
+                                    <td data-label={t("Cost each")} className="num">{cost === null ? "—" : formatMoney(cost)}</td>
+                                    <td data-label={t("Value")} className="num">{value === null ? "—" : formatMoney(value)}</td>
                                 </tr>
                             );
                         })}

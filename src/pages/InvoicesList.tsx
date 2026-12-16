@@ -66,16 +66,16 @@ export default function InvoicesList() {
                 {invoices.length === 0 ? (
                     <p className="card-pad muted"><Phrase text="No invoices yet. Receive an [order], or start one here." links={["/orders"]} /></p>
                 ) : (
-                    <table className="table">
+                    <table className="table stack">
                         <thead><tr><th>{t("Vendor")}</th><th>{t("Invoice #")}</th><th>{t("Date")}</th><th>{t("Status")}</th><th className="num">{t("Total")}</th></tr></thead>
                         <tbody>
                             {invoices.map((invoice) => (
                                 <tr key={invoice.id} className="clickable" onClick={() => navigate("/invoices/" + invoice.id)}>
                                     <td><Link to={"/invoices/" + invoice.id} onClick={(e) => e.stopPropagation()}>{findById(db.vendors, invoice.vendorId)?.companyName ?? "?"}</Link></td>
-                                    <td>{invoice.number || <span className="muted">—</span>}</td>
+                                    <td data-label={t("Invoice #")}>{invoice.number || <span className="muted">—</span>}</td>
                                     <td>{formatDate(invoice.invoiceDate)}</td>
                                     <td><Status status={invoice.status} /></td>
-                                    <td className="num">{formatMoney(invoiceTotal(invoice.id))}</td>
+                                    <td data-label={t("Total")} className="num">{formatMoney(invoiceTotal(invoice.id))}</td>
                                 </tr>
                             ))}
                         </tbody>

@@ -217,7 +217,7 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
                 <div className="form-field">
                     <span>{t("Barcode (UPC)")}</span>
                     <TextInput value={format.barcode} placeholder={t("Scan or type it")} ariaLabel={t("Barcode")} onSave={saveBarcode} />
-                    {cameraScanAvailable() && !scanning && <button type="button" className="link-button" onClick={() => setScanning(true)}>{t("Scan it")}</button>}
+                    {cameraScanAvailable() && !scanning && <button type="button" className="link-button scan-it" onClick={() => setScanning(true)}>{t("Scan it")}</button>}
                 </div>
                 <div className="form-field">
                     <span>{t("On hand")}</span>
@@ -236,7 +236,7 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
                 <p className="muted">{t("No way to buy this yet. Add one to give it a price.")}</p>
             ) : (
                 <div className="table-scroll">
-                    <table className="table compact">
+                    <table className="table compact stack ways-to-buy">
                         <thead>
                             <tr>
                                 <th>{t("Buy as")}</th>
@@ -303,17 +303,17 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                     {isHouse && <span className="tag house">{t("house")}</span>}
                     {!isHouse && onMakeHouse && <button className="link-button" onClick={onMakeHouse}>{t("make house")}</button>}
                 </td>
-                <td><AmountInput key={asked} value={unit.unitAmount} className="qty-input" ariaLabel={t("Units in it")}
+                <td data-label={t("{things} in it", { things: countText(word, 2) })}><AmountInput key={asked} value={unit.unitAmount} className="qty-input" ariaLabel={t("Units in it")}
                     onSave={(v) => v !== null && v > 0 && resize(v)} />
                     {newSize !== null && <PackSheet unit={unit} size={newSize} word={word} onClose={() => { setNewSize(null); setAsked(asked + 1); }} />}</td>
-                <td>
+                <td data-label={t("Vendor")}>
                     <select value={unit.vendorId ?? ""} aria-label={t("Vendor")} onChange={(e) => update({ vendorId: e.target.value || null })}>
                         <option value="">{t("No vendor")}</option>
                         {database.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
                     </select>
                 </td>
-                <td><TextInput value={unit.sku} className="narrow" placeholder="—" ariaLabel="SKU" onSave={(sku) => update({ sku })} /></td>
-                <td className="num">
+                <td data-label="SKU"><TextInput value={unit.sku} className="narrow" placeholder="—" ariaLabel="SKU" onSave={(sku) => update({ sku })} /></td>
+                <td className="num" data-label={t("Price")}>
                     {price > 0 ? formatMoney(price) : <span className="muted">—</span>}
                     {history.length > 0 && (
                         <div><button className="link-button" onClick={() => setShowHistory(!showHistory)}>
@@ -321,13 +321,13 @@ function UnitRow({ unit, word, isHouse, onMakeHouse }: UnitRowProps) {
                         </button></div>
                     )}
                 </td>
-                <td>
+                <td data-label={t("New price")}>
                     {/* The key changes after each new price, which empties the box */}
                     <AmountInput key={history.length} value={null} money allowBlank placeholder="0.00" className="qty-input"
                         ariaLabel={t("New price")} onSave={(v) => v !== null && v > 0 && recordPrice(unit.id, v)} />
                 </td>
-                <td className="num">{price > 0 && unit.unitAmount > 0 ? formatMoney(price / unit.unitAmount) : "—"}</td>
-                <td className="num"><button className="danger icon-button" aria-label={t("Remove")} onClick={remove}>✕</button></td>
+                <td className="num" data-label={t("Per {thing}", { thing: countText(word, 1) })}>{price > 0 && unit.unitAmount > 0 ? formatMoney(price / unit.unitAmount) : "—"}</td>
+                <td className="num" data-remove=""><button className="danger icon-button" aria-label={t("Remove")} onClick={remove}>✕</button></td>
             </tr>
             {showHistory && (
                 <tr className="history-row">

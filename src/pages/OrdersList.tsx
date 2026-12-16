@@ -102,7 +102,7 @@ export default function OrdersList() {
             <section className="card table-card">
                 <h2>{t("All orders")}</h2>
                 {orders.length === 0 ? <p className="card-pad muted">{t("No orders yet.")}</p> : (
-                    <table className="table">
+                    <table className="table stack">
                         <thead><tr><th>{t("Vendor")}</th><th>{t("Date")}</th><th>{t("Status")}</th><th className="num">{t("Lines")}</th><th className="num">{t("Total")}</th></tr></thead>
                         <tbody>
                             {orders.map((order) => (
@@ -110,8 +110,8 @@ export default function OrdersList() {
                                     <td><Link to={"/orders/" + order.id} onClick={(e) => e.stopPropagation()}>{findById(db.vendors, order.vendorId)?.companyName ?? "?"}</Link></td>
                                     <td>{formatDate(order.createdAt)}</td>
                                     <td><Status status={order.status} /></td>
-                                    <td className="num">{db.orderLines.filter((l) => l.orderId === order.id).length}</td>
-                                    <td className="num">{atLeast(orderTotal(order.id), orderPriced(order.id))}</td>
+                                    <td data-label={t("Lines")} className="num">{db.orderLines.filter((l) => l.orderId === order.id).length}</td>
+                                    <td data-label={t("Total")} className="num">{atLeast(orderTotal(order.id), orderPriced(order.id))}</td>
                                 </tr>
                             ))}
                         </tbody>

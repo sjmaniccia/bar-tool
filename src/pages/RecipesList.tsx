@@ -244,7 +244,7 @@ export default function RecipesList() {
                 </MiniGrid>
             ) : (
                 <div className="card table-card">
-                    <table className="table">
+                    <table className="table stack">
                         <thead>
                             <tr>
                                 <th>{t("Recipe")}</th>
@@ -268,16 +268,16 @@ export default function RecipesList() {
                                             <span className="tag warn-tag" title={t("No price yet for {what}", { what: summary.missing.join(", ") })}>{t("missing prices")}</span>
                                         )}
                                     </td>
-                                    <td className="num">{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</td>
-                                    <td className="num">
+                                    <td data-label={t("Menu price")} className="num">{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</td>
+                                    <td data-label={t("Total cost")} className="num">
                                         {summary === null ? t("loop") : atLeast(summary.totalCost, summary.complete)}
                                         {summary !== null && !summary.perServing && <span className="muted"> /{recipe.yieldUnit}</span>}
                                     </td>
                                     {/* Red when ingredient cost is more than 5 points over the target for this type */}
-                                    <td className={"num" + (summary?.ingredientRatio != null && summary.ingredientRatio > summary.targetCost + 0.05 ? " warn" : "")}>
+                                    <td data-label={t("Ingredient %")} className={"num" + (summary?.ingredientRatio != null && summary.ingredientRatio > summary.targetCost + 0.05 ? " warn" : "")}>
                                         {summary?.ingredientRatio != null ? atLeast(summary.ingredientRatio, summary.complete, formatPercent) : "—"}
                                     </td>
-                                    <td className="num">{summary?.profit != null && summary.complete ? formatMoney(summary.profit) : "—"}</td>
+                                    <td data-label={t("Profit")} className="num">{summary?.profit != null && summary.complete ? formatMoney(summary.profit) : "—"}</td>
                                 </tr>
                             ))}
                         </tbody>

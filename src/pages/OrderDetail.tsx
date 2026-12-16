@@ -150,7 +150,7 @@ export default function OrderDetail() {
                 <h2>{t("Items")}</h2>
                 {lines.length === 0 ? <p className="card-pad muted">{t("Nothing on this order yet.")}</p> : (
                     <div className="table-scroll">
-                        <table className="table">
+                        <table className="table stack">
                             <thead><tr><th>{t("Item")}</th><th>{t("Buy as")}</th><th>{t("Qty")}</th><th className="num">{t("Price")}</th><th className="num">{t("Total")}</th>{draft && <th></th>}</tr></thead>
                             <tbody>
                                 {lines.map((line) => {
@@ -161,13 +161,13 @@ export default function OrderDetail() {
                                         <tr key={line.id}>
                                             <td>{shownItem(unit)}{unit.sku && <div className="muted small">SKU {unit.sku}</div>}</td>
                                             <td>{shownBuy(unit)}</td>
-                                            <td>{draft
+                                            <td data-label={t("Qty")}>{draft
                                                 ? <AmountInput value={line.quantity} className="qty-input" ariaLabel={t("Quantity")}
                                                     onSave={(v) => setOrderQuantity(order.id, unit.id, v ?? 0)} />
                                                 : line.quantity}</td>
-                                            <td className="num">{price > 0 ? formatMoney(price) : "—"}</td>
-                                            <td className="num">{price > 0 ? formatMoney(price * line.quantity) : t("no price yet")}</td>
-                                            {draft && <td className="num"><button className="danger icon-button" aria-label={t("Remove")}
+                                            <td data-label={t("Price")} className="num">{price > 0 ? formatMoney(price) : "—"}</td>
+                                            <td data-label={t("Total")} className="num">{price > 0 ? formatMoney(price * line.quantity) : t("no price yet")}</td>
+                                            {draft && <td data-remove="" className="num"><button className="danger icon-button" aria-label={t("Remove")}
                                                 onClick={() => setOrderQuantity(order.id, unit.id, 0)}>✕</button></td>}
                                         </tr>
                                     );

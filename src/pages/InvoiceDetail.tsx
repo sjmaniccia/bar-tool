@@ -158,7 +158,7 @@ export default function InvoiceDetail() {
                 <h2>{t("Lines")}</h2>
                 {lines.length === 0 ? <p className="card-pad muted">{t("No lines yet.")}</p> : (
                     <div className="table-scroll">
-                        <table className="table">
+                        <table className="table stack">
                             <thead>
                                 <tr><th>{t("Item")}</th><th>{t("Qty")}</th><th>{t("Unit price")}</th><th className="num">{t("Was")}</th><th className="num">{t("Total")}</th>{!locked && <th></th>}</tr>
                             </thead>
@@ -177,11 +177,11 @@ export default function InvoiceDetail() {
                                                 {isSupply(productOf(unit)) && <span className="tag supply-tag" title={t("Counted and ordered, never in recipes or pour cost")}>{t("supply")}</span>}
                                                 <div className="muted small">{shownBuy({ ...unit, unitAmount: pack })}</div>
                                             </td>
-                                            <td>{locked ? line.quantity : <AmountInput value={line.quantity} className="qty-input" ariaLabel={t("Quantity")}
+                                            <td data-label={t("Qty")}>{locked ? line.quantity : <AmountInput value={line.quantity} className="qty-input" ariaLabel={t("Quantity")}
                                                 onSave={(v) => v !== null && updateInvoiceLine(line.id, { quantity: v })} />}</td>
-                                            <td>{locked ? formatMoney(line.unitPrice) : <AmountInput value={line.unitPrice} money className="qty-input wide" ariaLabel={t("Unit price")}
+                                            <td data-label={t("Unit price")}>{locked ? formatMoney(line.unitPrice) : <AmountInput value={line.unitPrice} money className="qty-input wide" ariaLabel={t("Unit price")}
                                                 onSave={(v) => v !== null && updateInvoiceLine(line.id, { unitPrice: v })} />}</td>
-                                            <td className="num">
+                                            <td data-label={t("Was")} className="num">
                                                 {was > 0 ? formatMoney(was) : "—"}
                                                 {price === "new" && was > 0 && (
                                                     <div className={"small " + (diff > 0 ? "warn" : "good")}>{diff > 0 ? "▲ " : "▼ "}{formatPercent(Math.abs(diff))}</div>
@@ -189,8 +189,8 @@ export default function InvoiceDetail() {
                                                 {price === "old" && <div className="small muted">{t("newer, so it stays")}</div>}
                                                 {price === "free" && was > 0 && <div className="small muted">{t("stays the same")}</div>}
                                             </td>
-                                            <td className="num">{formatMoney(line.quantity * line.unitPrice)}</td>
-                                            {!locked && <td className="num"><button className="danger icon-button" aria-label={t("Remove")} onClick={() => removeInvoiceLine(line.id)}>✕</button></td>}
+                                            <td data-label={t("Total")} className="num">{formatMoney(line.quantity * line.unitPrice)}</td>
+                                            {!locked && <td data-remove="" className="num"><button className="danger icon-button" aria-label={t("Remove")} onClick={() => removeInvoiceLine(line.id)}>✕</button></td>}
                                         </tr>
                                     );
                                 })}

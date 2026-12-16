@@ -135,7 +135,7 @@ export default function SalesList() {
             <section className="card table-card">
                 <h2>{t("Imported reports")}</h2>
                 {imports.length === 0 ? <p className="card-pad muted">{t("Nothing imported yet.")}</p> : (
-                    <table className="table">
+                    <table className="table stack">
                         <thead><tr><th>{t("Report")}</th><th>{t("Days")}</th><th className="num">{t("Items")}</th><th className="num">{t("Sales")}</th><th className="num">{t("To match")}</th><th></th></tr></thead>
                         <tbody>
                             {imports.map((imp) => {
@@ -146,10 +146,10 @@ export default function SalesList() {
                                     <tr key={imp.id} className="clickable" onClick={() => navigate("/sales/" + imp.id)}>
                                         <td><Link to={"/sales/" + imp.id} onClick={(e) => e.stopPropagation()}>{imp.name}</Link></td>
                                         <td>{t("{from} to {to}", { from: formatDate(imp.startDate), to: formatDate(imp.endDate) })}</td>
-                                        <td className="num">{lines.filter((l) => !isRefundOnly(l)).length}</td>
-                                        <td className="num">{formatMoney(lines.filter((l) => !isIgnored(l)).reduce((s, l) => s + netSales(l), 0))}</td>
-                                        <td className={"num" + (unmatched > 0 ? " warn" : "")}>{unmatched}</td>
-                                        <td className="num"><button className="danger icon-button" aria-label={t("Delete import")}
+                                        <td data-label={t("Items")} className="num">{lines.filter((l) => !isRefundOnly(l)).length}</td>
+                                        <td data-label={t("Sales")} className="num">{formatMoney(lines.filter((l) => !isIgnored(l)).reduce((s, l) => s + netSales(l), 0))}</td>
+                                        <td data-label={t("To match")} className={"num" + (unmatched > 0 ? " warn" : "")}>{unmatched}</td>
+                                        <td data-remove="" className="num"><button className="danger icon-button" aria-label={t("Delete import")}
                                             onClick={(e) => { e.stopPropagation(); if (confirm(t("Delete this sales report?"))) deleteSalesImport(imp.id); }}>✕</button></td>
                                     </tr>
                                 );

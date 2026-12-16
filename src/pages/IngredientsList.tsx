@@ -53,7 +53,7 @@ export default function IngredientsList() {
             ) : (
                 <div className="card table-card">
                     <div className="table-scroll">
-                        <table className="table">
+                        <table className="table stack">
                             <thead>
                                 <tr>
                                     <th>{t("Ingredient")}</th>
@@ -77,7 +77,7 @@ export default function IngredientsList() {
                                                     ? <span className="tag warn-tag">{t(sources > 0 ? "no price yet" : "no source yet")}</span>
                                                     : <>{sourceName(cost.source)} <span className={"tag" + (cost.isHouse ? " house" : "")}>{t(cost.isHouse ? "house" : "cheapest")}</span></>}
                                             </td>
-                                            <td className="num">{ingredient.noCost ? "$0" : cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + unitLabel(cost.unit)}</td>
+                                            <td data-label={t("Cost")} className="num">{ingredient.noCost ? "$0" : cost === null ? "—" : atLeast(cost.cost, cost.complete) + " / " + unitLabel(cost.unit)}</td>
                                             <td className="num hide-phone">{sources}</td>
                                             <td className="num hide-phone">{used === 0 ? "—" : t(used === 1 ? "1 recipe" : "{n} recipes", { n: used })}</td>
                                         </tr>

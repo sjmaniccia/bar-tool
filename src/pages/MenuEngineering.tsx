@@ -95,7 +95,7 @@ export default function MenuEngineering() {
 
                     <h2 className="section-label">{t("Every item")}</h2>
                     <div className="card table-card">
-                        <table className="eng-table">
+                        <table className="eng-table stack">
                             <thead>
                                 <tr><th>{t("Item")}</th><th className="num">{t("Sold")}</th><th className="num">{t("Mix")}</th><th className="num">{t("Earns / sale")}</th><th></th></tr>
                             </thead>
@@ -103,9 +103,9 @@ export default function MenuEngineering() {
                                 {m.items.filter((i) => open === null || i.quadrant === open).map((i) => (
                                     <tr key={i.recipe.id}>
                                         <td><Link to={"/recipes/" + i.recipe.id}>{i.recipe.name}</Link></td>
-                                        <td className="num">{i.sold}</td>
-                                        <td className={"num" + (i.mix >= m.popularLine ? " strong" : "")}>{formatPercent(i.mix)}</td>
-                                        <td className={"num" + (i.margin >= m.marginLine ? " strong" : "")}>{formatMoney(i.margin)}</td>
+                                        <td data-label={t("Sold")} className="num">{i.sold}</td>
+                                        <td data-label={t("Mix")} className={"num" + (i.mix >= m.popularLine ? " strong" : "")}>{formatPercent(i.mix)}</td>
+                                        <td data-label={t("Earns / sale")} className={"num" + (i.margin >= m.marginLine ? " strong" : "")}>{formatMoney(i.margin)}</td>
                                         <td><span className={"eng-tag " + i.quadrant}>{t(QUADRANTS[i.quadrant].one)}</span></td>
                                     </tr>
                                 ))}

@@ -162,7 +162,7 @@ function ReportBody({ report }: { report: Report }) {
             <section className="card table-card">
                 <h2>{t("By product")}</h2>
                 <div className="table-scroll">
-                    <table className="table">
+                    <table className="table stack">
                         <thead>
                             <tr>
                                 <th>{t("Product")}</th>
@@ -183,10 +183,10 @@ function ReportBody({ report }: { report: Report }) {
                                     <tr key={row.formatId} className={flagged ? "flagged" : ""}>
                                         <td><Link to={"/products/" + format.productId}>{shownLabel(format)}</Link>
                                             <div className="muted small hide-phone">{formatAmount(round(row.opening))} + {formatAmount(round(row.purchased))} − {formatAmount(round(row.closing))}</div></td>
-                                        <td className="num">{formatAmount(round(row.actual))} <span className="muted small">{countText(unitWord(format), round(row.actual))}</span></td>
+                                        <td data-label={t("Used")} className="num">{formatAmount(round(row.actual))} <span className="muted small">{countText(unitWord(format), round(row.actual))}</span></td>
                                         <td className="num hide-phone">{formatAmount(round(row.theoretical))}</td>
                                         <td className="num hide-phone">{row.waste > 0 ? formatAmount(round(row.waste)) : "—"}</td>
-                                        <td className={"num" + (flagged ? " warn" : "")}>
+                                        <td data-label={t("Missing")} className={"num" + (flagged ? " warn" : "")}>
                                             {formatAmount(round(row.variance))}
                                             {row.actual > 0 && <div className="small">{formatPercent(share)}</div>}
                                         </td>

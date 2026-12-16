@@ -120,7 +120,7 @@ export default function VendorDetail() {
                     <p className="card-pad muted">{t("Nothing yet. On a product's page, set a way to buy it to come from {vendor}.", { vendor: vendor.companyName })}</p>
                 ) : (
                     <div className="table-scroll">
-                        <table className="table">
+                        <table className="table stack">
                             <thead><tr><th>{t("Product")}</th><th>{t("Size")}</th><th>{t("Buy as")}</th><th>SKU</th><th className="num">{t("Price")}</th></tr></thead>
                             <tbody>
                                 {units.map((unit) => {
@@ -132,8 +132,8 @@ export default function VendorDetail() {
                                             <td>{product ? <Link to={"/products/" + product.id}>{product.name}</Link> : "?"}</td>
                                             <td>{format ? sizeText(format) : "?"}</td>
                                             <td>{shownBuy(unit)}</td>
-                                            <td className="muted">{unit.sku || "—"}</td>
-                                            <td className="num">{price > 0 ? formatMoney(price) : "—"}</td>
+                                            <td className={"muted" + (unit.sku ? "" : " hide-phone")} data-label="SKU">{unit.sku || "—"}</td>
+                                            <td data-label={t("Price")} className="num">{price > 0 ? formatMoney(price) : "—"}</td>
                                         </tr>
                                     );
                                 })}

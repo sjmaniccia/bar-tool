@@ -14,6 +14,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { createEvent, deleteEvent, eventFor, eventMath, drinksPerGuest, updateEvent, upcomingEvents } from "../data/events";
 import { HOLIDAYS, hiddenHolidays, setFunDays, unhide, upcomingHolidays, type Upcoming } from "../data/holidays";
+import EditableTitle from "../components/EditableTitle";
 import IgnoreHoliday from "../components/IgnoreHoliday";
 import { useSession } from "../cloud/session";
 import { businessDay } from "../data/tonight";
@@ -195,7 +196,7 @@ export function EventDetail() {
                 <PrintButton />
             </div>
 
-            <input className="event-name" value={event.name} onChange={(e) => set({ name: e.target.value })} aria-label={t("Event name")} />
+            <div className="event-name"><EditableTitle value={event.name} label={t("Event name")} onSave={(name) => set({ name })} /></div>
 
             <section className={"card share-card" + (event.shared ? " shared" : "")}>
                 <label className="switch-row bare">

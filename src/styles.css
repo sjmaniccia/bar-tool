@@ -520,6 +520,8 @@ textarea { resize: vertical; }
        Source picker
        Labor $   Cost $                       */
 @media (max-width: 700px) {
+    .ingredients, .ingredients tbody { display: block; }
+    .ingredients tr.add-row { display: block; }
     .ingredients thead { display: none; }
     .ingredients tr:not(.add-row) {
         display: grid;
@@ -1855,7 +1857,7 @@ button.eighty-six-chip { cursor: pointer; }
 .plan-kicker { font-size: var(--fs-2xs); letter-spacing: .05em; font-weight: 600; color: var(--accent); margin: 0; }
 .event-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border-soft); color: var(--text); text-decoration: none; }
 .event-row:first-of-type { border-top: none; }
-.event-name { font-size: var(--fs-title); font-weight: 700; border: none; background: transparent; color: var(--text); padding: 4px 0; width: 100%; font-family: inherit; }
+.event-name h1 { margin: 4px 0 14px; font-size: var(--fs-title); }
 .event-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .event-rule { grid-column: 1 / -1; margin: 0; }
 .event-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 6px; }
@@ -3181,4 +3183,86 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
     /* Training's five tabs stay on one line (they slide if the words are longer) */
     .training-controls .tab-row { flex-wrap: nowrap; gap: 2px; width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     .training-controls .tab-row .tab { flex: 1 0 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+}
+
+/* Wide tables on phones: each row becomes a small stacked card, so no column is ever cut off
+       Name of the thing                     [✕]
+       Label value   Label value   Label value
+   A cell's label is its column's name (data-label), because the header row is hidden */
+@media screen and (max-width: 700px) {
+    table.stack, .stack > tbody, .stack > tfoot { display: block; }
+    .stack > thead { display: none; }
+    .stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; position: relative; padding: 12px 16px; border-bottom: 1px solid var(--border-soft); }
+    .stack > tbody:last-child > tr:last-child, .stack > tfoot > tr:last-child { border-bottom: 0; }
+    table.stack.stack td { padding: 0; border: 0; text-align: left; }
+    .stack td:first-child { flex: 1 1 100%; min-width: 0; }
+    .stack td:empty { display: none; }
+    .stack td[data-label]::before { content: attr(data-label) " "; margin-right: 4px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+    .stack td:has(select) { flex: 1 1 100%; min-width: 0; }
+    .stack td select { width: 100%; max-width: 100%; }
+    /* The remove button sits in the corner, and the name stays clear of it */
+    .stack tr:has(> td[data-remove]) > td:first-child { padding-right: 44px; }
+    .stack td[data-remove] { position: absolute; top: 10px; right: 14px; }
+    /* A small second line (a percent, a note) follows its number instead */
+    .stack td[data-label] > .small { display: inline; margin-left: 4px; }
+    .ways-to-buy .link-button { padding: 0; }
+    /* A highlighted row is one solid color, not a patch behind each word */
+    .stack tr.flagged { background: var(--danger-soft); }
+    .stack tr.needs-match { background: color-mix(in srgb, var(--gilt) 10%, transparent); }
+    .stack tr.clickable:hover { background: var(--hover); }
+    table.stack.stack tr td { background: none; }
+    /* Totals read across one line */
+    .stack > tfoot tr { justify-content: space-between; background: var(--surface-2); }
+    .stack > tfoot td:first-child { flex: 0 1 auto; }
+
+    /* Ways to buy: boxes two to a line, each under its label */
+    .ways-to-buy tr:not(.history-row) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-items: start; padding: 14px 0; }
+    .ways-to-buy td:first-child, .ways-to-buy td:has(select) { grid-column: 1 / -1; }
+    .ways-to-buy td[data-label]::before { display: block; margin: 0 0 4px; }
+    .ways-to-buy td input { width: 100%; max-width: none; }
+    .ways-to-buy td[data-remove] { top: 14px; right: 0; }
+}
+
+/* The smallest phones: the count sheet's boxes sit closer together, so all of them fit */
+@media (max-width: 360px) {
+    .count-sheet th, .count-sheet td { padding-left: 8px; padding-right: 8px; }
+    .mini-stats { grid-template-columns: 1.3fr 1.15fr 0.8fr; }
+    .open-bottle { margin-left: 0; white-space: nowrap; }
+}
+
+/* A picker with long names never grows past its card */
+.add-line select { max-width: 100%; min-width: 0; }
+.add-line.card-pad select { flex: 1 1 130px; }
+.table-card .add-line.card-pad { padding-top: 14px; }
+
+/* Boxes and buttons that share a line are the same height */
+.add-line > input, .add-line > select, .add-line > button, .connect-form > input, .connect-form > button { height: 42px; padding-top: 0; padding-bottom: 0; }
+.scan-it { justify-self: start; padding: 0; }
+
+/* A menu line's name takes two lines before it's shortened */
+.menu-line-name strong, .menu-list-name strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+    /* Sort and view opens toward the middle of the screen, never off its edge */
+    .list-tools { position: relative; }
+    .list-tools .pop-wrap { position: static; }
+    /* Cook view: the sun alone says the screen stays on */
+    .cook-awake-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* A drink's share buttons go under its name */
+    .event-drink { flex-wrap: wrap; }
+    .event-drink-main { flex: 1 1 100%; }
+    /* A menu line: the price goes under the name, so the name has room */
+    .menu-line-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 0; }
+    .menu-line-nums { grid-row: 2; padding-left: 46px; }
+    .menu-line-row .pencil { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+}
+
+/* Icon links sit in the middle of their button, like icon buttons do */
+.icon-button.plain { display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 360px) {
+    /* A price change: the move goes under the name, so neither pushes the other out */
+    .price-change, .price-change-head { grid-template-columns: minmax(0, 1fr); }
+    .price-pill { margin-left: 6px; }
+    /* Long words in a recipe's name fit beside its picture without breaking */
+    .recipe-title .title-input, .recipe-title h1 { font-size: var(--fs-lg); }
 }

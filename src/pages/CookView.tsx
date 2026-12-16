@@ -155,7 +155,7 @@ export default function CookView() {
                 </div>
                 <span className={"cook-awake" + (awake === "on" ? " on" : "")} title={awake === "on" ? t("The screen won't go to sleep") : t("This device may still dim the screen")}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" /></svg>
-                    {awake === "on" ? t("Screen stays on") : awake === "trying" ? "…" : t("Screen may dim")}
+                    <span className="cook-awake-words">{awake === "on" ? t("Screen stays on") : awake === "trying" ? "…" : t("Screen may dim")}</span>
                 </span>
             </header>
 

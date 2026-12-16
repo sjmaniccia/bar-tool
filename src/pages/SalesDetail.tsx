@@ -66,7 +66,7 @@ export default function SalesDetail() {
 
             <section className="card table-card">
                 <div className="table-scroll">
-                    <table className="table">
+                    <table className="table stack">
                         <thead><tr><th>{t("POS item")}</th><th className="num">{t("Sold")}</th><th className="num">{t("Sales")}</th><th>{t("Recipe")}</th></tr></thead>
                         <tbody>
                             {lines.map((line) => {
@@ -75,8 +75,8 @@ export default function SalesDetail() {
                                 return (
                                     <tr key={line.id} className={value === "" ? "needs-match" : ""}>
                                         <td><strong>{line.itemName}</strong></td>
-                                        <td className="num">{line.quantity}</td>
-                                        <td className={"num" + (ignored ? " muted" : "")}>{formatMoney(line.revenue)}</td>
+                                        <td data-label={t("Sold")} className="num">{line.quantity}</td>
+                                        <td data-label={t("Sales")} className={"num" + (ignored ? " muted" : "")}>{formatMoney(line.revenue)}</td>
                                         <td>
                                             <select value={value} aria-label={t("Recipe for {name}", { name: line.itemName })} onChange={(e) => linkPosItem(line.itemName, e.target.value)}>
                                                 <option value="">{t("Not matched…")}</option>

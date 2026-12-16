@@ -89,7 +89,7 @@ export default function ProductsList() {
             ) : (
                 <div className="card table-card">
                     <div className="table-scroll">
-                        <table className="table">
+                        <table className="table stack">
                             <thead>
                                 <tr>
                                     <th>{t("Product")}</th>
@@ -116,13 +116,13 @@ export default function ProductsList() {
                                             </td>
                                             <td className="hide-phone">{ingredient ? ingredient.name : <span className="muted">—</span>}</td>
                                             <td className="small hide-phone">{formats.map((f) => sizeText(f)).join(", ") || "—"}</td>
-                                            <td className="num">
+                                            <td data-label={t("Cost per unit")} className="num">
                                                 {formats.map((f) => {
                                                     const cost = unitCost(f.id);
                                                     return <div key={f.id}>{cost === null ? "—" : formatMoney(cost) + " / " + countText(unitWord(f), 1)}</div>;
                                                 })}
                                             </td>
-                                            <td className="num">
+                                            <td data-label={t("On hand / par")} className="num">
                                                 {formats.map((f) => {
                                                     const have = onHand(f.id);
                                                     const low = have !== null && f.par !== null && have < f.par;
