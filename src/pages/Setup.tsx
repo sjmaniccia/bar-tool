@@ -9,8 +9,9 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
-import { useSession } from "../cloud/session";
+import { myRecipesBook, useSession } from "../cloud/session";
 import { cloudEnabled } from "../cloud/client";
+import { usePlan } from "../cloud/plan";
 import { startNewRecipe } from "../cloud/newRecipe";
 import { ownRecipes } from "../data/examples";
 import { bringBack, LATER_NAMES, putOff, type StepId } from "../data/setup";
@@ -128,6 +129,7 @@ function RecipesStep({ onNew }: { onNew: () => void }) {
                     <span><strong>{t("Type one in")}</strong><span>{t("Start from scratch")}</span></span>
                 </button>
             </div>
+            {myRecipesBook() && <Link to="/recipes/bring" className="small start-import">{t("Bring from My recipes")}</Link>}
             <Link to="/data" className="small start-import">{t("Have a spreadsheet? Import it")}</Link>
         </div>
     );
@@ -149,12 +151,15 @@ function busiestIngredient(db: Database): { name: string; count: number } | null
     return best;
 }
 
+// Scanning an invoice is Pro, so on Free the button is the free way (type a price) and the scan is the small link
 function CostsStep({ db, onLater }: { db: Database; onLater: () => void }) {
+    const pro = usePlan().isPro;
+    const scans = cloudEnabled && pro;
     const busiest = busiestIngredient(db);
     return (
         <StepCard minutes={t("3 minutes")} onLater={onLater}>
             <h2 className="step-title">{t("Want to know what each recipe costs you?")}</h2>
-            <p className="step-body">{t("Scan one invoice. Agave matches the prices to your recipes.")}</p>
+            <p className="step-body">{t(scans ? "Scan one invoice. Agave matches the prices to your recipes." : "Type what you pay for a bottle or a case. Agave does the math.")}</p>
             {busiest && (
                 <div className="cost-preview" aria-hidden="true">
                     <span className="cost-preview-line">{busiest.name.toUpperCase()}<br />1 CS · $__.__</span>
@@ -163,11 +168,12 @@ function CostsStep({ db, onLater }: { db: Database; onLater: () => void }) {
                 </div>
             )}
             <div className="step-actions">
-                {cloudEnabled
+                {scans
                     ? <Link className="button" to="/invoices/scan">{t("Scan an invoice")}</Link>
                     : <Link className="button" to="/products">{t("Add your first product")}</Link>}
             </div>
-            {cloudEnabled && <Link to="/products" className="small">{t("No invoice handy? Type one price")}</Link>}
+            {scans && <Link to="/products" className="small">{t("No invoice handy? Type one price")}</Link>}
+            {cloudEnabled && !scans && <Link to="/upgrade?from=invoices" className="small">{t("Or scan invoices with Agave Pro")}</Link>}
         </StepCard>
     );
 }

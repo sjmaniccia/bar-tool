@@ -5,6 +5,7 @@
 //     DRAW      one small cream-colored picture of the streets around it, for Home
 // The key is a BROWSER key: it's meant to be in web pages, like the Supabase publishable
 // key. Lock it to these three APIs in Google Cloud (SETUP-SUPABASE.md).
+// The iPhone app calls itself capacitor://localhost, so that has to be on the key's list too.
 // No key: the address is a plain text box, and Home shows it without the map.
 
 const KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) ?? "";
@@ -18,26 +19,37 @@ type Google = any;
 
 // Load Google's map code once, the first time it's needed
 let loading: Promise<Google> | null = null;
+let refused = false;
 function google(): Promise<Google> {
     if (loading) return loading;
     loading = new Promise((resolve, reject) => {
         const w = window as unknown as Record<string, unknown>;
-        w.__agaveMapsReady = () => resolve(w.google);
+        // Google says no to this key (wrong web address, API off), or never answers: give up, don't hang
+        const failed = (why: string) => { loading = null; reject(new Error(why)); };
+        w.gm_authFailure = () => { refused = true; failed("Google refused the maps key"); };
+        const tooLong = setTimeout(() => failed("Google Maps took too long"), 10000);
+        w.__agaveMapsReady = () => { clearTimeout(tooLong); resolve(w.google); };
         const script = document.createElement("script");
         script.src = "https://maps.googleapis.com/maps/api/js?key=" + KEY + "&v=weekly&loading=async&callback=__agaveMapsReady";
         script.async = true;
-        script.onerror = () => { loading = null; reject(new Error("Google Maps didn't load")); };
+        script.onerror = () => failed("Google Maps didn't load");
         document.head.appendChild(script);
     });
     return loading;
 }
 
+// Get it ready while they're reading the question, so the first letters already bring suggestions
+export function warmUpMaps() {
+    if (mapsEnabled) void google().then((g) => g.maps.importLibrary("places")).catch(() => {});
+}
+
 // One typing session = one Google "session" (cheaper than charging each letter)
 let session: unknown = null;
 
-// What Google suggests for what's typed so far (empty when there's no key or no match)
-export async function suggestAddresses(typed: string): Promise<Suggestion[]> {
+// What Google suggests for what's typed so far (empty: no key or no match; null: Google isn't answering)
+export async function suggestAddresses(typed: string): Promise<Suggestion[] | null> {
     if (!mapsEnabled || typed.trim().length < 3) return [];
+    if (refused) return null;
     try {
         const g = await google();
         const places = await g.maps.importLibrary("places");
@@ -54,8 +66,9 @@ export async function suggestAddresses(typed: string): Promise<Suggestion[]> {
                 return { address: place.formattedAddress as string, spot: { lat: place.location.lat(), lng: place.location.lng() } };
             }
         }));
-    } catch {
-        return [];
+    } catch (error) {
+        console.log("No address suggestions:", error);
+        return null;
     }
 }
 

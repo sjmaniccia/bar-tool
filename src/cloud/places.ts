@@ -2,12 +2,16 @@
 // More than one location: read another location's data, and send it recipes.
 //     Only places where you're an owner or manager (staff can't send house recipes anywhere),
 //     and never a "My recipes" book or a family recipe book.
+// Also the other way around: bring recipes from my own My recipes book into the open location.
 
 import { supabaseTransport } from "./client";
-import { fromSnapshot, snapshotOfRows } from "./records";
-import { currentSession, type PlaceInfo } from "./session";
-import { db } from "../data/storage";
-import { planCopy, type CopyPlan } from "../data/placeCopy";
+import { loadCopy } from "./deviceCopy";
+import { savePhoto } from "./photos";
+import { fromSnapshot, snapshotOfRows, withChanges, type Change } from "./records";
+import { currentSession, myRecipesBook, stillOpen, type PlaceInfo } from "./session";
+import { updateRecipe } from "../data/actions";
+import { commit, db, emptyData } from "../data/storage";
+import { applyAdditions, planBring, planCopy, type CopyPlan } from "../data/placeCopy";
 import type { Database } from "../data/types";
 
 // The business places I run (the open one included)
@@ -33,4 +37,43 @@ export async function sendRecipe(recipeId: string, placeId: string): Promise<Cop
     const plan = await previewSend(recipeId, placeId);
     await supabaseTransport.push(placeId, plan.changes);
     return plan;
+}
+
+// Everything in my own book, even a recipe typed a moment ago that hasn't been sent yet
+//     = what the server has (no signal: this device's copy), with this device's unsent changes on top
+export async function myBookData(): Promise<Database> {
+    const book = myRecipesBook();
+    if (book === null) return emptyData();
+    if (book.id === currentSession().place?.id) return db;
+    const copy = await loadCopy(book.id);
+    try {
+        return withChanges(snapshotOfRows(await supabaseTransport.fetchAll(book.id)), copy?.unsent ?? []);
+    } catch (error) {
+        if (copy === null || copy.unreadable) throw error;
+        return withChanges(copy.base, copy.unsent);
+    }
+}
+
+// Copy these from my book into the open location (saved and sent like anything typed here)
+export function bringRecipes(book: Database, recipeIds: string[]) {
+    const session = currentSession();
+    const placeId = session.place?.id ?? null;
+    const { changes } = planBring(book, recipeIds, db, myRecipesBook()?.id ?? "", session.userId);
+    applyAdditions(db, changes);
+    commit();
+    void keepPhotosHere(placeId, changes);
+}
+
+// Give the location its own copy of each picture, so deleting one in My recipes doesn't take it from here
+//     IF one can't be copied (no signal) -> it keeps showing the original
+async function keepPhotosHere(placeId: string | null, changes: Change[]) {
+    for (const { kind, id, data } of changes) {
+        const photo = kind === "recipes" ? (data as { photo?: string } | null)?.photo : "";
+        if (!photo || !photo.includes("/recipe-photos/")) continue;
+        try {
+            const kept = await savePhoto(placeId, await (await fetch(photo)).blob());
+            if (!(await stillOpen(placeId))) return;
+            if ("url" in kept && db.recipes.some((r) => r.id === id && r.photo === photo)) updateRecipe(id, { photo: kept.url });
+        } catch { /* keeps the original */ }
+    }
 }

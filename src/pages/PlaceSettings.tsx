@@ -108,7 +108,7 @@ export default function PlaceSettings() {
             {open && !place.personal && (
                 runs ? (
                     <Group caption={t("This location")}>
-                        {planLabel(plan) && <Row icon={ICONS.star} title={t("Plan")} value={planLabel(plan)} to="/upgrade" />}
+                        {planLabel(plan) && <Row icon={ICONS.star} title={t("Plan")} value={plan.status === "free" && owner ? <span className="pro-tag">{t("Try Pro")}</span> : planLabel(plan)} to="/upgrade" />}
                         <Row icon={ICONS.pin} title={t("Details and address")} value={details?.address ? shortAddress(details.address) : t("Add")} onClick={() => setSheet("details")} />
                         <Row icon={ICONS.people} title={t(book ? "People" : "Team")} value={people ?? undefined} to="/team" />
                         {!book && canRun(place) && (
@@ -250,7 +250,7 @@ function planLabel(plan: Plan): string {
     if (plan.status === "trialing") return plan.isPro ? t("Pro trial, {n} days left", { n: daysUntil(plan.trialEndsAt) }) : t("Free");
     if (plan.status === "active") return t(plan.cancelAtPeriodEnd ? "Pro, ending soon" : plan.interval === "year" ? "Pro, yearly" : "Pro, monthly");
     if (plan.status === "past_due") return t("Payment didn't go through");
-    if (plan.status === "canceled") return t("Free");
+    if (plan.status === "canceled" || plan.status === "free") return t("Free");
     return "";
 }
 

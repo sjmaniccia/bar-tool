@@ -1,7 +1,7 @@
 # Agave Pro billing (Stripe)
 
-Pro is $49 a month, or $39 a month billed yearly ($468). Every new place gets
-30 days of Pro with no card. Payment happens on Stripe's own checkout page,
+Pro is $49 a month, or $39 a month billed yearly ($468). Every new place
+starts on Free, and its owner can try Pro for 30 days with no card ("Try Pro"). Payment happens on Stripe's own checkout page,
 opened from the app in Safari. Card details never touch Agave.
 
 How it fits together:
@@ -58,7 +58,9 @@ redemptions. Checkout already shows a promotion code box.
 
 ## 7. Supabase
 
-SQL editor -> run `supabase/billing.sql`.
+SQL editor -> run `supabase/billing.sql`, then `supabase/try-pro.sql` (new places start on Free,
+and the 30 days start when the owner taps Try Pro). If you ever run `billing.sql` again, run
+`try-pro.sql` again after it.
 
 Edge Functions -> Secrets -> add:
 

@@ -2030,6 +2030,12 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .export-form { display: grid; gap: 14px; }
 .export-form .segmented { justify-self: start; }
 .export-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bring-list { display: grid; padding: 4px 16px; }
+.bring-all { justify-self: end; min-height: 40px; }
+.bring-row { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.bring-row:last-child { border-bottom: 0; }
+.bring-row input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--accent); }
+.bring-row > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
 .check-line { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
 .check-line input { width: auto; margin: 0; }
 .export-summary { margin: 0; font-size: var(--fs-lg); }
@@ -2405,8 +2411,10 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .pro-locked-lede { font-size: var(--fs-lg); margin: 0 0 8px; max-width: 34ch; }
 .pro-locked-cta { padding: 13px 22px; border-radius: var(--radius-sm); }
 .pro-tag { display: inline-block; font-size: var(--fs-sm); font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); padding: 3px 9px; border-radius: var(--radius-xs); text-decoration: none; white-space: nowrap; }
-.pro-tag.link:hover { background: var(--accent); color: var(--on-accent); }
-.pro-inline { display: flex; align-items: center; gap: 12px; }
+.pro-mark { margin-left: 4px; padding: 1px 7px; vertical-align: 1px; }
+button > .pro-mark, .button > .pro-mark { margin-left: 0; }
+.pro-inline { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
+a.pro-inline:hover { background: var(--hover); }
 .pro-inline-icon { width: 38px; height: 38px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .pro-inline-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
 
@@ -2610,6 +2618,24 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 /* ===== Home: hello, four big tiles, one line ===== */
 .home-hello { display: grid; gap: 2px; margin-top: 4px; }
 .home-hello h1, .home-hello p { margin: 0; }
+/* The pin after the location's name, and the map centered on its tip, behind everything on Home */
+.home { position: relative; isolation: isolate; }
+.content:has(> .home) { overflow: clip; }      /* the map stops at the top bar */
+.home-pin { position: relative; display: inline-block; width: 18px; height: 18px; margin-left: 5px; vertical-align: -3px; color: var(--accent); opacity: 0; transition: opacity 0.6s ease; }
+.home-pin.loaded { opacity: 1; }
+.home-pin svg { display: block; }
+.home-map { position: absolute; z-index: -1; left: 50%; top: 100%; width: 640px; height: 440px; transform: translate(-50%, -50%); pointer-events: none; opacity: var(--home-map);
+    -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent); mask-image: radial-gradient(closest-side, #000 35%, transparent); }
+.home-credit { position: absolute; right: 2px; top: 0; font-size: var(--fs-xs); color: var(--muted); }
+.home:not(:has(.home-pin.loaded)) .home-credit { display: none; }
+.home-map img { display: block; width: 100%; height: 100%; max-width: none; }
+:root { --home-map: 0.6; }
+[data-theme="dark"] { --home-map: 0.5; }
+[data-theme="dark"] .home-map img { filter: grayscale(1) invert(1) sepia(0.3) brightness(0.9); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --home-map: 0.5; }
+    :root:not([data-theme="light"]) .home-map img { filter: grayscale(1) invert(1) sepia(0.3) brightness(0.9); }
+}
 .home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .home-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; min-height: 158px; padding: 18px; border-radius: var(--radius-xl); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; text-align: left; font-weight: 400; line-height: 1.3; }
 .home-tile svg { flex: none; color: var(--accent); margin-bottom: auto; }
@@ -2826,7 +2852,7 @@ button.header-week-day { cursor: pointer; }
 .scan-kind:hover { background: var(--hover); }
 .scan-kind-words { display: grid; gap: 3px; }
 .scan-kind-words strong { font-size: var(--fs-lg); font-weight: 600; }
-.scan-kind-words span { font-size: var(--fs-md); color: var(--muted); line-height: 1.35; }
+.scan-kind-words > span { font-size: var(--fs-md); color: var(--muted); line-height: 1.35; }
 /* The little drawings of each kind of paper */
 .scan-paper { position: relative; flex: none; display: grid; align-content: start; gap: 6px; width: 54px; height: 66px; padding: 9px 7px; border-radius: var(--radius-xs); background: var(--cream); border: 1px solid var(--cream-line); transform: rotate(-3deg); overflow: hidden; color: var(--cream-ink); }
 .scan-paper.recipe { transform: rotate(2deg); }

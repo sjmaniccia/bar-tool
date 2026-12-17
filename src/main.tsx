@@ -31,6 +31,7 @@ import { FreshForPlace, NeedsPlace } from "./components/NeedsPlace";
 import Dashboard from "./pages/Dashboard";
 import RecipesList from "./pages/RecipesList";
 import RecipeDetail from "./pages/RecipeDetail";
+import BringRecipes from "./pages/BringRecipes";
 import Catalog from "./pages/Catalog";
 import ProductsList from "./pages/ProductsList";
 import ProductDetail from "./pages/ProductDetail";
@@ -142,6 +143,7 @@ const router = createHashRouter([
             { path: "dashboard", element: <NeedsPlace><Dashboard /></NeedsPlace> },
             { path: "recipes", element: <RecipesList /> },
             { path: "recipes/scan", element: <FreshForPlace><ScanRecipes /></FreshForPlace> },
+            { path: "recipes/bring", element: <NeedsPlace><FreshForPlace><BringRecipes /></FreshForPlace></NeedsPlace> },     // from My recipes into this location
             { path: "recipes/type", element: <FreshForPlace><TypeRecipe /></FreshForPlace> },     // "Type one in", in Spanish
             { path: "recipes/print", element: <PrintRecipes /> },
             { path: "recipes/:recipeId", element: <RecipeDetail /> },

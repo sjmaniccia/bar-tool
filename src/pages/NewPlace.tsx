@@ -3,11 +3,13 @@
 // only for a brand-new account: PlaceSetupScreen in AuthScreens.tsx).
 //     /places/new               the code (or link) from a manager, and under it "Start a location"
 //     /places/new?step=setup    name the location -> where it is -> open it
+//                               -> then pick which of your own recipes it uses (BringRecipes.tsx)
 // Each is its own step in the history, so Back always goes to the page you came from.
 // The locations they're already in stay as they are.
 
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { myRecipesBook } from "../cloud/session";
 import { JoinCard, PlaceSetupForm } from "./AuthScreens";
 import BackButton, { useBack } from "../components/BackButton";
 import { t } from "../language";
@@ -46,7 +48,7 @@ function StartPlace() {
     return (
         <div className="page page-narrow">
             <h1>{title}</h1>
-            <PlaceSetupForm onCancel={back} onTitle={setTitle} onDone={() => void navigate("/", { replace: true })} />
+            <PlaceSetupForm onCancel={back} onTitle={setTitle} onDone={() => void navigate(myRecipesBook() ? "/recipes/bring?new=1" : "/", { replace: true })} />
         </div>
     );
 }

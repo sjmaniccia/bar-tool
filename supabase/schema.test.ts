@@ -96,6 +96,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./invites.sql", import.meta.url), "utf8"));            // safe to run twice
     await db.exec(readFileSync(new URL("./sent-order-notes.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./sent-order-notes.sql", import.meta.url), "utf8"));   // safe to run twice
+    await db.exec(readFileSync(new URL("./try-pro.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./try-pro.sql", import.meta.url), "utf8"));            // safe to run twice
     // Running an older file again doesn't show staff the prices
     await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./menu-visibility.sql", import.meta.url), "utf8"));
@@ -827,20 +829,42 @@ describe("Free and Pro", () => {
     let place = "";
     const plan = (who: string, target: string) => as(who, "select * from public.my_plan($1)", [target]).then((r) => r.rows[0]);
 
-    test("a place made before billing gets a 30-day trial too", async () => {
-        const mine = await plan(OWNER, barId);
-        expect(mine.status).toBe("trialing");
-        expect(mine.is_pro).toBe(true);
+    test("a new place starts on Free", async () => {
+        place = (await as(OWNER, "select public.create_bar('Pro Test') as id")).rows[0].id as string;
+        const mine = await plan(OWNER, place);
+        expect(mine.status).toBe("free");
+        expect(mine.is_pro).toBe(false);
+        expect(mine.trial_ends_at).toBeNull();
+        expect((await db.query<{ p: boolean }>("select public.bar_is_pro($1) as p", [place])).rows[0].p).toBe(false);
     });
 
-    test("a new place starts with 30 days of Pro, no card", async () => {
-        place = (await as(OWNER, "select public.create_bar('Pro Test') as id")).rows[0].id as string;
+    test("only its owner can try Pro: not staff, strangers, or someone signed out", async () => {
+        await expect(as(STAFF, "select public.start_pro_trial($1)", [barId])).rejects.toThrow(/Only the owner/);
+        await expect(as(STRANGER, "select public.start_pro_trial($1)", [place])).rejects.toThrow(/Only the owner/);
+        await expect(as(null, "select public.start_pro_trial($1)", [place])).rejects.toThrow();
+        expect((await plan(OWNER, place)).status).toBe("free");
+    });
+
+    test("Try Pro starts 30 days of Pro, no card", async () => {
+        await as(OWNER, "select public.start_pro_trial($1)", [place]);
         const mine = await plan(OWNER, place);
         expect(mine.status).toBe("trialing");
         expect(mine.is_pro).toBe(true);
         expect(mine.has_billing).toBe(false);
         const days = (new Date(mine.trial_ends_at as string).getTime() - Date.now()) / 86400000;
         expect(Math.round(days)).toBe(30);
+    });
+
+    test("a location tries Pro once: not again during it, after it, or after paying", async () => {
+        const again = () => as(OWNER, "select public.start_pro_trial($1)", [place]);
+        const before = (await plan(OWNER, place)).trial_ends_at;
+        await expect(again()).rejects.toThrow(/already used/);
+        expect((await plan(OWNER, place)).trial_ends_at).toEqual(before);
+        for (const status of ["active", "past_due", "canceled"]) {
+            await db.query("update public.bar_plans set status = $2 where bar_id = $1", [place, status]);
+            await expect(again()).rejects.toThrow(/already used/);
+        }
+        await db.query("update public.bar_plans set status = 'trialing' where bar_id = $1", [place]);
     });
 
     test("only people in the place can see its plan", async () => {

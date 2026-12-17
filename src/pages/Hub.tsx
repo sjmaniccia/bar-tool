@@ -17,6 +17,7 @@ import { Link, Navigate, useParams } from "react-router";
 import HeaderBox from "../components/HeaderBox";
 import { NeedsPlace } from "../components/NeedsPlace";
 import { ArtInventory, ArtNumbers } from "../components/HeaderArt";
+import { ProMark } from "../components/Pro";
 import RecipesHome from "./RecipesHome";
 import { PAGE_ICONS } from "../components/Layout";
 import { useDb } from "../data/storage";
@@ -31,6 +32,7 @@ interface Card {
     label: string;
     sub: string;
     big?: string;           // the live number (or a short word, like a date)
+    pro?: boolean;          // an Agave Pro page: marked while the location is on Free
     warn?: boolean;         // it needs someone: the number goes orange
 }
 
@@ -85,11 +87,11 @@ function stockCards(db: Database): Card[] {
 function numberCards(db: Database, multi: boolean): Card[] {
     return [
         { to: "/dashboard", label: "Overview", sub: "Cost, sales and what's missing" },
-        { to: "/week", label: "Your week", sub: "The week on one page" },
-        { to: "/menu-engineering", label: "Menu engineering", sub: "What sells and what earns" },
-        { to: "/reports", label: "Variance", sub: "What's missing from the shelf" },
-        { to: "/sales", label: "Sales", sub: db.salesImports.length > 0 ? "Reports in" : "Toast, Square or a report", big: db.salesImports.length > 0 ? String(db.salesImports.length) : undefined },
-        ...(multi ? [{ to: "/all-places", label: "All locations", sub: "Side by side" }] : [])
+        { to: "/week", label: "Your week", sub: "The week on one page", pro: true },
+        { to: "/menu-engineering", label: "Menu engineering", sub: "What sells and what earns", pro: true },
+        { to: "/reports", label: "Variance", sub: "What's missing from the shelf", pro: true },
+        { to: "/sales", label: "Sales", pro: true, sub: db.salesImports.length > 0 ? "Reports in" : "Toast, Square or a report", big: db.salesImports.length > 0 ? String(db.salesImports.length) : undefined },
+        ...(multi ? [{ to: "/all-places", label: "All locations", sub: "Side by side", pro: true }] : [])
     ];
 }
 
@@ -112,7 +114,7 @@ export default function Hub() {
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <path d={PAGE_ICONS[c.to.split("/").slice(0, 2).join("/")] ?? PAGE_ICONS["/recipes"]} />
                             </svg>
-                            <strong>{t(c.label)}</strong>
+                            <strong>{t(c.label)}{c.pro && <> <ProMark /></>}</strong>
                             <span className="hub-card-sub">{t(c.sub)}</span>
                             {c.big && <span className="hub-card-big">{c.big}</span>}
                         </Link>

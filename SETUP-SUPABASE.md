@@ -46,6 +46,7 @@ ones above them):
 | `supabase/team-codes.sql` | Short invite codes like KM7Q-2PXR, and phone numbers managers can see (after team-links.sql). Safe to run again |
 | `supabase/place-delete.sql` | Deleting a location, with 30 days to bring it back (after my-recipes.sql; see "Restore emails" below). Safe to run again |
 | `supabase/billing.sql` | Free and Agave Pro, with a 30-day trial (see SETUP-BILLING.md). Safe to run again |
+| `supabase/try-pro.sql` | New locations start on Free; the 30 days of Pro start when the owner taps Try Pro (after billing.sql; run it again if you ever run that one again). Safe to run again |
 | `supabase/schedule.sql` | 7shifts (see SETUP-7SHIFTS.md). Safe to run again |
 | `supabase/staff-waste.sql` | Staff add to the waste log, only managers change or remove entries (after prep.sql). Safe to run again |
 | `supabase/gm.sql` | The GM level, and who can send orders or change the team (after staff-waste.sql). Safe to run again |
@@ -188,8 +189,8 @@ shows a faint, cream-colored map of the streets around the place.
 3. **APIs & Services → Credentials → Create credentials → API key**. Edit it:
    - **API restrictions** → Restrict key → tick just those four APIs.
    - **Application restrictions** → Websites → add `https://sjmaniccia.github.io/*`.
-     The iPhone app doesn't send a web address; if the map or suggestions don't show
-     in the app, set this to **None** (the API restrictions above still apply).
+     and `https://app.getagaveapp.com/*`, and for the iPhone app `capacitor://localhost/*` and
+     `capacitor://localhost`. Without those two, the app gets no suggestions and no map.
 4. GitHub → repo **Settings** → **Secrets and variables** → **Actions** → **Variables** →
    **New repository variable**: `VITE_GOOGLE_MAPS_KEY` = the key (starts with `AIza`).
    It's a browser key, meant to be in web pages like the Supabase publishable key.

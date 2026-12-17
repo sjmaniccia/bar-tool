@@ -2,7 +2,7 @@
 // Invoices from vendors. Approving one records its prices, so recipe costs follow real invoices.
 // Approved ones export as bills for QuickBooks or Xero (components/AccountingExport.tsx).
 
-import { ProInline } from "../components/Pro";
+import { ProInline, ProMark } from "../components/Pro";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -37,7 +37,7 @@ export default function InvoicesList() {
                 <div className="button-row">
                     <Link className="button" to="/invoices/scan">
                         <Icon d={SCAN_ICON} size={18} />
-                        {" "}{t("Scan invoice")}
+                        {" "}{t("Scan invoice")} <ProMark />
                     </Link>
                     <button className="secondary" onClick={() => {
                         const only = onlyVendor(db.vendors);

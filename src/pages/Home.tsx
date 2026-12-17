@@ -19,10 +19,11 @@
 // Notes, 86s and changed specs also come up on the strip above the tabs (components/Notices.tsx).
 // When a setup step gets done, the next time Home opens it celebrates (a chime and a pop-up).
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
-import { openMyRecipes, useSession } from "../cloud/session";
+import { findOnMap, mapPicture } from "../cloud/maps";
+import { openMyRecipes, stillOpen, useSession } from "../cloud/session";
 import { cloudEnabled } from "../cloud/client";
 import { startNewRecipe } from "../cloud/newRecipe";
 import { usePlan } from "../cloud/plan";
@@ -32,7 +33,7 @@ import { studyCards } from "../components/TrainingParts";
 import { useSetupSteps, type Setup } from "../components/useSetupSteps";
 import { stillExample } from "../data/examples";
 import { stockLine } from "../data/glance";
-import { useRecipesOnly } from "../data/place";
+import { placeDetails, setPlaceDetails, useRecipesOnly } from "../data/place";
 import { daysUntil } from "../data/plans";
 import { practiceQueue } from "../data/practice";
 import { lastDoneCount, LATER_NAMES, saveDoneCount, STEP_NAMES } from "../data/setup";
@@ -113,12 +114,20 @@ interface Line { to: string; title: string; sub: string; warn?: boolean; onClick
 function HomePage({ line = null, children }: { line?: Line | null; children: React.ReactNode }) {
     const session = useSession();
     const personal = session.place?.personal === true;
+    const { lat, lng } = useSpot();
     return (
         <div className="page home">
             <div className="home-hello">
                 <h1>{hello(session.profile.nickname || session.name, session.email)}</h1>
-                {session.place && <p className="muted">{personal ? t("My recipes") : session.place.name}</p>}
+                {session.place && (
+                    <p className="muted home-where">
+                        {personal ? t("My recipes") : session.place.name}
+                        {lat !== null && lng !== null && <HomePin key={lat + "," + lng} lat={lat} lng={lng} />}
+                    </p>
+                )}
             </div>
+            {/* Google asks to be named wherever its map is, and its own mark is faded out with the edges */}
+            {lat !== null && lng !== null && <span className="home-credit" translate="no">{MAP_CREDIT}</span>}
             <nav className="home-tiles" aria-label={t("Shortcuts")}>{children}</nav>
             {line && (
                 <Link to={line.to} onClick={line.onClick} className={"home-line" + (line.warn ? " warn" : "")}>
@@ -131,6 +140,42 @@ function HomePage({ line = null, children }: { line?: Line | null; children: Rea
             )}
         </div>
     );
+}
+
+// A pin right after the location's name, with the streets around it faint behind the top of the page.
+//     The map hangs off the pin and is centered on it, so the pin is always on the real spot,
+//     however long the name is. No map (no signal) -> no pin either.
+function HomePin({ lat, lng }: { lat: number; lng: number }) {
+    const [loaded, setLoaded] = useState(false);
+    return (
+        <span className={"home-pin" + (loaded ? " loaded" : "")} aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" fillRule="evenodd" d="M12 23s-8-7.2-8-13.2a8 8 0 0 1 16 0C20 15.8 12 23 12 23z M12 6.6a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
+            <span className="home-map"><img src={mapPicture(lat, lng, 640, 440)} alt="" onLoad={() => setLoaded(true)} /></span>
+        </span>
+    );
+}
+
+// Where the location is on the map
+//     IF it has an address that was never found (Google didn't answer when it was saved)
+//         -> a manager's phone looks it up, once each time the app opens
+const MAP_CREDIT = "Google Maps";     // a name, the same in every language
+const lookedUp = new Set<string>();
+function useSpot() {
+    const details = placeDetails(useDb());
+    const place = useSession().place;
+    const { address, lat, lng } = details;
+    const placeId = place?.id ?? null;
+    const lookUp = lat === null && address !== "" && placeId !== null && place?.role !== "staff";
+    useEffect(() => {
+        if (!lookUp || lookedUp.has(placeId + address)) return;
+        lookedUp.add(placeId + address);
+        void findOnMap(address).then(async (spot) => {
+            if (spot === null || !(await stillOpen(placeId))) return;
+            const now = placeDetails();
+            if (now.address === address && now.lat === null) setPlaceDetails({ ...now, ...spot });
+        });
+    }, [lookUp, placeId, address]);
+    return { lat, lng };
 }
 
 function HomeTile({ to, icon, label, sub, main = false, warn = false, onClick }: {

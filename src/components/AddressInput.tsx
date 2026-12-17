@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from "react";
 import { t } from "../language";
-import { findOnMap, mapsEnabled, suggestAddresses, type Suggestion } from "../cloud/maps";
+import { findOnMap, mapsEnabled, suggestAddresses, warmUpMaps, type Suggestion } from "../cloud/maps";
 
 export interface Where {
     address: string;
@@ -26,13 +26,24 @@ export default function AddressInput({ value, onChange, label = "Address", autoF
 }) {
     const [typing, setTyping] = useState(false);
     const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+    const [noAnswer, setNoAnswer] = useState(false);       // Google can't be reached: say so, typing still works
+
+    useEffect(warmUpMaps, []);
 
     // WHILE typing: ask Google, a moment after the last key
     useEffect(() => {
         if (!typing || value.lat !== null) return;
         const typed = value.address;
-        const timer = setTimeout(() => void suggestAddresses(typed).then(setSuggestions), 250);
-        return () => clearTimeout(timer);
+        let current = true;         // an answer for older letters can come back late: ignore it
+        const timer = setTimeout(() => void suggestAddresses(typed).then((found) => {
+            if (!current) return;
+            setSuggestions(found ?? []);
+            setNoAnswer(found === null);
+        }), 200);
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
     }, [value.address, value.lat, typing]);
 
     async function pick(s: Suggestion) {
@@ -61,6 +72,7 @@ export default function AddressInput({ value, onChange, label = "Address", autoF
                     <li className="powered muted small">{t("Suggestions from Google")}</li>
                 </ul>
             )}
+            {noAnswer && value.lat === null && <span className="muted small">{t("Google isn't suggesting addresses right now. Type the whole address and it still saves.")}</span>}
             {value.lat !== null && value.address && <span className="muted small found-note">{t("✓ On the map")}</span>}
         </label>
     );

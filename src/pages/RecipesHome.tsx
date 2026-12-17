@@ -20,7 +20,8 @@ import HeaderBox from "../components/HeaderBox";
 import { ArtRecipes } from "../components/HeaderArt";
 import { MiniGrid, MiniTile } from "../components/MiniGrid";
 import { useDb } from "../data/storage";
-import { useSession } from "../cloud/session";
+import { myRecipesBook, useSession } from "../cloud/session";
+import { useRecipesOnly } from "../data/place";
 import { stillExample } from "../data/examples";
 import { searchMatch, visibleRecipes } from "../data/visibility";
 import { summarize } from "../data/costing";
@@ -58,6 +59,7 @@ export default function RecipesHome() {
     const session = useSession();
     const navigate = useNavigate();
     const staff = session.place?.role === "staff";
+    const book = useRecipesOnly();
     const placeId = session.place?.id ?? "local";
     const [searching, setSearching] = useState(false);
     const [search, setSearch] = useState("");
@@ -160,6 +162,7 @@ export default function RecipesHome() {
                         <div className="spec-chips">
                             {more.map((m) => <Link key={m.to} to={m.to} className="pill-link">{t(m.label)}</Link>)}
                             <Link to="/recipes" className="pill-link">{t("All recipes")}</Link>
+                            {!staff && !book && myRecipesBook() && <Link to="/recipes/bring" className="pill-link">{t("Bring from My recipes")}</Link>}
                         </div>
                     </nav>
                 </>

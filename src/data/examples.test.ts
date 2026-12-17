@@ -29,9 +29,17 @@ describe("the worked example a new place starts with", () => {
     });
 
     test("examples don't tick off the owner's setup steps", () => {
-        const steps = setupSteps(db, 1);
+        const steps = setupSteps(db, 1, true);
         expect(steps.find((s) => s.id === "recipes")?.done).toBe(false);
         expect(steps.find((s) => s.id === "costs")?.done).toBe(false);
+    });
+
+    test("on Free, connecting a register (Pro) isn't a setup step, unless sales are already in", () => {
+        const ids = (pro: boolean, data = db) => setupSteps(data, 1, pro).map((s) => s.id);
+        expect(ids(true)).toEqual(["recipes", "team", "costs", "sales", "count"]);
+        expect(ids(false)).toEqual(["recipes", "team", "costs", "count"]);
+        const sold = { ...db, salesImports: [{} as (typeof db.salesImports)[number]] };
+        expect(ids(false, sold)).toContain("sales");
     });
 
     test("removing takes every example out and leaves nothing pointing at them", () => {

@@ -35,6 +35,7 @@ import HeaderBox from "../components/HeaderBox";
 import { ArtGears } from "../components/HeaderArt";
 import { LANGUAGE_TITLE, languagePack, LANGUAGES, setLanguage, t, useLanguage } from "../language";
 import { plainError } from "../cloud/plainErrors";
+import { usePlan } from "../cloud/plan";
 import Phrase, { BoldName } from "../components/Phrase";
 import { setMeasures, useMeasures, type Measures } from "../measures";
 import { canRun } from "../cloud/roles";
@@ -100,9 +101,10 @@ function AccountHome() {
         await signOut();
     }
 
+    const plan = usePlan();
     // Setup steps left at the open location (the team step is on Home's own line)
     const unfinished = session.place !== null && !session.place.personal && !session.place.recipeBook && session.place.role !== "staff"
-        && setupSteps(db, null).some((s) => !s.done);
+        && setupSteps(db, null, plan.isPro).some((s) => !s.done);
     const textSize = savedTextSize();
     const appearance = t(APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + t(textSize === "large" ? "Large text" : "Larger text"));
     return (

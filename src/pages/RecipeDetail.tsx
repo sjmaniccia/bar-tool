@@ -11,6 +11,7 @@
 // notes and directions. No costs, yield/labor or training.
 
 import { usePlan } from "../cloud/plan";
+import { ProMark } from "../components/Pro";
 import type { Recipe, RecipeLine } from "../data/types";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -62,8 +63,8 @@ export default function RecipeDetail() {
     const staff = session.place?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
-    const [more, setMore] = useState(false);
-    const plan = usePlan();                           // sending to other locations is Agave Pro          // the ⋯ sheet: who sees it, duplicate, send, delete
+    const [more, setMore] = useState(false);          // the ⋯ sheet: who sees it, duplicate, send, delete
+    const plan = usePlan();
 
     const recipe = findById(db.recipes, recipeId ?? null);
     // Count the visit for Home's "Opened most"
@@ -171,7 +172,10 @@ export default function RecipeDetail() {
                         {!recipe.archived && <WhoSees recipe={recipe} />}
                         <div className="more-actions">
                             <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>{t("Duplicate")}</button>
-                            {otherPlaces.length > 0 && plan.isPro && <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>{t("Send to another location")}</button>}
+                            {/* Between locations it's Agave Pro. From My recipes it's free: those are theirs to bring anywhere */}
+                            {otherPlaces.length > 0 && (plan.isPro || session.place?.personal
+                                ? <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>{t("Send to another location")}</button>
+                                : session.place?.role === "owner" && <button className="secondary" onClick={() => navigate("/upgrade?from=places")}>{t("Send to another location")} <ProMark /></button>)}
                             <button className="danger" onClick={() => { setMore(false); remove(); }}>{t("Delete")}</button>
                         </div>
                     </Sheet>

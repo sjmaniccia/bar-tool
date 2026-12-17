@@ -5,7 +5,7 @@
 //     1. RECIPES   any recipe in Agave
 //     2. TEAM      anyone besides you on the team           (needs an account)
 //     3. COSTS     any price recorded (an invoice, or typed)
-//     4. SALES     any sales report or POS sync
+//     4. SALES     any sales report or POS sync                  (Agave Pro: not a step on Free)
 //     5. COUNT     a closed stock count
 //
 // Home has ONE next step in a line (pages/Setup.tsx does it): the first that isn't done and wasn't put off
@@ -48,7 +48,8 @@ export const LATER_NAMES: Record<StepId, string> = {
 export const STEP_ORDER: StepId[] = ["recipes", "team", "costs", "sales", "count"];
 
 // teamSize: people on the team (null = no accounts here, so the team step doesn't apply)
-export function setupSteps(data: Database, teamSize: number | null): Step[] {
+// pro: is the location on Pro? On Free the sales step is left out, unless sales are already in
+export function setupSteps(data: Database, teamSize: number | null, pro: boolean): Step[] {
     const done: Record<StepId, boolean> = {
         recipes: data.recipes.some((r) => !isExample(r.id)),
         team: teamSize !== null && teamSize > 1,
@@ -57,7 +58,7 @@ export function setupSteps(data: Database, teamSize: number | null): Step[] {
         count: data.stockCounts.some((c) => c.status === "closed")
     };
     // No accounts here (the demo): the team step doesn't apply
-    return STEP_ORDER.filter((id) => id !== "team" || teamSize !== null).map((id) => ({ id, done: done[id] }));
+    return STEP_ORDER.filter((id) => (id !== "team" || teamSize !== null) && (id !== "sales" || pro || done.sales)).map((id) => ({ id, done: done[id] }));
 }
 
 // The step to show: the first not done and not put off (null = all set, or all put off)

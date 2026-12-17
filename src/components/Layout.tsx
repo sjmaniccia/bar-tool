@@ -24,6 +24,7 @@
 
 import { startNewRecipe } from "../cloud/newRecipe";
 import { usePlan } from "../cloud/plan";
+import { ProMark } from "./Pro";
 import { Avatar } from "./SettingsList";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -513,8 +514,8 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
     const spillTile = { title: t("Something spilled"), sub: t("Log waste or a spill"), icon: ICONS.waste, run: () => go("/waste") };
     // Feedback, remembering which page it came from (fills out the grid, too)
     const feedbackTile = { title: t("Send feedback"), sub: t("Ideas, bugs, anything"), icon: "M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5", run: () => { onClose(); navigate("/feedback", { state: { from: location.pathname } }); } };
-    const wasteScanTile = { title: t("Scan the waste log"), sub: t("The paper sheet by the well"), icon: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5", run: () => go("/waste/scan") };
-    const tiles: { title: string; sub: string; icon: string; run: () => void }[] = recipesOnly && !staff
+    const wasteScanTile = { title: t("Scan the waste log"), sub: t("The paper sheet by the well"), icon: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5", pro: true, run: () => go("/waste/scan") };
+    const tiles: { title: string; sub: string; icon: string; pro?: boolean; run: () => void }[] = recipesOnly && !staff
         ? [
             scanTile,
             newTile,
@@ -543,14 +544,14 @@ function ActionSheet({ staff, recipesOnly, canInvite, onInvite, onClose }: { sta
             {!staff && !recipesOnly && (
                 <button className="action-hero" onClick={() => go("/invoices/scan")}>
                     <span className="action-hero-icon"><Icon d={SCAN_ICON} size={26} /></span>
-                    <span><strong>{t("A delivery came in")}</strong><span>{t("Scan the invoice")}</span></span>
+                    <span><strong>{t("A delivery came in")} <ProMark /></strong><span>{t("Scan the invoice")}</span></span>
                 </button>
             )}
             <div className="action-grid">
                 {tiles.map((tile) => (
                     <button key={tile.title} className="action-tile" onClick={tile.run}>
                         <span className="action-icon"><Icon d={tile.icon} size={22} /></span>
-                        <strong>{tile.title}</strong>
+                        <strong>{tile.title}{tile.pro && <> <ProMark /></>}</strong>
                         <span>{tile.sub}</span>
                     </button>
                 ))}

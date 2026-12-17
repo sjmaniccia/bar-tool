@@ -15,6 +15,7 @@ import { closedCounts, varianceReport } from "../data/variance";
 import { latestShortages, priceChanges, recipesOverTarget } from "../data/alerts";
 import { today } from "../data/utils";
 import PriceChanges from "../components/PriceChanges";
+import { ProInline } from "../components/Pro";
 import { shownLabel, unitWord } from "../data/inventory";
 import { ArtNumbers } from "../components/HeaderArt";
 import { dateStyle, t } from "../language";
@@ -161,7 +162,7 @@ export default function Dashboard() {
                 </>
             )}
 
-            <PriceChanges changes={priceChanges(today())} />
+            <ProInline feature="alerts"><PriceChanges changes={priceChanges(today())} /></ProInline>
 
             {/* What's in Agave, small, at the bottom */}
             <div className="what-chips">

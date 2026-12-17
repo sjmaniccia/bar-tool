@@ -1,10 +1,12 @@
 // ===== TonightCrew.tsx =====
 // Who's working tonight, from 7shifts, on Home under the pre-shift notes:
 //     ( J ) Jess M.  Bartender · 4pm–close     ( D ) Dani  Server · 5–11pm
-// Shows nothing at all until 7shifts is connected (Team page), so Home stays uncluttered.
+// Shows nothing at all until 7shifts is connected (Team page), so Tonight stays uncluttered.
+// IF the location is on Free -> the owner sees one quiet row about it (components/Pro.tsx)
 // Asked for once every few minutes at most (the schedule rarely changes mid-shift).
 
 import { usePlan } from "../cloud/plan";
+import { ProInline } from "./Pro";
 import { useEffect, useState } from "react";
 import { useSession } from "../cloud/session";
 import { crewOn, timeLabel, type CrewMember } from "../cloud/schedule";
@@ -33,6 +35,7 @@ export default function TonightCrew() {
         return () => { stopped = true; };
     }, [placeId, day, key]);
 
+    if (!pro && session.place?.role === "owner" && !session.place.recipeBook) return <ProInline feature="schedule" />;
     if (!crew || crew.length === 0) return null;
     const me = session.email.toLowerCase();
     return (

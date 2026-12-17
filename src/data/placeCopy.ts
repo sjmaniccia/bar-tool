@@ -8,6 +8,10 @@
 //     INGREDIENTS are matched by name; any it doesn't have yet are added (its own products cost them)
 //     SUB-RECIPES and house preps it needs (simple syrup...) are sent along the same way
 //
+// Two ways to use it:
+//     planCopy    send one recipe to another location: what's there is updated
+//     planBring   bring several from My recipes: what's already here is left alone, only new ones are added
+//
 // The other location's spec stamp is kept, so its staff see "spec changed" and relearn it.
 
 import type { Change } from "../cloud/records";
@@ -23,17 +27,34 @@ export interface CopyPlan {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+// This recipe in the other location: one copied from it before, or one with the same name
+export function alreadyThere(recipe: Recipe, target: Database, sourcePlaceId: string): Recipe | null {
+    return target.recipes.find((r) => r.copiedFrom?.placeId === sourcePlaceId && r.copiedFrom.recipeId === recipe.id)
+        ?? target.recipes.find((r) => same(r.name, recipe.name) && !r.archived)
+        ?? null;
+}
+
 export function planCopy(source: Database, recipeId: string, target: Database, sourcePlaceId: string, userId: string): CopyPlan {
-    const plan: CopyPlan = { changes: [], added: [], updated: [], newIngredients: [] };
+    return plan(source, [recipeId], target, sourcePlaceId, userId, false);
+}
+
+export function planBring(source: Database, recipeIds: string[], target: Database, sourcePlaceId: string, userId: string): CopyPlan {
+    return plan(source, recipeIds, target, sourcePlaceId, userId, true);
+}
+
+// Put a plan's new rows into the location that's open (planBring only ever adds)
+export function applyAdditions(data: Database, changes: Change[]) {
+    for (const change of changes) {
+        if (change.data !== null) (data[change.kind as keyof Database] as unknown[]).push(change.data);
+    }
+}
+
+// keep: TRUE = a recipe that's already there stays exactly as it is
+function plan(source: Database, recipeIds: string[], target: Database, sourcePlaceId: string, userId: string, keep: boolean): CopyPlan {
+    const made: CopyPlan = { changes: [], added: [], updated: [], newIngredients: [] };
     const recipeMap = new Map<string, string>();        // source recipe id -> its id there
     const ingredients: Ingredient[] = [...target.ingredients];
     const ingredientMap = new Map<string, string>();    // source ingredient id -> id there
-
-    function findThere(recipe: Recipe): Recipe | null {
-        return target.recipes.find((r) => r.copiedFrom?.placeId === sourcePlaceId && r.copiedFrom.recipeId === recipe.id)
-            ?? target.recipes.find((r) => same(r.name, recipe.name) && !r.archived)
-            ?? null;
-    }
 
     // An ingredient there by name, added if it's missing (and its house prep sent along)
     function ingredientThere(sourceId: string): string | null {
@@ -50,13 +71,13 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
         if (mine.noCost) added.noCost = true;
         ingredients.push(added);
         ingredientMap.set(sourceId, added.id);
-        plan.newIngredients.push(added.name);
+        made.newIngredients.push(added.name);
         // Made in house here (syrup, juice)? Send the recipe that makes it, and make it the house source there
         if (mine.houseRecipeId) {
             const prep = copy(mine.houseRecipeId);
             if (prep) added.houseRecipeId = prep;
         }
-        plan.changes.push({ kind: "ingredients", id: added.id, data: { ...added } as unknown as Record<string, unknown> });
+        made.changes.push({ kind: "ingredients", id: added.id, data: { ...added } as unknown as Record<string, unknown> });
         return added.id;
     }
 
@@ -65,9 +86,10 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
         if (recipeMap.has(sourceRecipeId)) return recipeMap.get(sourceRecipeId)!;
         const recipe = source.recipes.find((r) => r.id === sourceRecipeId);
         if (!recipe) return null;
-        const existing = findThere(recipe);
+        const existing = alreadyThere(recipe, target, sourcePlaceId);
         const id = existing?.id ?? makeId();
         recipeMap.set(sourceRecipeId, id);      // before the lines, so a loop can't run forever
+        if (existing && keep) return id;
 
         const copied: Recipe = {
             ...recipe,
@@ -89,7 +111,7 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
         // Its old lines there go; the new build goes in
         if (existing) {
             for (const line of target.recipeLines) {
-                if (line.recipeId === id) plan.changes.push({ kind: "recipeLines", id: line.id, data: null });
+                if (line.recipeId === id) made.changes.push({ kind: "recipeLines", id: line.id, data: null });
             }
         }
         for (const line of source.recipeLines) {
@@ -103,15 +125,15 @@ export function planCopy(source: Database, recipeId: string, target: Database, s
                 choicePurchaseUnitId: null,     // products are each location's own
                 choiceRecipeId: null
             };
-            plan.changes.push({ kind: "recipeLines", id: newLine.id, data: { ...newLine } as unknown as Record<string, unknown> });
+            made.changes.push({ kind: "recipeLines", id: newLine.id, data: { ...newLine } as unknown as Record<string, unknown> });
         }
-        plan.changes.push({ kind: "recipes", id, data: { ...copied } as unknown as Record<string, unknown> });
-        (existing ? plan.updated : plan.added).push(recipe.name);
+        made.changes.push({ kind: "recipes", id, data: { ...copied } as unknown as Record<string, unknown> });
+        (existing ? made.updated : made.added).push(recipe.name);
         return id;
     }
 
-    copy(recipeId);
-    return plan;
+    for (const id of recipeIds) copy(id);
+    return made;
 }
 
 // What would be replaced there, to ask before sending (names, this recipe first)
