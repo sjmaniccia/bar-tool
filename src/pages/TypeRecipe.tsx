@@ -130,7 +130,7 @@ export default function TypeRecipe() {
                 <button onClick={() => void read()} disabled={busy || !online || text.trim() === ""}>{busy ? t("Reading it…") : t("Next")}</button>
                 <button className="link-button" onClick={useForm} disabled={busy}>{t("Use the form instead")}</button>
             </div>
-            <p className="muted small">{t("What you type goes to Agave's server and to Claude (Anthropic) to be read.")}</p>
+            <p className="muted small">{t("What you type goes to Agave's server and to a trusted third-party AI service to be read.")}</p>
         </div>
     );
 }

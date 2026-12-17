@@ -154,7 +154,7 @@ export default function ScanInvoice() {
                     </div>
                 </section>
                 <p className="muted small">
-                    {t("The photos go to Agave's server and to Claude (Anthropic) to be read, then they're thrown away. Nothing is saved until you press Create invoice.")}
+                    {t("The photos go to Agave's server and to a trusted third-party AI service to be read, then they're thrown away. Nothing is saved until you press Create invoice.")}
                 </p>
             </div>
         );
@@ -212,7 +212,7 @@ export default function ScanInvoice() {
                                 onSave={(total) => setDraft({ ...d, total })} />
                         </label>
                         <p className="scan-wide muted small">
-                            {t(d.lines.length === 1 ? "Claude found 1 line." : "Claude found {n} lines.", { n: d.lines.length })}
+                            {t(d.lines.length === 1 ? "Found 1 line." : "Found {n} lines.", { n: d.lines.length })}
                             {d.total === null && " " + t("Type the total from the invoice so Agave can check the lines add up.")}
                         </p>
                         {already && (

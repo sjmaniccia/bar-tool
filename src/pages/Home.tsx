@@ -126,8 +126,8 @@ function HomePage({ line = null, children }: { line?: Line | null; children: Rea
                     </p>
                 )}
             </div>
-            {/* Google asks to be named wherever its map is, and its own mark is faded out with the edges */}
-            {lat !== null && lng !== null && <span className="home-credit" translate="no">{MAP_CREDIT}</span>}
+            {/* Google has to be credited wherever its map is: its own logo, faint like the map */}
+            {lat !== null && lng !== null && <span className="home-credit" role="img" aria-label={MAP_CREDIT} translate="no" />}
             <nav className="home-tiles" aria-label={t("Shortcuts")}>{children}</nav>
             {line && (
                 <Link to={line.to} onClick={line.onClick} className={"home-line" + (line.warn ? " warn" : "")}>
@@ -158,7 +158,7 @@ function HomePin({ lat, lng }: { lat: number; lng: number }) {
 // Where the location is on the map
 //     IF it has an address that was never found (Google didn't answer when it was saved)
 //         -> a manager's phone looks it up, once each time the app opens
-const MAP_CREDIT = "Google Maps";     // a name, the same in every language
+const MAP_CREDIT = "Google Maps";     // what screen readers say for the logo: a name, the same in every language
 const lookedUp = new Set<string>();
 function useSpot() {
     const details = placeDetails(useDb());

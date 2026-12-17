@@ -245,7 +245,7 @@ export default function ScanRecipes() {
                     </div>
                 </section>
                 <p className="muted small">
-                    {t("The photos go to Agave's server and to Claude (Anthropic) to be read, then they're thrown away. Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.")}
+                    {t("The photos go to Agave's server and to a trusted third-party AI service to be read, then they're thrown away. Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.")}
                 </p>
             </div>
         );
