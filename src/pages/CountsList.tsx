@@ -3,6 +3,7 @@
 // A count can be any day: it's a snapshot, taken before opening or after closing.
 // The latest CLOSED count is what "on hand" means everywhere else (products, ordering).
 
+import PageTop from "../components/PageTop";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -11,7 +12,6 @@ import { today } from "../data/utils";
 import TextInput from "../components/TextInput";
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
-import { ArtInventory } from "../components/HeaderArt";
 import { t, dateStyle } from "../language";
 import Phrase from "../components/Phrase";
 import { Fold } from "../components/Presence";
@@ -34,14 +34,9 @@ export default function CountsList() {
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header with-art">
-                <ArtInventory />
-                <div>
-                    <h1>{t("Inventory")}</h1>
-                    <p className="muted">{t("A count is a snapshot of every bottle on the shelf. Count everything, any day, before you open or after you close.")}</p>
-                </div>
-                <button className="icon-circle new-circle" aria-label={t(open.length ? "Continue the count" : "Start a count")} title={t(open.length ? "Continue the count" : "Start a count")} onClick={startCount}>+</button>
-            </div>
+            {/* A count already going has its own card just below, so no + then */}
+            <PageTop title={t("Inventory")} sub={db.stockCounts.length === 0 && t("A count is a snapshot of every bottle on the shelf. Count everything, any day, before you open or after you close.")}
+                add={open.length > 0 ? null : { label: t("Start a count"), onClick: startCount }} />
 
             {/* The count in progress, front and center */}
             {open.map((count) => (

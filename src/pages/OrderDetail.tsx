@@ -4,6 +4,7 @@
 //     sent      email or text it to the rep (the order text is written for you)
 //     received  starts an invoice with the same lines, to check against the delivery
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
@@ -107,22 +108,20 @@ export default function OrderDetail() {
     return (
         <div className="page">
             <Link to="/orders" className="back">← {t("Orders")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{vendor?.companyName ?? t("Order")}</h1>
+            <PageTop back={null} title={vendor?.companyName ?? t("Order")}
+                sub={
                     <div className="tags">
                         <Status status={order.status} />
                         <span className="tag">{formatDate(order.createdAt)}</span>
                         <span className="tag house">{atLeast(orderTotal(order.id), orderPriced(order.id))}</span>
                     </div>
-                </div>
-                <div className="button-row">
-                    {draft && sends && <button onClick={() => { setOrderStatus(order.id, "sent"); toast(t("Order marked sent"), { sound: "whoosh", action: { label: t("Undo"), run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>{t("Mark sent")}</button>}
-                    {order.status === "sent" && maybe.length === 0 && <button onClick={receive}>{t("Receive delivery")}</button>}
+                }
+                main={draft && sends ? <button onClick={() => { setOrderStatus(order.id, "sent"); toast(t("Order marked sent"), { sound: "whoosh", action: { label: t("Undo"), run: () => setOrderStatus(order.id, "draft") } }); }} disabled={lines.length === 0}>{t("Mark sent")}</button>
+                    : order.status === "sent" && maybe.length === 0 && <button onClick={receive}>{t("Receive delivery")}</button>}
+                more={<>
                     {order.status === "sent" && <button className="secondary" onClick={() => setOrderStatus(order.id, "draft")}>{t("Back to draft")}</button>}
                     <button className="danger" onClick={remove}>{t("Delete")}</button>
-                </div>
-            </div>
+                </>} />
 
             {maybe.length > 0 && (
                 <section className="card">

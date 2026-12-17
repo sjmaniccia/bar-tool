@@ -5,6 +5,7 @@
 // The page they came from rides along, so "this button doesn't work" makes sense.
 // In the iPhone app it also shows how to send a marked-up screenshot through TestFlight.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useSession } from "../cloud/session";
@@ -54,12 +55,7 @@ export default function Feedback() {
 
     return (
         <div className="page page-narrow">
-            <div className="page-header">
-                <div>
-                    <h1>{t("Send feedback")}</h1>
-                    <p className="muted">{t("Ideas, problems, anything. It goes straight to the people building Agave.")}</p>
-                </div>
-            </div>
+            <PageTop title={t("Send feedback")} sub={t("Ideas, problems, anything. It goes straight to the people building Agave.")} />
 
             <section className="card feedback-card">
                 <div className="segmented" role="radiogroup" aria-label={t("What kind of feedback")}>

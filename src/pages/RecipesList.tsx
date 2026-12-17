@@ -1,19 +1,23 @@
 // ===== RecipesList.tsx =====
-// All recipes: a grid of tiles, or a table with costs. Search, sort, scan and new are icons up top.
+// All recipes: a title, a search box and the recipes. + adds one (type it in, or scan it); sorting,
+// picking several and everything else is behind the dots.
+//     ?look=1   only the ones that need a look: over the cost target, or missing a price (data/needsLook.ts)
 // A "Just recipes" place: a plain list instead (picture, name, serves), A to Z, no costs.
 // Shown as a grid of small tiles (3 across on a phone, cost % on each); bars can switch to
 // the detailed table with the list icon.
 
 import { startNewRecipe } from "../cloud/newRecipe";
-import { clearExamples, hasExamples, isExample, stillExample } from "../data/examples";
+import { clearExamples, hasExamples, isExample, recipeCount } from "../data/examples";
 import { useState } from "react";
-import HeaderBox from "../components/HeaderBox";
-import { ArtRecipes } from "../components/HeaderArt";
+import PageTop from "../components/PageTop";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { summarize, type RecipeSummary } from "../data/costing";
 import { deleteRecipe, linesUsingRecipe, updateRecipe } from "../data/actions";
 import { searchMatch, visibleRecipes } from "../data/visibility";
+import { needsLook } from "../data/needsLook";
+import { mostOpened } from "../data/opened";
+import { cloudEnabled } from "../cloud/client";
 import { PRINT_ICON } from "../components/SpecCard";
 import { addToMenu, createMenu } from "../data/menus";
 import { myRecipesBook, openMyRecipes, useSession } from "../cloud/session";
@@ -32,10 +36,11 @@ import { t } from "../language";
 import Presence from "../components/Presence";
 
 
-type SortKey = "name" | "type" | "cost" | "ingredientRatio" | "profit";
+type SortKey = "name" | "opened" | "type" | "cost" | "ingredientRatio" | "profit";
 
 const SORTS: { key: SortKey; label: string }[] = [
     { key: "name", label: "Name" },
+    { key: "opened", label: "Opened most" },
     { key: "type", label: "Type" },
     { key: "cost", label: "Cost, low to high" },
     { key: "ingredientRatio", label: "Cost %, high to low" },
@@ -43,10 +48,6 @@ const SORTS: { key: SortKey; label: string }[] = [
 ];
 
 const SEARCH_ICON = "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13 M15.5 15.5l5 5";
-const SORT_ICON = "M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4";
-const LIST_ICON = "M4 6h16 M4 12h16 M4 18h16";
-const GRID_ICON = "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z";
-const SELECT_ICON = "M9 11.5l2.2 2.2L15.5 9.5 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18";
 const MENU_ICON = "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4";
 const TRASH_ICON = "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6";
 const ARCHIVE_ICON = "M3 4h18v4H3z M5 8v12h14V8 M10 12h4";
@@ -62,7 +63,6 @@ export default function RecipesList() {
     const demo = useSession().mode === "local";       // sample data is only for the demo
     const navigate = useNavigate();
     const [search, setSearch] = useState("");
-    const [searching, setSearching] = useState(false);
     const [sort, setSortKey] = useState<SortKey>("name");
     const recipesOnly = useRecipesOnly();
     const names = useMemberNames();
@@ -119,11 +119,10 @@ export default function RecipesList() {
 
     // Each recipe with its summary, filtered by the search box
     //     by name OR what's in it ("lime" finds a Daiquiri); staff only see what's shared with them
-    // ?type=Cocktail: just one kind (the Recipes front page's "See all")
     const [params] = useSearchParams();
-    const onlyType = params.get("type");
+    const looking = params.get("look") === "1" && !staff && !recipesOnly;
     const rows = visibleRecipes(db, staff, showArchived)
-        .filter((recipe) => !onlyType || recipe.type === onlyType)
+        .filter((recipe) => !looking || needsLook(recipe))
         .map((recipe) => ({ recipe, match: searchMatch(db, recipe, search) }))
         .filter((row) => row.match !== null)
         .map(({ recipe, match }) => ({ recipe, match: match ?? "", summary: recipesOnly || staff ? null : safeSummary(recipe) }));
@@ -131,11 +130,16 @@ export default function RecipesList() {
 
     const rowMatch = (id: string) => rows.find((row) => row.recipe.id === id)?.match ?? "";
 
+    // Opened most, on this device (data/opened.ts); never opened goes last
+    const opened = sortKey === "opened" ? mostOpened(session.place?.id ?? "local", Infinity) : [];
+    const openedRank = (id: string) => opened.includes(id) ? opened.indexOf(id) : opened.length;
+
     // Sort by the chosen column (blank values sort last, and so do costs with a price missing)
     const costed = (s: RecipeSummary | null) => s !== null && s.complete ? s : null;
     rows.sort((a, b) => {
         switch (sortKey) {
             case "name": return a.recipe.name.localeCompare(b.recipe.name);
+            case "opened": return openedRank(a.recipe.id) - openedRank(b.recipe.id) || a.recipe.name.localeCompare(b.recipe.name);
             case "type": return a.recipe.type.localeCompare(b.recipe.type) || a.recipe.name.localeCompare(b.recipe.name);
             case "cost": return (costed(a.summary)?.totalCost ?? Infinity) - (costed(b.summary)?.totalCost ?? Infinity);
             case "ingredientRatio": return (costed(b.summary)?.ingredientRatio ?? -1) - (costed(a.summary)?.ingredientRatio ?? -1);
@@ -148,48 +152,37 @@ export default function RecipesList() {
         navigate(startNewRecipe());
     }
 
-    // For the header box: how many recipes there are, preps included (the same number as Home and a scan's "Saved 3 recipes")
-    //     the examples only count while there's nothing else
-    const listed = visibleRecipes(db, staff);
-    const count = listed.filter((r) => !stillExample(r)).length || listed.length;
+    // The same number as Home and a scan's "Saved 3 recipes"
+    const count = recipeCount(visibleRecipes(db, staff));
     const countLine = t(count === 1 ? "{n} recipe" : "{n} recipes", { n: count });
 
     return (
         <div className="page tile-page">
-            {/* The header box: the name, how many, a short note on what the page is for, your drinks' names behind */}
-            <HeaderBox heading compact title={personal ? t("My recipes") : t("Recipes")} art={<ArtRecipes />}
-                lines={[{ icon: "glass", text: countLine }]}
-                note={personal ? t("Only you see these, wherever you work.")
-                    : staff ? t("The house specs. Tap one for the build.")
-                    : recipesOnly ? t("Tap one to cook it.")
-                    : t("Costed to the penny.")} />
+            <PageTop title={personal ? t("My recipes") : t("All recipes")} sub={countLine}
+                add={staff ? null : { label: t("Add a recipe"), ways: (
+                    <>
+                        <button onClick={newRecipe}>{t("Type one in")}</button>
+                        {cloudEnabled && <Link className="button secondary" to="/recipes/scan"><Icon d={SCAN_ICON} size={18} /> {t("Scan recipes")}</Link>}
+                        {!recipesOnly && myRecipesBook() && <Link className="button secondary" to="/recipes/bring">{t("Bring from My recipes")}</Link>}
+                    </>
+                ) }}
+                main={picked && <button onClick={() => setPicked(null)}>{t("Done picking")}</button>}
+                more={!staff && db.recipes.length > 0 && !picked && (
+                    <>
+                        {!recipesOnly && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
+                            archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
+                        <button className="secondary" onClick={() => setPicked(new Set())}>{t("Pick recipes")}</button>
+                        {hasExamples(db) && <button className="secondary" onClick={removeExamples}>{t("Remove the examples")}</button>}
+                    </>
+                )} />
 
-            {/* Under it: search, then the icons */}
-            <div className="list-tools">
-                {/* Just the magnifying glass until it's tapped; then the box, and it folds back when empty */}
-                {searching || search ? (
-                    <label className="search-box">
-                        <Icon d={SEARCH_ICON} size={18} />
-                        <input type="search" aria-label={t("Search recipes")} autoFocus value={search}
-                            onChange={(e) => setSearch(e.target.value)} onBlur={() => { if (!search) setSearching(false); }} />
-                    </label>
-                ) : (
-                    <button className="icon-circle" aria-label={t("Search recipes")} title={t("Search")} onClick={() => setSearching(true)}>
-                        <Icon d={SEARCH_ICON} size={18} />
-                    </button>
-                )}
-                {!(searching || search) && <span className="list-tools-gap" />}
-                <div className="icon-bar">
-                    {!recipesOnly && !staff && <ViewMenu sort={sortKey} onSort={setSortKey} view={view} onView={setView}
-                        archived={archivedCount} showArchived={showArchived} onShowArchived={setShowArchived} />}
-                    {db.recipes.length > 0 && !staff && (
-                        <button className={"icon-circle" + (picked ? " on" : "")} aria-pressed={picked !== null} aria-label={picked ? t("Done picking") : t("Pick recipes")} title={picked ? t("Done") : t("Pick")}
-                            onClick={() => setPicked(picked ? null : new Set())}><Icon d={SELECT_ICON} size={18} /></button>
-                    )}
-                    {!staff && <Link className="icon-circle" to="/recipes/scan" aria-label={t("Scan recipes")} title={t("Scan recipes")}><Icon d={SCAN_ICON} size={18} /></Link>}
-                    {!staff && <button className="icon-circle new-circle solid" aria-label={t("New recipe")} title={t("New recipe")} onClick={newRecipe}>+</button>}
-                </div>
-            </div>
+            {db.recipes.length > 0 && (
+                <label className="search-box">
+                    <Icon d={SEARCH_ICON} size={18} />
+                    <input type="search" aria-label={t("Search recipes")} placeholder={t("A name, or an ingredient")} value={search} onChange={(e) => setSearch(e.target.value)} />
+                </label>
+            )}
+            {looking && <p className="muted small">{t("Over the cost target, or missing a price")} <Link to="/recipes">{t("Show all")}</Link></p>}
             {!staff && !picked && <ExamplesNote />}
             {staff && session.mode === "ready" && <MineCard />}
             {picked && <p className="muted small pick-hint">{t("Tap recipes to pick them.")}</p>}
@@ -312,46 +305,24 @@ export default function RecipesList() {
     );
 }
 
-// One icon for how the list looks: sort by, and tiles or a list with costs
+// How the list looks, in the dots' sheet: tiles or a list with costs, the order, and archived ones
 function ViewMenu({ sort, onSort, view, onView, archived, showArchived, onShowArchived }: {
     sort: SortKey; onSort: (key: SortKey) => void; view: "grid" | "list"; onView: (v: "grid" | "list") => void;
     archived: number; showArchived: boolean; onShowArchived: (on: boolean) => void;
 }) {
-    const [open, setOpen] = useState(false);
     return (
-        <span className="pop-wrap">
-            <button className={"icon-circle" + (sort !== "name" || view !== "grid" || showArchived ? " on" : "")} aria-label={t("Sort and view")} title={t("Sort and view")} aria-expanded={open} onClick={() => setOpen(!open)}>
-                <Icon d={SORT_ICON} size={18} />
-            </button>
-            <Presence>
-                {open && (
-                    <>
-                        <span className="pop-backdrop" onClick={() => setOpen(false)} />
-                        <span className="pop-menu" role="menu">
-                            <span className="pop-title">{t("Show as")}</span>
-                            <span className="pop-segment">
-                                <button aria-pressed={view === "grid"} onClick={() => { onView("grid"); setOpen(false); }}><Icon d={GRID_ICON} size={16} /> {t("Tiles")}</button>
-                                <button aria-pressed={view === "list"} onClick={() => { onView("list"); setOpen(false); }}><Icon d={LIST_ICON} size={16} /> {t("List")}</button>
-                            </span>
-                            <span className="pop-title">{t("Sort by")}</span>
-                            {SORTS.map((s) => (
-                                <button key={s.key} role="menuitemradio" aria-checked={sort === s.key} className="pop-item" onClick={() => { onSort(s.key); setOpen(false); }}>
-                                    <span>{t(s.label)}</span>{sort === s.key && <span aria-hidden="true">✓</span>}
-                                </button>
-                            ))}
-                            {archived > 0 && (
-                                <>
-                                    <span className="pop-title">{t("Archived")}</span>
-                                    <button role="menuitemcheckbox" aria-checked={showArchived} className="pop-item" onClick={() => { onShowArchived(!showArchived); setOpen(false); }}>
-                                        <span>{t("Show archived ({n})", { n: archived })}</span>{showArchived && <span aria-hidden="true">✓</span>}
-                                    </button>
-                                </>
-                            )}
-                        </span>
-                    </>
-                )}
-            </Presence>
-        </span>
+        <>
+            <label className="form-field">
+                <span>{t("Sort by")}</span>
+                <select value={sort} onChange={(e) => onSort(e.target.value as SortKey)}>
+                    {SORTS.map((s) => <option key={s.key} value={s.key}>{t(s.label)}</option>)}
+                </select>
+            </label>
+            <button className="secondary" onClick={() => onView(view === "grid" ? "list" : "grid")}>{view === "grid" ? t("Show as a list with costs") : t("Show as tiles")}</button>
+            {archived > 0 && (
+                <button className="secondary" onClick={() => onShowArchived(!showArchived)}>{showArchived ? t("Hide archived") : t("Show archived ({n})", { n: archived })}</button>
+            )}
+        </>
     );
 }
 
@@ -420,23 +391,16 @@ export function MineCard() {
 }
 
 
-// The worked example every new location starts with (data/examples.ts), and the one tap to remove it:
-//     only examples   -> "Made up: open the Gimlet to see how it works. Know your way around? Remove them"
-//     some of theirs  -> "Done with the examples? Remove them"
+// The worked example every new location starts with (data/examples.ts).
+//     Removing it is behind the dots. The line here only shows while there's nothing of theirs yet
+function removeExamples() {
+    if (!confirm(t("Remove every (Example) item? The example drink, preps, products, distributor, invoice and menu go. Anything of yours stays."))) return;
+    clearExamples();
+    toast(t("Examples removed"), { sub: t("It's all yours from here."), sound: "tick" });
+}
+
 function ExamplesNote() {
     const db = useDb();
-    if (!hasExamples(db)) return null;
-    const theirs = db.recipes.some((r) => !isExample(r.id));
-    function remove() {
-        if (!confirm(t("Remove every (Example) item? The example drink, preps, products, distributor, invoice and menu go. Anything of yours stays."))) return;
-        clearExamples();
-        toast(t("Examples removed"), { sub: t("It's all yours from here."), sound: "tick" });
-    }
-    return (
-        <p className="muted small examples-note">
-            {theirs
-                ? <>{t("Done with the examples?")} <button className="link-button" onClick={remove}>{t("Remove them")}</button></>
-                : <>{t("Open the Gimlet to see how a cost adds up.")} <button className="link-button" onClick={remove}>{t("Remove the examples")}</button></>}
-        </p>
-    );
+    if (!hasExamples(db) || db.recipes.some((r) => !isExample(r.id))) return null;
+    return <p className="muted small">{t("Open the Gimlet to see how a cost adds up.")}</p>;
 }

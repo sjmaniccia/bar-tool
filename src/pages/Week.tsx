@@ -8,6 +8,7 @@
 //     MONEY       pour cost and $ missing between the last two counts; $ wasted; vendor price changes
 //     AHEAD       events in the next 7 days
 
+import PageTop from "../components/PageTop";
 import { Link, useNavigate } from "react-router";
 import { useState } from "react";
 import { useDb } from "../data/storage";
@@ -34,12 +35,7 @@ export default function Week() {
 
     return (
         <div className="page week-page">
-            <div className="page-header">
-                <div>
-                    <h1>{t("Your week")}</h1>
-                    <p className="muted">{t("{from} to {to}", { from: formatDate(week.from), to: formatDate(week.to) })}</p>
-                </div>
-            </div>
+            <PageTop title={t("Your week")} sub={t("{from} to {to}", { from: formatDate(week.from), to: formatDate(week.to) })} />
 
             {week.holiday && (
                 <section className="card plan-prompt">

@@ -6,6 +6,7 @@
 // "Ignore" is for things that aren't drinks or dishes (gift cards, merch, service fees).
 
 import { Link, useNavigate, useParams } from "react-router";
+import PageTop from "../components/PageTop";
 import { useDb } from "../data/storage";
 import { deleteSalesImport, isIgnored, isRefundOnly, linkPosItem, needsMatch, netSales } from "../data/variance";
 import { findById, formatDate, formatMoney } from "../data/utils";
@@ -43,20 +44,16 @@ export default function SalesDetail() {
     return (
         <div className="page">
             <Link to="/sales" className="back">← {t("Sales")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{report.name}</h1>
+            <PageTop back={null} title={report.name}
+                sub={
                     <div className="tags">
                         <span className="tag">{t("{from} to {to}", { from: formatDate(report.startDate), to: formatDate(report.endDate) })}</span>
                         <span className="tag house">{formatMoney(total)}</span>
                         {unmatched > 0 && <span className="tag warn-tag">{t("{n} to match", { n: unmatched })}</span>}
                     </div>
-                </div>
-                <div className="button-row">
-                    <Link className="button" to="/reports">{t("See variance")}</Link>
-                    <button className="danger" onClick={() => { if (confirm(t("Delete this sales report?"))) { deleteSalesImport(report.id); navigate("/sales"); } }}>{t("Delete")}</button>
-                </div>
-            </div>
+                }
+                main={<Link className="button" to="/reports">{t("See variance")}</Link>}
+                more={<button className="danger" onClick={() => { if (confirm(t("Delete this sales report?"))) { deleteSalesImport(report.id); navigate("/sales"); } }}>{t("Delete")}</button>} />
 
             {unmatched > 0 && (
                 <section className="card warn-box">

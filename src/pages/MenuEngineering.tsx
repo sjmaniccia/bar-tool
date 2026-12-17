@@ -3,13 +3,13 @@
 //     the four boxes first (Stars, Plowhorses, Puzzles, Dogs) with what to do about each,
 //     then every item with its numbers. One recipe type at a time; 7, 30 or 90 days.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
 import { formatMoney, formatPercent, today } from "../data/utils";
 import { engineeredTypes, menuEngineering, QUADRANTS, type Quadrant } from "../data/menuEngineering";
 import type { RecipeType } from "../data/types";
-import { ArtNumbers } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 
@@ -30,16 +30,8 @@ export default function MenuEngineering() {
 
     return (
         <div className="page menu-page eng-page">
-            <div className="page-header with-art">
-                <ArtNumbers />
-                <div>
-                    <h1>{t("Menu engineering")}</h1>
-                    <p className="muted small">{t("What sold in the last {n} days, and what each item earns per sale.", { n: days })}</p>
-                </div>
-                <div className="segmented" role="group" aria-label={t("Period")}>
-                    {[7, 30, 90].map((d) => <button key={d} className={d === days ? "on" : ""} onClick={() => setDays(d)}>{t("{n} days", { n: d })}</button>)}
-                </div>
-            </div>
+            <PageTop title={t("Menu engineering")} sub={t("What sold in the last {n} days, and what each item earns per sale.", { n: days })}
+                more={[7, 30, 90].map((d) => <button key={d} className="secondary" aria-pressed={d === days} onClick={() => setDays(d)}>{t("Last {n} days", { n: d })}{d === days && " ✓"}</button>)} />
 
             {types.length > 1 && (
                 <div className="tab-row compact" role="tablist">

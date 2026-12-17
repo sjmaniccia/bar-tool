@@ -3,7 +3,7 @@
 // The name and note are edited where they sit; a line's pencil moves it or takes it off.
 // Red cost % = over that recipe type's target. The printer icon (top right) prints the specs.
 
-import { PRINT_ICON } from "../components/SpecCard";
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { toast } from "../feedback";
 import { Link, useNavigate, useParams } from "react-router";
@@ -20,7 +20,6 @@ import { t } from "../language";
 import { Fold } from "../components/Presence";
 import StaffSwitch from "../components/StaffSwitch";
 import { smoothly } from "../smooth";
-import { TRASH_ICON } from "../components/LineIcon";
 
 export default function MenuDetail() {
     const db = useDb();
@@ -53,23 +52,30 @@ export default function MenuDetail() {
         navigate("/menus");
     }
 
+    function archive() {
+        smoothly(() => updateMenu(menu!.id, { archived: !menu!.archived }));
+        toast(menu!.archived ? t("Back on the list") : t("Archived {what}", { what: menu!.name }), { sub: menu!.archived ? undefined : t("Staff can't see it. Its recipes stay as they are.") });
+    }
+
     return (
         <div className="page menu-page">
-            <div className="family-top">
-                <Link to="/menus" className="back">← {t("Menus")}</Link>
-                <span className="button-row">
-                    <Link className="icon-button plain" to={"/menus/" + menu.id + "/specs"} aria-label={t("Print the specs")} title={t("Print the specs")}>
-                        <Icon d={PRINT_ICON} />
-                    </Link>
-                    <button className="icon-button plain delete-icon" aria-label={t("Delete menu")} title={t("Delete menu")} onClick={remove}><Icon d={TRASH_ICON} /></button>
-                </span>
-            </div>
-            <div>
-                {menu.archived && <p className="tag archived-tag">{t("Archived · staff can't see it")}</p>}
-                <EditableTitle value={menu.name} label={t("Menu name")} onSave={(name) => updateMenu(menu.id, { name })} />
-                <TextInput className="menu-note-input" value={menu.description} placeholder={t("+ Add a note: where or when it's served")}
-                    ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
-            </div>
+            <PageTop back={{ to: "/menus", label: "Menus" }}
+                title={
+                    <>
+                        {menu.archived && <p className="tag archived-tag">{t("Archived · staff can't see it")}</p>}
+                        <EditableTitle value={menu.name} label={t("Menu name")} onSave={(name) => updateMenu(menu.id, { name })} />
+                        <TextInput className="menu-note-input" value={menu.description} placeholder={t("+ Add a note: where or when it's served")}
+                            ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
+                    </>
+                }
+                more={
+                    <>
+                        <Link className="button secondary" to={"/menus/" + menu.id + "/specs"}>{t("Print the specs")}</Link>
+                        {/* Archive: off the menus list, and staff can't see it (its recipes stay) */}
+                        <button className="secondary" onClick={archive}>{menu.archived ? t("Bring it back") : t("Archive menu")}</button>
+                        <button className="danger" onClick={remove}>{t("Delete menu")}</button>
+                    </>
+                } />
 
             {!menu.archived && <StaffSwitch on={menu.staffCanSee !== false} onChange={(staffCanSee) => updateMenu(menu.id, { staffCanSee })} />}
 
@@ -134,18 +140,6 @@ export default function MenuDetail() {
                     <button className="secondary" disabled={adding === ""} onClick={() => smoothly(() => { addToMenu(menu.id, adding); setAdding(""); })}>{t("Add")}</button>
                 </li>
             </ul>
-
-            <div className="menu-bottom-actions">
-                {/* Archive: off the menus list, and staff can't see it (its recipes stay) */}
-                <button className="link-button family-delete" onClick={() => { smoothly(() => updateMenu(menu.id, { archived: !menu.archived })); toast(menu.archived ? t("Back on the list") : t("Archived {what}", { what: menu.name }), { sub: menu.archived ? undefined : t("Staff can't see it. Its recipes stay as they are.") }); }}>
-                    <Icon d="M3 4h18v4H3z M5 8v12h14V8 M10 12h4" size={16} /> {menu.archived ? t("Bring it back") : t("Archive menu")}
-                </button>
-            </div>
         </div>
     );
-}
-
-
-function Icon({ d, size = 20 }: { d: string; size?: number }) {
-    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }

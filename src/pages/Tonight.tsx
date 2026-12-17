@@ -1,17 +1,18 @@
 // ===== Tonight.tsx =====
 // Everything about tonight's shift on one page, so Home can stay short:
 //     the pre-shift notes (managers post them here), what's 86'd, and who's on.
-// At the top, a header box with this week across it (HeaderWeek): today filled green, a dot
+// At the top, this week across (HeaderWeek): today filled green, a dot
 // on days with an event, a holiday or notes. Tap a day to see what's on it.
 // Today's prep is one line here, when there is any.
 // The notices strip and Home's Tonight tile both lead here.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { EightySixCard, PreshiftCard } from "../components/Tonight";
 import TonightCrew from "../components/TonightCrew";
 import { PAGE_ICONS } from "../components/Layout";
-import HeaderBox, { HeaderWeek } from "../components/HeaderBox";
+import { HeaderWeek } from "../components/HeaderBox";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { prepLeft, weekDays } from "../data/glance";
@@ -30,19 +31,16 @@ export default function Tonight() {
     const dayName = new Date(day.date + "T12:00:00").toLocaleDateString(dateStyle(), { weekday: "long" });
     return (
         <div className="page tonight-page">
-            <HeaderBox heading title={t("Tonight")}
-                lines={[{ icon: "calendar", text: new Date().toLocaleDateString(dateStyle(), { weekday: "long", month: "long", day: "numeric" }) }]}
-                week={
-                    <>
-                        <HeaderWeek days={days} picked={picked} onPick={setPicked} />
-                        {/* The picked day, in a line: what's on it, and (managers) where to plan it */}
-                        <span className="header-week-what" aria-live="polite">
-                            <strong>{day.today ? t("Today") : dayName}</strong>
-                            {" · "}{day.what.length > 0 ? day.what.join(", ") : t("Nothing planned")}
-                            {!staff && !day.today && <>{" · "}<Link to="/events">{t("Plan an event")}</Link></>}
-                        </span>
-                    </>
-                } />
+            <PageTop title={t("Tonight")} sub={new Date().toLocaleDateString(dateStyle(), { weekday: "long", month: "long", day: "numeric" })} />
+            <div className="tonight-week">
+                <HeaderWeek days={days} picked={picked} onPick={setPicked} />
+                {/* The picked day, in a line: what's on it, and (managers) where to plan it */}
+                <span className="header-week-what" aria-live="polite">
+                    <strong>{day.today ? t("Today") : dayName}</strong>
+                    {" · "}{day.what.length > 0 ? day.what.join(", ") : t("Nothing planned")}
+                    {!staff && !day.today && <>{" · "}<Link to="/events">{t("Plan an event")}</Link></>}
+                </span>
+            </div>
             <PreshiftCard />
             {/* The + menu's "86 something" lands here with ?eightySix=1 */}
             <EightySixCard startOpen={params.get("eightySix") === "1"} />

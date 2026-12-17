@@ -5,10 +5,11 @@
 //                   staff     Home · Tonight · Recipes · Training
 //                   manager   Home · Recipes · Stock · Team
 //                   owner/GM  Home · Recipes · Stock · Numbers (the GM runs the place like an owner: cloud/roles.ts)
-//               Recipes, Stock and Numbers open their hub (pages/Hub.tsx): every page in the
-//               section as a card with a live number. Inside a section, its pages are pills at the top.
+//               Recipes, Stock and Numbers open their tiles (pages/Hub.tsx). Inside, an arrow goes back
+//               to the tiles (components/PageTop.tsx), and the logo's menu jumps straight to any page.
 //     COMPUTER  the same sections down the left, with their pages under them
-//     TOP BAR   the location's name, saved/offline, Scan (managers and owners), Invite, the profile menu
+//     TOP BAR   the location's name, saved/offline, the profile menu. On Home only: Scan (managers and
+//               owners) and Invite
 //               Scan opens "What are you scanning?" (pages/Scan.tsx): invoice, recipe, waste log, barcode
 //
 // Sections show up as the location sets up (data/setup.ts): a new location sees only Home and
@@ -26,7 +27,7 @@ import { startNewRecipe } from "../cloud/newRecipe";
 import { usePlan } from "../cloud/plan";
 import { ProMark } from "./Pro";
 import { Avatar } from "./SettingsList";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { leaveDemo, openMyRecipes, signOut, switchPlace, useSession, clearNotice, type Session } from "../cloud/session";
 import { placesIManage } from "../cloud/places";
@@ -81,7 +82,7 @@ const MANAGER_SECTIONS: Section[] = [
             { to: "/recipes", label: "All recipes" },
             { to: "/menus", label: "Menus" },
             { to: "/prep", label: "Prep list" },
-            { to: "/events", label: "Event calendar" },
+            { to: "/events", label: "Events" },
             { to: "/ingredients", label: "Ingredients" },     // what recipes are made of (Products, in Stock, is what you buy)
             { to: "/training", label: "Training" }
         ],
@@ -314,17 +315,6 @@ export default function Layout() {
     // WHEN the page changes, close any open sheet
     useEffect(() => setSheet(null), [location.pathname]);
 
-    // Phones: slide the row of page pills so the open page's pill shows
-    //     (Waste is the last one in Stock: without this, nothing looks picked)
-    const pills = useRef<HTMLElement>(null);
-    useEffect(() => {
-        const row = pills.current;
-        const on = row?.querySelector<HTMLElement>(".active");
-        if (!row || !on) return;
-        const past = on.getBoundingClientRect().left - row.getBoundingClientRect().left;
-        row.scrollLeft += past - (row.clientWidth - on.offsetWidth) / 2;
-    }, [location.pathname]);
-
     // The place's own color and logo (data/brand.ts): on while it's open, off when it isn't
     const brand = placeBrand(data, usePlan().isPro);
     useEffect(() => {
@@ -385,7 +375,7 @@ export default function Layout() {
     const currentTab = tabOf(location.pathname, tabs);
     // Scan: managers and owners; a recipe book only scans recipes, so it goes straight there
     const scanTo = staff ? null : personal || recipesOnly ? "/recipes/scan" : "/scan";
-    const onHub = location.pathname.startsWith("/hub/");
+    const onHome = location.pathname === "/";
     // The logo's menu also has Tonight, and Team (no longer a tab for owners)
     const menuExtras = personal || recipesOnly ? [] : [
         { to: "/tonight", label: "Tonight", icon: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" },
@@ -409,12 +399,12 @@ export default function Layout() {
                 <div className="topbar-right">
                     {session.mode === "ready" && <SyncBadge session={session} />}
                     {/* Scan first, filled green: the main thing to do from here */}
-                    {scanTo && (
+                    {onHome && scanTo && (
                         <Link to={scanTo} className="icon-circle scan-button" aria-label={t("Scan something in")} title={t("Scan something in")}>
                             <BoldIcon name="scan" size={22} />
                         </Link>
                     )}
-                    {canInvite && (
+                    {onHome && canInvite && (
                         inviteLoud ? (
                             <button className="invite-pill" aria-label={t("Invite")} onClick={() => setSheet("invite")}>
                                 <BoldIcon name="invite" size={18} /><span className="invite-word">{t("Invite")}</span>
@@ -461,12 +451,6 @@ export default function Layout() {
                 )}
                 {session.mode === "local" && couldNotSave() && (
                     <p className="sync-message error no-print" role="alert">{t("This device is out of space, so your latest changes aren't saved. They'll be gone if you close Agave.")}</p>
-                )}
-                {/* On phones: the current section's pages, as pills */}
-                {current && current.pages.length > 1 && !onHub && (
-                    <nav ref={pills} className="section-pills no-print" aria-label={t(current.label)}>
-                        {current.pages.map((p) => <NavLink key={p.to} to={p.to} className="pill">{t(p.label)}</NavLink>)}
-                    </nav>
                 )}
                 {canOpen(location.pathname, role) ? <Outlet /> : <NotAllowed />}
             </main>

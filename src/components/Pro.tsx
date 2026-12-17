@@ -18,6 +18,7 @@ import { usePlan } from "../cloud/plan";
 import { useSession } from "../cloud/session";
 import { featureInfo, PRICES, TRIAL_DAYS, type ProFeature } from "../data/plans";
 import { SvgIcon } from "./SettingsList";
+import { SectionBack } from "./PageTop";
 import { t } from "../language";
 
 export function ProPage({ feature, children }: { feature: ProFeature; children: ReactNode }) {
@@ -27,6 +28,7 @@ export function ProPage({ feature, children }: { feature: ProFeature; children: 
     const info = featureInfo(feature);
     return (
         <div className="page page-narrow pro-locked">
+            <SectionBack />
             <span className="pro-locked-icon" aria-hidden="true"><SvgIcon d={info.icon} size={30} /></span>
             <span className="pro-tag">Agave Pro</span>
             <h1>{t(info.title)}</h1>

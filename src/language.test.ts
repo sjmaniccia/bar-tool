@@ -60,14 +60,14 @@ function phrasesIn(file: string): string[] {
 
 // Words kept in a list and translated when they're drawn: t(tab.label), t(PART_NAMES[p])
 function listedWords(): string[] {
-    const labels = [files["./components/Layout.tsx"], files["./pages/RecipesHome.tsx"]]
+    const labels = [files["./components/Layout.tsx"], files["./data/upFrom.ts"], files["./pages/Catalog.tsx"]]
         .flatMap((source) => [...source.matchAll(/\blabel: ("(?:[^"\\\n]|\\.)*")/g)].map((m) => unquote(m[1])));
     const parts = [files["./components/TrainingParts.tsx"], files["./components/SellPractice.tsx"], files["./components/recipe/GridMaker.tsx"]]
         .flatMap((source) => [...source.matchAll(/const (?:PART_NAMES|ASK|WHY)\b[^=]*= \{([^}]*)\}/g)])
         .flatMap((m) => (m[1].match(QUOTED) ?? []).map(unquote)).filter((text) => text !== "");
-    // The setup steps, and Call it's starters
-    const home = [files["./data/setup.ts"], files["./components/CallIt.tsx"]]
-        .flatMap((source) => [...source.matchAll(/const (?:STEP_NAMES|LATER_NAMES|STARTER_LABELS)\b[^=]*= \{([^}]*)\}/g)])
+    // The setup steps, Call it's starters, and Training's pages
+    const home = [files["./data/setup.ts"], files["./components/CallIt.tsx"], files["./pages/Training.tsx"]]
+        .flatMap((source) => [...source.matchAll(/const (?:STEP_NAMES|LATER_NAMES|STARTER_LABELS|MODES)\b[^=]*= \{([^}]*)\}/g)])
         .flatMap((m) => [...m[1].matchAll(/: ("(?:[^"\\\n]|\\.)*")/g)].map((word) => unquote(word[1])));
     // Cards, choices and page names: { label: "Spill" }, { sub: open ? "Ready to send" : "None waiting" }
     const cards = ["./data/brand.ts", "./pages/Places.tsx", "./pages/Hub.tsx", "./data/callIt.ts", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx", "./pages/Feedback.tsx", "./textSize.ts", "./theme.ts"]
@@ -88,7 +88,7 @@ function listedWords(): string[] {
         "ingredients", "amounts", "glass", "garnish", "spot the mistake"];
 }
 
-const SORT_LABELS = ["Name", "Type", "Cost, low to high", "Cost %, high to low", "Profit, high to low"];        // RecipesList.tsx
+const SORT_LABELS = ["Name", "Opened most", "Type", "Cost, low to high", "Cost %, high to low", "Profit, high to low"];        // RecipesList.tsx
 
 const blanks = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(" ");
 const links = (text: string) => (text.match(/\[[^\]]+\]/g) ?? []).length;
@@ -173,7 +173,7 @@ describe("adding a language", () => {
 // These screens are all translated now, so plain words between tags were forgotten
 describe("finished screens", () => {
     const finished = ["./pages/Training.tsx", "./components/TrainingParts.tsx", "./components/SellPractice.tsx",
-        "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/RecipesHome.tsx", "./pages/Classics.tsx",
+        "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/Classics.tsx",
         "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx",
         "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./pages/Setup.tsx",
         "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx",
@@ -233,13 +233,11 @@ describe("finished screens", () => {
         "./components/BrandMark.tsx",
         "./components/EditableTitle.tsx",
         "./components/Gate.tsx",
-        "./components/HeaderArt.tsx",
         "./components/HeaderBox.tsx",
         "./components/LineIcon.tsx",
         "./components/MiniGrid.tsx",
         "./components/PencilIcon.tsx",
         "./components/Phrase.tsx",
-        "./components/SectionArt.tsx",
         "./components/Sheet.tsx",
         "./components/TextInput.tsx",
         "./components/Status.tsx"];

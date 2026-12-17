@@ -5,6 +5,7 @@
 //         tick it done when it's made
 // Managers set the pars here too (Set pars), in each recipe's yield unit.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
@@ -18,7 +19,6 @@ import { canEdit } from "../cloud/access";
 import { useSession } from "../cloud/session";
 import AmountInput from "../components/AmountInput";
 import { staffCanSee } from "../data/visibility";
-import { PrepArt } from "../components/SectionArt";
 import { dateStyle, t } from "../language";
 
 // "1 1/2 cup", or "1 1/2 tazas" in Spanish. Always the recipe's own unit, even for someone who picked
@@ -40,20 +40,10 @@ export default function PrepList() {
 
     return (
         <div className="page prep-page">
-            <div className="page-header with-art">
-                <PrepArt />
-                <div>
-                    <h1>{t("Prep list")}</h1>
-                    <p className="muted small">{dayLabel}
-                        {rows.length > 0 && <> · {counted < rows.length ? t("{n} to check", { n: rows.length - counted }) : toMake === 0 ? t("all set") : t("{n} to make", { n: toMake })}</>}
-                    </p>
-                </div>
-                {manager && (
-                    <button className={settingPars ? "" : "secondary"} onClick={() => setSettingPars(!settingPars)}>
-                        {settingPars ? t("Done") : t("Set pars")}
-                    </button>
-                )}
-            </div>
+            <PageTop title={t("Prep list")}
+                sub={<>{dayLabel}{rows.length > 0 && <> · {counted < rows.length ? t("{n} to check", { n: rows.length - counted }) : toMake === 0 ? t("all set") : t("{n} to make", { n: toMake })}</>}</>}
+                main={settingPars && <button onClick={() => setSettingPars(false)}>{t("Done")}</button>}
+                more={manager && !settingPars && <button className="secondary" onClick={() => setSettingPars(true)}>{t("Set pars")}</button>} />
 
             {settingPars ? <SetPars /> : rows.length === 0 ? (
                 <section className="card empty-state">

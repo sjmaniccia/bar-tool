@@ -5,6 +5,7 @@
 //     Exports    CSVs for the accountant or a spreadsheet
 //     Import     a products sheet -> preview -> add or update the library
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
@@ -70,14 +71,9 @@ export default function DataPage() {
 
     return (
         <div className="page">
-            <div className="page-header">
-                <div>
-                    <h1>{t("Data")}</h1>
-                    <p className="muted">{t(signedIn
-                        ? "Your data is saved to your account. Keep a copy, take it to a spreadsheet, or bring a price list in."
-                        : "Your data lives in this browser. Back it up, take it to a spreadsheet, or bring a price list in.")}</p>
-                </div>
-            </div>
+            <PageTop title={t("Data")} sub={t(signedIn
+                ? "Your data is saved to your account. Keep a copy, take it to a spreadsheet, or bring a price list in."
+                : "Your data lives in this browser. Back it up, take it to a spreadsheet, or bring a price list in.")} />
 
             <section className="card">
                 <h2>{t("Backup")}</h2>

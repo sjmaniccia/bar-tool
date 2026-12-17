@@ -8,6 +8,7 @@
 //     the maker     renames, reorders, deletes the menu, takes off anyone's dish
 //     the owner     same as the maker, on every menu
 
+import PageTop from "../components/PageTop";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -21,7 +22,6 @@ import TextInput from "../components/TextInput";
 import EditableTitle from "../components/EditableTitle";
 import PencilIcon from "../components/PencilIcon";
 import { BoldName } from "../components/Phrase";
-import { Icon, TRASH_ICON } from "../components/LineIcon";
 import { ClassicsLine, MenuPeek } from "./MenusList";
 import { TYPE_TINTS } from "../data/tints";
 import { t } from "../language";
@@ -44,12 +44,7 @@ export function FamilyMenusList() {
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header">
-                <div>
-                    <h1>{t("Menus")}</h1>
-                    <p className="muted">{t("A meal's worth of recipes, like Thanksgiving or Sunday dinner. Anyone can add a dish to any menu.")}</p>
-                </div>
-            </div>
+            <PageTop title={t("Menus")} sub={db.menus.length === 0 && t("A meal's worth of recipes, like Thanksgiving or Sunday dinner. Anyone can add a dish to any menu.")} />
             <form className="card menu-new" onSubmit={make}>
                 <input value={name} maxLength={80} placeholder={t("New menu: Thanksgiving, Sunday dinner…")} aria-label={t("New menu name")} onChange={(e) => setName(e.target.value)} />
                 <button type="submit" disabled={name.trim() === ""}>{t("Make it")}</button>
@@ -105,17 +100,17 @@ export function FamilyMenuDetail({ menu }: { menu: Menu }) {
 
     return (
         <div className="page menu-page">
-            <div className="family-top">
-                <Link to="/menus" className="back">← {t("Menus")}</Link>
-                {runsIt && <button className="icon-button plain delete-icon" aria-label={t("Delete menu")} title={t("Delete menu")} onClick={remove}><Icon d={TRASH_ICON} /></button>}
-            </div>
-            <div>
-                <EditableTitle value={menu.name} label={t("Menu name")} readOnly={!runsIt} onSave={(name) => updateMenu(menu.id, { name })} />
-                {runsIt ? (
-                    <TextInput className="menu-note-input" value={menu.description} placeholder={t("+ Add a note: when it's made, who's coming")}
-                        ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
-                ) : menu.description && <p className="muted">{menu.description}</p>}
-            </div>
+            <PageTop back={{ to: "/menus", label: "Menus" }}
+                title={
+                    <>
+                        <EditableTitle value={menu.name} label={t("Menu name")} readOnly={!runsIt} onSave={(name) => updateMenu(menu.id, { name })} />
+                        {runsIt ? (
+                            <TextInput className="menu-note-input" value={menu.description} placeholder={t("+ Add a note: when it's made, who's coming")}
+                                ariaLabel={t("Menu note")} onSave={(description) => updateMenu(menu.id, { description })} />
+                        ) : menu.description && <p className="muted">{menu.description}</p>}
+                    </>
+                }
+                more={runsIt && <button className="danger" onClick={remove}>{t("Delete menu")}</button>} />
             <div className="menu-stats">
                 <span><strong>{items.length}</strong> {t(items.length === 1 ? "dish" : "dishes")}</span>
                 {madeBy && <span><BoldName text={t("Made by {name}")} name={madeBy} /></span>}

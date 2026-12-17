@@ -1,6 +1,7 @@
 // ===== Training.tsx =====
 // Staff learn the house specs from the bar's own recipes.
-//     Pick what to study: one menu, or every cocktail
+//     The front: four tiles, a way to study each (and the team's progress, for managers)
+//     Inside one: pick what to study, one menu or every cocktail
 //     PRACTICE     say each drink's build from memory, flip, tap what you got right; drinks with a
 //                  near-twin sometimes ask you to spot the mistake. Saved, so what you miss comes
 //                  back and what you know waits (components/TrainingParts.tsx, data/practice.ts)
@@ -10,6 +11,7 @@
 //     QUIZ         10 multiple-choice questions, score at the end, review what was missed
 //     TEAM         managers: everyone's progress, sign-offs, spec changes, most missed
 //
+//     #/training?mode=quiz    one of them (an address of its own, so the phone's Back works)
 //     #/training?practice=1   opens straight into a practice round (from Home)
 
 import { useState } from "react";
@@ -22,19 +24,22 @@ import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question } from "../data/training";
 import { sellCards } from "../data/selling";
 import SellPractice from "../components/SellPractice";
-import { ArtFlashCards } from "../components/HeaderArt";
+import PageTop from "../components/PageTop";
+import { BigTile, QuietLines } from "../components/Tiles";
 import Phrase from "../components/Phrase";
 import { smoothly } from "../smooth";
 import { dateStyle, t } from "../language";
 
 type Mode = "practice" | "selling" | "cards" | "quiz" | "team";
+const MODES: Record<Mode, string> = { practice: "Practice", selling: "Selling", cards: "Flashcards", quiz: "Quiz", team: "Your team" };
 
 export default function Training() {
     const db = useDb();
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const [menuId, setMenuId] = useState<string>("all");
-    const [mode, setMode] = useState<Mode>(params.get("tab") === "team" ? "team" : "practice");
+    const asked = params.get("tab") === "team" ? "team" : params.get("mode");
+    const mode = asked !== null && asked in MODES ? asked as Mode : null;       // null = the front
     const [practicing, setPracticing] = useState(params.get("practice") === "1");
     // A new key restarts the deck or quiz (React redraws it from scratch)
     const [round, setRound] = useState(0);
@@ -45,17 +50,10 @@ export default function Training() {
     const signedIn = useSession().mode === "ready";
     const selling = mode === "selling" ? sellCards(menuId === "all" ? null : menuId, staff) : [];
 
-    function pickMode(next: Mode) {
-        smoothly(() => {
-            setMode(next);
-            setRound(round + 1);
-        });
-    }
-
     function stopPracticing() {
         setPracticing(false);
         setRound(round + 1);
-        if (params.get("practice")) navigate("/training", { replace: true });
+        if (params.get("practice")) void navigate("/training", { replace: true });
     }
 
     // A practice round takes the whole page
@@ -67,39 +65,35 @@ export default function Training() {
         );
     }
 
+    if (mode === null) {
+        const due = practiceQueue(studyCards(db, null, staff)).length;
+        return (
+            <div className="page hub-page">
+                <PageTop title={t("Training")} />
+                <nav className="home-tiles" aria-label={t("Training")}>
+                    <BigTile main to="/training?mode=practice" icon="training" label={t("Practice")} sub={due === 0 ? t("Builds from memory") : t(due === 1 ? "Practice {n} drink" : "Practice {n} drinks", { n: due })} />
+                    <BigTile to="/training?mode=selling" icon="selling" label={t("Selling")} sub={t("What to say at the table")} />
+                    <BigTile to="/training?mode=cards" icon="cards" label={t("Flashcards")} sub={t("Tap to flip")} />
+                    <BigTile to="/training?mode=quiz" icon="quiz" label={t("Quiz")} sub={t("10 questions")} />
+                </nav>
+                {!staff && signedIn && <QuietLines lines={[{ to: "/training?mode=team", label: t("Your team"), sub: t("Progress and sign-offs") }]} />}
+            </div>
+        );
+    }
+
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtFlashCards />
-                <div>
-                    <h1>{t("Training")}</h1>
-                    <p className="muted">{t("Learn the house specs and how to sell them. Cards come from your own recipes, so they're always current.")}</p>
-                </div>
-            </div>
+            <PageTop title={t(MODES[mode])} back={{ to: "/training", label: "Training" }} />
 
-            <div className="training-controls">
-                {mode !== "team" && <label className="form-field">
+            {mode !== "team" && (
+                <label className="form-field training-study">
                     <span>{t("Study")}</span>
                     <select value={menuId} onChange={(e) => { setMenuId(e.target.value); setRound(round + 1); }}>
                         <option value="all">{mode === "selling" ? t("Everything we sell") : t("Every cocktail")}</option>
                         {visibleMenus(db, staff).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
-                </label>}
-                <div className="tab-row" role="tablist">
-                    <button role="tab" aria-selected={mode === "practice"} className={"tab" + (mode === "practice" ? " active" : "")}
-                        onClick={() => pickMode("practice")}>{t("Practice")}</button>
-                    <button role="tab" aria-selected={mode === "selling"} className={"tab" + (mode === "selling" ? " active" : "")}
-                        onClick={() => pickMode("selling")}>{t("Selling")}</button>
-                    <button role="tab" aria-selected={mode === "cards"} className={"tab" + (mode === "cards" ? " active" : "")}
-                        onClick={() => pickMode("cards")}>{t("Flashcards")}</button>
-                    <button role="tab" aria-selected={mode === "quiz"} className={"tab" + (mode === "quiz" ? " active" : "")}
-                        onClick={() => pickMode("quiz")}>{t("Quiz")}</button>
-                    {!staff && signedIn && (
-                        <button role="tab" aria-selected={mode === "team"} className={"tab" + (mode === "team" ? " active" : "")}
-                            onClick={() => pickMode("team")}>{t("Team")}</button>
-                    )}
-                </div>
-            </div>
+                </label>
+            )}
 
             {mode === "team" ? (
                 <TeamTraining />

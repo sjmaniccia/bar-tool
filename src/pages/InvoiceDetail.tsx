@@ -7,6 +7,7 @@
 //     Arrived = the day it was delivered, which decides which side of a count it's on (data/deliveries.ts).
 //     Reconciled = checked against what showed up. Approve = record the new prices and lock it.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
@@ -98,23 +99,21 @@ export default function InvoiceDetail() {
     return (
         <div className="page">
             <Link to="/invoices" className="back">← {t("Invoices")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{vendor?.companyName ?? t("Invoice")}{invoice.number && " #" + invoice.number}</h1>
+            <PageTop back={null} title={(vendor?.companyName ?? t("Invoice")) + (invoice.number && " #" + invoice.number)}
+                sub={
                     <div className="tags">
                         <Status status={invoice.status} />
                         <span className="tag">{formatDate(invoice.invoiceDate)}</span>
                         <span className="tag house">{formatMoney(invoiceTotal(invoice.id))}</span>
                         {order && <Link to={"/orders/" + order.id} className="tag">{t("from order of {day}", { day: formatDate(order.createdAt) })}</Link>}
                     </div>
-                </div>
-                <div className="button-row">
+                }
+                main={!locked && <button onClick={approve} disabled={unsure || (lines.length === 0 && charges.length === 0)} title={unsure ? t("Answer the question below first") : undefined}>{t("Approve")}</button>}
+                more={<>
                     {invoice.status === "unreconciled" && <button className="secondary" onClick={() => setInvoiceStatus(invoice.id, "reconciled")}>{t("Mark reconciled")}</button>}
                     {invoice.status === "reconciled" && <button className="secondary" onClick={() => setInvoiceStatus(invoice.id, "unreconciled")}>{t("Mark unreconciled")}</button>}
-                    {!locked && <button onClick={approve} disabled={unsure || (lines.length === 0 && charges.length === 0)} title={unsure ? t("Answer the question below first") : undefined}>{t("Approve")}</button>}
                     <button className="danger" onClick={remove}>{t("Delete")}</button>
-                </div>
-            </div>
+                </>} />
 
             <DeliveryQuestions invoice={invoice} />
 

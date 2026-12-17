@@ -3,6 +3,7 @@
 //     house  = the source you chose (a product you buy, or a recipe you make)
 //     no house choice = the cheapest source is used, marked "cheapest"
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "../cloud/session";
@@ -10,7 +11,6 @@ import { useDb } from "../data/storage";
 import { createIngredient, ingredientCost, recipesUsingIngredient } from "../data/library";
 import { sourceName, sourcesFor } from "../data/costing";
 import { atLeast } from "../data/utils";
-import { ArtMortar } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 import { unitLabel } from "../data/lineText";
@@ -31,14 +31,8 @@ export default function IngredientsList() {
 
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtMortar />
-                <div>
-                    <h1>{t("Ingredients")}</h1>
-                    <p className="muted">{t("What recipes ask for, and which product or prep fills it.")}</p>
-                </div>
-                <button onClick={newIngredient}>+ {t("New ingredient")}</button>
-            </div>
+            <PageTop title={t("Ingredients")} sub={db.ingredients.length === 0 && t("What recipes ask for, and which product or prep fills it.")}
+                add={{ label: t("New ingredient"), onClick: newIngredient }} />
 
             <div className="toolbar">
                 <input type="search" placeholder={t("Search ingredients…")} aria-label={t("Search ingredients")} value={search} onChange={(e) => setSearch(e.target.value)} />

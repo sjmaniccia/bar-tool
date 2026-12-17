@@ -7,7 +7,6 @@
        IF the person picked light or dark (the switch in the top bar) -> use that
        ELSE follow their phone or computer setting */
 
-
 /* ----- Light mode (default) ----- */
 
 :root {
@@ -132,7 +131,6 @@
     background: var(--bg);
 }
 
-
 /* ----- Dark mode: picked with the switch ----- */
 
 :root[data-theme="dark"] {
@@ -245,7 +243,6 @@
     }
 }
 
-
 /* ----- Basics ----- */
 
 * { box-sizing: border-box; }
@@ -261,7 +258,6 @@ h1 { font-size: var(--fs-display); font-weight: 700; line-height: 1.15; margin: 
 h2 { font-size: var(--fs-xl); font-weight: 600; margin: 0 0 14px; }
 
 :focus-visible { outline: 2px solid var(--gilt); outline-offset: 2px; }
-
 
 /* ----- App frame: top bar, sidebar, content ----- */
 
@@ -349,7 +345,6 @@ h2 { font-size: var(--fs-xl); font-weight: 600; margin: 0 0 14px; }
 .page { max-width: 1150px; margin: 0 auto; display: grid; gap: 20px; }
 .page > * { min-width: 0; }   /* a wide table scrolls inside its card instead of stretching the page past the phone's edge */
 
-
 /* ----- Phones: sidebar slides in from a menu button ----- */
 
 @media (max-width: 800px) {
@@ -370,7 +365,6 @@ h2 { font-size: var(--fs-xl); font-weight: 600; margin: 0 0 14px; }
     h1 { font-size: var(--fs-display); }
 }
 
-
 /* ----- Cards, headers, buttons ----- */
 
 .card {
@@ -385,16 +379,6 @@ h2 { font-size: var(--fs-xl); font-weight: 600; margin: 0 0 14px; }
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 20px;
-}
-
-.page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
 }
 
 .back { text-decoration: none; font-size: var(--fs-body); color: var(--muted); }
@@ -458,7 +442,6 @@ textarea { resize: vertical; }
 .warn-box { border-color: var(--danger); background: var(--danger-soft); }
 .empty { color: var(--muted); }
 
-
 /* ----- Dashboard ----- */
 
 .stat-grid {
@@ -477,7 +460,6 @@ textarea { resize: vertical; }
     color: var(--link);
 }
 .steps { padding-left: 20px; line-height: 1.9; margin-top: 0; }
-
 
 /* ----- Lists and tables ----- */
 
@@ -519,7 +501,6 @@ textarea { resize: vertical; }
 .add-line .add-name { flex: 1 1 220px; }
 .add-line select { width: auto; }
 
-
 /* Phones: each ingredient becomes a small stacked card instead of a wide row
        [qty] [unit]          [✕]
        Ingredient name
@@ -554,7 +535,6 @@ textarea { resize: vertical; }
     .ingredients .add-row td { display: block; padding: 14px 16px; }
     .ingredients td[colspan] { display: block; padding: 14px 16px; }
 }
-
 
 /* ----- Recipe page ----- */
 
@@ -628,7 +608,6 @@ textarea { resize: vertical; }
     .edit-form .form-grid { grid-template-columns: minmax(0, 1fr); }
     .edit-form .span-2 { grid-column: auto; }
 }
-
 
 /* ----- Forms edited in place (product, vendor, count details) ----- */
 
@@ -757,7 +736,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Columns that only fit on a bigger screen */
 @media (max-width: 700px) {
     .hide-phone { display: none; }
-    .page-header .add-line { width: 100%; }
 }
 
 /* Spec sheet */
@@ -766,7 +744,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .spec-build { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 4px; }
 .spec-build li { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
 .spec-amount { font-weight: 600; }
-
 
 /* ----- Printing: just the recipe, always black on white ----- */
 
@@ -1094,7 +1071,7 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
 .nav-section { margin-bottom: 14px; }
 .icon-circle { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: var(--fs-2xl); line-height: 1; }
 .icon-circle:hover { background: var(--hover); border-color: var(--input-border); }
-.section-pills, .tabbar { display: none; }
+.tabbar { display: none; }
 
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(20, 20, 18, 0.42); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sheet { background: var(--bg); border-radius: var(--radius-lg); width: min(520px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 18px 20px 22px; display: grid; gap: 14px; box-shadow: var(--shadow-pop); }
@@ -1141,8 +1118,8 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
     .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface); border-top: 1px solid var(--border); padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); }
     .tab-link { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: var(--fs-2xs); font-weight: 500; color: var(--muted); text-decoration: none; padding: 2px 0; }
     .tab-link.active { color: var(--accent); font-weight: 700; }
-    .section-pills { display: flex; gap: 8px; overflow-x: auto; margin: -4px -16px 14px; padding: 0 16px 4px; scrollbar-width: none; }
-    .section-pills::-webkit-scrollbar { display: none; }
+    
+    
     .pill { flex-shrink: 0; height: 34px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: var(--fs-md); font-weight: 500; display: inline-flex; align-items: center; text-decoration: none; }
     .pill.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
     .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -1196,7 +1173,6 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
     .step-actions.two { grid-template-columns: 1fr; }
 }
 
-
 /* Recipe pictures */
 .recipe-title { display: flex; gap: 16px; align-items: center; }
 .recipe-photo { flex-shrink: 0; display: grid; gap: 4px; justify-items: center; }
@@ -1233,8 +1209,6 @@ td.warn, .num.warn { color: var(--danger); font-weight: 600; }
     border: 1px solid var(--supply-line);
 }
 .tag.supply-tag { color: var(--supply-ink); background: var(--supply-bg); margin-left: 6px; }
-@media (prefers-color-scheme: dark) {
-}
 
 /* Account page: deleting */
 .danger-card { border-color: var(--danger); }
@@ -1256,7 +1230,6 @@ button.danger.solid:disabled { opacity: 0.5; }
 
 /* Send feedback: idea / problem / something else, then the message */
 .feedback-card { display: grid; gap: 14px; }
-.page-header .segmented button { padding: 7px 10px; white-space: nowrap; }
 .segmented { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--radius-sm); background: var(--surface-2); justify-self: start; flex-wrap: wrap; }
 .segmented button { background: transparent; color: var(--text); border: 0; padding: 7px 14px; border-radius: var(--radius-sm); font-weight: 500; }
 .segmented button:hover { background: var(--hover); }
@@ -1483,10 +1456,6 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .mini-initial { font-size: var(--fs-2xl); }
 @media (max-width: 700px) {
     .tile-page { gap: 10px; }
-    .tile-page .page-header { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
-    .tile-page .page-header .muted { display: none; }
-    .tile-page .page-header h1 { font-size: var(--fs-title); }
-    .tile-page .back { display: none; }
     .tile-page .training-controls { gap: 8px; margin-bottom: 4px; }
     .tile-page .training-controls input[type="search"] { min-width: 0; width: 100%; }
     .tile-page .tab-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
@@ -1524,7 +1493,6 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .chevron { color: var(--muted); font-size: var(--fs-2xl); transition: transform var(--motion-in) var(--ease-in-view); }
 .chevron.open { transform: rotate(90deg); }
 .menu-peek { flex: 0 0 auto; width: 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 700; color: rgba(0, 0, 0, 0.45); }
-@media (max-width: 700px) { .tile-page .page-header { flex-wrap: nowrap; align-items: center; } }
 
 /* Counts */
 .count-going { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); border: 1.5px solid var(--accent); }
@@ -1563,8 +1531,6 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .todo-text { font-size: var(--fs-body); }
 .todo-row { min-height: 52px; }
 .todo-action { font-size: var(--fs-sm); font-weight: 600; color: var(--accent); flex: 0 0 auto; }
-.what-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.what-chips .chip { padding: 5px 10px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: var(--fs-md); text-decoration: none; }
 
 /* Icon header: title (or search) on the left, round icons on the right */
 .icon-header { flex-wrap: nowrap !important; align-items: center; gap: 10px; }
@@ -1574,13 +1540,6 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .icon-circle.on { background: var(--accent-soft); border-color: var(--accent); }
 .icon-circle.solid, .icon-circle.solid:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .pick-hint { margin: -6px 0 0; }
-.pop-wrap { position: relative; display: inline-flex; }
-.pop-backdrop { position: fixed; inset: 0; z-index: 40; }
-.pop-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 41; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-float); padding: 6px; display: grid; min-width: 210px; }
-.pop-title { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 6px 10px 4px; }
-.pop-item, .pop-item:hover { display: flex; justify-content: space-between; gap: 12px; background: none; border: 0; color: var(--text); padding: 9px 10px; border-radius: var(--radius-sm); text-align: left; font-weight: 500; }
-.pop-item:hover { background: var(--hover); }
-.pop-item[aria-checked="true"] { color: var(--accent); }
 
 .pick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick-actions .icon-circle { width: 42px; height: 42px; }
@@ -1591,9 +1550,7 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .new-menu-line { margin-top: 4px; }
 .pick-actions.labeled .icon-circle { width: auto; min-width: 54px; height: 50px; border-radius: var(--radius-sm); flex-direction: column; gap: 2px; padding: 4px 8px; }
 .icon-label { font-size: var(--fs-2xs); font-weight: 600; line-height: 1; }
-.pop-segment { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 2px 4px 6px; }
-.pop-segment button, .pop-segment button:hover { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 500; }
-.pop-segment button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
 .new-menu-line { display: flex !important; gap: 8px; flex-wrap: nowrap; }
 .new-menu-line input { flex: 1; min-width: 0; }
 .new-menu-line button { flex: 0 0 auto; }
@@ -1614,7 +1571,7 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .switch-line input:checked + .switch::after { transform: translateX(18px); }
 .switch-line input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
 .archived-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
-.menu-bottom-actions { display: flex; gap: 18px; flex-wrap: wrap; }
+
 .archived-tag { display: inline-block; margin: 0 0 6px; background: color-mix(in srgb, var(--warn) 15%, var(--surface)); }
 
 /* The logo's menu of every page */
@@ -1670,7 +1627,6 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .address-suggestions .powered { padding: 4px 8px 2px; text-align: right; }
 .found-note { color: var(--accent); }
 
-
 /* ===== My recipes: a notebook look for recipes someone owns ===== */
 /* Handwriting for names and titles only; amounts and steps stay in the plain font. */
 
@@ -1702,7 +1658,6 @@ button.nav-item { background: none; border: none; width: 100%; text-align: left;
 .mine-card .mine-sub { display: block; margin-top: 2px; }
 .mine-card .mine-go { margin-left: auto; color: var(--muted); }
 
-
 /* ===== House recipes are the bar's: staff can't select, copy or print them ===== */
 
 .house-locked .content { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1714,7 +1669,6 @@ button.nav-item { background: none; border: none; width: 100%; text-align: left;
     .house-locked > :not(.print-blocked) { display: none !important; }
     .house-locked .print-blocked { display: block; font-size: var(--fs-base); padding: 40px; }
 }
-
 
 /* ===== Tonight: pre-shift notes, the 86 list, Heard! (components/Tonight.tsx) ===== */
 
@@ -1762,7 +1716,6 @@ button.eighty-six-chip { cursor: pointer; }
 .toast-computer p.small { margin: 0 0 10px; }
 .toast-computer .button-row { flex-wrap: wrap; }
 .toast-anyway { margin-top: 8px; padding: 0; text-align: left; }
-
 
 /* ===== Training that remembers (components/TrainingParts.tsx) ===== */
 .progress-track { height: 6px; background: var(--surface-2); border-radius: var(--radius-xs); overflow: hidden; margin-top: 4px; }
@@ -1819,7 +1772,6 @@ button.eighty-six-chip { cursor: pointer; }
 .spot-row.wrong-line { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
 .spot-row.picked { border-color: var(--warn-strong); }
 .spot-result .practice-right, .spot-result .practice-wrong { margin: 8px 0; font-size: var(--fs-body); }
-
 
 /* ===== Allergens, events, holidays, your week ===== */
 .allergen-line { margin: 6px 0 0; color: var(--allergen-ink); font-weight: 500; }
@@ -1883,7 +1835,6 @@ button.eighty-six-chip { cursor: pointer; }
 .share-why { line-height: 1.4; }
 .staff-note textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
 
-
 /* ----- Full-screen recipe (CookView): big type, tap things off, screen stays on ----- */
 
 .cook {
@@ -1932,7 +1883,6 @@ button.eighty-six-chip { cursor: pointer; }
 @keyframes cook-ring { to { transform: scale(1.08); } }
 .cook .allergen-line { font-size: var(--fs-base); }
 
-
 /* ----- Prep list ----- */
 
 .prep-rows { list-style: none; margin: 0; padding: 0; }
@@ -1960,7 +1910,6 @@ button.eighty-six-chip { cursor: pointer; }
     /* The smallest phones: what to make goes under the rest, so a long word (or Spanish) fits */
     .prep-row .prep-make { grid-column: 2; grid-row: auto; justify-content: flex-start; }
 }
-
 
 /* ----- Menu engineering ----- */
 
@@ -1992,7 +1941,6 @@ button.eighty-six-chip { cursor: pointer; }
 .eng-tag.star { background: var(--accent-soft); color: var(--accent-soft-text); }
 .eng-tag.dog { background: var(--danger-soft); color: var(--danger); }
 
-
 /* ----- Price changes (Numbers, Your week) ----- */
 
 .price-changes { list-style: none; margin: 0; padding: 0; }
@@ -2013,7 +1961,6 @@ button.eighty-six-chip { cursor: pointer; }
     .price-change-head .small { grid-column: 1 / -1; }
 }
 
-
 /* ----- Selling practice and pairings ----- */
 
 .sell-line { margin: 4px 0; }
@@ -2023,7 +1970,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .pair-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-soft-text); font-size: var(--fs-body); }
 .pair-chip button { border: 0; background: transparent; color: inherit; padding: 0 4px; font-size: var(--fs-base); line-height: 1; }
 .pair-chips select { width: auto; max-width: 100%; }
-
 
 /* ----- Accounting export ----- */
 
@@ -2043,7 +1989,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .export-accounts .link-button { justify-self: start; padding: 0; text-align: left; }
 .export-account { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; align-items: center; font-size: var(--fs-body); }
 
-
 /* ----- All places and sending recipes ----- */
 
 .places-card { overflow-x: auto; }
@@ -2060,7 +2005,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .send-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .send-what { margin: 4px 0 0 28px; }
 
-
 /* ----- 7shifts: connect card and tonight's crew ----- */
 
 .connect-steps { display: grid; gap: 10px; }
@@ -2075,7 +2019,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .crew-text { display: grid; line-height: 1.2; }
 .crew-text strong { font-size: var(--fs-body); }
 .connect-steps .link-button, .pos-card > .link-button { justify-self: start; padding: 0; }
-
 
 /* ----- Bring Agave to work (the invite) ----- */
 
@@ -2114,7 +2057,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .pitch-to input { flex: 1; border: 0; background: transparent; padding: 6px 0; font: inherit; font-size: var(--fs-lg); }
 .pitch-to input:focus { outline: none; }
 
-
 /* ----- After signing in: join an invite, pick a place ----- */
 
 .join-ask { display: grid; gap: 12px; margin-top: 8px; }
@@ -2128,7 +2070,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 .pick-text strong.handwritten { font-size: var(--fs-2xl); color: var(--accent); line-height: 1.1; }
 .pick-go { color: var(--muted); font-size: var(--fs-2xl); }
 
-
 /* ----- About you, and one-time setup tips ----- */
 
 .about-you { display: grid; gap: 14px; margin-top: 8px; }
@@ -2140,7 +2081,6 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 /* Google's "G": the middle 24 x 24 of its 44 x 44 icon button (the G, on white, without that button's border) */
 .google-g { width: 24px; height: 24px; overflow: hidden; flex: 0 0 auto; position: relative; }
 .google-g img { position: absolute; left: -10px; top: -10px; width: 44px; height: 44px; max-width: none; }
-
 
 /* ----- Account: "You" and "Your places", clearly apart; rename with a pencil ----- */
 
@@ -2157,7 +2097,7 @@ blockquote.sell-line { font-size: var(--fs-xl); line-height: 1.5; padding: 10px 
 /* ===== Settings (pages/Account.tsx, pages/PlaceSettings.tsx, components/SettingsList.tsx) =====
    Like a phone's Settings app: rounded groups of rows, each showing its value, › to open */
 .settings-page { display: grid; gap: 18px; align-content: start; }
-.settings-heading { margin: 0; }
+
 .settings-group { display: grid; gap: 6px; }
 .settings-caption { margin: 0 4px; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .settings-rows { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
@@ -2243,8 +2183,6 @@ input.switch::after {
 input.switch:checked { background: var(--accent); }
 input.switch:checked::after { transform: translateX(18px); }
 input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.examples-note { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-soft-text); }
-.examples-note .link-button { color: inherit; font-weight: 600; text-decoration: underline; padding: 0; }
 
 /* ===== A recipe page, simple first (pages/RecipeDetail.tsx) ===== */
 .cost-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
@@ -2268,7 +2206,8 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .disclosure-body { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--radius-sm) var(--radius-sm); padding: 12px; background: var(--bg); display: grid; gap: 12px; }
 .disclosure-body > .card { margin: 0; }
 .more-actions { display: grid; gap: 8px; margin-top: 14px; }
-.more-actions button { width: 100%; }
+.more-actions button, .more-actions .button { width: 100%; text-align: center; box-sizing: border-box; }
+.more-actions .link-button { width: auto; }
 
 /* ===== Appearance: picture cards (pages/Account.tsx AppearanceScreen) ===== */
 .theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -2294,7 +2233,6 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .mini-line.short { width: 35%; background: var(--mini-line); opacity: 1; }
 .mini-line.accent { width: 30%; background: #2f6b4f; justify-self: end; }
 .mini-app.dark .mini-line.accent { background: #6fbf95; }
-
 
 /* ===== Follow the phone's accessibility settings (no Agave setting needed) ===== */
 /* Increase Contrast: darker gray text and stronger borders, in both modes */
@@ -2536,7 +2474,6 @@ a.pro-inline:hover { background: var(--hover); }
     .callit.open { z-index: 55; background: var(--bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding-top: 14px; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); }
     .callit-backdrop { display: block; position: fixed; inset: 0; z-index: 54; background: rgba(20,20,18,0.36); }
 
-
     /* The box and the + */
     .callit-row { display: flex; gap: 10px; align-items: center; }
     .callit-box { flex: 1; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 8px 0 18px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); color: var(--muted); box-shadow: var(--shadow-float); cursor: text; }
@@ -2643,6 +2580,7 @@ a.pro-inline:hover { background: var(--hover); }
 .home-tile strong { margin-top: 12px; }
 .home-tile strong { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.2; }
 .home-tile span { font-size: var(--fs-md); color: var(--muted); }
+.home-tile > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .home-tile.warn span { color: var(--warn-ink); font-weight: 600; }
 .home-tile.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* only with a mouse: a tap leaves the color on until the next tap */
@@ -2714,12 +2652,9 @@ a.pro-inline:hover { background: var(--hover); }
 button.header-box:hover, a.header-box:hover { background: var(--header-box-bg); border-color: color-mix(in srgb, var(--header-box-title) 30%, var(--header-box-border)); }
 .header-box > :not(.header-box-art) { position: relative; }
 .header-box-title { margin: 0; font-family: var(--serif); font-size: var(--fs-title); font-weight: 700; line-height: 1.2; color: var(--header-box-title); }
-.header-box-logo { height: 28px; max-width: 90px; object-fit: contain; vertical-align: middle; margin-right: 10px; }
 .header-box-line { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; font-size: var(--fs-md); font-weight: 500; line-height: 1.3; color: var(--header-box-text); }
 .header-box-line svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: var(--header-box-icon); }
 .header-box-line > span { display: grid; }
-.header-box-note { margin-top: 4px; font-size: var(--fs-sm); color: var(--header-box-muted); }
-.header-box-pill { position: absolute !important; bottom: 14px; right: 14px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--header-box-border); color: var(--header-box-title); font-weight: 600; font-size: var(--fs-sm); box-shadow: var(--shadow-raise); }
 .header-box-art { position: absolute; inset: 0; pointer-events: none; }
 
 /* Art: a map, faint where the words are, clear toward the top right */
@@ -2736,18 +2671,6 @@ button.header-box:hover, a.header-box:hover { background: var(--header-box-bg); 
 }
 
 /* Art: a calendar, today circled, the same faint-to-clear as the map */
-.header-cal { position: absolute; top: 10px; right: 14px; width: 54%;
-    -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,0.12) 0%, #000 32%); mask-image: linear-gradient(to right, rgba(0,0,0,0.12) 0%, #000 32%); }
-.header-cal-month { display: block; text-align: right; font-size: var(--fs-xs); font-weight: 600; color: var(--header-box-muted); margin: 0 4px 2px; }
-.header-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; font-size: var(--fs-xs); color: color-mix(in srgb, var(--header-box-muted) 80%, transparent); }
-.header-cal-grid span { height: 21px; line-height: 21px; }
-.header-cal-grid .far { filter: blur(1.6px); opacity: 0.55; }
-.header-cal-grid .other { opacity: 0.5; }
-.header-cal-head { font-weight: 700; }
-.header-cal-grid .today { position: relative; color: var(--on-accent); font-weight: 700; z-index: 0; }
-.header-cal-grid .today::before { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--accent); z-index: -1; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
-.header-box h1.header-box-title { font-size: var(--fs-title); letter-spacing: normal; }   /* a page title, sized like the rest */
-
 
 /* ===================================================================================================
    Agave design system. One look everywhere, driven by the tokens at the top of this file:
@@ -2760,18 +2683,39 @@ button.header-box:hover, a.header-box:hover { background: var(--header-box-bg); 
        floating        glass, --radius-xl, --shadow-float
    =================================================================================================== */
 
-/* Every page's own header is a header box too */
-.page-header { position: relative; overflow: hidden; align-items: flex-end; min-height: var(--header-box-height-compact); margin-bottom: 14px; padding: 14px 18px;
-    background: var(--header-box-bg); border: 1px solid var(--header-box-border); border-radius: var(--header-box-radius); }
-.page-header > * { position: relative; z-index: 1; }
-.page-header h1 { font-size: var(--fs-title); color: var(--header-box-title); margin: 0; letter-spacing: normal; }
-.page-header p, .page-header .muted { color: var(--header-box-text); font-size: var(--fs-md); margin: 4px 0 0; max-width: 46ch; }
-.page-header .back { color: var(--header-box-muted); }
-/* No map or calendar: the agave, faint, top right */
-.page-header::after { content: ""; position: absolute; z-index: 0; right: -18px; top: -14px; width: 150px; height: 140px; pointer-events: none;
-    background: var(--header-box-muted); opacity: 0.13;
-    -webkit-mask: var(--agave-mark) center / contain no-repeat; mask: var(--agave-mark) center / contain no-repeat; }
-.page-header button, .page-header .button { box-shadow: var(--shadow-raise); }
+/* ===== The top of every page (components/PageTop.tsx): plain, like Home's hello =====
+       phone     the title, then + and the dots at the right; a worded button gets the line under them
+       computer  all on one line */
+.page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 14px; margin: 4px 0 6px; padding: 0; border: none; }
+.page-words { flex: 1 1 0; min-width: 0; }
+.page-header h1 { margin: 0; font-size: var(--fs-display); overflow-wrap: break-word; }
+.page-header .recipe-title { align-items: flex-start; }
+.page-header .recipe-title h1 { font-size: var(--fs-title); }
+.page:has(> .page-header) { gap: 14px; }
+.page > .back { margin-bottom: -6px; }
+.more-actions .who-sees { margin: 6px 0; }
+@media (width <= 350px) { .page-header .recipe-title { gap: 10px; } .page-header .recipe-title h1 { font-size: var(--fs-lg); } .page-header .recipe-photo img, .page-header .recipe-photo.empty { width: 64px; height: 64px; } }
+@media (width <= 800px) { .pro-locked:has(> .to-section) { padding-top: 0; } }
+.page-sub { margin-top: 2px; max-width: 56ch; font-size: var(--fs-md); color: var(--muted); }
+.page-sub .tags { margin-top: 6px; }
+.page-tools { display: flex; gap: 8px; flex: none; }
+.sheet-head .icon-circle { flex: none; }
+.page-tools > .icon-circle, .family-top > .icon-circle { width: 44px; height: 44px; }
+.page-main { order: 3; flex: 1 0 100%; display: flex; }
+@media (width > 800px) {
+    .page-main { order: 0; flex: none; }
+    .page-tools { order: 1; }
+    .back.to-section { display: none; }
+}
+.back { display: inline-flex; align-items: center; min-height: 32px; justify-self: start; }
+
+/* Quiet lines: a section's less used pages, under its tiles (components/Tiles.tsx) */
+.quiet-lines { padding: 2px 18px; border-radius: var(--radius-xl); }
+.quiet-line { display: flex; align-items: center; gap: 10px; min-height: 54px; color: var(--text); text-decoration: none; }
+.quiet-line + .quiet-line { border-top: 1px solid var(--border-soft); }
+.quiet-line strong { flex: 1; min-width: 0; font-size: var(--fs-base); font-weight: 600; }
+.quiet-sub { font-size: var(--fs-md); color: var(--muted); text-align: right; }
+.hub-page, .tonight-page { gap: 14px; }
 
 /* Cards and tiles */
 .card { border-radius: var(--radius-lg); }
@@ -2788,45 +2732,30 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .pill.active { background: var(--accent-soft); color: var(--accent-soft-text); border-color: transparent; }
 
 /* Labels: sentence case */
-.menu-label, .section-label, .pop-title, .nav-head, .date-pill-week, .account-group-title, .settings-caption {
+.menu-label, .section-label, .nav-head, .date-pill-week, .account-group-title, .settings-caption {
     text-transform: none; letter-spacing: 0; }
 .section-label, .settings-caption, .account-group-title { font-size: var(--fs-md); font-weight: 600; }
 .account-group-title { color: var(--text); }
 .step-kicker, .start-way-badge, .build-kicker, .plan-kicker { letter-spacing: 0; }
 /* Settings' title is a header box too */
-h1.settings-heading { position: relative; overflow: hidden; display: flex; align-items: flex-end; min-height: 128px; margin: 0 0 16px; padding: 18px;
-    background: var(--header-box-bg); border: 1px solid var(--header-box-border); border-radius: var(--header-box-radius);
-    font-size: var(--fs-title); color: var(--header-box-title); letter-spacing: normal; }
-h1.settings-heading::after { content: ""; position: absolute; right: -18px; top: -14px; width: 150px; height: 140px; pointer-events: none;
-    background: var(--header-box-muted); opacity: 0.13; -webkit-mask: var(--agave-mark) center / contain no-repeat; mask: var(--agave-mark) center / contain no-repeat; }
 
 /* A shorter header box, for pages with a lot under it */
-.header-box.compact { height: auto; min-height: var(--header-box-height-compact); padding: 14px 18px; }   /* grows with its words, so the title is never cut off */
 .header-box-art ~ .header-box-title, .header-box-art ~ .header-box-note, .header-box-art ~ .header-box-line { max-width: 74%; }
-.header-box.compact .header-box-art ~ .header-box-title, .header-box.compact .header-box-art ~ .header-box-note, .header-box.compact .header-box-art ~ .header-box-line { max-width: 56%; }   /* the recipe names need more room */
 
 /* A row of tools under a header box: search, then icon buttons */
-.list-tools { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
-.list-tools .search-box { flex: 1; max-width: none; min-width: 0; }
+
 /* "Who's it from?" under a header box (components/VendorPick.tsx) */
 .vendor-pick-head { display: flex; justify-content: space-between; align-items: baseline; }
 .vendor-pick-head h2 { margin: 0 0 12px; }
 .vendor-pick-list { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Header-box art: the menu board, recipe names set big in old type, fading off to the left (HeaderMenuType) */
-.art-menutype { position: absolute; right: 18px; top: 8px; bottom: 8px; display: grid; align-content: center; justify-items: end; gap: 0;
-    font-family: var(--book-font); font-style: italic; color: var(--header-box-muted);
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%); mask-image: linear-gradient(to right, transparent 0%, #000 55%); }
-.art-menutype-name { font-size: 2rem; line-height: 1.05; white-space: nowrap; }
-.art-menutype-name.n0 { opacity: 0.55; }
-.art-menutype-name.n1 { opacity: 0.3; margin-right: 26px; }
-.art-menutype-name.n2 { opacity: 0.16; margin-right: 8px; }
+
 /* A header box with no map, calendar or names to draw (a location with no address yet): the agave, like page headers */
 .header-box:not(:has(.header-box-art))::after { content: ""; position: absolute; right: -18px; top: -14px; width: 150px; height: 140px; pointer-events: none;
     background: var(--header-box-muted); opacity: 0.13; -webkit-mask: var(--agave-mark) center / contain no-repeat; mask: var(--agave-mark) center / contain no-repeat; }
 
 /* The week strip (HeaderWeek): seven days under the words, today filled green, a dot where something's on */
-.header-box.with-week { height: auto; align-content: start; }
 .header-week { justify-self: stretch; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 12px; }
 .header-week-day { display: grid; justify-items: center; gap: 3px; padding: 0; background: none; border: 0; font: inherit; color: var(--header-box-text); }
 .header-week-letter { font-size: var(--fs-xs); font-weight: 600; color: var(--header-box-muted); }
@@ -2837,6 +2766,7 @@ h1.settings-heading::after { content: ""; position: absolute; right: -18px; top:
 button.header-week-day { cursor: pointer; }
 .header-week-dot { width: 5px; height: 5px; border-radius: 50%; }
 .header-week-dot.on { background: var(--mint); }
+.tonight-week { margin-bottom: 4px; padding: 6px 14px 14px; border-radius: var(--radius-xl); background: var(--surface); border: 1px solid var(--border); display: grid; }
 .header-week-what { justify-self: stretch; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--header-box-border); font-size: var(--fs-sm); color: var(--header-box-text); }
 .header-week-what strong { color: var(--header-box-title); }
 
@@ -2847,7 +2777,7 @@ button.header-week-day { cursor: pointer; }
 /* "What are you scanning?" (pages/Scan.tsx) */
 .scan-chooser { position: relative; }
 .scan-close { margin: 0 0 12px; }
-.scan-question { font-family: var(--serif); font-size: var(--fs-xl); margin: 6px 2px 12px; }
+
 .scan-kinds { display: grid; gap: 10px; }
 .scan-kind { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
 .scan-kind:hover { background: var(--hover); }
@@ -2866,23 +2796,11 @@ button.header-week-day { cursor: pointer; }
 .scan-paper.waste .scan-paper-line { width: 100%; }
 .scan-paper-hand { font-family: "Bradley Hand", "Segoe Print", "Segoe Script", cursive; font-size: 8px; line-height: 1.5; color: var(--cream-ink); }
 
-/* Section hubs (pages/Hub.tsx): every page in the section as a card, with a live number */
-.hub-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 900px) { .hub-cards { grid-template-columns: repeat(3, 1fr); } }
-.hub-card { display: grid; align-content: start; gap: 3px; min-height: 112px; padding: 14px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
-.hub-card:hover { background: var(--hover); }
-.hub-card svg { color: var(--accent); margin-bottom: 6px; }
-.hub-card strong { font-size: var(--fs-lg); font-weight: 600; }
-.hub-card-sub { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; }
-.hub-card-big { margin-top: auto; padding-top: 6px; font-family: var(--serif); font-size: var(--fs-2xl); font-weight: 700; line-height: 1.1; color: var(--accent); }
-.hub-card.warn .hub-card-big { color: var(--warn-ink); }
-
-.spec-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .spec-chip { padding: 7px 14px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; font-family: var(--serif); font-style: italic; font-size: var(--fs-body); }
 .spec-chip:hover { background: var(--hover); border-color: var(--input-border); }
 
 /* Rows to tap: what needs a look (Recipes), prep (Tonight) */
-.needs-list { display: grid; gap: 8px; margin: 4px 0 14px; }
+
 .needs-row { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
 .needs-row:hover { background: var(--hover); }
 .needs-row svg { flex: none; color: var(--accent); }
@@ -2890,176 +2808,10 @@ button.header-week-day { cursor: pointer; }
 .needs-row strong { font-size: var(--fs-lg); font-weight: 600; }
 .needs-row > span > span { font-size: var(--fs-md); color: var(--muted); }
 .needs-row.warn svg { color: var(--warn-ink); }
-.header-box.with-week::after { display: none; }      /* the week is the picture: no agave behind it */
 /* A task with its own way out (the Scan page): no tabs or notices underneath */
 .app.task-page .tabbar, .app.task-page .notices { display: none; }
 
-/* A big faint shape behind a header box's words, where the agave would be (HeaderGlyph) */
-/* Settings art (FIXME: keep the picked one): a key ring, a stamp */
-.art-keys { position: absolute; right: -6px; top: -4px; width: 250px; height: 175px; color: var(--header-box-muted);
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 45%); mask-image: linear-gradient(to right, transparent 0%, #000 45%); }
-.art-keys-ring { fill: none; stroke: currentColor; stroke-width: 4; opacity: 0.45; }
-.art-keys-key { fill: currentColor; opacity: 0.38; }
-.art-keys-string { stroke: currentColor; stroke-width: 1.5; opacity: 0.45; }
-.art-keys-tag { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; opacity: 0.75; }
-.art-keys-hole { fill: var(--header-box-bg); stroke: currentColor; stroke-width: 1; opacity: 0.8; }
-.art-keys-text { font-family: "Caveat", cursive; font-weight: 700; font-size: 16px; fill: var(--header-box-title); opacity: 0.6; }
-.art-stamp { position: absolute; right: -18px; top: -16px; width: 175px; height: 175px; transform: rotate(-14deg); color: var(--header-box-title); opacity: 0.2; }
-.art-stamp-ring { fill: none; stroke: currentColor; stroke-width: 2; }
-.art-stamp-ring.thick { stroke-width: 5; }
-.art-stamp-dot { fill: currentColor; }
-.art-stamp-around { font-family: var(--serif); font-weight: 700; font-size: 15px; letter-spacing: 0.08em; fill: currentColor; }
-.art-stamp-around.small { font-size: 11px; font-weight: 600; }
-.art-stamp-mono { font-family: var(--book-font); font-style: italic; font-size: 44px; fill: currentColor; }
-/* FIXME: section header art samples (components/HeaderArt.tsx) */
-.art { position: absolute; right: -4px; top: 0; width: 240px; height: 170px; color: var(--header-box-muted);
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 50%); mask-image: linear-gradient(to right, transparent 0%, #000 50%); }
-.art-tape-strip { fill: color-mix(in srgb, #e9dcb8 var(--tape-mix, 70%), var(--header-box-bg)); stroke: color-mix(in srgb, var(--header-box-muted) 40%, transparent); stroke-width: 0.8; opacity: 0.9; }
-.art-scatter, .art-tape { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 60%); mask-image: linear-gradient(to right, transparent 8%, #000 60%); }
-.art-tape-text, .art-tape-count { font-family: "Caveat", cursive; font-weight: 700; font-size: 20px; fill: var(--header-box-title); opacity: 0.75; }
-.art-tape-count { fill: var(--warn-ink); opacity: 0.7; }
-.art-bottles-bottle { fill: currentColor; opacity: 0.3; }
-.art-bottles-shelf { fill: currentColor; opacity: 0.3; }
-.art-bottles-label { fill: var(--header-box-bg); opacity: 0.9; }
-.art-bottles-text { font-family: var(--book-font); font-style: italic; font-size: 9px; fill: var(--header-box-title); opacity: 0.7; }
-.art-tickets-ticket { fill: color-mix(in srgb, var(--accent) 14%, var(--surface)); stroke: currentColor; stroke-width: 0.8; opacity: 0.9; }
-.art-tickets { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 60%); mask-image: linear-gradient(to right, transparent 8%, #000 60%); }
-.art-tickets-ticket.t1 { fill: color-mix(in srgb, var(--mint) 22%, var(--surface)); }
-.art-tickets-ticket.t2 { fill: var(--surface); }
-.art-tickets-perf { stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 2 3; opacity: 0.5; }
-.art-tickets-name { font-family: var(--serif); font-weight: 700; font-size: 13px; fill: var(--header-box-title); opacity: 0.7; }
-.art-tickets-date { font-size: 9px; font-weight: 600; fill: var(--header-box-muted); }
-.art-tickets-day { font-family: var(--serif); font-weight: 700; font-size: 13px; fill: var(--header-box-title); opacity: 0.7; }
-.list-tools-gap { flex: 1; }     /* pushes the tools right when search is just its icon */
 .nav-places { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); border-bottom: 0; margin-bottom: 0; }     /* now at the bottom of the menu */
-
-/* The Recipes front page (pages/RecipesHome.tsx): shelves of recipes that scroll sideways */
-.shelf { display: grid; gap: 8px; margin: 2px 0 16px; }
-.shelf-head { display: flex; align-items: baseline; justify-content: space-between; }
-.shelf-head .section-label { margin: 0; }
-.shelf-count { font-weight: 500; }
-.shelf-all { font-size: var(--fs-sm); font-weight: 600; color: var(--link); text-decoration: none; }
-.shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 118px; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
-.shelf-row::-webkit-scrollbar { display: none; }
-.shelf-row > * { scroll-snap-align: start; }
-.recipes-more { display: grid; gap: 8px; margin: 4px 0 16px; }
-.pill-link { padding: 7px 14px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-soft-text); text-decoration: none; font-size: var(--fs-md); font-weight: 600; }
-.pill-link:hover { background: color-mix(in srgb, var(--accent-soft) 80%, var(--accent)); }
-.art-keys-ladder, .art-keys-brush { fill: currentColor; opacity: 0.34; }
-.art-keys-ferrule { opacity: 0.6; }
-.art-keys-bristles { fill: var(--accent); opacity: 0.55; }
-/* Dark mode: the tape is paper, not a light */
-:root[data-theme="dark"] .art-tape { --tape-mix: 28%; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .art-tape { --tape-mix: 28%; } }
-
-/* Section art, the scatter kind (components/HeaderArt.tsx Scatter): same size and fade as the prep tape */
-.art-scatter { -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 60%); mask-image: linear-gradient(to right, transparent 8%, #000 60%); }
-/* Training: flash cards */
-.art-flash-card { fill: var(--surface); stroke: currentColor; stroke-width: 0.8; opacity: 0.9; }
-.art-flash-card.back { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
-.art-flash-name { font-family: var(--book-font); font-style: italic; font-size: 22px; fill: var(--header-box-title); opacity: 0.7; }
-.art-flash-rule { stroke: currentColor; stroke-width: 0.8; opacity: 0.35; }
-.art-flash-build { font-family: "Caveat", cursive; font-weight: 700; font-size: 15px; fill: var(--header-box-title); opacity: 0.65; }
-/* Events: the date page */
-.art-eventday { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 10%, #000 55%); mask-image: linear-gradient(to right, transparent 10%, #000 55%); }
-.art-day-page { fill: var(--surface); stroke: currentColor; stroke-width: 0.8; }
-.art-day-top { fill: var(--accent); opacity: 0.7; }
-.art-day-ring { fill: var(--header-box-bg); stroke: currentColor; stroke-width: 0.8; }
-.art-day-month { font-size: 11px; font-weight: 700; fill: var(--surface); }
-.art-day-num { font-family: var(--serif); font-weight: 700; font-size: 46px; fill: var(--header-box-title); opacity: 0.8; }
-.art-day-name { font-family: "Caveat", cursive; font-weight: 700; font-size: 14px; fill: var(--header-box-title); opacity: 0.7; }
-/* Invoices: one big invoice, close up */
-.art-invoice { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 15%, #000 55%); mask-image: linear-gradient(to right, transparent 15%, #000 55%); }
-.art-inv-paper { fill: var(--surface); stroke: currentColor; stroke-width: 0.8; }
-.art-inv-vendor { font-family: var(--serif); font-weight: 700; font-size: 17px; fill: var(--header-box-title); opacity: 0.8; }
-.art-inv-label { font-size: 9px; font-weight: 600; fill: var(--header-box-muted); }
-.art-inv-head { font-size: 8px; font-weight: 700; fill: var(--header-box-muted); }
-.art-inv-cell { font-size: 9.5px; fill: var(--header-box-text); opacity: 0.6; font-variant-numeric: tabular-nums; }
-.art-inv-rule { stroke: currentColor; stroke-width: 0.6; opacity: 0.35; }
-.art-inv-rule.strong { stroke-width: 1.4; opacity: 0.6; }
-.art-inv-stamp { stroke: var(--accent); fill: var(--accent); opacity: 0.5; }
-.art-inv-stamp text { stroke: none; font-family: var(--serif); font-weight: 700; font-size: 10px; }
-/* Team: initials */
-.art-faces { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 10%, #000 50%); mask-image: linear-gradient(to right, transparent 10%, #000 50%); }
-.art-faces-ring { fill: var(--header-box-bg); }
-.art-faces-face { fill: currentColor; opacity: 0.22; }
-.art-faces-face.t1 { fill: var(--accent); opacity: 0.2; }
-.art-faces-face.t2 { fill: var(--mint); opacity: 0.32; }
-.art-faces-initials { font-family: var(--serif); font-weight: 700; fill: var(--header-box-title); opacity: 0.55; }
-.art-faces-name { font-family: "Caveat", cursive; font-weight: 700; font-size: 18px; fill: var(--header-box-title); opacity: 0.5; }
-/* Settings: gears */
-.art-gears { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 12%, #000 50%); mask-image: linear-gradient(to right, transparent 12%, #000 50%); }
-.art-gear { fill: currentColor; opacity: 0.3; }
-.art-gear.g1 { fill: var(--accent); opacity: 0.32; }
-.art-gear.g2 { opacity: 0.22; }
-/* Products: the back bar, and the fruit in front */
-.art-backbar { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 18%, #000 50%, #000 66%, transparent 100%); mask-image: linear-gradient(to right, transparent 18%, #000 50%, #000 66%, transparent 100%); }     /* fades out at both ends */
-/* The fruit: flat, the bottles' own tone, a thin line of the box's color between pieces */
-.art-fruit-group :is(.art-orange, .art-orange-leaf, .art-lime-rind, .art-lemon, .art-pine, .art-pine-crown) {
-    fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke: var(--header-box-bg); stroke-width: 1.6; }
-.art-lime-flesh { fill: var(--header-box-bg); }
-.art-lime-spokes { stroke: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke-width: 1.6; stroke-linecap: round; fill: none; }
-.art-pine-hatch { stroke: var(--header-box-bg); stroke-width: 1.3; fill: none; }
-.art-bottles-shelf.solid { fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); opacity: 1; }
-.art-front path { fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke: var(--header-box-bg); stroke-width: 1.6; stroke-linejoin: round; }
-.art-front path.art-front-crease { fill: none; stroke: var(--header-box-bg); stroke-width: 1.4; stroke-linecap: round; }
-.art-front path.art-front-line { fill: none; stroke: color-mix(in srgb, currentColor 46%, var(--header-box-bg)); stroke-width: 2.6; stroke-linecap: round; }
-.art-spike { width: 290px; height: 175px; -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%); mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%); }
-
-/* Scaled-up art keeps the same line weights as the rest */
-.art-stack path { vector-effect: non-scaling-stroke; }
-
-/* Flat art: circles take the same fill as paths; cut-outs are the box's own color */
-.art-front circle { fill: color-mix(in srgb, currentColor 30%, var(--header-box-bg)); stroke: var(--header-box-bg); stroke-width: 1.6; }
-.art-front .art-cut { fill: var(--header-box-bg); stroke: none; }
-.art-cut-initials { font-family: var(--serif); font-weight: 700; font-size: 24px; }
-.art-cut-day { font-family: var(--serif); font-weight: 700; font-size: 52px; }
-.art-cut-month { font-family: var(--serif); font-weight: 700; font-size: 13px; }
-.art-cut-name { font-family: var(--book-font); font-style: italic; font-size: 20px; }
-
-/* One softening for every header's art: it greys out toward the left (under the words), the right edge
-   and the top edge of the box, the same amount everywhere. The shelf along the bottom stays. */
-.header-box .art {
-    -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
-    mask-image: linear-gradient(to right, transparent 30%, #000 52%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
-    width: 290px; height: 175px;
-}
-.art-cut-admit { font-family: var(--serif); font-weight: 700; font-size: 14px; letter-spacing: 1.5px; }
-.art-front path.art-perf { stroke-dasharray: 3 4; }
-.art-cut-admit { font-size: 11.5px; letter-spacing: 1.2px; }
-.art-cut-chalk { font-family: "Caveat", cursive; font-weight: 700; font-size: 17px; }
-.art-front path.art-dark { fill: color-mix(in srgb, currentColor 46%, var(--header-box-bg)); }
-.art-cut-chalk { font-size: 14px; }
-.art-cut-board, .art-cut-board-head { font-family: var(--sans, system-ui); font-weight: 700; font-size: 8.5px; letter-spacing: 1px; }
-.art-cut-board-head { font-size: 11px; letter-spacing: 2px; }
-.art-front path.art-gap { fill: none; stroke-dasharray: 5 5; }
-.art-chart path.art-front-line { stroke-width: 2; }
-.art-chart path.art-grid { stroke-width: 1; stroke-dasharray: 2 4; opacity: .7; }
-/* Header art accents: the one green thing in a picture, the same green as the Settings gear */
-.art-front path.art-accent { fill: color-mix(in srgb, var(--accent) 34%, var(--header-box-bg)); }
-.art-front path.art-wine { fill: color-mix(in srgb, #7a2433 55%, var(--header-box-bg)); stroke: none; }
-.art-front circle.art-dot { fill: var(--header-box-bg); stroke: color-mix(in srgb, currentColor 46%, var(--header-box-bg)); stroke-width: 2; }
-.art-chart path.art-front-line { fill: none; }
-.art-cut-card { font-family: var(--book-font); font-style: italic; font-size: 15px; }
-.art-front text.art-money { font-family: var(--sans, system-ui); font-weight: 700; fill: color-mix(in srgb, var(--accent) 60%, var(--header-box-bg)); }
-
-/* A page header with section art: short, so the work starts near the top. The art is small and sits
-   behind the words with the same fade as the header boxes. No agave mark (the art is the picture) */
-.page-header.with-art::after { display: none; }
-.page-header > .art { position: absolute; z-index: 0; right: -4px; top: auto; bottom: 0; width: 166px; height: 100px;
-    -webkit-mask-image: linear-gradient(to right, transparent 36%, #000 58%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
-    mask-image: linear-gradient(to right, transparent 36%, #000 58%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 24%);
-    -webkit-mask-composite: source-in; mask-composite: intersect; }
-/* The words stay on the left, clear of the picture (a page's description runs longer than a header box's line) */
-.page-header.with-art > div { max-width: calc(100% - 130px); }
-.page-header.with-art > .button-row { max-width: none; }
-.header-box.compact .art { top: auto; bottom: 0; width: 166px; height: 100px; }
-
-/* A page with no header box at all (Classics: a sampler to start from, not a section of its own) */
-.page-header.plain { min-height: 0; padding: 4px 0 0; background: none; border: none; border-radius: 0; overflow: visible; }
-.page-header.plain::after { display: none; }
 
 /* ===== Picking from a long list: the bottle catalog, and "Which bottle is this?" ===== */
 .pick-list { list-style: none; margin: 0; padding: 0; }
@@ -3082,7 +2834,6 @@ button.header-week-day { cursor: pointer; }
 .catalog-kind.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .catalog-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .catalog-options select { width: auto; max-width: 100%; }
-
 
 /* ===== A drink as a grid (components/recipe/RecipeGrid.tsx) ===== */
 .grid-switch { margin-bottom: 12px; }
@@ -3125,7 +2876,6 @@ button.header-week-day { cursor: pointer; }
 .grid-more.end { visibility: hidden; }
 .cook { grid-template-columns: minmax(0, 1fr); }
 
-
 /* ===================================================================================================
    ALIGNMENT: small rules that keep buttons, labels and pictures lined up at every screen size
    =================================================================================================== */
@@ -3145,27 +2895,10 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 .icon-bar .new-circle { width: 38px; height: 38px; }
 
 /* A header's button never sits on top of its picture: the picture moves over */
-.page-header.with-art > .art:has(~ .icon-circle) { right: 60px; }
-@media (min-width: 601px) {
-    /* The words wrap if they must; the buttons stay on their line, at the right */
-    .page-header.with-art { flex-wrap: nowrap; }
-    .page-header.with-art > .button-row, .page-header.with-art > .segmented { flex: 0 0 auto; flex-wrap: nowrap; }
-    .page-header.with-art > button, .page-header.with-art > .button { flex: 0 0 auto; }
-    .page-header.with-art > .art:has(~ button:not(.icon-circle), ~ .button) { right: 220px; }
-    .page-header.with-art > .art:has(~ .button-row) { right: 380px; }
-    .page-header.with-art > .art:has(~ .segmented) { right: 280px; }
-}
+
 /* Tablets: no room for words, buttons and a picture */
-@media (min-width: 601px) and (max-width: 1100px) { .page-header.with-art > .art:has(~ .button-row, ~ .segmented) { display: none; } }
+
 /* The smallest phones: a wide button needs the whole line */
-@media (max-width: 350px) { .page-header.with-art > .art:has(~ .button, ~ button:not(.icon-circle)) { display: none; } }
-@media (max-width: 600px) {
-    /* Two buttons under the words: the picture sits beside the words instead */
-    .page-header.with-art > .art:has(~ .button-row, ~ .segmented) { top: 0; bottom: auto; height: 84px; }
-    .page-header.with-art > .segmented { max-width: none; flex-wrap: nowrap; }
-    /* Prep's button shares the line with the words, so there's no room for a picture */
-    .prep-page .page-header > .art { display: none; }
-}
 
 /* "no price" in the corner of a recipe tile: the initial moves out from under it */
 .mini-art:has(.mini-badge) .mini-initial { place-items: end start; padding: 0 0 2px 9px; }
@@ -3241,8 +2974,8 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 
 @media (max-width: 600px) {
     /* Sort and view opens toward the middle of the screen, never off its edge */
-    .list-tools { position: relative; }
-    .list-tools .pop-wrap { position: static; }
+    
+    
     /* Cook view: the sun alone says the screen stays on */
     .cook-awake-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     /* A drink's share buttons go under its name */
@@ -3275,13 +3008,13 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 .presence { display: contents; }
 
 .sheet { --from: translateY(8px) scale(0.98); }
-.account-menu, .pop-menu { --from: translateY(-4px) scale(0.96); transform-origin: top right; }
+.account-menu { --from: translateY(-4px) scale(0.96); transform-origin: top right; }
 .nav-menu { --from: translateY(-6px) scale(0.97); transform-origin: top left; }
 .callit.open { --from: translateY(28px); }
 .qr-full { --from: scale(0.98); }
 @media (width <= 800px) { .sheet { --from: translateY(48px); } }       /* phones: up from the bottom */
 
-.sheet, .account-menu, .pop-menu, .nav-menu, .callit.open, .qr-full { animation: appear var(--motion-in) var(--ease-in-view) backwards; }
+.sheet, .account-menu, .nav-menu, .callit.open, .qr-full { animation: appear var(--motion-in) var(--ease-in-view) backwards; }
 .sheet-backdrop, .nav-backdrop, .callit-backdrop { animation: dim var(--motion-in) ease-out backwards; }
 .fold { display: grid; grid-template-rows: 1fr; animation: unfold var(--motion-in) var(--ease-in-view) backwards; }
 .fold-inner { min-width: 0; min-height: 0; }
@@ -3323,7 +3056,7 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 
 /* ----- Small touches ----- */
 /* Tiles give a little under a finger */
-.home-tile, .home-line, .hub-card, .mini-tile { transition: transform var(--motion-out) var(--ease-in-view), background-color var(--motion-out) ease; -webkit-tap-highlight-color: transparent; }
+.home-tile, .home-line, .mini-tile { transition: transform var(--motion-out) var(--ease-in-view), background-color var(--motion-out) ease; -webkit-tap-highlight-color: transparent; }
 :is(.home-tile, .home-line, .hub-card, .mini-tile):active { transform: scale(0.97); }
 /* The tab you're on: its color fades over instead of jumping */
 .tab-link, .tab, .pill { transition: background-color var(--motion-in) ease, color var(--motion-in) ease; }

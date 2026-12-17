@@ -10,6 +10,8 @@
 //     3. "Log it"  ->  a toast says what was logged, and it's ready for the next one
 // The date is today unless they change it; a note is there if they want one.
 
+import { ProMark } from "../components/Pro";
+import PageTop from "../components/PageTop";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { cloudEnabled } from "../cloud/client";
@@ -22,7 +24,6 @@ import { businessDay } from "../data/tonight";
 import { matchParts, searchItems, usualItems, wasteItems, type WasteItem } from "../data/wasteSearch";
 import { toast } from "../feedback";
 import type { WasteReason } from "../data/types";
-import { ArtSpill } from "../components/HeaderArt";
 import { t } from "../language";
 import { Icon, SCAN_ICON } from "../components/LineIcon";
 
@@ -53,21 +54,9 @@ export default function WasteLog() {
 
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtSpill />
-                <div>
-                    <h1>{t("Waste log")}</h1>
-                    <p className="muted">{staff
-                        ? t("Spilled, dropped or comped something? Log it here. Only a manager can change an entry once it's in.")
-                        : t("Spills, comps and breakage. Logged waste is taken out of the variance, so it isn't counted as missing.")}</p>
-                </div>
-                {cloudEnabled && !staff && (
-                    <Link className="button secondary" to="/waste/scan">
-                        <Icon d={SCAN_ICON} size={18} />
-                        {" "}{t("Scan the paper log")}
-                    </Link>
-                )}
-            </div>
+            <PageTop title={t("Waste log")}
+                sub={staff && t("Spilled, dropped or comped something? Log it here. Only a manager can change an entry once it's in.")}
+                more={cloudEnabled && !staff && <Link className="button secondary" to="/waste/scan"><Icon d={SCAN_ICON} size={18} /> {t("Scan the paper log")} <ProMark /></Link>} />
 
             <QuickLog staff={staff} />
 

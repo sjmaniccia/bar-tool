@@ -10,8 +10,8 @@
 // Each card has a little drawing of that kind of paper, so people match it to what's in their hand.
 // No tabs here: it's a task with a way out (×), not a place.
 
+import PageTop from "../components/PageTop";
 import { Link, useNavigate } from "react-router";
-import HeaderBox from "../components/HeaderBox";
 import { ProMark } from "../components/Pro";
 import { useDb } from "../data/storage";
 import { openCount } from "../data/glance";
@@ -27,8 +27,7 @@ export default function Scan() {
             <button className="icon-circle scan-close" aria-label={t("Close")} onClick={close}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg>
             </button>
-            <HeaderBox heading compact title={t("Scan")} lines={[{ text: t("Take a photo. Agave reads it and types it in.") }]} />
-            <h2 className="scan-question">{t("What are you scanning?")}</h2>
+            <PageTop title={t("What are you scanning?")} sub={t("Take a photo. Agave reads it and types it in.")} />
             <div className="scan-kinds">
                 <ScanKind to="/invoices/scan" paper="invoice" title={t("Invoice")} pro sub={t("Prices update your recipe costs.")} />
                 <ScanKind to="/recipes/scan" paper="recipe" title={t("Recipe or spec")} sub={t("Handwritten or printed. A page of a book works too.")} />

@@ -226,3 +226,8 @@ export function removeExamples(data: Database): Database {
 export function clearExamples() {
     replaceAll(removeExamples(db));
 }
+
+// How many recipes to say there are: theirs. The examples only count while there's nothing else
+export function recipeCount(recipes: Recipe[]): number {
+    return recipes.filter((r) => !stillExample(r)).length || recipes.length;
+}

@@ -3,6 +3,7 @@
 // then what vendors changed in the last 30 days and what it did to drink costs.
 //     Needs attention   items below par, invoices waiting, counts left open, recipes missing prices
 
+import PageTop from "../components/PageTop";
 import { Link } from "react-router";
 import { useDb, replaceAll } from "../data/storage";
 import { useSession } from "../cloud/session";
@@ -17,7 +18,6 @@ import { today } from "../data/utils";
 import PriceChanges from "../components/PriceChanges";
 import { ProInline } from "../components/Pro";
 import { shownLabel, unitWord } from "../data/inventory";
-import { ArtNumbers } from "../components/HeaderArt";
 import { dateStyle, t } from "../language";
 import Phrase from "../components/Phrase";
 import { countText } from "../data/lineText";
@@ -129,10 +129,7 @@ export default function Dashboard() {
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header with-art">
-                <ArtNumbers />
-                <h1>{t("Numbers")}</h1>
-            </div>
+            <PageTop title={t("Overview")} />
 
             <div className="number-tiles">
                 {tiles.map((tile) => (
@@ -163,14 +160,6 @@ export default function Dashboard() {
             )}
 
             <ProInline feature="alerts"><PriceChanges changes={priceChanges(today())} /></ProInline>
-
-            {/* What's in Agave, small, at the bottom */}
-            <div className="what-chips">
-                <Link to="/recipes" className="chip">{t(db.recipes.length === 1 ? "{n} recipe" : "{n} recipes", { n: db.recipes.length })}</Link>
-                <Link to="/menus" className="chip">{t(db.menus.length === 1 ? "{n} menu" : "{n} menus", { n: db.menus.length })}</Link>
-                <Link to="/products" className="chip">{t(db.products.length === 1 ? "{n} product" : "{n} products", { n: db.products.length })}</Link>
-                <Link to="/vendors" className="chip">{t(db.vendors.length === 1 ? "{n} vendor" : "{n} vendors", { n: db.vendors.length })}</Link>
-            </div>
 
             {/* Getting started only until there are recipes and products */}
             {starting && (

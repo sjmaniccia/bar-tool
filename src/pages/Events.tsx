@@ -9,6 +9,7 @@
 //
 //     #/events?holiday=stpatricks@2027   (from a reminder) makes that holiday's event and opens it
 
+import PageTop from "../components/PageTop";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
@@ -22,7 +23,6 @@ import { containsLine } from "../data/allergens";
 import { atLeast, findById, formatPercent } from "../data/utils";
 import { PrintButton } from "../components/SpecCard";
 import type { EventPlan } from "../data/types";
-import { EventsArt } from "../components/SectionArt";
 import { dateStyle, t } from "../language";
 import Presence from "../components/Presence";
 
@@ -74,14 +74,7 @@ export function EventsList() {
 
     return (
         <div className="page events-page">
-            <div className="page-header with-art">
-                <EventsArt />
-                <div>
-                    <h1>{t("Event calendar")}</h1>
-                    <p className="muted">{t("Your events and the days worth planning for, in order. Plan one and it's worked out: drinks, what to order, what to charge.")}</p>
-                </div>
-                <button className="icon-circle new-circle" aria-label={t("New event")} title={t("New event")} onClick={() => navigate("/events/" + createEvent("New event", today))}>+</button>
-            </div>
+            <PageTop title={t("Events")} add={{ label: t("New event"), onClick: () => navigate("/events/" + createEvent("New event", today)) }} />
 
             {months.length === 0 && <section className="card empty">{t("Nothing coming up. Tap + to plan a party, a holiday night or a catering job.")}</section>}
 

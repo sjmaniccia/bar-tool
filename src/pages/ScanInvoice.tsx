@@ -17,6 +17,7 @@
 //     5. CREATE    makes a normal draft invoice and opens it. Approving it there records
 //                  the prices and shows which recipes changed cost.
 
+import PageTop from "../components/PageTop";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -131,12 +132,7 @@ export default function ScanInvoice() {
     if (step === "photos" || !draft) {
         return (
             <div className="page">
-                <div className="page-header">
-                    <div>
-                        <h1>{t("Scan an invoice")}</h1>
-                        <p className="muted">{t("Take a photo of each page. Flat, in good light, with the whole page in the frame.")}</p>
-                    </div>
-                </div>
+                <PageTop back={{ to: "/invoices", label: "Invoices" }} title={t("Scan an invoice")} sub={t("Take a photo of each page. Flat, in good light, with the whole page in the frame.")} />
 
                 <section className="card scan-card">
                     <PhotoPicker files={files} onChange={setFiles} onReject={setError} max={MAX_PAGES} disabled={busy} />

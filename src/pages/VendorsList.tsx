@@ -1,11 +1,11 @@
 // ===== VendorsList.tsx =====
 // Every distributor and supplier, with their rep and when they deliver.
 
+import PageTop from "../components/PageTop";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "../cloud/session";
 import { useDb } from "../data/storage";
 import { createVendor, unitsFromVendor } from "../data/library";
-import { ArtTruck } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 
@@ -17,14 +17,8 @@ export default function VendorsList() {
 
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtTruck />
-                <div>
-                    <h1>{t("Vendors")}</h1>
-                    <p className="muted">{t("Distributors and suppliers, their reps, and when they deliver.")}</p>
-                </div>
-                <button onClick={() => navigate("/vendors/" + createVendor(t("New vendor")))}>+ {t("New vendor")}</button>
-            </div>
+            <PageTop title={t("Vendors")} sub={vendors.length === 0 && t("Distributors and suppliers, their reps, and when they deliver.")}
+                add={{ label: t("New vendor"), onClick: () => navigate("/vendors/" + createVendor(t("New vendor"))) }} />
 
             {vendors.length === 0 ? (
                 <section className="card empty">

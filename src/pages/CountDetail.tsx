@@ -12,6 +12,7 @@
 //     CASE SIZE      IF it comes in cases of 6 and 12, pick which one you're counting
 //     VOICE          say it: "Tito's three point four" (components/VoiceCount.tsx)
 
+import PageTop from "../components/PageTop";
 import { Fragment, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
@@ -131,23 +132,20 @@ export default function CountDetail() {
     return (
         <div className="page">
             <Link to="/inventory" className="back">← {t("Inventory")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{count.name}</h1>
+            <PageTop back={null} title={count.name}
+                sub={
                     <div className="tags">
                         <Status status={count.status} />
                         <span className="tag">{locked ? formatDate(count.countedAt) + " · " + countTimeLabel(count) : t("started {day}", { day: formatDate(count.countedAt) })}</span>
                         <span className="tag house">{shelfValue(totals)}</span>
                     </div>
-                </div>
-                <div className="button-row">
-                    {locked
-                        ? <button className="secondary" onClick={() => updateCount(count.id, { status: "open" })}>{t("Reopen")}</button>
-                        : <button onClick={() => setFinishing(true)}>{t("Finish count")}</button>}
+                }
+                main={!locked && <button onClick={() => setFinishing(true)}>{t("Finish count")}</button>}
+                more={<>
+                    {locked && <button className="secondary" onClick={() => updateCount(count.id, { status: "open" })}>{t("Reopen")}</button>}
                     <button className="secondary" onClick={() => window.print()}>{t("Print")}</button>
                     <button className="danger" onClick={remove}>{t("Delete")}</button>
-                </div>
-            </div>
+                </>} />
 
             {!locked && (
                 <section className="card no-print">

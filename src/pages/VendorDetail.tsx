@@ -2,6 +2,7 @@
 // One vendor: company info, the rep, ordering notes, what they sell, and their orders and invoices.
 // State is stored separately because alcohol laws differ by state (TN, GA, AL are all close to Chattanooga).
 
+import PageTop from "../components/PageTop";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { shownBuy, deleteVendor, unitsFromVendor, updateVendor } from "../data/library";
@@ -50,19 +51,15 @@ export default function VendorDetail() {
     return (
         <div className="page">
             <Link to="/vendors" className="back">← {t("Vendors")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{vendor.companyName}</h1>
+            <PageTop back={null} title={vendor.companyName}
+                sub={
                     <div className="tags">
                         {vendor.state && <span className="tag">{vendor.state}</span>}
                         <span className="tag">{t(units.length === 1 ? "1 item" : "{n} items to buy", { n: units.length })}</span>
                     </div>
-                </div>
-                <div className="button-row">
-                    <button onClick={() => navigate("/orders/" + createOrder(vendor.id))}>+ {t("New order")}</button>
-                    <button className="danger" onClick={remove}>{t("Delete")}</button>
-                </div>
-            </div>
+                }
+                main={<button onClick={() => navigate("/orders/" + createOrder(vendor.id))}>+ {t("New order")}</button>}
+                more={<button className="danger" onClick={remove}>{t("Delete")}</button>} />
 
             <div className="card-grid">
                 <section className="card">

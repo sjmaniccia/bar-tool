@@ -2,6 +2,7 @@
 // Menus: groups of recipes (the fall list, brunch) with their average cost and profit.
 // Classics sits under them: a menu Agave comes with, to start from.
 
+import PageTop from "../components/PageTop";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { createMenu, itemsOf, menuStats } from "../data/menus";
@@ -15,7 +16,6 @@ import { smoothly } from "../smooth";
 import { FamilyMenusList } from "./FamilyMenus";
 import Phrase from "../components/Phrase";
 import { TINTS } from "../data/tints";
-import { ArtMenuPages } from "../components/HeaderArt";
 import { t } from "../language";
 
 export default function MenusList() {
@@ -34,14 +34,8 @@ function PlaceMenusList() {
 
     return (
         <div className="page menu-page tile-page">
-            <div className="page-header with-art">
-                <ArtMenuPages />
-                <div>
-                    <h1>{t("Menus")}</h1>
-                    <p className="muted">{t("Group recipes into menus to see their margins together and print their specs for staff.")}</p>
-                </div>
-                {!staff && <button className="icon-circle new-circle" aria-label={t("New menu")} title={t("New menu")} onClick={() => navigate("/menus/" + createMenu("New menu"))}>+</button>}
-            </div>
+            <PageTop title={t("Menus")} sub={menus.length === 0 && !staff && t("Group recipes into menus to see their margins together and print their specs for staff.")}
+                add={staff ? null : { label: t("New menu"), onClick: () => navigate("/menus/" + createMenu("New menu")) }} />
 
             {menus.length === 0 && staff && classicsForStaff(db) ? null : menus.length === 0 ? (
                 <section className="card empty">{staff ? t("No menus yet. A manager makes them.") : (demo ? <Phrase text="No menus yet. Make one with +, or load sample data from the [Dashboard]." links={["/dashboard"]} /> : t("No menus yet. Make one with +."))}</section>

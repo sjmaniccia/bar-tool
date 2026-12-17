@@ -10,6 +10,7 @@
 // A "Just recipes" place: picture, name, serves, the ingredient lines (pencil to edit),
 // notes and directions. No costs, yield/labor or training.
 
+import PageTop, { MoreButton } from "../components/PageTop";
 import { usePlan } from "../cloud/plan";
 import { ProMark } from "../components/Pro";
 import type { Recipe, RecipeLine } from "../data/types";
@@ -36,8 +37,7 @@ import { useMyName, useRecipeRights } from "../cloud/names";
 import { nameOf } from "../cloud/team";
 import { useSession } from "../cloud/session";
 import { toast } from "../feedback";
-import SpecCard, { PrintButton } from "../components/SpecCard";
-import Sheet from "../components/Sheet";
+import SpecCard from "../components/SpecCard";
 import { servingSize } from "../data/servings";
 import { staffCanSee } from "../data/visibility";
 import SendToPlaces, { useOtherPlaces } from "../components/SendToPlaces";
@@ -50,7 +50,6 @@ import { useRecipeStyle } from "../recipeStyle";
 import { saveRecipeWords } from "../cloud/readWords";
 import { measureText, unitText } from "../data/lineText";
 import Presence, { Fold } from "../components/Presence";
-import { TRASH_ICON } from "../components/LineIcon";
 
 export default function RecipeDetail() {
     const db = useDb();
@@ -63,7 +62,6 @@ export default function RecipeDetail() {
     const staff = session.place?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
-    const [more, setMore] = useState(false);          // the ⋯ sheet: who sees it, duplicate, send, delete
     const plan = usePlan();
 
     const recipe = findById(db.recipes, recipeId ?? null);
@@ -84,7 +82,7 @@ export default function RecipeDetail() {
         return (
             <div className="page spec-book">
                 <div className="family-top no-print">
-                    <Link to="/recipes" className="back">← {t("Recipes")}</Link>
+                    <Link to="/recipes" className="back">← {t("All recipes")}</Link>
                     <CookButton recipeId={recipe.id} />
                 </div>
                 <SpecCard recipe={recipe} canGrid />
@@ -139,48 +137,39 @@ export default function RecipeDetail() {
 
     return (
         <div className="page recipe-page">
-            <Link to="/recipes" className="back no-print">← {t("Recipes")}</Link>
+            <Link to="/recipes" className="back no-print">← {t("All recipes")}</Link>
 
-            <div className="page-header">
-                <div className="recipe-title">
-                    <RecipePhoto recipe={recipe} />
-                    <div>
-                    <RecipeTitle recipe={recipe} />
-                    <div className="tags">
-                        <span className="tag">{t(recipe.type)}</span>
-                        {makes && <span className="tag house">{t("makes {name}", { name: makes.name })}</span>}
-                        {usedBy.length > 0 && <span className="tag">{t("used in {names}", { names: usedBy.map((r) => r.name).join(", ") })}</span>}
+            <PageTop back={null}
+                title={
+                    <div className="recipe-title">
+                        <RecipePhoto recipe={recipe} />
+                        <div>
+                            <RecipeTitle recipe={recipe} />
+                            <div className="tags">
+                                <span className="tag">{t(recipe.type)}</span>
+                                {makes && <span className="tag house">{t("makes {name}", { name: makes.name })}</span>}
+                                {usedBy.length > 0 && <span className="tag">{t("used in {names}", { names: usedBy.map((r) => r.name).join(", ") })}</span>}
+                            </div>
+                        </div>
                     </div>
-                    </div>
-                </div>
-                {/* Edit in words (it's the main one); Cook, Print, and everything else under ⋯ */}
-                <div className="button-row recipe-actions no-print">
-                    <button className="secondary" onClick={() => setEditing(true)}>{t("Edit details")}</button>
-                    <CookButton recipeId={recipe.id} />
-                    <PrintButton />
-                    <button className="icon-circle" aria-label={t("More")} title={t("More")} onClick={() => setMore(true)}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-                    </button>
-                </div>
-            </div>
+                }
+                main={<button className="secondary" onClick={() => setEditing(true)}>{t("Edit details")}</button>}
+                more={
+                    <>
+                        <Link className="button" to={"/recipes/" + recipe.id + "/cook"}>{t("Full screen, for making it")}</Link>
+                        <button className="secondary" onClick={() => window.print()}>{t("Print")}</button>
+                        <button className="secondary" onClick={duplicate}>{t("Duplicate")}</button>
+                        {/* Between locations it's Agave Pro. From My recipes it's free: those are theirs to bring anywhere */}
+                        {otherPlaces.length > 0 && (plan.isPro || session.place?.personal
+                            ? <button className="secondary" onClick={() => setSending(true)}>{t("Send to another location")}</button>
+                            : session.place?.role === "owner" && <button className="secondary" onClick={() => navigate("/upgrade?from=places")}>{t("Send to another location")} <ProMark /></button>)}
+                        {!recipe.archived && <WhoSees recipe={recipe} />}
+                        <button className="danger" onClick={remove}>{t("Delete")}</button>
+                    </>
+                } />
 
             {recipe.archived && <WhoSees recipe={recipe} />}
             <Presence>{sending && <SendToPlaces recipeId={recipe.id} recipeName={recipe.name} onClose={() => setSending(false)} />}</Presence>
-            <Presence>
-                {more && (
-                    <Sheet title={recipe.name} onClose={() => setMore(false)}>
-                        {!recipe.archived && <WhoSees recipe={recipe} />}
-                        <div className="more-actions">
-                            <button className="secondary" onClick={() => { setMore(false); duplicate(); }}>{t("Duplicate")}</button>
-                            {/* Between locations it's Agave Pro. From My recipes it's free: those are theirs to bring anywhere */}
-                            {otherPlaces.length > 0 && (plan.isPro || session.place?.personal
-                                ? <button className="secondary" onClick={() => { setMore(false); setSending(true); }}>{t("Send to another location")}</button>
-                                : session.place?.role === "owner" && <button className="secondary" onClick={() => navigate("/upgrade?from=places")}>{t("Send to another location")} <ProMark /></button>)}
-                            <button className="danger" onClick={() => { setMore(false); remove(); }}>{t("Delete")}</button>
-                        </div>
-                    </Sheet>
-                )}
-            </Presence>
 
             {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
 
@@ -299,16 +288,6 @@ interface FamilyProps {
     remove: () => void;
 }
 
-const PRINT_ICON = "M7 9V4h10v5 M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2 M7 14h10v6H7z";
-
-function Icon({ d, size = 20 }: { d: string; size?: number }) {
-    return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={d} />
-        </svg>
-    );
-}
-
 function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
     const navigate = useNavigate();
     const session = useSession();
@@ -332,11 +311,11 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
         <div className="page recipe-page family-recipe">
             <div className="family-top no-print">
                 <Link to="/recipes" className="back">← {t("All recipes")}</Link>
-                <span className="button-row">
-                    <Link to={"/recipes/" + recipe.id + "/cook"} className="icon-button plain" aria-label={t("Full screen")} title={t("Full screen, for making it")}><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></Link>
-                    <button className="icon-button plain" aria-label={t("Print")} title={t("Print")} onClick={() => window.print()}><Icon d={PRINT_ICON} /></button>
-                    {canEdit && <button className="icon-button plain delete-icon" aria-label={t("Delete recipe")} title={t("Delete recipe")} onClick={remove}><Icon d={TRASH_ICON} /></button>}
-                </span>
+                <MoreButton title={recipe.name}>
+                    <Link className="button" to={"/recipes/" + recipe.id + "/cook"}>{t("Full screen, for making it")}</Link>
+                    <button className="secondary" onClick={() => window.print()}>{t("Print")}</button>
+                    {canEdit && <button className="danger" onClick={remove}>{t("Delete recipe")}</button>}
+                </MoreButton>
             </div>
             {/* With a picture: the picture big and centered, the name under it */}
             <div className={"recipe-title" + (recipe.photo ? " with-picture" : "")}>

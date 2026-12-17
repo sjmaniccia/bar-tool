@@ -4,6 +4,7 @@
 //     formats        each way it's packed (1 L bottle), with its par, barcode and what's on hand
 //         ways to buy   each purchase unit (case of 12 from a vendor), price, price history
 
+import PageTop from "../components/PageTop";
 import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
@@ -63,19 +64,15 @@ export default function ProductDetail() {
     return (
         <div className="page">
             <Link to="/products" className="back">← {t("Products")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{product.name}</h1>
+            <PageTop back={null} title={product.name}
+                sub={
                     <div className="tags">
                         <span className="tag">{t(product.family)}</span>
                         {product.category && <span className="tag">{product.category}</span>}
                         {ingredient && <Link to={"/ingredients/" + ingredient.id} className="tag house">{t("counts as {name}", { name: ingredient.name })}</Link>}
                     </div>
-                </div>
-                <div className="button-row">
-                    <button className="danger" onClick={remove}>{t("Delete")}</button>
-                </div>
-            </div>
+                }
+                more={<button className="danger" onClick={remove}>{t("Delete")}</button>} />
 
             <DetailsCard product={product} ingredientName={ingredient?.name ?? ""} onIngredient={setIngredient} />
 

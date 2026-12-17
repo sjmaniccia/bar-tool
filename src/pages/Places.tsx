@@ -4,6 +4,7 @@
 // The best place in each column is marked, so it's clear who to ask how they do it.
 // Tap a location's name to switch to it.
 
+import PageTop from "../components/PageTop";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { switchPlace, useSession } from "../cloud/session";
@@ -49,7 +50,7 @@ export default function Places() {
     if (places.length < 2) {
         return (
             <div className="page">
-                <h1>{t("All locations")}</h1>
+                <PageTop title={t("All locations")} />
                 <section className="card empty-state">
                     <p><strong>{t("One location so far.")}</strong></p>
                     <p className="muted">{t("Open a second location and its numbers show up here next to this one. Recipes can be sent between them from each recipe's page.")}</p>
@@ -73,12 +74,7 @@ export default function Places() {
 
     return (
         <div className="page menu-page">
-            <div className="page-header">
-                <div>
-                    <h1>{t("All locations")}</h1>
-                    <p className="muted small">{t("This week, side by side. Pour cost and missing are from each location's last two counts.")}</p>
-                </div>
-            </div>
+            <PageTop title={t("All locations")} sub={t("This week, side by side. Pour cost and missing are from each location's last two counts.")} />
             <div className="card table-card places-card">
                 <table className="places-table">
                     <thead>

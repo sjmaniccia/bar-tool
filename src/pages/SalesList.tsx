@@ -6,6 +6,7 @@
 // Every POS can export this. Toast and Square can also be connected directly (ToastCard, SquareCard),
 // so sales come in by themselves.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { useSession } from "../cloud/session";
 import { Link, useNavigate } from "react-router";
@@ -16,7 +17,6 @@ import { deleteSalesImport, importSales, isIgnored, isRefundOnly, needsMatch, ne
 import { formatDate, formatMoney, today } from "../data/utils";
 import SquareCard from "../components/SquareCard";
 import ToastCard from "../components/ToastCard";
-import { ArtSales } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 
@@ -83,13 +83,7 @@ export default function SalesList() {
 
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtSales />
-                <div>
-                    <h1>{t("Sales")}</h1>
-                    <p className="muted"><Phrase text={t("Import what your POS sold. It's what turns counts into \"sold vs used\" on the [Variance] report.")} links={["/reports"]} /></p>
-                </div>
-            </div>
+            <PageTop title={t("Sales")} sub={imports.length === 0 && <Phrase text={t("Import what your POS sold. It's what turns counts into \"sold vs used\" on the [Variance] report.")} links={["/reports"]} />} />
 
             {/* A fresh card for each location, so one never shows another's connection */}
             <ToastCard key={"toast-" + placeId} />

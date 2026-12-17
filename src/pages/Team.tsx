@@ -12,6 +12,7 @@
 // New places (another bar, or family recipes) start from "Start a new location" in the profile menu.
 // FIXME: send invite emails (a Supabase Edge Function with an email service like Resend)
 
+import PageTop from "../components/PageTop";
 import { ProInline } from "../components/Pro";
 import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -24,7 +25,6 @@ import { toast } from "../feedback";
 import type { Role } from "../cloud/sync";
 import InviteCard from "../components/InviteCard";
 import ConfirmRole from "../components/ConfirmRole";
-import { TeamArt } from "../components/SectionArt";
 import { t } from "../language";
 import { plainError } from "../cloud/plainErrors";
 import Presence from "../components/Presence";
@@ -151,13 +151,7 @@ export default function Team() {
                         onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
                 )}
             </Presence>
-            <div className="page-header with-art">
-                <TeamArt />
-                <div>
-                    <h1>{t(recipesOnly ? "People" : "Team")}</h1>
-                    <p className="muted">{t(recipesOnly ? "Everyone in {place}, and what they can do." : "Everyone at {place}, and what they can do.", { place: place.name })}</p>
-                </div>
-            </div>
+            <PageTop title={t(recipesOnly ? "People" : "Team")} sub={place.name} />
             {error && <p className="error" role="alert">{error}</p>}
 
             {canInvite && (

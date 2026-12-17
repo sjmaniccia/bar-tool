@@ -53,7 +53,7 @@ export default function BringRecipes() {
         setBusy(true);
         bringRecipes(book, picked.map((r) => r.id));
         toast(t(picked.length === 1 ? "{n} recipe added" : "{n} recipes added", { n: picked.length }), { sound: "success" });
-        void navigate(isNew ? "/" : "/hub/recipes", { replace: true });
+        void navigate(isNew ? "/" : "/recipes", { replace: true });
     }
 
     return (

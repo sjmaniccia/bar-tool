@@ -3,6 +3,7 @@
 //     Deliveries with a question waiting are listed first: the suggestions depend on the answers.
 //     "Create suggested orders" makes one draft per vendor from the latest finished count.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDb } from "../data/storage";
@@ -15,7 +16,6 @@ import { formatOf, productOf } from "../data/costing";
 import { atLeast, findById, formatAmount, formatDate } from "../data/utils";
 import Status from "../components/Status";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
-import { ArtGap } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 import { countText } from "../data/lineText";
@@ -43,14 +43,8 @@ export default function OrdersList() {
 
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtGap />
-                <div>
-                    <h1>{t("Orders")}</h1>
-                    <p className="muted">{t("Build orders from your pars, send them, then receive them into an invoice.")}</p>
-                </div>
-                <button onClick={newOrder}>+ {t("New order")}</button>
-            </div>
+            <PageTop title={t("Orders")} sub={db.orders.length === 0 && t("Build orders from your pars, send them, then receive them into an invoice.")}
+                add={{ label: t("New order"), onClick: newOrder }} />
             {picking && <VendorPick question={t("Who's the order for?")} onPick={(id) => navigate("/orders/" + createOrder(id))} onCancel={() => setPicking(false)} />}
 
             {toCheck.length > 0 && (

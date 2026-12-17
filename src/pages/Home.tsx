@@ -28,10 +28,10 @@ import { cloudEnabled } from "../cloud/client";
 import { startNewRecipe } from "../cloud/newRecipe";
 import { usePlan } from "../cloud/plan";
 import { nameOf } from "../cloud/team";
-import BoldIcon, { type BoldName } from "../components/BoldIcon";
+import { BigTile } from "../components/Tiles";
 import { studyCards } from "../components/TrainingParts";
 import { useSetupSteps, type Setup } from "../components/useSetupSteps";
-import { stillExample } from "../data/examples";
+import { recipeCount } from "../data/examples";
 import { stockLine } from "../data/glance";
 import { placeDetails, setPlaceDetails, useRecipesOnly } from "../data/place";
 import { daysUntil } from "../data/plans";
@@ -81,7 +81,7 @@ function BusinessHome() {
             <TonightTile db={db} />
             <RecipesTile db={db} />
             <TrainingTile db={db} />
-            <HomeTile to="/hub/stock" icon="stock" label={t("Stock")} sub={stock.text} warn={stock.warn} />
+            <BigTile to="/hub/stock" icon="stock" label={t("Stock")} sub={stock.text} warn={stock.warn} />
         </HomePage>
     );
 }
@@ -98,10 +98,10 @@ function BookHome() {
         : alone ? { to: "/places/new", title: t("Join or start a location"), sub: t("Work at a bar, restaurant or brewery?") } : null;
     return (
         <HomePage line={line}>
-            <RecipesTile db={db} />
-            <HomeTile to="/menus" icon="menus" label={t("Menus")} sub={menus === 0 ? t("Group your recipes") : t(menus === 1 ? "{n} menu" : "{n} menus", { n: menus })} />
-            {cloudEnabled && <HomeTile to="/recipes/scan" icon="scan" label={t("Scan")} sub={t("From a photo")} />}
-            <HomeTile onClick={() => navigate(startNewRecipe())} icon="add" label={t("New recipe")} sub={t("Type one in")} />
+            <RecipesTile db={db} to="/recipes" />
+            <BigTile to="/menus" icon="menus" label={t("Menus")} sub={menus === 0 ? t("Group your recipes") : t(menus === 1 ? "{n} menu" : "{n} menus", { n: menus })} />
+            {cloudEnabled && <BigTile to="/recipes/scan" icon="scan" label={t("Scan")} sub={t("From a photo")} />}
+            <BigTile onClick={() => navigate(startNewRecipe())} icon="add" label={t("New recipe")} sub={t("Type one in")} />
         </HomePage>
     );
 }
@@ -178,39 +178,20 @@ function useSpot() {
     return { lat, lng };
 }
 
-function HomeTile({ to, icon, label, sub, main = false, warn = false, onClick }: {
-    to?: string; icon: BoldName; label: string; sub: string; main?: boolean; warn?: boolean; onClick?: () => void;
-}) {
-    const look = "home-tile" + (main ? " main" : "") + (warn ? " warn" : "");
-    const inside = (
-        <>
-            <BoldIcon name={icon} size={30} />
-            <strong>{label}</strong>
-            <span>{sub}</span>
-        </>
-    );
-    return onClick
-        ? <button className={look} onClick={onClick}>{inside}</button>
-        : <Link to={to ?? "/"} className={look}>{inside}</Link>;
-}
-
 function TonightTile({ db }: { db: Database }) {
-    return <HomeTile main to="/tonight" icon="tonight" label={t("Tonight")} sub={tonightSub(db)} />;
+    return <BigTile main to="/tonight" icon="tonight" label={t("Tonight")} sub={tonightSub(db)} />;
 }
 
-// How many are theirs (the examples don't count, unless that's all there is)
-function RecipesTile({ db, staff = false }: { db: Database; staff?: boolean }) {
-    const all = visibleRecipes(db, staff);
-    const own = all.filter((r) => !stillExample(r)).length;
-    const n = own > 0 ? own : all.length;
-    return <HomeTile to="/hub/recipes" icon="recipes" label={t("Recipes")} sub={n === 0 ? t("None yet") : t(n === 1 ? "{n} recipe" : "{n} recipes", { n })} />;
+function RecipesTile({ db, staff = false, to = "/hub/recipes" }: { db: Database; staff?: boolean; to?: string }) {
+    const n = recipeCount(visibleRecipes(db, staff));
+    return <BigTile to={to} icon="recipes" label={t("Recipes")} sub={n === 0 ? t("None yet") : t(n === 1 ? "{n} recipe" : "{n} recipes", { n })} />;
 }
 
 // Staff: how many drinks are due today. Managers: what it's for
 function TrainingTile({ db, staff = false }: { db: Database; staff?: boolean }) {
     const due = staff ? practiceQueue(studyCards(db, null, true)).length : 0;
     const sub = due > 0 ? t(due === 1 ? "Practice {n} drink" : "Practice {n} drinks", { n: due }) : t("Flashcards and quizzes");
-    return <HomeTile to="/training" icon="training" label={t("Training")} sub={sub} />;
+    return <BigTile to="/training" icon="training" label={t("Training")} sub={sub} />;
 }
 
 // "2 pre-shift notes · Gimlet 86'd", or "All quiet"

@@ -19,6 +19,7 @@
 //     5. NEXT     IF nobody else is in the location yet -> invite them right there
 //                 ELSE on to the recipes
 
+import PageTop from "../components/PageTop";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
@@ -224,12 +225,7 @@ export default function ScanRecipes() {
     if (pages.length === 0) {
         return (
             <div className="page">
-                <div className="page-header">
-                    <div>
-                        <h1>{t("Scan recipes")}</h1>
-                        <p className="muted">{t("Photograph each page of your recipe book or spec sheets. Several recipes on one page is fine.")}</p>
-                    </div>
-                </div>
+                <PageTop back={{ to: "/recipes", label: "All recipes" }} title={t("Scan recipes")} sub={t("Photograph each page of your recipe book or spec sheets. Several recipes on one page is fine.")} />
                 <section className="card scan-card">
                     <PhotoPicker files={files} onChange={setFiles} onReject={setError} max={MAX_RECIPE_PAGES} />
                     {(error || atLimit) && <p className="error" role="alert">{error || atLimit}</p>}

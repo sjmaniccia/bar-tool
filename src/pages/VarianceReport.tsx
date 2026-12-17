@@ -5,6 +5,7 @@
 //     Table:  every product, biggest $ loss first; red = more than 5% missing
 // Needs: two finished counts, and a sales report whose last day falls between them.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link } from "react-router";
 import { db as currentDb, useDb } from "../data/storage";
@@ -12,7 +13,6 @@ import { closedCounts, varianceReport, type VarianceReport as Report } from "../
 import { formatLabel, shownLabel, unitWord } from "../data/inventory";
 import { download, toCsv } from "../data/csv";
 import { atLeast, findById, formatAmount, formatDate, formatMoney, formatPercent } from "../data/utils";
-import { ArtNumbers } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 import { countText } from "../data/lineText";
@@ -30,8 +30,7 @@ export default function VarianceReport() {
     if (counts.length < 2) {
         return (
             <div className="page">
-                <div className="page-header with-art">
-                    <ArtNumbers /><h1>{t("Variance")}</h1></div>
+                <PageTop title={t("Variance")} />
                 <section className="card">
                     <h2>{t("Two finished counts needed")}</h2>
                     <p><Phrase text="Variance compares what you sold with what you used between two counts. Finish a [stock count], then another one at the end of the week, and import the week's [sales]." links={["/inventory", "/sales"]} /></p>
@@ -48,13 +47,8 @@ export default function VarianceReport() {
 
     return (
         <div className="page">
-            <div className="page-header">
-                <div>
-                    <h1>{t("Variance")}</h1>
-                    <p className="muted">{t("What you sold vs what you used. A missing bottle shows up here as dollars.")}</p>
-                </div>
-                {report && <button className="secondary" onClick={() => exportCsv(report)}>{t("Export CSV")}</button>}
-            </div>
+            <PageTop title={t("Variance")} sub={t("What you sold vs what you used. A missing bottle shows up here as dollars.")}
+                more={report && <button className="secondary" onClick={() => exportCsv(report)}>{t("Export CSV")}</button>} />
 
             <div className="toolbar">
                 <label className="inline-label">{t("From count")}

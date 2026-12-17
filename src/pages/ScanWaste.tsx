@@ -9,8 +9,9 @@
 //     4. LOG      the ticked lines go in the waste log, the same as logging by hand
 // Staff can do this too: they keep the waste log.
 
+import PageTop from "../components/PageTop";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { MAX_PAGES, scanWaste, shrinkPhoto } from "../cloud/scan";
@@ -116,13 +117,7 @@ export default function ScanWaste() {
     if (drafts === null) {
         return (
             <div className="page">
-                <Link to="/waste" className="back">← {t("Waste log")}</Link>
-                <div className="page-header">
-                    <div>
-                        <h1>{t("Scan a waste log")}</h1>
-                        <p className="muted">{t("Take a photo of the sheet. Agave reads every line, and you check them before they're logged.")}</p>
-                    </div>
-                </div>
+                <PageTop back={{ to: "/waste", label: "Waste log" }} title={t("Scan a waste log")} sub={t("Take a photo of the sheet. Agave reads every line, and you check them before they're logged.")} />
                 <section className="card scan-card">
                     <PhotoPicker files={files} onChange={setFiles} onReject={setError} max={MAX_PAGES} disabled={busy} pageWord={t("Sheet")} />
                     {error && <p className="error" role="alert">{error}</p>}
@@ -131,6 +126,7 @@ export default function ScanWaste() {
                         {busy && <span className="muted small">{t("Usually 10 to 20 seconds.")}</span>}
                     </div>
                 </section>
+                <p className="muted small">{t("The photos go to Agave's server and to a trusted third-party AI service to be read, then they're thrown away. Nothing is logged until you check it.")}</p>
             </div>
         );
     }

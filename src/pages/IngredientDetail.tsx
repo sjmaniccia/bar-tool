@@ -6,6 +6,7 @@
 //     conversions   e.g. 1 each (lime) = 1 fl oz of juice, for units that can't convert on their own
 //     used in       the recipes that call for it
 
+import PageTop from "../components/PageTop";
 import type { Ingredient } from "../data/types";
 import { currentPrice } from "../data/prices";
 import { ALLERGENS, ingredientAllergens, setAllergens, type Allergen } from "../data/allergens";
@@ -56,17 +57,15 @@ export default function IngredientDetail() {
     return (
         <div className="page">
             <Link to="/ingredients" className="back">← {t("Ingredients")}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{ingredient.name}</h1>
+            <PageTop back={null} title={ingredient.name}
+                sub={
                     <div className="tags">
                         {ingredient.noCost ? <span className="tag">{t("not costed")}</span>
                             : best && <span className="tag house">{formatMoney(best.cost)} / {unitLabel(best.unit)}</span>}
                         <span className="tag">{t(sources.length === 1 ? "1 source" : "{n} sources", { n: sources.length })}</span>
                     </div>
-                </div>
-                <button className="danger" onClick={remove}>{t("Delete")}</button>
-            </div>
+                }
+                more={<button className="danger" onClick={remove}>{t("Delete")}</button>} />
 
             <section className="card">
                 <h2>{t("Name")}</h2>

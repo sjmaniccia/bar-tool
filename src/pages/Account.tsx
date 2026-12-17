@@ -13,6 +13,7 @@
 //     /account/emails, sounds, appearance, language, help, delete    one setting each
 // Without an account (the demo) it's the same list, minus the account parts.
 
+import PageTop from "../components/PageTop";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { myRecipesBook, openMyRecipes, signOut, updateProfile, useSession } from "../cloud/session";
@@ -31,8 +32,6 @@ import { reloadNames } from "../cloud/names";
 import { setCelebrations, setHaptics, setSounds, toast, useFeedbackSettings, type Celebrations } from "../feedback";
 import { Avatar, Group, ICONS, QuietAction, Row, RoleTag, ScreenTop, SvgIcon } from "../components/SettingsList";
 import NotFound from "./NotFound";
-import HeaderBox from "../components/HeaderBox";
-import { ArtGears } from "../components/HeaderArt";
 import { LANGUAGE_TITLE, languagePack, LANGUAGES, setLanguage, t, useLanguage } from "../language";
 import { plainError } from "../cloud/plainErrors";
 import { usePlan } from "../cloud/plan";
@@ -109,7 +108,7 @@ function AccountHome() {
     const appearance = t(APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "") + (textSize === "default" ? "" : " · " + t(textSize === "large" ? "Large text" : "Larger text"));
     return (
         <div className="page page-narrow settings-page">
-            <HeaderBox heading title={t("Settings")} lines={[{ text: t("You, your locations, and how Agave works for you.") }]} art={<ArtGears />} />
+            <PageTop title={t("Settings")} />
 
             <Link to="/account/profile" className="settings-me">
                 <Avatar url={session.profile.avatar} name={session.name} email={session.email} size={56} />
@@ -185,7 +184,7 @@ function DeviceSettings() {
     const appearance = t(APPEARANCES.find((a) => a.id === savedAppearance())?.label ?? "");
     return (
         <div className="page page-narrow settings-page">
-            <HeaderBox heading title={t("Settings")} lines={[{ text: t("How Agave works on this device.") }]} art={<ArtGears />} />
+            <PageTop title={t("Settings")} />
             <p className="muted small">{t("You're using Agave without an account, so everything stays on this device.")}</p>
             <Group caption={t("This device")}>
                 <Row icon={ICONS.sound} title={t("Sounds and celebrations")} value={feedback.sounds ? t("On") : t("Off")} to="/account/sounds" />

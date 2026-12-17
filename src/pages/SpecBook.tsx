@@ -3,11 +3,12 @@
 // garnish and method, the way staff learn them. No costs on it, so it can
 // go behind the bar. Each recipe starts on its own half page when printed.
 
+import PageTop from "../components/PageTop";
 import { Link, useParams } from "react-router";
 import { useDb } from "../data/storage";
 import { menuRows } from "../data/menus";
 import { findById } from "../data/utils";
-import SpecCard, { PrintButton } from "../components/SpecCard";
+import SpecCard from "../components/SpecCard";
 import { staffCanSee, staffCanSeeMenu } from "../data/visibility";
 import { useSession } from "../cloud/session";
 import { canEdit } from "../cloud/access";
@@ -36,13 +37,8 @@ export default function SpecBook() {
     return (
         <div className="page spec-book">
             <Link to={back.to} className="back no-print">← {back.label}</Link>
-            <div className="page-header">
-                <div>
-                    <h1>{menu.name}</h1>
-                    <p className="muted">{t("Specs")} · {t(rows.length === 1 ? "{n} recipe" : "{n} recipes", { n: rows.length })}</p>
-                </div>
-                {!staff && <PrintButton />}
-            </div>
+            <PageTop back={null} title={menu.name} sub={<>{t("Specs")} · {t(rows.length === 1 ? "{n} recipe" : "{n} recipes", { n: rows.length })}</>}
+                more={!staff && <button className="secondary" onClick={() => window.print()}>{t("Print")}</button>} />
 
             {rows.filter(({ recipe }) => !staff || staffCanSee(recipe)).map(({ recipe }) => <SpecCard key={recipe.id} recipe={recipe} />)}
         </div>

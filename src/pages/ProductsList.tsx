@@ -3,6 +3,7 @@
 // Search by name, filter by family or vendor, click a row to open it.
 // "On hand" comes from the latest closed stock count; red means below par.
 
+import PageTop from "../components/PageTop";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "../cloud/session";
@@ -11,7 +12,6 @@ import { FAMILIES, createProduct, isSupplyFamily } from "../data/library";
 import { allOnHand, unitCost, unitWord } from "../data/inventory";
 import { countText, sizeText } from "../data/lineText";
 import { findById, formatAmount, formatMoney } from "../data/utils";
-import { ArtBackBar } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 
@@ -49,37 +49,44 @@ export default function ProductsList() {
 
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtBackBar />
-                <div>
-                    <h1>{t("Products")}</h1>
-                    <p className="muted">{t("What you buy and what it costs.")}</p>
-                </div>
-                <div className="button-row">
-                    <Link className="button" to="/catalog">{t("Add from catalog")}</Link>
-                    <button className="secondary" onClick={newProduct}>+ {t("New product")}</button>
-                </div>
-            </div>
+            <PageTop title={t("Products")} sub={db.products.length === 0 ? t("What you buy and what it costs.") : t(db.products.length === 1 ? "{n} product" : "{n} products", { n: db.products.length })}
+                add={{ label: t("Add products"), ways: (
+                    <>
+                        <Link className="button" to="/catalog">{t("Add from catalog")}</Link>
+                        <button className="secondary" onClick={newProduct}>{t("Type one in")}</button>
+                    </>
+                ) }}
+                more={db.products.length > 0 && (
+                    <>
+                        <label className="form-field">
+                            <span>{t("Family")}</span>
+                            <select value={family} onChange={(e) => setFamily(e.target.value)}>
+                                <option value="">{t("All")}</option>
+                                <option value={INGREDIENTS}>{t("Ingredients only")}</option>
+                                <option value={SUPPLIES}>{t("Supplies only")}</option>
+                                {FAMILIES.map((f) => <option key={f} value={f}>{t(f)}</option>)}
+                            </select>
+                        </label>
+                        <label className="form-field">
+                            <span>{t("Vendor")}</span>
+                            <select value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+                                <option value="">{t("All")}</option>
+                                {db.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
+                            </select>
+                        </label>
+                    </>
+                )} />
 
             <div className="toolbar">
                 <input type="search" placeholder={t("Search products…")} aria-label={t("Search products")} value={search} onChange={(e) => setSearch(e.target.value)} />
-                <label className="inline-label">
-                    {t("Family")}
-                    <select value={family} onChange={(e) => setFamily(e.target.value)}>
-                        <option value="">{t("All")}</option>
-                        <option value={INGREDIENTS}>{t("Ingredients only")}</option>
-                        <option value={SUPPLIES}>{t("Supplies only")}</option>
-                        {FAMILIES.map((f) => <option key={f} value={f}>{t(f)}</option>)}
-                    </select>
-                </label>
-                <label className="inline-label">
-                    {t("Vendor")}
-                    <select value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-                        <option value="">{t("All")}</option>
-                        {db.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName}</option>)}
-                    </select>
-                </label>
             </div>
+
+            {(family !== "" || vendorId !== "") && (
+                <p className="muted small">
+                    {t("Only showing {what}.", { what: [family === INGREDIENTS ? t("Ingredients only") : family === SUPPLIES ? t("Supplies only") : family && t(family), findById(db.vendors, vendorId)?.companyName].filter(Boolean).join(", ") })}{" "}
+                    <button className="link-button" onClick={() => { setFamily(""); setVendorId(""); }}>{t("Show all")}</button>
+                </p>
+            )}
 
             {rows.length === 0 ? (
                 <section className="card empty">

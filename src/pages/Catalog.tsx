@@ -7,9 +7,9 @@
 //     "Add 12 bottles"              makes the products, each with its size
 // Prices aren't in here: those come from your first invoice, or by hand on the product.
 
+import PageTop from "../components/PageTop";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { ArtBackBar } from "../components/HeaderArt";
+import { useNavigate } from "react-router";
 import { addFromCatalog, CATALOG, CATALOG_KINDS, kindOf, namesWeHave, plainWords, searchCatalog, sizeFor, type CatalogEntry, type CatalogKind } from "../data/catalog/catalog";
 import { sizeText } from "../data/lineText";
 import { createProduct } from "../data/library";
@@ -65,14 +65,7 @@ export default function Catalog() {
 
     return (
         <div className="page page-narrow">
-            <Link to="/products" className="back">← {t("Products")}</Link>
-            <div className="page-header with-art">
-                <ArtBackBar />
-                <div>
-                    <h1>{t("Bottle catalog")}</h1>
-                    <p className="muted">{t("Tap what you carry, then add it all at once.")}</p>
-                </div>
-            </div>
+            <PageTop title={t("Bottle catalog")} sub={t("Tap what you carry, then add it all at once.")} back={{ to: "/products", label: "Products" }} />
 
             <input type="search" placeholder={t("Search {n} products…", { n: CATALOG.length.toLocaleString(dateStyle()) })} aria-label={t("Search the catalog")} value={search}
                 onChange={(e) => { setSearch(e.target.value); setLimit(SHOWN); }} />

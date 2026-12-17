@@ -2,6 +2,7 @@
 // Invoices from vendors. Approving one records its prices, so recipe costs follow real invoices.
 // Approved ones export as bills for QuickBooks or Xero (components/AccountingExport.tsx).
 
+import PageTop from "../components/PageTop";
 import { ProInline, ProMark } from "../components/Pro";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -11,7 +12,6 @@ import { findById, formatDate, formatMoney } from "../data/utils";
 import Status from "../components/Status";
 import AccountingExport from "../components/AccountingExport";
 import VendorPick, { onlyVendor } from "../components/VendorPick";
-import { ArtDelivery } from "../components/HeaderArt";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 import Presence from "../components/Presence";
@@ -25,43 +25,28 @@ export default function InvoicesList() {
     const invoices = [...db.invoices].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
     const waiting = invoices.filter((i) => i.status !== "approved");
 
+    // Typing one in asks who it's from first (unless there's only one vendor)
+    function typeOne() {
+        const only = onlyVendor(db.vendors);
+        if (only) void navigate("/invoices/" + createInvoice(only));
+        else setPicking(true);
+    }
+
     return (
         <div className="page">
-            <div className="page-header with-art">
-                <ArtDelivery />
-                <div>
-                    <h1>{t("Invoices")}</h1>
-                    <p className="muted">{t("Check deliveries against the invoice, then approve to update your prices.")}</p>
-                </div>
-                {/* Scanning is the main way in; typing one in asks who it's from first */}
-                <div className="button-row">
-                    <Link className="button" to="/invoices/scan">
-                        <Icon d={SCAN_ICON} size={18} />
-                        {" "}{t("Scan invoice")} <ProMark />
-                    </Link>
-                    <button className="secondary" onClick={() => {
-                        const only = onlyVendor(db.vendors);
-                        if (only) navigate("/invoices/" + createInvoice(only));
-                        else setPicking(!picking);
-                    }}>{t("Type one in")}</button>
-                </div>
-            </div>
+            <PageTop title={t("Invoices")}
+                sub={invoices.length === 0 ? t("Check deliveries against the invoice, then approve to update your prices.")
+                    : waiting.length === 0 ? t("All approved")
+                    : t("{n} to approve", { n: waiting.length }) + " · " + formatMoney(waiting.reduce((sum, i) => sum + invoiceTotal(i.id), 0))}
+                add={{ label: t("Add an invoice"), ways: (
+                    <>
+                        <Link className="button" to="/invoices/scan"><Icon d={SCAN_ICON} size={18} /> {t("Scan invoice")} <ProMark /></Link>
+                        <button className="secondary" onClick={typeOne}>{t("Type one in")}</button>
+                    </>
+                ) }}
+                more={invoices.length > waiting.length && <button className="secondary" onClick={() => setExporting(true)}>{t("Export for accounting")}</button>} />
             {picking && <VendorPick question={t("Who's the invoice from?")} onPick={(id) => navigate("/invoices/" + createInvoice(id))} onCancel={() => setPicking(false)} />}
 
-            <div className="stat-row">
-                <div className="stat">
-                    <span className="stat-label">{t("Waiting for approval")}</span>
-                    <span className="stat-value">{waiting.length}</span>
-                    <span className="stat-ratio">{formatMoney(waiting.reduce((sum, i) => sum + invoiceTotal(i.id), 0))}</span>
-                </div>
-                <div className="stat">
-                    <span className="stat-label">{t("Approved")}</span>
-                    <span className="stat-value">{invoices.length - waiting.length}</span>
-                    {invoices.length > waiting.length && (
-                        <button className="link-button small" onClick={() => setExporting(true)}>{t("Export for accounting →")}</button>
-                    )}
-                </div>
-            </div>
             <Presence>{exporting && <ProInline feature="accounting"><AccountingExport onClose={() => setExporting(false)} /></ProInline>}</Presence>
 
             <section className="card table-card">
