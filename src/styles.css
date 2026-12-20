@@ -1328,7 +1328,7 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 .qr-full strong { font-size: var(--fs-2xl); }
 .qr-full span { color: #5a5a55; }
 .qr-full button { margin-top: 8px; }
-.title-input { display: block; resize: none; overflow: hidden; line-height: 1.15; font-weight: inherit; }
+.title-input { display: block; resize: none; overflow: hidden; line-height: 1.15; padding-bottom: 2px; font-weight: inherit; }
 
 /* Recipe book recipe page: everything edited where it sits */
 .family-recipe { gap: 16px; }
@@ -1562,7 +1562,6 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .handover-row > span:first-child { display: grid; gap: 2px; }
 
 /* Who sees a recipe */
-.who-sees { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 4px; }
 .switch-line { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: var(--fs-body); }
 .switch-line input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .switch { width: 44px; height: 26px; border-radius: var(--radius-pill); background: var(--border); position: relative; transition: background 0.15s; flex: 0 0 auto; }
@@ -1570,6 +1569,14 @@ button.menu-list-row, button.menu-list-row:hover { width: 100%; padding: 0; bord
 .switch-line input:checked + .switch { background: var(--accent); }
 .switch-line input:checked + .switch::after { transform: translateX(18px); }
 .switch-line input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Who can see a recipe or menu (StaffSwitch.tsx): its own box, full width on phones */
+.staff-switch { display: flex; width: fit-content; min-width: 280px; max-width: 100%; box-sizing: border-box; min-height: 48px; padding: 10px 14px; border: 1px solid var(--input-border); border-radius: var(--radius-sm); background: var(--surface); }
+.staff-switch svg { flex: 0 0 auto; }
+.staff-switch-words { flex: 1; min-width: 0; }
+/* On a recipe it shares a line with Edit details */
+.page-main .staff-switch { width: auto; min-width: 0; min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+@media (width <= 800px) { .staff-switch { width: 100%; } .page-main .staff-switch { flex: 1 1 auto; padding: 6px 12px; } }
+.save-bar .button-row { margin: 0; flex-wrap: nowrap; }
 .archived-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
 
 .archived-tag { display: inline-block; margin: 0 0 6px; background: color-mix(in srgb, var(--warn) 15%, var(--surface)); }
@@ -1673,7 +1680,7 @@ button.nav-item { background: none; border: none; width: 100%; text-align: left;
 /* ===== Tonight: pre-shift notes, the 86 list, Heard! (components/Tonight.tsx) ===== */
 
 .preshift-form { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
-.preshift-form input { flex: 1; min-width: 0; height: 36px; font-size: var(--fs-md); padding: 6px 10px; }
+.preshift-form input { flex: 1; min-width: 0; height: 36px; font-size: var(--fs-base);      /* 16px or more, or iPhones zoom in on tap */ padding: 6px 10px; }
 .preshift-post { flex: 0 0 auto; height: 36px; padding: 0 14px; }
 .preshift-form + .preshift-note, .preshift-kicker + .preshift-note { border-top: none; padding-top: 0; }
 .preshift-kicker + .preshift-form, .preshift-kicker + .preshift-note, .preshift-kicker + .preshift-event { margin-top: 14px; }
@@ -2291,8 +2298,10 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .upgrade-title { margin: -8px 0 0; font-size: var(--fs-hero); letter-spacing: -0.02em; line-height: 1.05; }
 .upgrade-lede { margin: -6px 0 4px; font-size: var(--fs-lg); max-width: 34ch; }
 
-.interval-switch { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); justify-self: start; }
-.interval-switch label { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 8px 16px; border-radius: var(--radius-sm); cursor: pointer; font-weight: 500; color: var(--muted); white-space: nowrap; }
+/* Two even halves that never run past the screen: on a small phone with big text, "save $120" drops under "Yearly" */
+.interval-switch { display: inline-grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 100%; padding: 4px; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); justify-self: start; }
+.interval-switch label { display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; row-gap: 2px; min-width: 0; text-align: center; padding: 8px 16px; border-radius: var(--radius-sm); cursor: pointer; font-weight: 500; color: var(--muted); }
+.interval-save { white-space: nowrap; }
 .interval-switch label.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-raise); }
 .interval-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .interval-switch label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -2693,7 +2702,6 @@ button.header-box:hover, a.header-box:hover { background: var(--header-box-bg); 
 .page-header .recipe-title h1 { font-size: var(--fs-title); }
 .page:has(> .page-header) { gap: 14px; }
 .page > .back { margin-bottom: -6px; }
-.more-actions .who-sees { margin: 6px 0; }
 @media (width <= 350px) { .page-header .recipe-title { gap: 10px; } .page-header .recipe-title h1 { font-size: var(--fs-lg); } .page-header .recipe-photo img, .page-header .recipe-photo.empty { width: 64px; height: 64px; } }
 @media (width <= 800px) { .pro-locked:has(> .to-section) { padding-top: 0; } }
 .page-sub { margin-top: 2px; max-width: 56ch; font-size: var(--fs-md); color: var(--muted); }
@@ -2701,7 +2709,7 @@ button.header-box:hover, a.header-box:hover { background: var(--header-box-bg); 
 .page-tools { display: flex; gap: 8px; flex: none; }
 .sheet-head .icon-circle { flex: none; }
 .page-tools > .icon-circle, .family-top > .icon-circle { width: 44px; height: 44px; }
-.page-main { order: 3; flex: 1 0 100%; display: flex; }
+.page-main { order: 3; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (width > 800px) {
     .page-main { order: 0; flex: none; }
     .page-tools { order: 1; }

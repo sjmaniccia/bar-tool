@@ -29,7 +29,8 @@ import { ProMark } from "./Pro";
 import { Avatar } from "./SettingsList";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { leaveDemo, openMyRecipes, signOut, switchPlace, useSession, clearNotice, type Session } from "../cloud/session";
+import { okToLeave } from "./recipe/unsaved";
+import { currentSession, leaveDemo, openMyRecipes, sendNow, signOut, switchPlace, useSession, clearNotice, type Session } from "../cloud/session";
 import { placesIManage } from "../cloud/places";
 import { cloudEnabled } from "../cloud/client";
 import { canOpen } from "../cloud/access";
@@ -174,6 +175,8 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
     const inMine = session.place?.personal === true;
     async function go(open: () => Promise<unknown>) {
         onClose();
+        if (!(await okToLeave())) return;       // a recipe with unsaved changes
+        await sendNow();
         navigate("/");
         await open();
     }
@@ -586,7 +589,10 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
 
     // Signing out wipes this device's copy, so warn if changes haven't reached the server
     async function out() {
-        if (session.sync.pending > 0 && !confirm(t("{n} changes haven't been sent yet (no connection). Sign out and lose them?", { n: session.sync.pending }))) return;
+        if (!(await okToLeave())) return;       // a recipe with unsaved changes
+        await sendNow();
+        const waiting = currentSession().sync.pending;
+        if (waiting > 0 && !confirm(t("{n} changes haven't been sent yet (no connection). Sign out and lose them?", { n: waiting }))) return;
         await signOut();
     }
 

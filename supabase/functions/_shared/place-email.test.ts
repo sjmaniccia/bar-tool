@@ -3,7 +3,7 @@ import { dayOf, deletedPlaceEmail } from "./place-email";
 
 const base = {
     placeName: "Taco Mamacita",
-    restoreUrl: "https://app.getagaveapp.com/#/restore/abc123",
+    restoreUrl: "https://www.getagaveapp.com/#/restore/abc123",
     restoreUntil: new Date("2026-12-30T20:00:00Z"),
     people: 5
 };
@@ -13,10 +13,10 @@ describe("deleted place email", () => {
         const mail = deletedPlaceEmail(base);
         expect(mail.subject).toBe("Taco Mamacita was deleted. You have 30 days to undo it.");
         expect(mail.text).toContain("We're sorry to see Taco Mamacita go!");
-        expect(mail.text).toContain("https://app.getagaveapp.com/#/restore/abc123");
+        expect(mail.text).toContain("https://www.getagaveapp.com/#/restore/abc123");
         expect(mail.text).toContain("Wednesday, December 30");
         expect(mail.text).toContain("The 5 other people in it lost access too.");
-        expect(mail.html).toContain('href="https://app.getagaveapp.com/#/restore/abc123"');
+        expect(mail.html).toContain('href="https://www.getagaveapp.com/#/restore/abc123"');
         expect(mail.html).toContain("Restore Taco Mamacita");
     });
 

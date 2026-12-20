@@ -11,6 +11,7 @@
         "build": "tsc --noEmit && vite build",
         "preview": "vite preview",
         "test": "vitest run",
+        "test:ux": "playwright test",
         "typecheck": "tsc --noEmit",
         "ios": "npm run build && npx cap sync ios"
     },
@@ -37,8 +38,10 @@
         "zxing-wasm": "^3.1.9"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@capacitor/cli": "^8.6.2",
         "@electric-sql/pglite": "^0.5.17",
+        "@playwright/test": "^1.66.0",
         "@types/qrcode": "^1.5.6",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",

@@ -256,6 +256,23 @@ export function setSaveHook(hook: ((data: Database) => void) | null) {
     saveHook = hook;
 }
 
+// A recipe being edited shows its changes on screen before they're saved (data/draft.ts).
+// Everything going out to be saved, and everything coming in, passes through this layer:
+//     out    what to save: the data without the unsaved recipe changes
+//     in     what to show: new data, with the unsaved recipe changes kept on top
+//     drop   other data is about to be shown (another location): stop holding anything
+interface Layer { out: (data: Database) => Database; in: (data: Database) => Database; drop: () => void }
+let layer: Layer = { out: (data) => data, in: (data) => data, drop: () => {} };
+
+export function setLayer(next: Layer) {
+    layer = next;
+}
+
+// The data as everyone else should have it (the cloud sync reads this, never `db`)
+export function savedData(): Database {
+    return layer.out(db);
+}
+
 // TRUE when the last save didn't fit on this device (the demo: there's no server to fall back on)
 let saveFailed = false;
 
@@ -269,7 +286,7 @@ export function commit() {
         saveHook(db);
     } else {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData()));
             saveFailed = false;
         } catch (error) {
             saveFailed = true;
@@ -279,9 +296,21 @@ export function commit() {
     notify();
 }
 
-// Show different data without saving it (used when switching places or receiving changes)
+// Show newer data for the same place, without saving it (changes arriving from the server)
 export function showData(data: Database) {
+    Object.assign(db, layer.in(data));
+    notify();
+}
+
+// Show a different place's data (switching, signing out). Unsaved recipe changes stay behind on this device
+export function swapData(data: Database) {
+    layer.drop();
     Object.assign(db, data);
+    notify();
+}
+
+// Redraw without saving (an unsaved recipe change)
+export function redraw() {
     notify();
 }
 
@@ -292,6 +321,7 @@ export function deviceData(): Database {
 
 // Replace everything with new data (used for "load sample data")
 export function replaceAll(data: Database) {
+    layer.drop();
     Object.assign(db, data);
     commit();
 }
@@ -300,7 +330,7 @@ export function replaceAll(data: Database) {
 if (typeof window !== "undefined") {
     window.addEventListener("storage", (event) => {
         if (event.key === STORAGE_KEY && saveHook === null) {
-            Object.assign(db, loadData(event.newValue));
+            Object.assign(db, layer.in(loadData(event.newValue)));
             notify();
         }
     });

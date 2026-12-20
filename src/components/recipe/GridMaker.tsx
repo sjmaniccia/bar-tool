@@ -99,7 +99,7 @@ function GridCheck({ recipe, lines, start, onClose }: { recipe: Recipe; lines: G
     function save() {
         updateRecipe(recipe.id, { grid: steps });
         setRecipeStyle("grid");
-        toast(t("Grid saved"), { sub: t("Everyone who can see this recipe can switch to it."), sound: "tick" });
+        toast(t("Grid added"), { sub: t("Save the recipe so everyone can use it."), sound: "tick" });
         onClose();
     }
 

@@ -19,7 +19,8 @@ import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase, supabaseTransport } from "./client";
 import { bringBackUnsent, copiedPlaces, forgetAllCopies, forgetCopy, hasCopy, loadCopy, moveOldCopies, saveBase, saveUnsent, setAsideUnsent } from "./deviceCopy";
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
-import { db, deviceData, emptyData, commit, setSaveHook, showData } from "../data/storage";
+import { deviceData, emptyData, commit, savedData, setSaveHook, showData, swapData } from "../data/storage";
+import { forgetDrafts } from "../data/draft";
 import { exampleData } from "../data/examples";
 import { peekInviteLink } from "./team";
 import { linkError, plainError } from "./plainErrors";
@@ -442,7 +443,7 @@ export async function refreshPlaces() {
 
 // How the sync engine reads and saves the app's data
 const port: DataPort = {
-    get: () => db,
+    get: savedData,         // without recipe changes nobody has tapped Save on (data/draft.ts)
     show: (data) => showData(data),
     loadCopy,
     saveUnsent,
@@ -452,8 +453,10 @@ const port: DataPort = {
 // Stop syncing the old place, show the new one, start syncing it
 async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
     engine?.stop();
+    // Staff can't edit recipes, and one left unsaved from when they could has costs in it
+    if (place.role === "staff") forgetDrafts(session.userId, session.places.filter((b) => b.id !== place.id).map((b) => b.id));
     write(PLACE_KEY, place.id);
-    showData(emptyData());
+    swapData(emptyData());
     const next = new SyncEngine(supabaseTransport, port, place.id, place.role, session.userId);
     next.onStatus = (sync) => set({ sync });
     next.onOpened = () => set({ opening: false });
@@ -466,9 +469,16 @@ async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
     if (engine !== next) return;        // another location was opened while this one loaded
     // A new place starting from sample data or this device's data: send it all up
     if (startWith !== null) {
-        showData(startWith);
+        swapData(startWith);
         commit();
     }
+}
+
+// Send what's waiting now, before opening another location (what's left waits on this device until this one opens again)
+//     With a bad signal, don't hold them up more than a few seconds
+export async function sendNow(): Promise<void> {
+    if (engine === null || session.sync.pending === 0 || session.sync.state === "offline") return;
+    await Promise.race([engine.push(), new Promise<void>((done) => setTimeout(done, 3000))]);
 }
 
 export async function switchPlace(placeId: string) {
@@ -614,7 +624,7 @@ export async function checkAccess(): Promise<void> {
         engine = null;
         setSaveHook(null);
         forgetCopy(open.id);
-        showData(emptyData());
+        swapData(emptyData());
         set({ notice: t("You no longer have access to {place}, so its recipes and info were removed from this device.", { place: open.name }) });
         const next = places[0] ?? null;
         if (next === null) {
@@ -649,6 +659,7 @@ export async function checkAccess(): Promise<void> {
 export async function goneFrom(placeId: string, notice: string) {
     forgetCopy(placeId);
     const places = (await loadPlaces()).filter((b) => b.id !== placeId);
+    forgetDrafts(session.userId, places.map((b) => b.id));
     if (session.place?.id !== placeId) {
         set({ places, notice });
         return;
@@ -657,7 +668,7 @@ export async function goneFrom(placeId: string, notice: string) {
     engine = null;
     setSaveHook(null);
     forgetCopy(placeId);        // again: it was still syncing while the list loaded
-    showData(emptyData());
+    swapData(emptyData());
     const next = places[0] ?? null;
     if (next === null) {
         remove(PLACE_KEY);
@@ -673,6 +684,7 @@ export async function goneFrom(placeId: string, notice: string) {
 export function forgetPlacesNotIn(places: { id: string }[]): boolean {
     const keep = new Set(places.map((b) => b.id));
     const lost = copiedPlaces().filter((id) => !keep.has(id));
+    if (session.userId !== "") forgetDrafts(session.userId, [...keep]);
     for (const id of lost) forgetCopy(id);
     return lost.length > 0;
 }
@@ -800,9 +812,11 @@ let leaving = false;
 
 async function leave(askServer: () => Promise<unknown>) {
     leaving = true;
+    const who = session.userId;
     try {
         await askServer();
         signedOutLocally();
+        if (who !== "") forgetDrafts(who);
         // Supabase's own "signed out" message comes a moment later
         await new Promise((done) => setTimeout(done, 0));
     } finally {
@@ -817,7 +831,7 @@ function signedOutLocally() {
     setSaveHook(null);
     openedOffline = false;
     wipeCopies();
-    showData(deviceData());
+    swapData(deviceData());
     set({ mode: "signed-out", email: "", userId: "", name: "", places: [], place: null });
     setMe("");
 }
@@ -834,7 +848,7 @@ function wipeCopies() {
 export function startDemo() {
     write(DEMO_KEY, "1");
     setSaveHook(null);
-    showData(deviceData());
+    swapData(deviceData());
     set({ mode: "local", demo: true });
 }
 

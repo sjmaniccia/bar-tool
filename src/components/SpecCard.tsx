@@ -20,9 +20,10 @@ import RecipeGrid, { GridSwitch, stepText } from "./recipe/RecipeGrid";
 import { t } from "../language";
 
 //     hideName   the page already shows it (a manager's recipe page)
+//     recipeFirst  ingredients and directions on top, glass and garnish after (a recipe's own page)
 //     canGrid    offer the list / grid switch (a recipe's own page; printing is always the list)
 //     linkPreps  a house prep's line links to its own recipe ("Lime juice ›")
-export default function SpecCard({ recipe, hideName = false, linkPreps = false, canGrid = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean; canGrid?: boolean }) {
+export default function SpecCard({ recipe, hideName = false, linkPreps = false, canGrid = false, recipeFirst = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean; canGrid?: boolean; recipeFirst?: boolean }) {
     const db = useDb();
     const allergens = recipeAllergens(recipe.id, db).list;
     const logo = placeBrand(db, usePlan().isPro).logo;       // the location's logo, on printed specs
@@ -43,14 +44,17 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false, 
             what: <span>{linkPreps && prepId ? <Link to={"/recipes/" + prepId} className="prep-link">{shown} <span className="muted small">({t("house prep")} ›)</span></Link> : shown}{line.note ? (line.amount > 0 ? ", " : " ") + cookWords(recipe, line.note) : ""}</span>
         };
     });
+    const details = (recipe.glass || recipe.garnish) && (
+        <div className="spec-meta">
+            {recipe.glass && <span><span className="field-label">{t("Glass")}</span> {cookWords(recipe, recipe.glass)}</span>}
+            {recipe.garnish && <span><span className="field-label">{t("Garnish")}</span> {cookWords(recipe, recipe.garnish)}</span>}
+        </div>
+    );
     return (
         <article className="card spec">
             {logo && <img className="spec-logo print-only" src={logo} alt="" />}
             {!hideName && <h2>{recipe.name}</h2>}
-            <div className="spec-meta">
-                {recipe.glass && <span><span className="field-label">{t("Glass")}</span> {cookWords(recipe, recipe.glass)}</span>}
-                {recipe.garnish && <span><span className="field-label">{t("Garnish")}</span> {cookWords(recipe, recipe.garnish)}</span>}
-            </div>
+            {!recipeFirst && details}
             {canGrid && <GridSwitch grid={grid} />}
             {asGrid && (
                 <div className="no-print">
@@ -66,6 +70,7 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false, 
             </ul>
             {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
             {recipe.directions && <p className={"directions" + (asGrid ? " print-only" : "")}>{shownDirections(cookWords(recipe, recipe.directions))}</p>}
+            {recipeFirst && details}
             {recipe.description && <p className="muted">{cookWords(recipe, recipe.description)}</p>}
             {recipe.sellLine && <p className="sell-line small"><span className="field-label">{t("Sell it")}</span> {recipe.sellLine}</p>}
             {pairs.length > 0 && <p className="small"><span className="field-label">{t("Goes with")}</span> {pairs.join(", ")}</p>}

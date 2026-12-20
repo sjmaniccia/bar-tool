@@ -28,7 +28,7 @@ import { priceFor, trialEndForCheckout } from "../_shared/billing.ts";
 import { type Checkouts, clearForCheckout } from "../_shared/one-plan.ts";
 import { resumePayments, stopPayments, type Subscriptions } from "../_shared/stop-billing.ts";
 
-const WEB_ADDRESS = "https://app.getagaveapp.com/";
+const WEB_ADDRESS = "https://www.getagaveapp.com/";
 
 Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

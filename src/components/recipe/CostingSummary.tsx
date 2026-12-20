@@ -9,7 +9,6 @@ import type { RecipeSummary } from "../../data/costing";
 import { updateRecipe } from "../../data/actions";
 import { atLeast, formatMoney, formatPercent } from "../../data/utils";
 import AmountInput from "../AmountInput";
-import { usePriceChanged } from "../../cloud/roles";
 import { t } from "../../language";
 import { unitText } from "../../data/lineText";
 
@@ -31,7 +30,6 @@ function Stat({ label, value, ratio, warn = false, note, complete = true }: { la
 }
 
 export default function CostingSummary({ recipe, summary }: Props) {
-    const priceChanged = usePriceChanged();   // a manager changing it: the GM and owner hear (price-alerts.sql)
     const per = summary.perServing || summary.ingredientCost === 0 && !summary.complete ? "" : " /" + unitText(recipe.yieldUnit, 1);
     // Red when ingredient cost is more than 5 points over the target for this type
     const overTarget = summary.ingredientRatio !== null && summary.ingredientRatio > summary.targetCost + 0.05;
@@ -51,7 +49,7 @@ export default function CostingSummary({ recipe, summary }: Props) {
                             placeholder={t("Not sold")}
                             className="stat-input"
                             ariaLabel={t("Menu price")}
-                            onSave={(value) => { const before = recipe.menuPrice; updateRecipe(recipe.id, { menuPrice: value }); priceChanged(before, value); }}
+                            onSave={(value) => updateRecipe(recipe.id, { menuPrice: value })}
                         />
                     ) : (
                         <span className="stat-ratio">{t("Needs a yield in servings")}</span>

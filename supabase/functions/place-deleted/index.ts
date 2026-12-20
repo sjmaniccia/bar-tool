@@ -23,7 +23,7 @@ import { admin, CORS, env, json } from "../_shared/scan-server.ts";
 import { stopPayments, type Subscriptions } from "../_shared/stop-billing.ts";
 import { deletedPlaceEmail } from "../_shared/place-email.ts";
 
-const WEB_ADDRESS = "https://app.getagaveapp.com/";
+const WEB_ADDRESS = "https://www.getagaveapp.com/";
 const RESTORE_DAYS = 30;       // same as restore_days() in place-delete.sql
 
 Deno.serve(async (req) => {

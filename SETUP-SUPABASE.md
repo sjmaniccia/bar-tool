@@ -65,9 +65,11 @@ after it: they each replace something in it, and the last one run wins.
 
 Open **Authentication** → **URL Configuration**:
 
-- **Site URL**: `https://app.getagaveapp.com/` (was sjmaniccia.github.io/bar-tool/)
-- **Redirect URLs**: add both
-  - `https://sjmaniccia.github.io/bar-tool/`
+- **Site URL**: `https://www.getagaveapp.com/`
+- **Redirect URLs**: add all of these
+  - `https://www.getagaveapp.com/**`
+  - `https://app.getagaveapp.com/**` (the old address, for links already sent)
+  - `agave://auth**` (the iPhone app)
   - `http://localhost:5173/`
 
 These are where the "confirm your email" and "reset password" links send people.
@@ -188,8 +190,8 @@ shows a faint, cream-colored map of the streets around the place.
    **Geocoding API** and **Maps Static API**.
 3. **APIs & Services → Credentials → Create credentials → API key**. Edit it:
    - **API restrictions** → Restrict key → tick just those four APIs.
-   - **Application restrictions** → Websites → add `https://sjmaniccia.github.io/*`.
-     and `https://app.getagaveapp.com/*`, and for the iPhone app `capacitor://localhost/*` and
+   - **Application restrictions** → Websites → add `https://www.getagaveapp.com/*`
+     and `https://app.getagaveapp.com/*` (the old address), and for the iPhone app `capacitor://localhost/*` and
      `capacitor://localhost`. Without those two, the app gets no suggestions and no map.
 4. GitHub → repo **Settings** → **Secrets and variables** → **Actions** → **Variables** →
    **New repository variable**: `VITE_GOOGLE_MAPS_KEY` = the key (starts with `AIza`).
@@ -207,7 +209,7 @@ and email along. Every one of them sends people back to the same Supabase addres
     https://vqzfshvnawcmifkzbrey.supabase.co/auth/v1/callback
 
 First, in Supabase → **Authentication → URL Configuration → Redirect URLs**, make sure
-both of these are listed: `https://sjmaniccia.github.io/bar-tool/**` and `agave://auth**`.
+both of these are listed: `https://www.getagaveapp.com/**` and `agave://auth**`.
 `supabase/social-login.sql` (in the table in step 2) picks up names Google and Apple
 send as "full_name".
 

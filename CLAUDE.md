@@ -4,7 +4,7 @@ Recipe costing, inventory, ordering and staff training for bars, kitchens and br
 It's built by a former bar manager for people who've worked in the industry. The goal is
 to make middle managers' lives easier. Smaller bars with smaller budgets are the target.
 
-Live at app.getagaveapp.com (GitHub Pages). Also an iPhone app via Capacitor.
+Live at www.getagaveapp.com (GitHub Pages). Also an iPhone app via Capacitor.
 
 ## Stack
 React 19, TypeScript, Vite, React Router, Vitest. Supabase (Postgres, Auth, Realtime,
@@ -14,6 +14,7 @@ Edge Functions) with Row Level Security. Capacitor for iOS. Stripe for Agave Pro
 ```
 npm run dev        # local copy at http://localhost:5173
 npm test           # Vitest
+npm run test:ux    # design tests in real browsers: iPhone, iPad, web (a few minutes)
 npm run typecheck  # tsc --noEmit
 npm run build      # typecheck + build into dist/
 npm run ios        # build + sync into the iOS project

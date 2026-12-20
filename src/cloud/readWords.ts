@@ -9,6 +9,7 @@
 
 import { getOrCreateIngredient, updateRecipe } from "../data/actions";
 import { addWords, keepWords, savedWords } from "../data/cookWords";
+import { discards } from "../data/draft";
 import { directionsToUS } from "../data/measure";
 import { draftLineName, tidyName, type RecipeDraft, type RecipeDraftLine } from "../data/recipeScan";
 import { db } from "../data/storage";
@@ -38,8 +39,9 @@ const inUS = (words: string, type: Recipe["type"]) => (measures() === "us" ? dir
 export async function saveRecipeWords(recipe: Recipe, part: "directions" | "description", typed: string) {
     const placeId = readingAt();
     if (placeId === null || typed === "") return updateRecipe(recipe.id, { [part]: typed });
+    const turn = discards();
     const reply = await readTypedRecipe(placeId, recipe.name + "\n" + heading(part) + typed).catch(() => null);
-    if (currentSession().place?.id !== placeId) return;         // opened another location meanwhile
+    if (currentSession().place?.id !== placeId || discards() !== turn) return;         // opened another location, or tapped Discard, meanwhile
     const english = reply?.ok ? reply.recipes[0]?.[part] ?? "" : "";
     if (english === "") {
         asTyped();
@@ -74,13 +76,14 @@ async function ingredientInEnglish(placeId: string, recipeName: string, name: st
 }
 
 // An ingredient typed on a saved recipe -> what to save, with the cook's words added to the recipe
-//     null = another location was opened while asking, so save nothing
+//     null = another location was opened, or the changes were discarded, while asking: save nothing
 export async function readIngredient(recipe: Recipe, typed: { name: string; note: string }): Promise<{ name: string; note: string } | null> {
     const name = typed.name.trim(), note = typed.note.trim();
     const placeId = readingAt();
     if (placeId === null || name === "") return { name, note };
+    const turn = discards();
     const read = await ingredientInEnglish(placeId, recipe.name, name, note);
-    if (currentSession().place?.id !== placeId) return null;
+    if (currentSession().place?.id !== placeId || discards() !== turn) return null;
     if (read === null) {
         asTyped();
         return { name, note };

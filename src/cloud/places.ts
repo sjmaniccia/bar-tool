@@ -9,7 +9,7 @@ import { loadCopy } from "./deviceCopy";
 import { savePhoto } from "./photos";
 import { fromSnapshot, snapshotOfRows, withChanges, type Change } from "./records";
 import { currentSession, myRecipesBook, stillOpen, type PlaceInfo } from "./session";
-import { updateRecipe } from "../data/actions";
+import { updateRecipeNow } from "../data/actions";
 import { commit, db, emptyData } from "../data/storage";
 import { applyAdditions, planBring, planCopy, type CopyPlan } from "../data/placeCopy";
 import type { Database } from "../data/types";
@@ -73,7 +73,7 @@ async function keepPhotosHere(placeId: string | null, changes: Change[]) {
         try {
             const kept = await savePhoto(placeId, await (await fetch(photo)).blob());
             if (!(await stillOpen(placeId))) return;
-            if ("url" in kept && db.recipes.some((r) => r.id === id && r.photo === photo)) updateRecipe(id, { photo: kept.url });
+            if ("url" in kept && db.recipes.some((r) => r.id === id && r.photo === photo)) updateRecipeNow(id, { photo: kept.url });
         } catch { /* keeps the original */ }
     }
 }

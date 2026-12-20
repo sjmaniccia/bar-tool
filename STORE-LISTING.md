@@ -58,9 +58,9 @@ they aren't repeated here; other companies' names aren't allowed):
 
 **Category**: Primary **Business**, secondary **Food & Drink**.
 
-**Support URL**: `https://app.getagaveapp.com/`
-**Privacy Policy URL**: `https://app.getagaveapp.com/privacy.html`
-(The old sjmaniccia.github.io/bar-tool/ address still forwards here.)
+**Support URL**: `https://www.getagaveapp.com/`
+**Privacy Policy URL**: `https://www.getagaveapp.com/privacy.html`
+(The old app.getagaveapp.com and sjmaniccia.github.io/bar-tool/ addresses still forward here.)
 
 **Copyright**: `2026 Spencer Maniccia`
 **Price**: Free. **Availability**: United States, to start.

@@ -1,8 +1,10 @@
 // ===== actions.ts =====
 // Every change the recipe screens can make. Each one changes db, then commit()
 // saves and redraws. Screens call these instead of touching db directly.
+// Changes to the recipe that's open wait for its Save button instead (beforeEdit, afterEdit: draft.ts).
 
 import { db, commit } from "./storage";
+import { afterEdit, alsoSaved, beforeEdit, dropDraft, newIngredientInDraft } from "./draft";
 import { findById, makeId } from "./utils";
 import type { Ingredient, Recipe, RecipeLine } from "./types";
 import { isRecipesOnly } from "./place";
@@ -34,6 +36,7 @@ export function getOrCreateIngredient(name: string): Ingredient {
     const existing = findIngredientByName(name);
     if (existing !== null) return existing;
     const ingredient = newIngredient(name);
+    newIngredientInDraft(ingredient.id);
     db.ingredients.push(ingredient);
     return ingredient;
 }
@@ -70,7 +73,17 @@ export function createRecipe(name: string): string {
 export function updateRecipe(recipeId: string, changes: Partial<Recipe>) {
     const recipe = findById(db.recipes, recipeId);
     if (recipe === null) return;
+    beforeEdit(recipeId);
     Object.assign(recipe, changes);
+    afterEdit(recipeId);
+}
+
+// The same, without waiting for Save: hiding it from staff, archiving, its picture
+export function updateRecipeNow(recipeId: string, changes: Partial<Recipe>) {
+    const recipe = findById(db.recipes, recipeId);
+    if (recipe === null) return;
+    Object.assign(recipe, changes);
+    alsoSaved(recipeId, changes);
     commit();
 }
 
@@ -113,6 +126,7 @@ export function linesUsingRecipe(recipeId: string): number {
 //     Returns false (and deletes nothing) if another recipe uses it
 export function deleteRecipe(recipeId: string): boolean {
     if (linesUsingRecipe(recipeId) > 0) return false;
+    dropDraft(recipeId);
     db.recipes = db.recipes.filter((r) => r.id !== recipeId);
     db.recipeLines = db.recipeLines.filter((line) => line.recipeId !== recipeId);
     for (const ingredient of db.ingredients) {
@@ -132,6 +146,7 @@ export function deleteRecipe(recipeId: string): boolean {
 //     IF the recipe already uses this ingredient or sub-recipe, update that line
 //     ELSE add a new one
 export function addLine(recipeId: string, ingredientId: string | null, subRecipeId: string | null, amount: number, unit: string) {
+    beforeEdit(recipeId);
     const existing = db.recipeLines.find((line) =>
         line.recipeId === recipeId && line.ingredientId === ingredientId && line.subRecipeId === subRecipeId);
     if (existing !== undefined) {
@@ -143,15 +158,16 @@ export function addLine(recipeId: string, ingredientId: string | null, subRecipe
             choicePurchaseUnitId: null, choiceRecipeId: null, amount, unit, countWord: "", note: ""
         });
     }
-    commit();
+    afterEdit(recipeId);
 }
 
 // Change some fields of one line (amount, unit...)
 export function updateLine(lineId: string, changes: Partial<RecipeLine>) {
     const line = findById(db.recipeLines, lineId);
     if (line === null) return;
+    beforeEdit(line.recipeId);
     Object.assign(line, changes);
-    commit();
+    afterEdit(line.recipeId);
 }
 
 // Set which source a line uses: "unit:<id>", "recipe:<id>", or "" for house/cheapest
@@ -164,6 +180,9 @@ export function setLineChoice(lineId: string, key: string) {
 }
 
 export function removeLine(lineId: string) {
-    db.recipeLines = db.recipeLines.filter((line) => line.id !== lineId);
-    commit();
+    const line = findById(db.recipeLines, lineId);
+    if (line === null) return;
+    beforeEdit(line.recipeId);
+    db.recipeLines = db.recipeLines.filter((other) => other.id !== lineId);
+    afterEdit(line.recipeId);
 }

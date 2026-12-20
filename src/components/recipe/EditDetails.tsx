@@ -12,8 +12,7 @@ import { formatFraction, parseAmount, findById } from "../../data/utils";
 import { db } from "../../data/storage";
 import { getOrCreateIngredient, findIngredientByName, updateRecipe } from "../../data/actions";
 import { recipeUsesIngredient } from "../../data/costing";
-import { setPairs } from "../../data/selling";
-import { usePriceChanged } from "../../cloud/roles";
+import { useUnsavedForm } from "./unsaved";
 import { t } from "../../language";
 import { unitLabel } from "../../data/lineText";
 
@@ -21,13 +20,12 @@ const TYPES: RecipeType[] = ["Cocktail", "Dish", "Beer", "Prep"];
 
 interface Props {
     recipe: Recipe;
-    onDone: () => void;   // called after Save or Cancel
+    onDone: () => void;   // called after Done or Cancel
     recipesOnly?: boolean;
 }
 
 export default function EditDetails({ recipe, onDone, recipesOnly = false }: Props) {
-    const priceChanged = usePriceChanged();   // a manager changing it: the GM and owner hear (price-alerts.sql)
-    // The form keeps its own copy while typing, and saves it all at once
+    // The form keeps its own copy while typing. Done puts it all in the recipe at once (the Save bar saves it)
     const makes = findById(db.ingredients, recipe.producesIngredientId);
     const [form, setForm] = useState({
         name: recipe.name,
@@ -46,6 +44,9 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
     });
     const [pairs, setPairList] = useState<string[]>(recipe.pairsWith ?? []);
     const [error, setError] = useState("");
+    const typed = JSON.stringify([form, pairs]);
+    const [applied, setApplied] = useState(typed);      // what the recipe already has
+    useUnsavedForm(typed !== applied, apply);
 
     // Change one field of the form copy
     function set(field: keyof typeof form, value: string) {
@@ -59,30 +60,32 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
     const guess = servingSize({ type: form.type as RecipeType, yieldAmount: 1, yieldUnit: form.yieldUnit, glass: form.glass });
     const servingUnit = familyOf(form.servingUnit) === family ? form.servingUnit : guess?.unit ?? (family === "weight" ? "oz (wt)" : "fl oz");
 
-    // WHEN Save is clicked
+    function problem(words: string): false {
+        setError(words);
+        return false;
+    }
+
+    // WHEN Done or Save is clicked
     //     CHECK the yield and price are numbers, and "makes" wouldn't make a loop
-    //     SAVE everything, then close the form
-    function save(event: FormEvent) {
-        event.preventDefault();
+    //     PUT everything in the recipe -> TRUE, or FALSE if something needs fixing
+    function apply(): boolean {
         const yieldAmount = parseAmount(form.yieldAmount);
         const menuPrice = form.menuPrice.trim() === "" ? null : parseFloat(form.menuPrice);
-        if (isNaN(yieldAmount) || yieldAmount <= 0) return setError(t(recipesOnly ? "Enter how many it serves, like 4." : "Enter how much it makes, like 1 or 1 1/2."));
-        if (menuPrice !== null && (isNaN(menuPrice) || menuPrice < 0)) return setError(t("Enter a valid menu price, or leave it blank."));
+        if (isNaN(yieldAmount) || yieldAmount <= 0) return problem(t(recipesOnly ? "Enter how many it serves, like 4." : "Enter how much it makes, like 1 or 1 1/2."));
+        if (menuPrice !== null && (isNaN(menuPrice) || menuPrice < 0)) return problem(t("Enter a valid menu price, or leave it blank."));
 
         const servingAmount = !asksServing || form.servingAmount.trim() === "" ? undefined : parseAmount(form.servingAmount);
-        if (servingAmount !== undefined && (isNaN(servingAmount) || servingAmount <= 0)) return setError(t("Enter how big one serving is, like 16, or leave it blank."));
+        if (servingAmount !== undefined && (isNaN(servingAmount) || servingAmount <= 0)) return problem(t("Enter how big one serving is, like 16, or leave it blank."));
 
         let producesIngredientId: string | null = null;
         if (form.makes.trim() !== "") {
             const existing = findIngredientByName(form.makes);
             if (existing !== null && recipeUsesIngredient(recipe.id, existing.id)) {
-                return setError(recipe.name + " already uses " + existing.name + ", so it can't also make it.");
+                return problem(recipe.name + " already uses " + existing.name + ", so it can't also make it.");
             }
             producesIngredientId = getOrCreateIngredient(form.makes).id;
         }
 
-        if (!recipesOnly) setPairs(recipe.id, pairs);     // both ways: saved with the rest below
-        priceChanged(recipe.menuPrice, menuPrice);
         updateRecipe(recipe.id, {
             type: form.type as RecipeType,
             yieldAmount,
@@ -95,13 +98,16 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
             garnish: form.garnish.trim(),
             description: form.description.trim(),
             directions: form.directions.trim(),
-            ...(recipesOnly ? {} : { sellLine: form.sellLine.trim() || undefined })
+            // Pairings go on the other recipes too, once it's saved (data/draft.ts)
+            ...(recipesOnly ? {} : { sellLine: form.sellLine.trim() || undefined, pairsWith: pairs.length > 0 || recipe.pairsWith ? pairs : undefined })
         });
-        onDone();
+        setError("");
+        setApplied(typed);
+        return true;
     }
 
     return (
-        <form className="card edit-form" onSubmit={save}>
+        <form className="card edit-form" onSubmit={(event: FormEvent) => { event.preventDefault(); if (apply()) onDone(); }}>
             <h2>{t("Edit details")}</h2>
             <div className="form-grid">
                 {recipesOnly ? (
@@ -189,7 +195,7 @@ export default function EditDetails({ recipe, onDone, recipesOnly = false }: Pro
             </div>
             {error && <p className="error">{error}</p>}
             <div className="button-row">
-                <button type="submit">{t("Save")}</button>
+                <button type="submit">{t("Done")}</button>
                 <button type="button" className="secondary" onClick={onDone}>{t("Cancel")}</button>
             </div>
         </form>

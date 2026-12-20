@@ -27,7 +27,7 @@ export default function EditableTitle({ value, onSave, readOnly = false, fresh =
         if (!el) return;
         const fit = () => {
             el.style.height = "auto";
-            el.style.height = el.scrollHeight + "px";
+            el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + "px";      // with its border, or a "g" loses its tail
         };
         fit();
         const watch = new ResizeObserver(fit);

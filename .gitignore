@@ -7,6 +7,10 @@ node_modules/
 # Built site (GitHub Actions builds it fresh)
 dist/
 
+# Design test results (npm run test:ux makes them again)
+test-results/
+playwright-report/
+
 # Secrets like passwords or API keys, and local settings
 .env
 .env.local
@@ -15,3 +19,6 @@ dist/
 # Supabase CLI working files
 supabase/.temp
 supabase/.branches
+
+# Vitest's own output
+.vitest/

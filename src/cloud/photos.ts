@@ -16,7 +16,7 @@
 import { supabase } from "./client";
 import { stillOpen } from "./session";
 import { db } from "../data/storage";
-import { updateRecipe } from "../data/actions";
+import { updateRecipeNow } from "../data/actions";
 import { savedBrand, setPlaceBrand } from "../data/brand";
 import { findById } from "../data/utils";
 import type { PhotoBox } from "../../supabase/functions/_shared/recipe-scan";
@@ -107,7 +107,7 @@ export async function changeRecipePhoto(placeId: string | null, recipeId: string
         return open ? { error: t("That recipe was deleted.") } : SWITCHED();
     }
     const old = recipe.photo;
-    updateRecipe(recipeId, { photo: kept.url });
+    updateRecipeNow(recipeId, { photo: kept.url });
     dropIfUnused(old, recipeId);
     return null;
 }

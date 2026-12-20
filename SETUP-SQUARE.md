@@ -32,7 +32,7 @@ Supabase → **Edge Functions** → **Secrets** (sometimes under "Manage secrets
 | `SQUARE_ENV` | `sandbox` |
 | `SQUARE_APP_ID` | the Sandbox Application ID |
 | `SQUARE_APP_SECRET` | the Sandbox Application secret |
-| `APP_URLS` | `https://sjmaniccia.github.io/bar-tool/,http://localhost:5173/` |
+| `APP_URLS` | `https://www.getagaveapp.com/,https://app.getagaveapp.com/,http://localhost:5173/` |
 
 These stay on the server. Never put them in `.env.local` or GitHub.
 

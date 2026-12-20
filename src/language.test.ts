@@ -208,6 +208,7 @@ describe("finished screens", () => {
         "./components/recipe/CostingSummary.tsx",
         "./components/recipe/CostBreakdown.tsx",
         "./components/recipe/RecipeTitle.tsx",
+        "./components/recipe/SaveBar.tsx",
         "./components/recipe/RecipeGrid.tsx",
         "./components/recipe/IngredientsTable.tsx",
         "./components/recipe/EditDetails.tsx",

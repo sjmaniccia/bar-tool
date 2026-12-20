@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useSession } from "../../cloud/session";
 import { changeRecipePhoto, dropIfUnused, shrinkForRecipe } from "../../cloud/photos";
-import { updateRecipe } from "../../data/actions";
+import { updateRecipeNow } from "../../data/actions";
 import { toast } from "../../feedback";
 import type { Recipe } from "../../data/types";
 import { t } from "../../language";
@@ -38,7 +38,7 @@ export default function RecipePhoto({ recipe, readOnly = false }: { recipe: Reci
     function remove() {
         if (!confirm(t("Remove this picture?"))) return;
         const old = recipe.photo;
-        updateRecipe(recipe.id, { photo: "" });
+        updateRecipeNow(recipe.id, { photo: "" });
         dropIfUnused(old, recipe.id);
     }
 

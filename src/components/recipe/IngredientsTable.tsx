@@ -19,6 +19,7 @@ import { addLine, findIngredientByName, getOrCreateIngredient, removeLine, setLi
 import AmountInput from "../AmountInput";
 import { unitLabel } from "../../data/lineText";
 import { t } from "../../language";
+import { useUnsavedForm } from "./unsaved";
 
 // What a recipe looks like in the add box: "Recipe: Simple Syrup" ("Receta: …" in Spanish)
 const recipePrefix = () => t("Recipe: ");
@@ -161,32 +162,41 @@ function AddRow({ recipe }: { recipe: Recipe }) {
     //     CHECK the amount is a number
     //     IF it's "Recipe: X", add X as a sub-recipe (unless it would loop)
     //     ELSE add the ingredient, creating it if it's new (unless it would loop)
-    function add(event: FormEvent) {
-        event.preventDefault();
+    //     -> FALSE if something needs fixing
+    function add(): boolean {
         const parsed = parseAmount(amount);
-        if (name.trim() === "") return setError(t("Type an ingredient or recipe."));
-        if (isNaN(parsed) || parsed <= 0) return setError(t("Enter an amount like 2, 3/4 or 1 1/2."));
+        if (name.trim() === "") return problem(t("Type an ingredient or recipe."));
+        if (isNaN(parsed) || parsed <= 0) return problem(t("Enter an amount like 2, 3/4 or 1 1/2."));
 
         if (name.startsWith(recipePrefix())) {
             const sub = db.recipes.find((r) => r.name === name.slice(recipePrefix().length));
-            if (!sub) return setError(t("No recipe with that name."));
-            if (usesRecipe(sub.id, recipe.id)) return setError(t("{name} already uses this recipe.", { name: sub.name }));
+            if (!sub) return problem(t("No recipe with that name."));
+            if (usesRecipe(sub.id, recipe.id)) return problem(t("{name} already uses this recipe.", { name: sub.name }));
             addLine(recipe.id, null, sub.id, parsed, unit);
         } else {
             const existing = findIngredientByName(name);
             if (existing && ingredientMakesLoop(existing.id, recipe.id)) {
-                return setError(t("This recipe makes {name}, so it can't use it.", { name: existing.name }));
+                return problem(t("This recipe makes {name}, so it can't use it.", { name: existing.name }));
             }
             addLine(recipe.id, getOrCreateIngredient(name).id, null, parsed, unit);
         }
         setName("");
         setAmount("");
+        setError("");
+        return true;
     }
+
+    function problem(words: string): false {
+        setError(words);
+        return false;
+    }
+
+    useUnsavedForm(name.trim() !== "", add);        // typed but not added yet: Save adds it
 
     return (
         <tr className="add-row no-print">
             <td colSpan={7}>
-                <form className="add-line" onSubmit={add}>
+                <form className="add-line" onSubmit={(event: FormEvent) => { event.preventDefault(); add(); }}>
                     <input
                         className="add-name"
                         list="add-ingredient-options"

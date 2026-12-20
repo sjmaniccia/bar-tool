@@ -1,11 +1,13 @@
 // ===== RecipeDetail.tsx =====
 // One recipe, simple first, details a tap away (a beginner sees a short page):
-//     header: picture, name, and Edit details / Cook / Print / ⋯ (who sees it, duplicate, send, delete)
-//     COST STRIP   cost · pour cost · price
-//     THE RECIPE   the spec card staff see: glass, garnish, the build, directions (preps link)
+//     header: picture, name, Edit details, the "Staff can see it" / "Managers only" switch,
+//             and ⋯ (full screen, print, duplicate, send, archive, delete)
+//     THE RECIPE   ingredients, then directions, then the details (glass, garnish, the story)
 //     FOLDED       Ingredients and products (the full editor)    "3 ingredients ›"
-//                  Costs and pricing (summary and breakdown)       "$1.69 · 8.9% ›"
+//     COST STRIP   cost · pour cost · price
+//     FOLDED       Costs and pricing (summary and breakdown)       "$1.69 · 8.9% ›"
 //                  Yield and labor                                 "1 serving · 1 min ›"
+// Changes wait for the Save bar at the bottom (components/recipe/SaveBar.tsx). Nobody else sees them before that.
 //     A new recipe with nothing in it opens straight to its ingredients.
 // A "Just recipes" place: picture, name, serves, the ingredient lines (pencil to edit),
 // notes and directions. No costs, yield/labor or training.
@@ -19,7 +21,9 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDb } from "../data/storage";
 import { atLeast, findById, formatFraction, formatMoney } from "../data/utils";
 import { linesFor, summarize, type RecipeSummary } from "../data/costing";
-import { deleteRecipe, duplicateRecipe, linesUsingRecipe, makeMyVersion, updateRecipe } from "../data/actions";
+import { deleteRecipe, duplicateRecipe, linesUsingRecipe, makeMyVersion, updateRecipe, updateRecipeNow } from "../data/actions";
+import SaveBar from "../components/recipe/SaveBar";
+import { dropTyping, okToLeave, onItsWay, useUnsavedForm } from "../components/recipe/unsaved";
 import StaffSwitch from "../components/StaffSwitch";
 import EditDetails from "../components/recipe/EditDetails";
 import CostingSummary from "../components/recipe/CostingSummary";
@@ -62,6 +66,7 @@ export default function RecipeDetail() {
     const staff = session.place?.role === "staff";
     const otherPlaces = useOtherPlaces();
     const [sending, setSending] = useState(false);
+    const [round, setRound] = useState(0);                  // goes up at Discard, so every box starts over
     const plan = usePlan();
 
     const recipe = findById(db.recipes, recipeId ?? null);
@@ -85,7 +90,7 @@ export default function RecipeDetail() {
                     <Link to="/recipes" className="back">← {t("All recipes")}</Link>
                     <CookButton recipeId={recipe.id} />
                 </div>
-                <SpecCard recipe={recipe} canGrid />
+                <SpecCard recipe={recipe} canGrid recipeFirst />
                 <HouseNote />
             </div>
         );
@@ -102,9 +107,20 @@ export default function RecipeDetail() {
         setSearchParams(on ? { edit: "1" } : {});
     }
 
+    // Copying or sending uses the saved recipe, so unsaved changes are asked about first
+    async function afterSaving(go: () => void) {
+        if (await okToLeave()) go();
+    }
+
     function duplicate() {
         const copyId = duplicateRecipe(recipe!.id);
         if (copyId) navigate("/recipes/" + copyId);
+    }
+
+    // Off the recipe list, and staff can't see it
+    function archive() {
+        updateRecipeNow(recipe!.id, { archived: true });
+        toast(t("Archived {name}", { name: recipe!.name }), { sub: t("Staff can't see it. Bring it back from Archived on the recipe list.") });
     }
 
     // Delete
@@ -120,6 +136,7 @@ export default function RecipeDetail() {
             ? "\n\n" + t("{recipes} will switch to another source for {name}.", { recipes: usedBy.map((r) => r.name).join(", "), name: makes.name })
             : "";
         if (confirm(t("Delete {name}?", { name: recipe!.name }) + warning) && deleteRecipe(recipe!.id)) {
+            dropTyping();       // nothing left to save
             navigate("/recipes");
         }
     }
@@ -153,17 +170,20 @@ export default function RecipeDetail() {
                         </div>
                     </div>
                 }
-                main={<button className="secondary" onClick={() => setEditing(true)}>{t("Edit details")}</button>}
+                main={<>
+                    <button className="secondary" onClick={() => setEditing(true)}>{t("Edit details")}</button>
+                    {!recipe.archived && <WhoSees recipe={recipe} />}
+                </>}
                 more={
                     <>
                         <Link className="button" to={"/recipes/" + recipe.id + "/cook"}>{t("Full screen, for making it")}</Link>
                         <button className="secondary" onClick={() => window.print()}>{t("Print")}</button>
-                        <button className="secondary" onClick={duplicate}>{t("Duplicate")}</button>
+                        <button className="secondary" onClick={() => void afterSaving(duplicate)}>{t("Duplicate")}</button>
                         {/* Between locations it's Agave Pro. From My recipes it's free: those are theirs to bring anywhere */}
                         {otherPlaces.length > 0 && (plan.isPro || session.place?.personal
-                            ? <button className="secondary" onClick={() => setSending(true)}>{t("Send to another location")}</button>
+                            ? <button className="secondary" onClick={() => void afterSaving(() => setSending(true))}>{t("Send to another location")}</button>
                             : session.place?.role === "owner" && <button className="secondary" onClick={() => navigate("/upgrade?from=places")}>{t("Send to another location")} <ProMark /></button>)}
-                        {!recipe.archived && <WhoSees recipe={recipe} />}
+                        {!recipe.archived && <button className="secondary" onClick={archive}>{t("Archive")}</button>}
                         <button className="danger" onClick={remove}>{t("Delete")}</button>
                     </>
                 } />
@@ -171,15 +191,20 @@ export default function RecipeDetail() {
             {recipe.archived && <WhoSees recipe={recipe} />}
             <Presence>{sending && <SendToPlaces recipeId={recipe.id} recipeName={recipe.name} onClose={() => setSending(false)} />}</Presence>
 
-            {editing && <EditDetails recipe={recipe} onDone={() => setEditing(false)} />}
+            {editing && <EditDetails key={round} recipe={recipe} onDone={() => setEditing(false)} />}
 
             {summary === null && (
                 <section className="card warn-box">{t("This recipe uses itself somewhere, so it can't be costed. Check its sub-recipes.")}</section>
             )}
 
             {/* The recipe itself comes first, the way staff see it; preps link to their own recipe */}
-            {!empty && <SpecCard recipe={recipe} hideName linkPreps canGrid />}
+            {!empty && <SpecCard recipe={recipe} hideName linkPreps canGrid recipeFirst />}
             {!empty && <GridMaker recipe={recipe} />}
+
+            {/* Changing the ingredients, right under them (remembers if you leave it open) */}
+            <Disclosure id="ingredients" title={t("Ingredients and products")} value={empty ? t("Add some") : t(lines.length === 1 ? "1 ingredient" : "{n} ingredients", { n: lines.length })} defaultOpen={empty}>
+                <IngredientsTable key={round} recipe={recipe} lines={lines} />
+            </Disclosure>
 
             {/* Then the three numbers that matter. With no prices at all there's nothing to show yet, so just the note */}
             {summary !== null && !empty && (summary.ingredientCost > 0 || summary.complete) && (
@@ -198,9 +223,6 @@ export default function RecipeDetail() {
             )}
 
             {/* Everything else, folded: tap to open (each remembers if you leave it open) */}
-            <Disclosure id="ingredients" title={t("Ingredients and products")} value={empty ? t("Add some") : t(lines.length === 1 ? "1 ingredient" : "{n} ingredients", { n: lines.length })} defaultOpen={empty}>
-                <IngredientsTable recipe={recipe} lines={lines} />
-            </Disclosure>
             {summary !== null && !empty && (
                 <Disclosure id="costs" title={t("Costs and pricing")} value={costLabel}>
                     <CostingSummary recipe={recipe} summary={summary} />
@@ -238,6 +260,7 @@ export default function RecipeDetail() {
                     </section>
                 </Disclosure>
             )}
+            <SaveBar recipe={recipe} onSaved={() => { if (editing) setEditing(false); }} onDiscard={() => { setRound(round + 1); if (editing) setEditing(false); }} />
         </div>
     );
 }
@@ -290,6 +313,7 @@ interface FamilyProps {
 
 function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
     const navigate = useNavigate();
+    const [round, setRound] = useState(0);      // goes up at Discard, so every box starts over
     const session = useSession();
     const { canEdit, addedBy } = useRecipeRights(recipe);
     const personal = usePersonalBook();     // My recipes: every recipe is yours, no "Added by"
@@ -339,13 +363,13 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                 </section>
             )}
             <div className={asGrid ? "print-only" : "family-parts"}>
-            <RecipeLines recipe={recipe} lines={lines} readOnly={!canEdit} />
-            <EditableCard title={t("Directions")} value={cookWords(recipe, recipe.directions)} canEdit={canEdit} rows={8}
+            <RecipeLines key={"lines" + round} recipe={recipe} lines={lines} readOnly={!canEdit} />
+            <EditableCard key={"directions" + round} title={t("Directions")} value={cookWords(recipe, recipe.directions)} canEdit={canEdit} rows={8}
                 empty={t("Add directions")} placeholder={t("Shake hard with ice. Double strain into a chilled coupe…")}
                 onSave={(typed) => saveRecipeWords(recipe, "directions", typed)} className="directions" />
             </div>
             {(recipe.description || canEdit) && (
-                <EditableCard title={t("Notes")} value={cookWords(recipe, recipe.description)} canEdit={canEdit} rows={3}
+                <EditableCard key={"notes" + round} title={t("Notes")} value={cookWords(recipe, recipe.description)} canEdit={canEdit} rows={3}
                     empty={t("Add a note: where it's from, tips")} placeholder={t("Where it's from, what you'd tweak, who it's for.")}
                     onSave={(typed) => saveRecipeWords(recipe, "description", typed)} />
             )}
@@ -361,6 +385,7 @@ function FamilyRecipe({ recipe, lines, remove }: FamilyProps) {
                     </div>
                 </div>
             )}
+            {canEdit && <SaveBar recipe={recipe} onDiscard={() => setRound(round + 1)} />}
         </div>
     );
 }
@@ -393,13 +418,16 @@ function EditableCard({ title, value, canEdit, empty, placeholder, rows, onSave,
     const [text, setText] = useState<string | null>(null);     // null = not editing
     const [saving, setSaving] = useState(false);               // being read from Spanish
     const editing = text !== null;
-    async function done() {
+    useUnsavedForm(text !== null && text.trim() !== value, done);
+    async function done(): Promise<boolean> {
+        if (saving) return true;        // already on its way
         if (text !== null && text.trim() !== value) {
             setSaving(true);
-            await onSave(text.trim());
+            await onItsWay(Promise.resolve(onSave(text.trim())));
             setSaving(false);
         }
         setText(null);
+        return true;
     }
     return (
         <section className="card editable-card">
@@ -427,27 +455,19 @@ function EditableCard({ title, value, canEdit, empty, placeholder, rows, onSave,
 }
 
 
-// Who sees this recipe: the staff switch, and archiving
+// Who sees this recipe, right under its name (archiving is in the ⋯ menu)
 //     ARCHIVED  a banner with "Bring it back"; off the list, staff can't see it
-//     ELSE      "Staff can see it" switch, and an Archive link
+//     ELSE      the "Staff can see it" / "Managers only" switch
 function WhoSees({ recipe }: { recipe: Recipe }) {
     if (recipe.archived) {
         return (
             <section className="card archived-banner no-print">
                 <span><strong>{t("Archived.")}</strong> {t("It's off your recipe list, and staff can't see it.")}</span>
-                <button className="secondary" onClick={() => { updateRecipe(recipe.id, { archived: false }); toast(t("Back on the list"), { sub: recipe.name }); }}>{t("Bring it back")}</button>
+                <button className="secondary" onClick={() => { updateRecipeNow(recipe.id, { archived: false }); toast(t("Back on the list"), { sub: recipe.name }); }}>{t("Bring it back")}</button>
             </section>
         );
     }
-    const shared = recipe.staffCanSee !== false;
-    return (
-        <div className="who-sees no-print">
-            <StaffSwitch on={shared} onChange={(staffCanSee) => updateRecipe(recipe.id, { staffCanSee })} />
-            <button className="link-button" onClick={() => { updateRecipe(recipe.id, { archived: true }); toast(t("Archived {name}", { name: recipe.name }), { sub: t("Staff can't see it. Bring it back from Archived on the recipe list.") }); }}>
-                {t("Archive")}
-            </button>
-        </div>
-    );
+    return <StaffSwitch on={recipe.staffCanSee !== false} onChange={(staffCanSee) => updateRecipeNow(recipe.id, { staffCanSee })} />;
 }
 
 

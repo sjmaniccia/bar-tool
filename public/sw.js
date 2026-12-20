@@ -2,7 +2,7 @@
 // Lets Agave open with no internet (a walk-in cooler, a basement stockroom).
 // The browser runs this file in the background, between the app and the network.
 //
-//     THE PAGE (index.html)     network first: get the newest version,
+//     THE PAGE (index.html)     network first: get the newest version and save it,
 //                               IF offline, use the saved copy
 //     EVERYTHING ELSE           cache first: the built files have a hash in their
 //     (scripts, styles, fonts)  name (index-a1b2c3.js), so a saved copy never goes stale
@@ -35,8 +35,11 @@ self.addEventListener("fetch", (event) => {
         event.respondWith(
             fetch(request)
                 .then((response) => {
-                    const copy = response.clone();
-                    caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+                    // IF it's an error page, or a forward to another address -> keep the good copy
+                    if (response.ok) {
+                        const copy = response.clone();
+                        caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+                    }
                     return response;
                 })
                 .catch(() => caches.match("./index.html"))

@@ -21,6 +21,7 @@ import PencilIcon from "../PencilIcon";
 import { readIngredient } from "../../cloud/readWords";
 import { cookWords } from "../../data/cookWords";
 import { t } from "../../language";
+import { onItsWay, useUnsavedForm } from "./unsaved";
 import { Fold } from "../Presence";
 
 // The name a line shows: its ingredient, or the sub-recipe it uses
@@ -63,13 +64,13 @@ function LineItem({ recipe, line, open, readOnly, onToggle }: { recipe: Recipe; 
     //     in Spanish, the box holds the cook's word and what they type is put in English (cloud/readWords.ts)
     async function rename(value: string) {
         if (line.subRecipeId !== null || value.trim() === "" || value.trim() === cookWords(recipe, name)) return;
-        const read = await readIngredient(recipe, { name: value, note: "" });
+        const read = await onItsWay(readIngredient(recipe, { name: value, note: "" }));
         if (read) updateLine(line.id, { ingredientId: getOrCreateIngredient(read.name).id });
     }
 
     async function renote(value: string) {
         if (value.trim() === cookWords(recipe, line.note)) return;
-        const read = await readIngredient(recipe, { name: cookWords(recipe, name), note: value });
+        const read = await onItsWay(readIngredient(recipe, { name: cookWords(recipe, name), note: value }));
         if (read) updateLine(line.id, { note: read.note });
     }
 
@@ -119,14 +120,18 @@ function AddLine({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) {
     //     IF the same ingredient is already in the recipe, addLine updates that line instead
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);          // putting Spanish in English
-    async function add() {
-        if (name.trim() === "" || busy) return;
+    useUnsavedForm(name.trim() !== "", add);           // typed but not added yet: Save adds it
+    async function add(): Promise<boolean> {            // FALSE if something needs fixing
+        if (name.trim() === "" || busy) return true;
         const amount = amountText.trim() === "" ? null : parseAmount(amountText);
-        if (amount !== null && (isNaN(amount) || amount <= 0)) return setError(t("Enter an amount like 2, 3/4 or 1 1/2, or leave it blank."));
+        if (amount !== null && (isNaN(amount) || amount <= 0)) {
+            setError(t("Enter an amount like 2, 3/4 or 1 1/2, or leave it blank."));
+            return false;
+        }
         setBusy(true);
-        const read = await readIngredient(recipe, { name, note });
+        const read = await onItsWay(readIngredient(recipe, { name, note }));
         setBusy(false);
-        if (read === null) return;
+        if (read === null) return true;
         const ingredient = getOrCreateIngredient(read.name);
         addLine(recipe.id, ingredient.id, null, amount ?? 0, amount === null ? "" : unit);
         const added = db.recipeLines.find((l) => l.recipeId === recipe.id && l.ingredientId === ingredient.id);
@@ -135,6 +140,7 @@ function AddLine({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) {
         setAmountText("");
         setName("");
         setNote("");
+        return true;
     }
 
     return (

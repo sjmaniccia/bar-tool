@@ -9,7 +9,7 @@
 
 export interface DeletedPlace {
     placeName: string;
-    restoreUrl: string;         // https://app.getagaveapp.com/#/restore/<code>
+    restoreUrl: string;         // https://www.getagaveapp.com/#/restore/<code>
     restoreUntil: Date;         // the last moment it can come back
     people: number;             // how many others lost access (0 = just you)
     paymentsStopped?: boolean;  // it had Agave Pro, and that's been stopped
