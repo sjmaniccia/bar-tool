@@ -4,7 +4,7 @@
 export const PAGES = [
     "/", "/tonight", "/scan", "/setup",
     "/hub/recipes", "/recipes", "/recipes/r-margarita", "/recipes/r-margarita/cook", "/recipes/print",
-    "/menus", "/menus/m-fall", "/menus/m-fall/specs", "/menus/classics", "/prep", "/events", "/ingredients", "/ingredients/i-rum", "/training",
+    "/menus", "/menus/m-fall", "/menus/m-fall/specs", "/menus/classics", "/prep", "/events", "/ingredients", "/ingredients/allergens", "/ingredients/i-rum", "/training",
     "/hub/stock", "/inventory", "/inventory/c-1", "/products", "/products/p-rum", "/catalog", "/orders",
     "/invoices", "/invoices/inv-1", "/vendors", "/vendors/v-sg", "/waste",
     "/hub/numbers", "/dashboard", "/week", "/menu-engineering", "/reports", "/sales",

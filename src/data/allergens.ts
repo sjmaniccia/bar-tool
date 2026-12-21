@@ -117,6 +117,23 @@ function prepsMaking(line: RecipeLine, ingredient: Ingredient, data: Database): 
     return data.recipes.filter((r) => r.producesIngredientId === ingredient.id && !r.archived).map((r) => r.id);
 }
 
+// The checklist (pages/AllergenCheck.tsx): every ingredient a recipe uses that nobody has
+// checked, the most used first, so a few minutes covers most of the menu
+//     water and ice ("don't cost this") don't need checking
+export function toCheck(data: Database = db): { ingredient: Ingredient; recipes: number }[] {
+    const uses = new Map<string, Set<string>>();
+    for (const line of data.recipeLines) {
+        if (line.ingredientId === null) continue;
+        const recipes = uses.get(line.ingredientId) ?? new Set<string>();
+        recipes.add(line.recipeId);
+        uses.set(line.ingredientId, recipes);
+    }
+    return data.ingredients
+        .filter((i) => !i.allergens && !i.noCost && uses.has(i.id))
+        .map((ingredient) => ({ ingredient, recipes: uses.get(ingredient.id)!.size }))
+        .sort((a, b) => b.recipes - a.recipes || a.ingredient.name.localeCompare(b.ingredient.name));
+}
+
 const NAMED = 3;        // how many unchecked ingredients to name before "and 4 more"
 
 // What to say about the parts nobody is sure of ("" = everything has been checked)

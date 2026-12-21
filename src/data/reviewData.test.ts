@@ -14,7 +14,7 @@ vi.stubGlobal("localStorage", {
 import { db, emptyData, replaceAll } from "./storage";
 import { sampleData } from "./sampleData";
 import { exampleData, removeExamples } from "./examples";
-import { guessAllergens, recipeAllergens, setAllergens, uncheckedLine } from "./allergens";
+import { guessAllergens, recipeAllergens, setAllergens, toCheck, uncheckedLine } from "./allergens";
 import { stepsOf, timerOf } from "./cook";
 import { importProductRows, othersTraining, readProductRows, restoreBackup, type ProductRow } from "./backup";
 import { deleteIngredient, deleteProduct, setSupply } from "./library";
@@ -73,6 +73,18 @@ describe("allergens", () => {
         expect(uncheckedLine(recipeAllergens(r.id))).toContain("Not checked for allergens yet");
         for (const i of db.ingredients) setAllergens(i.id, []);
         expect(uncheckedLine(recipeAllergens(r.id))).toBe("");
+    });
+
+    test("the checklist: what recipes use and nobody checked, the most used first", () => {
+        const list = toCheck(db);
+        expect(list.length).toBeGreaterThan(1);
+        expect(list.every((x, i) => i === 0 || list[i - 1].recipes >= x.recipes)).toBe(true);
+        expect(list.some((x) => x.ingredient.noCost)).toBe(false);
+        const first = list[0].ingredient;
+        setAllergens(first.id, []);
+        expect(toCheck(db).map((x) => x.ingredient.id)).not.toContain(first.id);
+        db.ingredients.push(ingredient("unused", "Unused thing"));
+        expect(toCheck(db).map((x) => x.ingredient.id)).not.toContain("unused");
     });
 
     test("what's in a prep that makes an ingredient counts, with no house choice set", () => {

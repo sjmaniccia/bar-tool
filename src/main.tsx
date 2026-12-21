@@ -37,6 +37,7 @@ import ProductsList from "./pages/ProductsList";
 import ProductDetail from "./pages/ProductDetail";
 import IngredientsList from "./pages/IngredientsList";
 import IngredientDetail from "./pages/IngredientDetail";
+import AllergenCheck from "./pages/AllergenCheck";
 import VendorsList from "./pages/VendorsList";
 import VendorDetail from "./pages/VendorDetail";
 import CountsList from "./pages/CountsList";
@@ -158,6 +159,7 @@ const router = createHashRouter([
             { path: "catalog", element: <NeedsPlace><Catalog /></NeedsPlace> },     // common bottles, to tick and add
             { path: "products/:productId", element: <NeedsPlace><ProductDetail /></NeedsPlace> },
             { path: "ingredients", element: <IngredientsList /> },
+            { path: "ingredients/allergens", element: <AllergenCheck /> },      // every ingredient nobody has checked yet
             { path: "ingredients/:ingredientId", element: <IngredientDetail /> },
             { path: "vendors", element: <NeedsPlace><VendorsList /></NeedsPlace> },
             { path: "vendors/:vendorId", element: <NeedsPlace><VendorDetail /></NeedsPlace> },

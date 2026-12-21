@@ -14,6 +14,7 @@ import { atLeast } from "../data/utils";
 import { t } from "../language";
 import Phrase from "../components/Phrase";
 import { unitLabel } from "../data/lineText";
+import { toCheck } from "../data/allergens";
 
 export default function IngredientsList() {
     const db = useDb();
@@ -21,6 +22,7 @@ export default function IngredientsList() {
     const navigate = useNavigate();
     const [search, setSearch] = useState("");
 
+    const unchecked = toCheck(db).length;
     const rows = db.ingredients
         .filter((i) => i.name.toLowerCase().includes(search.trim().toLowerCase()))
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -33,6 +35,13 @@ export default function IngredientsList() {
         <div className="page">
             <PageTop title={t("Ingredients")} sub={db.ingredients.length === 0 && t("What recipes ask for, and which product or prep fills it.")}
                 add={{ label: t("New ingredient"), onClick: newIngredient }} />
+
+            {unchecked > 0 && (
+                <Link to="/ingredients/allergens" className="card allergen-banner">
+                    <strong>{t(unchecked === 1 ? "1 ingredient not checked for allergens" : "{n} ingredients not checked for allergens", { n: unchecked })}</strong>
+                    <span className="small">{t("Check them")} ›</span>
+                </Link>
+            )}
 
             <div className="toolbar">
                 <input type="search" placeholder={t("Search ingredients…")} aria-label={t("Search ingredients")} value={search} onChange={(e) => setSearch(e.target.value)} />

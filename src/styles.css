@@ -1781,6 +1781,15 @@ button.eighty-six-chip { cursor: pointer; }
 /* ===== Allergens, events, holidays, your week ===== */
 .allergen-line { margin: 6px 0 0; color: var(--allergen-ink); font-weight: 500; }
 .allergen-line.unsure { color: var(--muted); font-weight: 400; }
+.allergen-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--allergen-ink); text-decoration: none; }
+.allergen-banner .small { color: var(--accent); white-space: nowrap; }
+.allergen-check-row { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.allergen-check-row:first-child { padding-top: 0; }
+.allergen-check-row:last-child { border-bottom: none; padding-bottom: 0; }
+.allergen-check-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.allergen-check-top > span { min-width: 0; overflow-wrap: anywhere; }
+.allergen-check-top .small-button { flex: 0 0 auto; min-height: 44px; }
+.allergen-check .chip-row .pick-chip { min-height: 36px; }
 .allergen-note { margin: 8px 0 0; }
 .plan-kicker { font-size: var(--fs-2xs); letter-spacing: .05em; font-weight: 600; color: var(--accent); margin: 0; }
 .event-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border-soft); color: var(--text); text-decoration: none; }
