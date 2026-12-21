@@ -95,8 +95,6 @@ export interface Recipe {
     servingUnit?: string;                 // "fl oz"
     menuPrice: number | null;             // per serving; null = not sold
     producesIngredientId: string | null;  // the ingredient this prep recipe makes
-    laborWage: number | null;             // $ per hour
-    laborMinutes: number | null;          // minutes to make one batch
     glass: string;
     garnish: string;
     description: string;                  // the story behind it, for staff

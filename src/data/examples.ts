@@ -59,7 +59,7 @@ function daysBefore(today: string, days: number): string {
 function recipe(fields: Partial<Recipe> & Pick<Recipe, "id" | "name">): Recipe {
     return {
         type: "Cocktail", yieldAmount: 1, yieldUnit: "serving", menuPrice: null,
-        producesIngredientId: null, laborWage: null, laborMinutes: null,
+        producesIngredientId: null,
         glass: "", garnish: "", description: "", directions: "", photo: "", createdBy: "",
         ...fields
     };
@@ -118,7 +118,7 @@ export function exampleData(today: string): Database {
         recipe({
             id: "ex-r-limejuice", name: "Fresh Lime Juice" + EXAMPLE, type: "Prep",
             yieldAmount: 8, yieldUnit: "fl oz", producesIngredientId: "ex-i-limejuice",
-            prepPar: 16,        // no labor: a made-up wage would end up in their own drinks' costs
+            prepPar: 16,
             directions: "Roll the limes on the counter, halve and press them. Strain out the seeds. About an ounce of juice per lime. Keeps 24 hours."
         }),
         recipe({
@@ -128,7 +128,7 @@ export function exampleData(today: string): Database {
             directions: "Stir equal parts sugar and hot water until dissolved. Cool before using. Keeps 2 weeks in the fridge."
         }),
         recipe({
-            id: "ex-r-gimlet", name: "Gimlet" + EXAMPLE, menuPrice: 12, laborWage: 18, laborMinutes: 1,
+            id: "ex-r-gimlet", name: "Gimlet" + EXAMPLE, menuPrice: 12,
             glass: "Coupe", garnish: "Lime wheel",
             description: "Sailors drank gin with lime to keep scurvy away. It turned out to be delicious.",
             directions: "Add everything to a shaker with ice. Shake hard for 10 seconds. Double strain into a chilled coupe.",

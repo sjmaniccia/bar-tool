@@ -82,7 +82,7 @@ const RETRY_DELAY = 15000;   // ms between tries while offline
 export class SyncEngine {
     private base: Snapshot = new Map();
     private timer: ReturnType<typeof setTimeout> | null = null;
-    private pushing = false;
+    private running: Promise<void> | null = null;      // the send going on now, if any
     private again = false;
     private stopped = false;
     private unsubscribe: (() => void) | null = null;
@@ -233,16 +233,27 @@ export class SyncEngine {
     }
 
     // Send everything that's different from the server
-    //     IF already sending, send again when that finishes
+    //     IF already sending, send again when that finishes -> waiting for it waits for both
     //     Staff changes outside counting/waste are undone (they'd be refused anyway)
     //     IF the server refuses something, undo just that and keep sending the rest
-    async push(): Promise<void> {
-        if (this.stopped) return;
-        if (this.pushing) {
+    push(): Promise<void> {
+        if (this.stopped) return Promise.resolve();
+        if (this.running !== null) {
             this.again = true;
-            return;
+            return this.running;
         }
-        this.pushing = true;
+        this.running = (async () => {
+            // FOR EACH round: send what's changed; IF more changed meanwhile, go round again
+            do {
+                this.again = false;
+                await this.pushOnce();
+            } while (this.again && !this.stopped);
+        })().finally(() => { this.running = null; });
+        return this.running;
+    }
+
+    // Everything that's changed, sent once
+    private async pushOnce(): Promise<void> {
         try {
             let changes = diff(this.base, snapshot(this.port.get()));
             let notice = "";
@@ -287,12 +298,6 @@ export class SyncEngine {
             if (this.stopped) return;
             this.setStatus("offline", "Couldn't reach the server." + (this.unsentSafe ? " Changes are saved on this device and will be sent." : ""), error);
             this.retryLater();
-        } finally {
-            this.pushing = false;
-            if (this.again) {
-                this.again = false;
-                await this.push();
-            }
         }
     }
 

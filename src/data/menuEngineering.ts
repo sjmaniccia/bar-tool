@@ -43,7 +43,7 @@ export interface EngineeredItem {
     sold: number;
     revenue: number;
     price: number;          // average $ per sale (what guests actually paid)
-    cost: number;           // cost per serving (ingredients + labor)
+    cost: number;           // cost per serving (its ingredients)
     margin: number;         // price - cost, $ per sale
     mix: number;            // share of all sold in this group (0.12 = 12%)
     quadrant: Quadrant;
@@ -117,7 +117,7 @@ export function menuEngineering(type: RecipeType, today: string, days = 30, data
             unpriced.push(recipe);
             continue;
         }
-        const cost = summary.totalCost;
+        const cost = summary.ingredientCost;
         const price = row.revenue > 0 ? row.revenue / row.quantity : recipe.menuPrice ?? 0;
         rows.push({ recipe, sold: row.quantity, revenue: row.revenue, price, cost, margin: price - cost });
     }

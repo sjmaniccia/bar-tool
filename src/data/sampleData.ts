@@ -11,7 +11,7 @@ const DATE = "2026-11-01";
 function recipe(fields: Partial<Recipe> & Pick<Recipe, "id" | "name">): Recipe {
     return {
         type: "Cocktail", yieldAmount: 1, yieldUnit: "serving", menuPrice: null,
-        producesIngredientId: null, laborWage: null, laborMinutes: null,
+        producesIngredientId: null,
         glass: "", garnish: "", description: "", directions: "", photo: "", createdBy: "",
         ...fields
     };
@@ -91,28 +91,28 @@ export function sampleData(): Database {
             recipe({
                 id: "r-limejuice", name: "Fresh Lime Juice", type: "Prep",
                 yieldAmount: 8, yieldUnit: "fl oz", producesIngredientId: "i-limejuice",
-                laborWage: 20, laborMinutes: 10,
+               
                 directions: "Roll limes on the counter, halve, and press. Strain out seeds. Keeps 24 hours."
             }),
             recipe({
                 id: "r-syrup", name: "Simple Syrup", type: "Prep",
                 yieldAmount: 32, yieldUnit: "fl oz", producesIngredientId: "i-syrup",
-                laborWage: 20, laborMinutes: 5,
+               
                 directions: "Stir equal parts sugar and hot water until dissolved. Cool before using."
             }),
             recipe({
-                id: "r-daiquiri", name: "Daiquiri", menuPrice: 11, laborWage: 20, laborMinutes: 1,
+                id: "r-daiquiri", name: "Daiquiri", menuPrice: 11,
                 glass: "Coupe", garnish: "Lime wheel",
                 description: "A Cuban classic: rum, lime and sugar, nothing to hide behind.",
                 directions: "Add everything to a shaker with ice. Shake hard. Double strain into a chilled coupe."
             }),
             recipe({
-                id: "r-margarita", name: "Margarita", menuPrice: 12, laborWage: 20, laborMinutes: 1,
+                id: "r-margarita", name: "Margarita", menuPrice: 12,
                 glass: "Rocks", garnish: "Salt rim, lime wheel",
                 directions: "Shake with ice and strain over fresh ice into a salt-rimmed rocks glass."
             }),
             recipe({
-                id: "r-lager", name: "Lager Pint", type: "Beer", menuPrice: 6, laborWage: null, laborMinutes: null,
+                id: "r-lager", name: "Lager Pint", type: "Beer", menuPrice: 6,
                 glass: "Pint", garnish: "",
                 directions: "Pour at a 45-degree angle, straighten for the last third to leave a one-inch head."
             })

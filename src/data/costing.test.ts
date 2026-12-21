@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "./storage";
 import { sampleData } from "./sampleData";
 import { findById, parseAmount, formatFraction } from "./utils";
-import { recipeIngredientCost, recipeLaborCost, summarize, sourceForLine, usesRecipe, ingredientMakesLoop } from "./costing";
+import { recipeIngredientCost, summarize, sourceForLine, usesRecipe, ingredientMakesLoop } from "./costing";
 
 beforeEach(() => {
     Object.assign(db, sampleData());   // fresh sample data before every test
@@ -33,9 +33,6 @@ describe("in-house preps", () => {
     test("fresh lime juice: 10 limes at $0.20 = $2.00 per 8 fl oz batch", () => {
         expect(recipeIngredientCost("r-limejuice")).toBeCloseTo(2.0);
     });
-    test("lime juice labor: $20/hr for 10 minutes = $3.33 per batch", () => {
-        expect(recipeLaborCost("r-limejuice")).toBeCloseTo(3.333, 2);
-    });
 });
 
 describe("daiquiri", () => {
@@ -46,13 +43,10 @@ describe("daiquiri", () => {
     test("ingredient cost adds up every line", () => {
         expect(recipeIngredientCost("r-daiquiri")).toBeCloseTo(1.035 + 0.25 + 0.0352, 2);
     });
-    test("labor includes its share of in-house preps", () => {
-        // own: $20 × 1 min = $0.333; lime juice: $3.333 × 1/8 = $0.417; syrup: $1.667 × 0.75/32 = $0.039
-        expect(recipeLaborCost("r-daiquiri")).toBeCloseTo(0.333 + 0.417 + 0.039, 2);
-    });
-    test("summary: profit = menu price - ingredient - labor", () => {
+    test("summary: profit = menu price - ingredient cost", () => {
         const s = summarize(recipe("r-daiquiri"));
-        expect(s.profit).toBeCloseTo(11 - s.ingredientCost - s.laborCost);
+        expect(s.profit).toBeCloseTo(11 - s.ingredientCost);
+        expect(s.ingredientRatio).toBeCloseTo(s.ingredientCost / 11);
         expect(s.missing).toEqual([]);
     });
     test("uses the house choice for rum, and says why", () => {

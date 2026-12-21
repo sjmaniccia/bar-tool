@@ -114,7 +114,7 @@ export default function MenuDetail() {
                             <Fold open={isOpen}>
                                 <div className="line-editor menu-line-editor">
                                     <span className="muted small line-editor-wide">
-                                        {t("Costs {amount}", { amount: summary === null ? "—" : atLeast(summary.totalCost, summary.complete) })}
+                                        {t("Costs {amount}", { amount: summary === null ? "—" : atLeast(summary.ingredientCost, summary.complete) })}
                                         {summary !== null && !summary.complete ? " · " + t("No price yet for {what}", { what: summary.missing.join(", ") }) : ""}
                                         {summary?.profit != null && summary.complete ? " · " + t("{amount} profit each", { amount: formatMoney(summary.profit) }) : ""}
                                         {over ? " · " + t("over the {percent} target", { percent: formatPercent(summary!.targetCost) }) : ""}

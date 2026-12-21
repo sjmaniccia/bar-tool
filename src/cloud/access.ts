@@ -6,7 +6,6 @@
 // (no print page here; Layout blocks copying and printing for staff).
 // The database enforces what they can CHANGE (schema.sql) and what they can READ (security.sql:
 // no prices, sales, invoices, orders or vendors); this keeps the screens they can't use out of their way.
-// FIXME: a recipe's labor wage is part of the recipe, so staff's phones still get it (no screen shows it).
 
 import type { Role } from "./sync";
 

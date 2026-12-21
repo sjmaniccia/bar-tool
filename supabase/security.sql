@@ -88,7 +88,6 @@ create trigger guard_record_identity before update on public.records
 -- A list of what staff CAN read, so anything added later stays private until it's put here.
 -- "Restrictive" = this has to pass AS WELL AS the rule in staff-visibility.sql, so running
 -- that file again doesn't undo it.
--- FIXME: a recipe's labor wage is inside the recipe itself, so staff's phones still get it.
 
 create or replace function public.staff_can_read(kind text) returns boolean
 language sql immutable set search_path = ''

@@ -54,8 +54,6 @@ export function createRecipe(name: string): string {
         yieldUnit: "serving",
         menuPrice: null,
         producesIngredientId: null,
-        laborWage: null,
-        laborMinutes: null,
         glass: "",
         garnish: "",
         description: "",

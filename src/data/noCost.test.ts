@@ -48,15 +48,14 @@ describe("recipes", () => {
         expect(daiquiri().complete).toBe(false);
     });
 
-    test("an ingredient made in-house brings no cost, labor or missing prices along", () => {
+    test("an ingredient made in-house brings no cost or missing prices along", () => {
         db.priceEntries = db.priceEntries.filter((p) => p.purchaseUnitId !== "pu-lime");
         const before = daiquiri();
-        expect(before.laborCost).toBeGreaterThan(0);
+        expect(before.complete).toBe(false);
         setNoCost("i-water", true);
         setNoCost("i-limejuice", true);
         const after = daiquiri();
         expect(after.complete).toBe(true);
-        expect(after.laborCost).toBeLessThan(before.laborCost);
     });
 });
 

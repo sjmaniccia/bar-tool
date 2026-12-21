@@ -9,8 +9,8 @@
 -- Owners and managers still see everything. Deletes (data is null) always go through,
 -- so staff phones learn when something is gone.
 --
--- Run after recipes-only.sql (this replaces its "members read data" rule, keeping
--- private grocery lists private). Safe to run more than once.
+-- Run after recipes-only.sql. This file owns the "members read data" rule (who sees which
+-- records), private grocery lists included. Safe to run more than once.
 
 -- A recipe is hidden from staff when it's archived or switched to managers only
 create or replace function public.recipe_hidden(recipe jsonb) returns boolean

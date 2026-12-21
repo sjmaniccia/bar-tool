@@ -89,13 +89,13 @@ export function menuStats(menuId: string): MenuStats {
     let ratioSum = 0;
     let profitSum = 0;
     for (const { summary } of menuRows(menuId)) {
-        if (summary === null || summary.totalRatio === null || summary.profit === null) continue;
+        if (summary === null || summary.ingredientRatio === null || summary.profit === null) continue;
         if (!summary.complete) {
             unpriced++;
             continue;
         }
         priced++;
-        ratioSum += summary.totalRatio;
+        ratioSum += summary.ingredientRatio;
         profitSum += summary.profit;
     }
     return {

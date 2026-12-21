@@ -209,8 +209,6 @@ function fillNewFields(old: OldSave) {
         recipe.producesIngredientId ??= null;
         recipe.photo ??= "";
         recipe.createdBy ??= "";
-        recipe.laborWage ??= null;
-        recipe.laborMinutes ??= null;
         recipe.glass ??= "";
         recipe.garnish ??= "";
         recipe.description ??= "";

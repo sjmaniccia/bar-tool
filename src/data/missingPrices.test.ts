@@ -109,7 +109,7 @@ describe("menus and alerts", () => {
         const margarita = summarize(recipe("r-margarita"));
         const stats = menuStats("m-fall");
         expect(stats).toMatchObject({ priced: 1, unpriced: 1 });
-        expect(stats.averageCostRatio).toBeCloseTo(margarita.totalRatio!);
+        expect(stats.averageCostRatio).toBeCloseTo(margarita.ingredientRatio!);
         expect(stats.averageProfit).toBeCloseTo(margarita.profit!);
     });
 

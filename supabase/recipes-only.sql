@@ -270,18 +270,9 @@ create trigger guard_family_recipes before insert or update on public.records
 
 
 -- ===== Grocery lists: shared, or private to whoever made it =====
--- Everyone in a place reads its data, except grocery lists (and their items) marked
--- private ("shared": false): only the person who made them sees those.
-
-drop policy if exists "members read data" on public.records;
-create policy "members read data" on public.records
-    for select to authenticated using (
-        public.my_role(bar_id) is not null
-        and (kind not in ('groceryLists', 'groceryItems')
-            or data is null
-            or coalesce((data ->> 'shared')::boolean, true)
-            or data ->> 'createdBy' = auth.uid()::text)
-    );
+-- Lists (and their items) marked private ("shared": false) are seen only by whoever made them.
+-- That's part of the read rule in staff-visibility.sql, which also hides managers-only recipes
+-- from staff. It used to be made here too, so running this file again undid the staff part.
 
 
 -- ===== Names: "Added by Mom" =====

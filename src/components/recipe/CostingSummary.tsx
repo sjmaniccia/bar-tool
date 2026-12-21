@@ -1,6 +1,6 @@
 // ===== CostingSummary.tsx =====
 // The row of cost cards on a recipe page:
-//     Menu price | Ingredient cost | Labor cost | Total cost | Profit | Suggested price
+//     Menu price | Ingredient cost | Profit | Suggested price
 // Each cost also shows what % of the menu price it takes.
 // IF an ingredient has no price yet, costs show as "at least" ($1.32+) and there's no profit to show.
 
@@ -56,8 +56,6 @@ export default function CostingSummary({ recipe, summary }: Props) {
                     )}
                 </div>
                 <Stat label={t("Ingredient cost")} value={atLeast(summary.ingredientCost, summary.complete) + per} ratio={summary.ingredientRatio} complete={summary.complete} warn={overTarget} />
-                <Stat label={t("Labor cost")} value={formatMoney(summary.laborCost) + per} ratio={summary.laborRatio} />
-                <Stat label={t("Total cost")} value={atLeast(summary.totalCost, summary.complete) + per} ratio={summary.totalRatio} complete={summary.complete} />
                 <Stat
                     label={t("Profit")}
                     value={summary.profit === null || !summary.complete ? "—" : formatMoney(summary.profit)}

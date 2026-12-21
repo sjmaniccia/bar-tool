@@ -8,7 +8,8 @@
 //                     refreshPush() on each open: the token can change; keep the saved one current
 //                     forgetPush()  on sign-out: this phone stops getting my alerts
 //                     onPushTapped() a notification was tapped: open what it's about
-//     AFTER A CHANGE  nudgeAlerts(placeId)  my app pokes push-alerts once the change has synced
+//     AFTER A CHANGE  nudgeAlerts(placeId)  my app pokes push-alerts once everything has reached the server
+//                     (session.ts calls allSent() whenever syncing finishes)
 //                                   (the server decides what's new, what it says and who hears it)
 //     IN THE APP      loadAlerts(placeId)   the last week's alerts, for the card on Home (owners and GM)
 //                     seen / markSeen     per phone: the card shows only what's new since "Heard!"
@@ -96,17 +97,19 @@ export async function forgetPush(): Promise<string | null> {
     return null;
 }
 
-// I just changed a price or posted a note: once it has synced, ask push-alerts to send it.
-//     Twice, a little apart, in case the first try beat the sync (sending is only ever done once)
-//     IF there's no signal (the walk-in cooler) -> the same, once it's back
+// I just changed a price or posted a note: once it's reached the server, ask push-alerts to send it
+//     No signal (the walk-in cooler), or a weak one: it waits until the change is through,
+//     however long that takes. push-alerts only ever sends each one once
+const waiting = new Set<string>();      // locations with an alert to send
+
 export function nudgeAlerts(placeId: string) {
-    const nudge = () => {
-        for (const wait of [4000, 15000]) {
-            setTimeout(() => void supabase!.functions.invoke("push-alerts", { body: { barId: placeId } }).catch(() => {}), wait);
-        }
-    };
-    if (navigator.onLine) nudge();
-    else window.addEventListener("online", nudge, { once: true });
+    waiting.add(placeId);
+}
+
+// Syncing finished with nothing left to send (session.ts)
+export function allSent(placeId: string) {
+    if (!waiting.delete(placeId) || supabase === null) return;
+    void supabase.functions.invoke("push-alerts", { body: { barId: placeId } }).catch(() => {});
 }
 
 export interface PriceAlert {

@@ -197,6 +197,48 @@ function phone(servers: Record<string, FakeServer>) {
 
 const liveRows = (server: FakeServer) => [...server.rows.values()].filter((r) => !r.deleted).length;
 
+describe("waiting for everything to be sent (before switching location or signing out)", () => {
+    test("asking while a send is going waits for it, and for anything changed meanwhile", async () => {
+        const server = new FakeServer();
+        const a = device(server);
+        await a.engine.start();
+        await a.edit((d) => Object.assign(d, sampleData()));
+
+        // The first send hangs; a second change comes in while it's going
+        let answer = () => {};
+        server.wait = new Promise((done) => { answer = done; });
+        a.data.recipes[0].menuPrice = 50;
+        a.engine.changed();
+        const first = a.engine.push();
+        a.data.recipes[1].menuPrice = 60;
+        a.engine.changed();
+        let done = false;
+        const all = a.engine.push().then(() => { done = true; });
+        await new Promise((r) => setTimeout(r, 10));
+        expect(done).toBe(false);                   // it really waits
+        server.wait = null;
+        answer();
+        await Promise.all([first, all]);
+        expect(a.engine.status).toMatchObject({ state: "saved", pending: 0 });
+        const onServer = (id: string) => (server.rows.get("recipes/" + id)!.data as { menuPrice: number }).menuPrice;
+        expect(onServer(a.data.recipes[0].id)).toBe(50);
+        expect(onServer(a.data.recipes[1].id)).toBe(60);
+        a.engine.stop();
+    });
+
+    test("with no signal, it doesn't keep trying round and round", async () => {
+        const server = new FakeServer();
+        const a = device(server);
+        await a.engine.start();
+        server.online = false;
+        a.data.recipes.push({ ...sampleData().recipes[0] });
+        a.engine.changed();
+        await a.engine.push();
+        expect(a.engine.status.state).toBe("offline");
+        a.engine.stop();
+    });
+});
+
 describe("switching locations while a save is still sending", () => {
     for (const result of ["goes through", "fails"]) {
         test("the first location keeps everything when the save " + result, async () => {

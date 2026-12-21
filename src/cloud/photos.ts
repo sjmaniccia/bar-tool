@@ -14,7 +14,7 @@
 // thrown away and the old one is left alone.
 
 import { supabase } from "./client";
-import { stillOpen } from "./session";
+import { currentSession, stillOpen } from "./session";
 import { db } from "../data/storage";
 import { updateRecipeNow } from "../data/actions";
 import { savedBrand, setPlaceBrand } from "../data/brand";
@@ -87,8 +87,12 @@ export async function removePhoto(url: string) {
 }
 
 // Delete a recipe's old picture, unless another recipe still shows it
+//     Only one in this location's own folder: a copied recipe that kept another location's
+//     picture (or My recipes') must never delete it out from under them
 export function dropIfUnused(url: string, recipeId: string) {
-    if (url && !db.recipes.some((r) => r.id !== recipeId && r.photo === url)) void removePhoto(url);
+    const here = currentSession().place?.id;
+    if (!here || !url.includes("/recipe-photos/" + here + "/")) return;
+    if (!db.recipes.some((r) => r.id !== recipeId && r.photo === url)) void removePhoto(url);
 }
 
 // Why a picture wasn't kept. switched = another location is open now, so don't try any more

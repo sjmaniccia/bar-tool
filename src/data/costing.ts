@@ -256,7 +256,7 @@ export function isNotCosted(line: RecipeLine): boolean {
 }
 
 // The in-house recipe behind a line (a sub-recipe line, or an ingredient made in-house), or null
-//     IF the line isn't costed, null: the labor and prices behind it don't count either
+//     IF the line isn't costed, null: the prices behind it don't count either
 //     inProgress = the recipes being costed, the one asked about first (it decides whether example prices count)
 function recipeBehindLine(line: RecipeLine, inProgress: Set<string>): Recipe | null {
     if (line.subRecipeId !== null) {
@@ -265,13 +265,6 @@ function recipeBehindLine(line: RecipeLine, inProgress: Set<string>): Recipe | n
     if (isNotCosted(line)) return null;
     const pick = sourceForLine(line, inProgress);
     return pick !== null && pick.source.kind === "recipe" ? pick.source.recipe : null;
-}
-
-// How much of a recipe's batch one line uses (e.g. 1 fl oz of an 8 fl oz batch = 1/8), or null
-function shareOfBatch(line: RecipeLine, recipe: Recipe): number | null {
-    if (recipe.yieldAmount <= 0) return null;
-    const amount = convertFor(line.ingredientId, line.amount, line.unit, recipe.yieldUnit);
-    return amount === null ? null : amount / recipe.yieldAmount;
 }
 
 // Where one line comes from: its sub-recipe, or the source picked for its ingredient
@@ -327,36 +320,6 @@ export function recipeIngredientCost(recipeId: string, inProgress = new Set<stri
 }
 
 
-// ===== Labor =====
-
-// Labor of one line: its share of the in-house recipe behind it (0 for bought ingredients)
-// e.g. 1 fl oz of an 8 fl oz lime juice batch that takes $1.60 of labor = $0.20
-export function lineLaborCost(line: RecipeLine, inProgress = new Set<string>()): number {
-    const started = startedFrom(line, inProgress);
-    const behind = recipeBehindLine(line, started);
-    if (behind === null) return 0;
-    const share = shareOfBatch(line, behind);
-    return share === null ? 0 : recipeLaborCost(behind.id, started) * share;
-}
-
-// Labor of one whole batch = own labor (wage × minutes ÷ 60) + every line's labor share
-//     IF this recipe is already being added up further up, it's a loop: 0, so nothing counts twice
-export function recipeLaborCost(recipeId: string, inProgress = new Set<string>()): number {
-    if (inProgress.has(recipeId)) return 0;
-    const recipe = findById(db.recipes, recipeId);
-    if (recipe === null) return 0;
-    inProgress.add(recipeId);
-    let total = recipe.laborWage !== null && recipe.laborMinutes !== null
-        ? recipe.laborWage * recipe.laborMinutes / 60
-        : 0;
-    for (const line of linesFor(recipeId)) {
-        total += lineLaborCost(line, inProgress);
-    }
-    inProgress.delete(recipeId);
-    return total;
-}
-
-
 // ===== Everything a recipe page needs, in one object =====
 
 // Target cost % per type, used for the suggested price
@@ -372,16 +335,11 @@ export const TARGET_COST: Record<Recipe["type"], number> = {
 export interface RecipeSummary {
     perServing: boolean;        // true if measured in servings
     divisor: number;            // what costs are divided by: servings, or the yield amount
-    ingredientCost: number;     // per serving (or per yield unit)
-    laborCost: number;
-    totalCost: number;
+    ingredientCost: number;     // per serving (or per yield unit). A recipe's cost is its ingredients
     batchIngredientCost: number;
-    batchLaborCost: number;
     menuPrice: number | null;
-    profit: number | null;      // menu price - total cost
+    profit: number | null;      // menu price - ingredient cost
     ingredientRatio: number | null;
-    laborRatio: number | null;
-    totalRatio: number | null;
     suggestedPrice: number;     // ingredient cost ÷ target %
     targetCost: number;
     missing: string[];          // ingredients with no price yet
@@ -391,15 +349,12 @@ export interface RecipeSummary {
 
 export function summarize(recipe: Recipe): RecipeSummary {
     const batchIngredientCost = recipeIngredientCost(recipe.id);
-    const batchLaborCost = recipeLaborCost(recipe.id);
     // Per serving IF it's known how many it makes, ELSE per fl oz (or lb...)
     //     A prep isn't sold, so it stays per fl oz. A price per glass can't be compared with a cost
     //     per fl oz, so then there's no profit or cost % to show.
     const servings = recipe.type === "Prep" && recipe.yieldUnit !== "serving" ? null : servingsIn(recipe);
     const divisor = servings ?? (recipe.yieldAmount > 0 ? recipe.yieldAmount : 1);
     const ingredientCost = batchIngredientCost / divisor;
-    const laborCost = batchLaborCost / divisor;
-    const totalCost = ingredientCost + laborCost;
     const menuPrice = recipe.menuPrice !== null && recipe.menuPrice > 0 ? recipe.menuPrice : null;
     const price = servings === null ? null : menuPrice;
     const targetCost = TARGET_COST[recipe.type];
@@ -408,15 +363,10 @@ export function summarize(recipe: Recipe): RecipeSummary {
         perServing: servings !== null,
         divisor,
         ingredientCost,
-        laborCost,
-        totalCost,
         batchIngredientCost,
-        batchLaborCost,
         menuPrice,
-        profit: price === null ? null : price - totalCost,
+        profit: price === null ? null : price - ingredientCost,
         ingredientRatio: price === null ? null : ingredientCost / price,
-        laborRatio: price === null ? null : laborCost / price,
-        totalRatio: price === null ? null : totalCost / price,
         suggestedPrice: ingredientCost / targetCost,
         targetCost,
         missing,

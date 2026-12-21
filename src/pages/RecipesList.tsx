@@ -141,7 +141,7 @@ export default function RecipesList() {
             case "name": return a.recipe.name.localeCompare(b.recipe.name);
             case "opened": return openedRank(a.recipe.id) - openedRank(b.recipe.id) || a.recipe.name.localeCompare(b.recipe.name);
             case "type": return a.recipe.type.localeCompare(b.recipe.type) || a.recipe.name.localeCompare(b.recipe.name);
-            case "cost": return (costed(a.summary)?.totalCost ?? Infinity) - (costed(b.summary)?.totalCost ?? Infinity);
+            case "cost": return (costed(a.summary)?.ingredientCost ?? Infinity) - (costed(b.summary)?.ingredientCost ?? Infinity);
             case "ingredientRatio": return (costed(b.summary)?.ingredientRatio ?? -1) - (costed(a.summary)?.ingredientRatio ?? -1);
             case "profit": return (costed(b.summary)?.profit ?? -Infinity) - (costed(a.summary)?.profit ?? -Infinity);
         }
@@ -261,7 +261,7 @@ export default function RecipesList() {
                                     </td>
                                     <td data-label={t("Menu price")} className="num">{recipe.menuPrice !== null ? formatMoney(recipe.menuPrice) : "—"}</td>
                                     <td data-label={t("Total cost")} className="num">
-                                        {summary === null ? t("loop") : atLeast(summary.totalCost, summary.complete)}
+                                        {summary === null ? t("loop") : atLeast(summary.ingredientCost, summary.complete)}
                                         {summary !== null && !summary.perServing && <span className="muted"> /{recipe.yieldUnit}</span>}
                                     </td>
                                     {/* Red when ingredient cost is more than 5 points over the target for this type */}

@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "./storage";
 import { sampleData } from "./sampleData";
-import { lineLoops, linesFor, recipeLaborCost, summarize, usesItself, whyNoCost } from "./costing";
+import { lineLoops, linesFor, summarize, usesItself, whyNoCost } from "./costing";
 import { addRecipeUsage, emptyUsage } from "./usage";
 import { recipesOverTarget, priceChanges, snapshotCosts } from "./alerts";
 import { recipesCsv } from "./backup";
@@ -53,13 +53,6 @@ describe("two recipes that use each other", () => {
         expect(after).toMatchObject({ loops: false, complete: false });
         expect(after.ingredientCost).toBeGreaterThan(0);
         expect(after.missing.length).toBeGreaterThan(0);
-    });
-
-    test("labor isn't counted round and round", () => {
-        const alone = recipeLaborCost("r-limejuice");
-        twoPhones();
-        expect(recipeLaborCost("r-limejuice")).toBeGreaterThanOrEqual(alone);
-        expect(recipeLaborCost("r-limejuice")).toBeLessThan(alone + recipeLaborCost("r-syrup") + 0.01);
     });
 
     test("every screen's numbers still come out", () => {

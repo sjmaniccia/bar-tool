@@ -28,7 +28,6 @@ beforeEach(() => {
 describe("made-up prices", () => {
     test("don't cost the owner's recipe, even through a prep", () => {
         expect(mine()).toMatchObject({ ingredientCost: 0, complete: false, missing: ["Lime"] });
-        expect(mine().laborCost).toBe(0);
     });
 
     test("don't cost it directly either, and the line says it needs a price", () => {

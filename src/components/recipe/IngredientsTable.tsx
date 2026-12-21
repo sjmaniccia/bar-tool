@@ -1,6 +1,6 @@
 // ===== IngredientsTable.tsx =====
 // The ingredients table on a recipe page:
-//     Quantity | Unit | Ingredient | Source (which product/vendor) | Labor | Cost | remove
+//     Quantity | Unit | Ingredient | Source (which product/vendor) | Cost | remove
 // Quantity, unit and source can be changed right in the table.
 // The last row adds a new ingredient (type a name; new ones are created).
 
@@ -8,10 +8,10 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Recipe, RecipeLine } from "../../data/types";
 import { db } from "../../data/storage";
-import { atLeast, findById, formatMoney, parseAmount } from "../../data/utils";
+import { atLeast, findById, parseAmount } from "../../data/utils";
 import { PURCHASE_UNITS, displayUnitFor, familyOf, unitsInFamily } from "../../data/units";
 import {
-    lineKnownCost, lineLaborCost, sourceForLine, sourcesFor, sourceKey, sourceName, sourceUnit,
+    lineKnownCost, sourceForLine, sourcesFor, sourceKey, sourceName, sourceUnit,
     usesRecipe, ingredientMakesLoop, isNotCosted, whyNoCost
 } from "../../data/costing";
 import { setNoCost } from "../../data/library";
@@ -47,7 +47,6 @@ function LineRow({ line }: { line: RecipeLine }) {
     const known = lineKnownCost(line);
     const cost = known?.cost ?? null;
     const why = whyNoCost(line);
-    const labor = lineLaborCost(line);
     const sources = ingredient ? sourcesFor(ingredient.id) : [];
     const pick = ingredient ? sourceForLine(line) : null;
     const notCosted = isNotCosted(line);
@@ -124,7 +123,6 @@ function LineRow({ line }: { line: RecipeLine }) {
                     </button>
                 )}
             </td>
-            <td className="num labor" data-label={t("Labor")}>{labor > 0 ? formatMoney(labor) : "—"}</td>
             <td className="num cost" data-label={t("Cost")}>{cost === null ? <span className="warn">—</span> : atLeast(cost, known!.complete)}</td>
             <td className="remove no-print">
                 <button className="icon-button danger" aria-label={t("Remove")} title={t("Remove")} onClick={() => removeLine(line.id)}>✕</button>
@@ -195,7 +193,7 @@ function AddRow({ recipe }: { recipe: Recipe }) {
 
     return (
         <tr className="add-row no-print">
-            <td colSpan={7}>
+            <td colSpan={6}>
                 <form className="add-line" onSubmit={(event: FormEvent) => { event.preventDefault(); add(); }}>
                     <input
                         className="add-name"
@@ -233,7 +231,6 @@ export default function IngredientsTable({ recipe, lines }: { recipe: Recipe; li
                             <th>{t("Unit")}</th>
                             <th>{t("Ingredient")}</th>
                             <th>{t("Source")}</th>
-                            <th className="num">{t("Labor")}</th>
                             <th className="num">{t("Cost")}</th>
                             <th className="no-print"></th>
                         </tr>
@@ -241,7 +238,7 @@ export default function IngredientsTable({ recipe, lines }: { recipe: Recipe; li
                     <tbody>
                         {lines.map((line) => <LineRow key={line.id} line={line} />)}
                         {lines.length === 0 && (
-                            <tr><td colSpan={7} className="muted">{t("No ingredients yet. Add the first one below.")}</td></tr>
+                            <tr><td colSpan={6} className="muted">{t("No ingredients yet. Add the first one below.")}</td></tr>
                         )}
                         <AddRow recipe={recipe} />
                     </tbody>

@@ -32,11 +32,27 @@ export async function previewSend(recipeId: string, placeId: string): Promise<Co
     return planCopy(db, recipeId, await placeData(placeId), session.place?.id ?? "", session.userId);
 }
 
-// Send it: write the plan's changes into that location
+// Send it: write the plan's changes into that location, each picture copied into its folder
 export async function sendRecipe(recipeId: string, placeId: string): Promise<CopyPlan> {
     const plan = await previewSend(recipeId, placeId);
+    await photosOfTheirOwn(placeId, plan.changes);
     await supabaseTransport.push(placeId, plan.changes);
     return plan;
+}
+
+// Sent recipes get their own copy of each picture. Sharing one file, a new picture at
+// either location would delete the other's.
+//     IF one can't be copied (no signal) -> it keeps the original (and nobody deletes it: photos.ts)
+async function photosOfTheirOwn(placeId: string, changes: Change[]) {
+    for (const change of changes) {
+        const recipe = change.kind === "recipes" ? change.data as { photo?: string } | null : null;
+        const photo = recipe?.photo ?? "";
+        if (!photo.includes("/recipe-photos/") || photo.includes("/recipe-photos/" + placeId + "/")) continue;
+        try {
+            const kept = await savePhoto(placeId, await (await fetch(photo)).blob());
+            if ("url" in kept) recipe!.photo = kept.url;
+        } catch { /* keeps the original */ }
+    }
 }
 
 // Everything in my own book, even a recipe typed a moment ago that hasn't been sent yet

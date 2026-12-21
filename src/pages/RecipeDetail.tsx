@@ -6,11 +6,11 @@
 //     FOLDED       Ingredients and products (the full editor)    "3 ingredients ›"
 //     COST STRIP   cost · pour cost · price
 //     FOLDED       Costs and pricing (summary and breakdown)       "$1.69 · 8.9% ›"
-//                  Yield and labor                                 "1 serving · 1 min ›"
+//                  Yield                                           "1 serving ›"
 // Changes wait for the Save bar at the bottom (components/recipe/SaveBar.tsx). Nobody else sees them before that.
 //     A new recipe with nothing in it opens straight to its ingredients.
 // A "Just recipes" place: picture, name, serves, the ingredient lines (pencil to edit),
-// notes and directions. No costs, yield/labor or training.
+// notes and directions. No costs, yield or training.
 
 import PageTop, { MoreButton } from "../components/PageTop";
 import { usePlan } from "../cloud/plan";
@@ -146,7 +146,7 @@ export default function RecipeDetail() {
     }
 
     const shortPercent = (ratio: number) => Math.round(ratio * 1000) / 10 + "%";   // 0.2 -> "20%"
-    // Ingredient cost, so it matches the pour cost beside it (labor is under Costs and pricing)
+    // What it costs: its ingredients
     const costLabel = summary === null ? t("Can't cost") : summary.ingredientCost === 0 && !summary.complete ? t("missing prices") : atLeast(summary.ingredientCost, summary.complete)
         + (summary.ingredientRatio !== null ? " · " + atLeast(summary.ingredientRatio, summary.complete, shortPercent) : "");
     const empty = lines.length === 0;
@@ -230,8 +230,7 @@ export default function RecipeDetail() {
                 </Disclosure>
             )}
             {summary !== null && (
-                <Disclosure id="yield" title={t("Yield and labor")} value={formatFraction(recipe.yieldAmount) + " " + unitText(recipe.yieldUnit, recipe.yieldAmount) + (recipe.laborMinutes ? " · " + t("{n} min", { n: recipe.laborMinutes }) : "")}>
-                    {/* Labor = wage × minutes, per batch */}
+                <Disclosure id="yield" title={t("Yield")} value={formatFraction(recipe.yieldAmount) + " " + unitText(recipe.yieldUnit, recipe.yieldAmount)}>
                     <section className="card">
                         <div className="field">
                             <span className="field-label">{t("Makes")}</span>
@@ -244,19 +243,6 @@ export default function RecipeDetail() {
                                     : <button type="button" className="link-button" onClick={() => setEditing(true)}>{t("Add it")}</button>}</span>
                             </div>
                         )}
-                        <label className="field">
-                            <span className="field-label">{t("Labor wage ($/hr)")}</span>
-                            <AmountInput value={recipe.laborWage} money allowBlank placeholder="20.00"
-                                onSave={(v) => updateRecipe(recipe.id, { laborWage: v })} />
-                        </label>
-                        <label className="field">
-                            <span className="field-label">{t("Labor time (minutes per batch)")}</span>
-                            <AmountInput value={recipe.laborMinutes} allowBlank placeholder="1"
-                                onSave={(v) => updateRecipe(recipe.id, { laborMinutes: v })} />
-                        </label>
-                        <p className="muted small">
-                            {t("Labor per batch {cost}, including in-house preps.", { cost: formatMoney(summary.batchLaborCost) })}
-                        </p>
                     </section>
                 </Disclosure>
             )}

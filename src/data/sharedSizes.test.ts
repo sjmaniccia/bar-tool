@@ -36,7 +36,7 @@ beforeEach(() => {
     product("titos", "Tito's");
     bottle("750", "titos", 750, 20);
     bottle("1750", "titos", 1750, 35);       // cheaper by the ml, so costing picks this one
-    db.recipes.push({ id: "r", name: "Soda", type: "Cocktail", menuPrice: 10, yieldAmount: 1, yieldUnit: "serving", laborWage: null, laborMinutes: null } as typeof db.recipes[number]);
+    db.recipes.push({ id: "r", name: "Soda", type: "Cocktail", menuPrice: 10, yieldAmount: 1, yieldUnit: "serving" } as typeof db.recipes[number]);
     db.recipeLines.push({ id: "l", recipeId: "r", ingredientId: "vodka", subRecipeId: null, choicePurchaseUnitId: null, choiceRecipeId: null, amount: 50, unit: "ml", countWord: "", note: "" });
     for (const [id, day] of [["o", "2026-02-01"], ["c", "2026-02-08"]]) db.stockCounts.push({ id, name: id, countedAt: day, when: "close", status: "closed" } as typeof db.stockCounts[number]);
 });

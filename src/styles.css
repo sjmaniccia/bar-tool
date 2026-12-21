@@ -505,7 +505,7 @@ textarea { resize: vertical; }
        [qty] [unit]          [✕]
        Ingredient name
        Source picker
-       Labor $   Cost $                       */
+       Cost $                               */
 @media (max-width: 700px) {
     .ingredients, .ingredients tbody { display: block; }
     .ingredients tr.add-row { display: block; }
@@ -517,7 +517,7 @@ textarea { resize: vertical; }
             "qty unit remove"
             "name name name"
             "source source source"
-            "labor cost cost";
+            "cost cost cost";
         gap: 6px 10px;
         padding: 14px 16px;
         border-bottom: 1px solid var(--border-soft);
@@ -528,9 +528,7 @@ textarea { resize: vertical; }
     .ingredients td.remove { grid-area: remove; }
     .ingredients td.name { grid-area: name; }
     .ingredients td.source-cell { grid-area: source; min-width: 0; }
-    .ingredients td.labor { grid-area: labor; text-align: left; }
     .ingredients td.cost { grid-area: cost; }
-    .ingredients td.labor::before,
     .ingredients td.cost::before { content: attr(data-label) " "; color: var(--muted); font-size: var(--fs-sm); }
     .ingredients .add-row td { display: block; padding: 14px 16px; }
     .ingredients td[colspan] { display: block; padding: 14px 16px; }

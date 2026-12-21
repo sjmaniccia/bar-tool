@@ -11,7 +11,7 @@
 //     ready          signed in with a place open and syncing
 
 import { forgetTyped } from "../data/typed";
-import { forgetPush, refreshPush } from "./push";
+import { allSent, forgetPush, refreshPush } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
 import { useSyncExternalStore } from "react";
@@ -458,7 +458,10 @@ async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
     write(PLACE_KEY, place.id);
     swapData(emptyData());
     const next = new SyncEngine(supabaseTransport, port, place.id, place.role, session.userId);
-    next.onStatus = (sync) => set({ sync });
+    next.onStatus = (sync) => {
+        set({ sync });
+        if (sync.state === "saved" && sync.pending === 0) allSent(place.id);    // a price alert or note can go out now
+    };
     next.onOpened = () => set({ opening: false });
     engine = next;
     setSaveHook(() => next.changed());
@@ -475,6 +478,7 @@ async function openPlace(place: PlaceInfo, startWith: Database | null = null) {
 }
 
 // Send what's waiting now, before opening another location (what's left waits on this device until this one opens again)
+//     Waits for a send that's already going, too
 //     With a bad signal, don't hold them up more than a few seconds
 export async function sendNow(): Promise<void> {
     if (engine === null || session.sync.pending === 0 || session.sync.state === "offline") return;

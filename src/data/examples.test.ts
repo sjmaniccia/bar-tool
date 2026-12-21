@@ -20,9 +20,9 @@ describe("the worked example a new place starts with", () => {
     test("the Gimlet is costed through its simple syrup and lime juice", () => {
         const gimlet = db.recipes.find((r) => r.id === "ex-r-gimlet")!;
         const summary = summarize(gimlet);
-        // 2 oz gin at $15/L + 0.75 oz lime juice + 0.75 oz simple syrup + a minute of labor
-        expect(summary.totalCost).toBeGreaterThan(1);
-        expect(summary.totalCost).toBeLessThan(2.5);
+        // 2 oz gin at $15/L + 0.75 oz lime juice + 0.75 oz simple syrup
+        expect(summary.ingredientCost).toBeGreaterThan(1);
+        expect(summary.ingredientCost).toBeLessThan(2.5);
         expect(summary.missing).toEqual([]);
         expect(summary.ingredientRatio).toBeGreaterThan(0.05);
         expect(summary.ingredientRatio).toBeLessThan(0.2);

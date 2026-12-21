@@ -25,6 +25,12 @@ const SUPABASE_STAND_IN = `
     grant usage on schema public, auth to anon, authenticated;
     grant execute on all functions in schema auth to anon, authenticated;
     create publication supabase_realtime;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (bucket_id text, name text, primary key (bucket_id, name));
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant select, insert, update, delete on storage.objects to authenticated;
 `;
 
 const OWNER = "00000000-0000-0000-0000-00000000000a";
@@ -102,6 +108,10 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./staff-visibility.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./menu-visibility.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./menu-visibility.sql", import.meta.url), "utf8"));    // safe to run twice
+    await db.exec(readFileSync(new URL("./recipe-photos.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./avatars.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./review-fixes.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./review-fixes.sql", import.meta.url), "utf8"));       // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -1224,7 +1234,7 @@ describe("security.sql", () => {
             expect((await claim(bars[0], 3)).scan_id).not.toBeNull();
             expect((await claim(bars[1], 2)).scan_id).not.toBeNull();
             await expect(claim(bars[2], 1)).rejects.toThrow(/5 pages one person can scan in a day/);
-            await as(SCANNER, "delete from public.bars where id = $1", [bars[0]]);
+            await as(SCANNER, "select public.delete_place($1)", [bars[0]]);
             await expect(claim(bars[2], 1)).rejects.toThrow(/one person/);
             // someone else can still scan
             expect((await claim(place, 1, BOSS)).scan_id).not.toBeNull();
@@ -1306,5 +1316,121 @@ describe("invites.sql", () => {
         expect((await as(JESS, "select public.accept_invites() as n")).rows).toEqual([{ n: 0 }]);
         expect(await placesOf(SAM)).toEqual([]);
         await expect(as(null, "select public.accept_invites()")).rejects.toThrow(/permission denied/);
+    });
+});
+
+
+describe("fixes from the code review", () => {
+    const BOSS = "00000000-0000-0000-0000-0000000f1001";      // owner
+    const GM = "00000000-0000-0000-0000-0000000f1002";
+    const LEAD = "00000000-0000-0000-0000-0000000f1003";      // a manager
+    const BACK = "00000000-0000-0000-0000-0000000f1004";      // staff
+    let place = "";
+    const upsert = "insert into public.records (bar_id, kind, id, data) values ($1, $2, $3, $4::jsonb) "
+        + "on conflict (bar_id, kind, id) do update set data = excluded.data, deleted = excluded.deleted returning data";
+    const save = (who: string, kind: string, id: string, data: object | null) => as(who,
+        "insert into public.records (bar_id, kind, id, data, deleted) values ($1, $2, $3, $4::jsonb, $5) "
+        + "on conflict (bar_id, kind, id) do update set data = excluded.data, deleted = excluded.deleted returning data",
+        [place, kind, id, data === null ? null : JSON.stringify(data), data === null]);
+    const join = async (who: string, role: "manager" | "staff") => {
+        const code = (await as(BOSS, "select public.make_invite_link($1, $2) as code", [place, role])).rows[0].code as string;
+        await as(who, "select public.join_with_link($1)", [code]);
+    };
+
+    test("set up a location with an owner, a GM, a manager and staff", async () => {
+        await db.exec(`insert into auth.users values ('${BOSS}', 'boss@fix.com', now()), ('${GM}', 'gm@fix.com', now()),
+            ('${LEAD}', 'lead@fix.com', now()), ('${BACK}', 'back@fix.com', now())`);
+        place = (await as(BOSS, "select public.create_bar('The Review Room') as id")).rows[0].id as string;
+        await join(GM, "manager");
+        await join(LEAD, "manager");
+        await join(BACK, "staff");
+        await as(BOSS, "select public.set_gm($1, $2, true)", [place, GM]);
+        expect(upsert).toContain("on conflict");
+    });
+
+    test("managers and the GM save location settings; only the owner changes what it's for", async () => {
+        await save(BOSS, "placeSettings", "place", { id: "place", recipesOnly: false });
+        await save(GM, "placeSettings", "place", { id: "place", recipesOnly: false, address: "1 Main St", managerTitle: "Shift lead" });
+        await save(LEAD, "placeSettings", "place", { id: "place", recipesOnly: false, address: "2 Main St", brandColor: "blue" });
+        await expect(save(LEAD, "placeSettings", "place", { id: "place", recipesOnly: true })).rejects.toThrow(/Only an owner/);
+        await expect(save(GM, "placeSettings", "place", { id: "place", recipesOnly: false, personal: true })).rejects.toThrow(/Only/);
+        const saved = await as(BOSS, "select data from public.records where bar_id = $1 and kind = 'placeSettings'", [place]);
+        expect(saved.rows[0].data).toMatchObject({ address: "2 Main St", brandColor: "blue" });
+        // Staff still can't change any of it
+        const tried = await save(BACK, "placeSettings", "place", { id: "place", recipesOnly: false }).catch(() => ({ rows: [] }));
+        expect(tried.rows).toEqual([]);
+    });
+
+    test("a brand-new location's settings: only the owner starts one as Just recipes", async () => {
+        const other = (await as(BOSS, "select public.create_bar('Second Room') as id")).rows[0].id as string;
+        await db.exec(`insert into public.members (bar_id, user_id, email, role) values ('${other}', '${LEAD}', 'lead@fix.com', 'manager')`);
+        const first = (who: string, on: boolean) => as(who, "insert into public.records (bar_id, kind, id, data) values ($1, 'placeSettings', 'place', $2::jsonb)",
+            [other, JSON.stringify({ id: "place", recipesOnly: on })]);
+        await expect(first(LEAD, true)).rejects.toThrow(/Only an owner/);
+        await first(LEAD, false);
+    });
+
+    test("a location is deleted only through delete_place, and only its name can be changed directly", async () => {
+        await as(BOSS, "update public.bars set name = 'The Review Bar' where id = $1", [place]);
+        expect((await db.query("select name from public.bars where id = $1", [place])).rows).toEqual([{ name: "The Review Bar" }]);
+        await expect(as(BOSS, "delete from public.bars where id = $1", [place])).rejects.toThrow(/permission denied/);
+        await expect(as(BOSS, "update public.bars set deleted_at = now() - interval '40 days' where id = $1", [place])).rejects.toThrow(/permission denied/);
+        await expect(as(BOSS, "update public.bars set restore_code = 'x' where id = $1", [place])).rejects.toThrow(/permission denied/);
+        expect((await db.query("select count(*)::int as n from public.bars where id = $1 and deleted_at is null", [place])).rows[0].n).toBe(1);
+        // The real way still works, and can be undone
+        await as(BOSS, "select public.delete_place($1)", [place]);
+        await as(BOSS, "select public.restore_place(target => $1)", [place]);
+        expect((await db.query("select count(*)::int as n from public.bars where id = $1 and deleted_at is null", [place])).rows[0].n).toBe(1);
+    });
+
+    test("removing a note takes everyone's Heard! with it; staff still only touch their own", async () => {
+        await save(BOSS, "preshiftNotes", "fix-n1", { id: "fix-n1", text: "Big party at 8" });
+        await save(BACK, "heard", "note:fix-n1|" + BACK, { id: "note:fix-n1|" + BACK, about: "note:fix-n1", userId: BACK });
+        await save(LEAD, "heard", "note:fix-n1|" + LEAD, { id: "note:fix-n1|" + LEAD, about: "note:fix-n1", userId: LEAD });
+        await expect(save(BACK, "heard", "note:fix-n1|" + LEAD, null)).rejects.toThrow(/yourself/);
+        await expect(save(LEAD, "heard", "note:fix-n1|" + BACK, { id: "x", about: "note:fix-n1", userId: LEAD })).rejects.toThrow(/yourself/);
+        await save(LEAD, "preshiftNotes", "fix-n1", null);
+        await save(LEAD, "heard", "note:fix-n1|" + BACK, null);
+        await save(LEAD, "heard", "note:fix-n1|" + LEAD, null);
+        const left = await db.query("select count(*)::int as n from public.records where bar_id = $1 and kind = 'heard' and not deleted", [place]);
+        expect(left.rows[0].n).toBe(0);
+    });
+
+    test("removed pictures really go: deleting a file works for whoever may delete it", async () => {
+        const photo = place + "/abc.jpg";
+        await db.exec(`insert into storage.objects values ('recipe-photos', '${photo}'), ('avatars', '${BACK}/me.jpg'), ('avatars', '${LEAD}/me.jpg')`);
+        // Staff can't, and someone else's avatar can't be touched
+        expect((await as(BACK, "delete from storage.objects where bucket_id = 'recipe-photos' and name = $1 returning name", [photo])).rows).toEqual([]);
+        expect((await as(BACK, "delete from storage.objects where bucket_id = 'avatars' and name = $1 returning name", [LEAD + "/me.jpg"])).rows).toEqual([]);
+        // The way Storage deletes: it has to see the file to delete it
+        expect((await as(LEAD, "delete from storage.objects where bucket_id = 'recipe-photos' and name = $1 returning name", [photo])).rows).toEqual([{ name: photo }]);
+        expect((await as(BACK, "delete from storage.objects where bucket_id = 'avatars' and name = $1 returning name", [BACK + "/me.jpg"])).rows).toEqual([{ name: BACK + "/me.jpg" }]);
+        // Nobody can list another location's pictures
+        await db.exec(`insert into storage.objects values ('recipe-photos', '${barId}/theirs.jpg')`);
+        expect((await as(LEAD, "select name from storage.objects where bucket_id = 'recipe-photos'")).rows).toEqual([]);
+    });
+
+    test("recipes never keep a labor wage or time", async () => {
+        const kept = await save(LEAD, "recipes", "fix-r1", { id: "fix-r1", name: "Gimlet", menuPrice: 12, laborWage: 18, laborMinutes: 1 });
+        expect(kept.rows[0].data).toEqual({ id: "fix-r1", name: "Gimlet", menuPrice: 12 });
+        // Ones saved before: running the file again wipes them, even in a Just recipes place
+        await db.exec(`alter table public.records disable trigger user;
+            insert into public.records (bar_id, kind, id, data) values ('${place}', 'recipes', 'fix-r2', '{"id":"fix-r2","name":"Old","laborWage":20}');
+            alter table public.records enable trigger user;`);
+        await db.exec(readFileSync(new URL("./review-fixes.sql", import.meta.url), "utf8"));
+        const old = await db.query("select data from public.records where bar_id = $1 and id = 'fix-r2'", [place]);
+        expect(old.rows[0].data).toEqual({ id: "fix-r2", name: "Old" });
+        const anyLeft = await db.query("select count(*)::int as n from public.records where kind = 'recipes' and (data ? 'laborWage' or data ? 'laborMinutes')");
+        expect(anyLeft.rows[0].n).toBe(0);
+    });
+    test("a GM handed the location isn't still a GM; neither is the one who handed it over", async () => {
+        const code = (await as(BOSS, "select public.make_handoff_link($1) as code", [place])).rows[0].code as string;
+        await as(GM, "select public.join_with_link($1)", [code]);
+        const rows = await db.query("select user_id, role, gm from public.members where bar_id = $1 and user_id in ($2, $3) order by role", [place, GM, BOSS]);
+        expect(rows.rows).toEqual([{ user_id: BOSS, role: "manager", gm: false }, { user_id: GM, role: "owner", gm: false }]);
+        // Moving them down later doesn't bring a GM back
+        await as(GM, "select public.set_member_role($1, $2, 'owner')", [place, BOSS]);
+        await as(BOSS, "select public.set_member_role($1, $2, 'manager')", [place, GM]);
+        expect((await as(GM, "select public.can_run($1) as ok", [place])).rows[0].ok).toBe(false);
     });
 });

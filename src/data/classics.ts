@@ -267,8 +267,6 @@ export function addClassic(classic: Classic): string {
         yieldUnit: "serving",
         menuPrice: null,
         producesIngredientId: null,
-        laborWage: null,
-        laborMinutes: null,
         glass: classic.glass,
         garnish: classic.garnish,
         description: classic.description,

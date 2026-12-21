@@ -105,8 +105,8 @@ export function recipesCsv(): string {
     for (const recipe of [...db.recipes].sort((a, b) => a.name.localeCompare(b.name))) {
         const s = summarize(recipe);
         rows.push([
-            recipe.name, recipe.type, s.complete ? round(s.totalCost) : null, recipe.menuPrice,
-            s.totalRatio === null || !s.complete ? null : round(s.totalRatio * 100),
+            recipe.name, recipe.type, s.complete ? round(s.ingredientCost) : null, recipe.menuPrice,
+            s.ingredientRatio === null || !s.complete ? null : round(s.ingredientRatio * 100),
             round(s.targetCost * 100),
             s.profit === null || !s.complete ? null : round(s.profit),
             s.missing.join("; ")
