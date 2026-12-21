@@ -25,11 +25,12 @@
 //
 // Everyone writes only their own cards; only managers sign off (supabase/training.sql).
 
-import { commit, db } from "./storage";
+import { commit, db, savedData } from "./storage";
+import { alsoSaved } from "./draft";
 import { me } from "./me";
 import { businessDay } from "./tonight";
 import { formatFraction, findById, parseAmount } from "./utils";
-import { shuffle, type Card } from "./training";
+import { rawAmount, shuffle, specText, type Card } from "./training";
 import { measureText } from "./lineText";
 import { t } from "../language";
 import type { Database, Recipe, SignOff, TrainingCard } from "./types";
@@ -107,19 +108,23 @@ export function specChanges(fromKey: string, toKey: string): string[] {
 // Managers' devices keep each recipe's stamp up to date (staff can't change recipes)
 //     no stamp yet -> stamp it (not a change)
 //     key differs  -> remember the old one and when it changed
+//     Stamps the SAVED version: a recipe still being edited isn't what staff should learn yet
 //     Returns TRUE if anything was stamped
 export function stampSpecs(data: Database = db): boolean {
     let changed = false;
+    const saved = data === db ? savedData() : data;
     for (const recipe of data.recipes) {
         if (recipe.archived) continue;
-        const key = specKey(recipe.id, data);
+        const key = specKey(recipe.id, saved);
+        if (key === "") continue;       // not saved yet
         if (!recipe.specStamp) {
             recipe.specStamp = { key, previous: "", changedAt: "" };
             changed = true;
         } else if (recipe.specStamp.key !== key) {
             recipe.specStamp = { key, previous: recipe.specStamp.key, changedAt: new Date().toISOString() };
             changed = true;
-        }
+        } else continue;
+        if (data === db) alsoSaved(recipe.id, { specStamp: recipe.specStamp });
     }
     if (changed && data === db) commit();
     return changed;
@@ -293,7 +298,7 @@ const SPIRITS = /\b(rum|gin|vodka|tequila|mezcal|whiske?y|bourbon|rye|scotch|bra
 const CITRUS = /\b(lime|lemon|grapefruit|orange|yuzu)\b.*\bjuice\b|\bjuice\b.*\b(lime|lemon)\b/i;
 const SWEET = /syrup|liqueur|triple sec|cointreau|curacao|cura[cç]ao|agave|honey|orgeat|grenadine|falernum|maraschino|sugar/i;
 const BITTERS = /bitters/i;
-const MIXERS = /soda|tonic|ginger beer|ginger ale|cola|sparkling|prosecco|champagne/i;
+const MIXERS = /\b(sodas?|tonic|ginger beer|ginger ale|colas?|sparkling|prosecco|champagne)\b/i;
 const STIRRED = /vermouth|amaro|campari|aperol|chartreuse|b[eé]n[eé]dictine|sherry|lillet/i;
 
 export interface Family {
@@ -364,12 +369,12 @@ export function missedText(missed: string): string {
 // The drink on the list most like this one: shares the most ingredients (at least 2), or
 // shares one and the family. null = no near-twin
 export function twinOf(card: Card, all: Card[]): Card | null {
-    const mine = new Set(card.raw.map((l) => l.name));
+    const mine = new Set(card.raw.filter((l) => !l.hidden).map((l) => l.name));
     const family = drinkFamily(card)?.name;
     let best: Card | null = null, bestScore = 0;
     for (const other of all) {
         if (other.id === card.id) continue;
-        const shared = other.raw.filter((l) => mine.has(l.name)).length;
+        const shared = other.raw.filter((l) => !l.hidden && mine.has(l.name)).length;
         const score = shared >= 2 ? shared + 1 : shared === 1 && family && drinkFamily(other)?.name === family ? 1.5 : 0;
         if (score > bestScore) {
             best = other;
@@ -396,7 +401,7 @@ export interface SpotQuestion {
 // or the twin's glass or garnish
 export function spotQuestion(card: Card, all: Card[], random = Math.random): SpotQuestion {
     const twin = twinOf(card, all);
-    const rows = card.lines.map((l) => l.amount + " " + l.name);
+    const rows = card.lines.map(specText);
     const glassRow = card.glass || card.garnish ? [card.glass, card.garnish].filter(Boolean).join(" · ") : "";
     if (glassRow) rows.push(glassRow);
 
@@ -404,19 +409,20 @@ export function spotQuestion(card: Card, all: Card[], random = Math.random): Spo
     const changes: Change[] = [];
     // Nudge an amount by a quarter (ounces) or a half (anything else)
     card.raw.forEach((l, i) => {
-        if (l.amount <= 0) return;
+        if (l.amount <= 0 || l.hidden) return;
         const step = /oz/.test(l.unit) ? 0.25 : l.amount / 2;
         const other = l.amount > step ? l.amount - step : l.amount + step;
-        changes.push({ row: i, text: measureText(other, l.unit) + " " + l.name, fix: t("It's {what}", { what: card.lines[i].amount + " " + l.name }) });
+        changes.push({ row: i, text: specText({ ...card.lines[i], amount: rawAmount({ ...l, amount: other }) }), fix: t("It's {what}", { what: specText(card.lines[i]) }) });
     });
     // Swap in an ingredient the twin has and this one doesn't
     if (twin) {
         const mine = new Set(card.raw.map((l) => l.name));
-        const theirs = twin.raw.filter((l) => !mine.has(l.name));
-        if (theirs.length > 0) {
-            const i = Math.floor(random() * card.lines.length);
+        const theirs = twin.raw.filter((l) => !l.hidden && !mine.has(l.name));
+        const known = card.raw.flatMap((l, i) => l.hidden ? [] : [i]);
+        if (theirs.length > 0 && known.length > 0) {
+            const i = known[Math.floor(random() * known.length)];
             const swap = theirs[Math.floor(random() * theirs.length)];
-            changes.push({ row: i, text: card.lines[i].amount + " " + swap.name, fix: t("It's {right}, not {wrong}", { right: card.lines[i].name, wrong: swap.name }) });
+            changes.push({ row: i, text: specText({ ...card.lines[i], name: swap.name }), fix: t("It's {right}, not {wrong}", { right: card.lines[i].name, wrong: swap.name }) });
         }
         if (glassRow && twin.glass && twin.glass !== card.glass && card.glass) {
             changes.push({ row: rows.length - 1, text: [twin.glass, card.garnish].filter(Boolean).join(" · "), fix: t("It's served in a {glass}", { glass: card.glass }) });

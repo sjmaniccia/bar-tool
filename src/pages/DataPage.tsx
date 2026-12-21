@@ -13,7 +13,7 @@ import { useSession } from "../cloud/session";
 import { download, parseCsv } from "../data/csv";
 import {
     backupFileName, backupJson, countCsv, importProductRows, productsCsv, readBackup, readProductRows, recipesCsv,
-    restoreBackup, rowBuyText, templateCsv, type BackupPreview, type ImportResult, type ProductRow
+    othersTraining, restoreBackup, rowBuyText, templateCsv, type BackupPreview, type ImportResult, type ProductRow
 } from "../data/backup";
 import { formatDate, formatMoney, today } from "../data/utils";
 import { t } from "../language";
@@ -25,7 +25,7 @@ export default function DataPage() {
     const signedIn = useSession().mode === "ready";
     const [backup, setBackup] = useState<BackupPreview | null>(null);
     const [backupError, setBackupError] = useState("");
-    const [restored, setRestored] = useState(false);
+    const [restored, setRestored] = useState<"all" | "mostly" | null>(null);
     const [rows, setRows] = useState<ProductRow[] | null>(null);
     const [importError, setImportError] = useState("");
     const [imported, setImported] = useState<ImportResult | null>(null);
@@ -36,7 +36,7 @@ export default function DataPage() {
     // WHEN a backup file is picked: read it and show what's inside (nothing changes yet)
     async function pickBackup(file: File | undefined) {
         setBackupError("");
-        setRestored(false);
+        setRestored(null);
         if (!file) return;
         const result = readBackup(await file.text());
         if (typeof result === "string") setBackupError(result);
@@ -45,9 +45,9 @@ export default function DataPage() {
 
     function restore() {
         if (backup === null) return;
+        setRestored(othersTraining(backup) ? "mostly" : "all");
         restoreBackup(backup);
         setBackup(null);
-        setRestored(true);
     }
 
     // WHEN a products sheet is picked: read and check every row
@@ -86,13 +86,14 @@ export default function DataPage() {
                 <p className="muted small">{t("This replaces everything here with what's in the file.")}</p>
                 <input type="file" accept=".json,application/json" aria-label={t("Backup file")} onChange={(e) => pickBackup(e.target.files?.[0])} />
                 {backupError && <p className="error">{backupError}</p>}
-                {restored && <p className="success">{t("Restored. Everything now matches the backup.")}</p>}
+                {restored && <p className="success">{t(restored === "all" ? "Restored. Everything now matches the backup." : "Restored. Everyone else's training stayed as it was.")}</p>}
                 {backup && (
                     <div className="import-draft">
                         <p>
                             {backup.savedAt ? t("Saved {day}.", { day: formatDate(backup.savedAt) }) + " " : ""}
                             {t("It has: {list}.", { list: backup.counts.map((c) => countLabel(c.label, c.count)).join(", ") })}
                         </p>
+                        {othersTraining(backup) && <p className="muted small">{t("Everyone else's training stays as it is now. Only they can change it.")}</p>}
                         <div className="button-row">
                             <button className="danger" onClick={restore}>{t("Replace everything with this backup")}</button>
                             <button className="secondary" onClick={() => setBackup(null)}>{t("Cancel")}</button>
@@ -161,13 +162,13 @@ export default function DataPage() {
                 )}
                 {rows && (
                     <div className="import-draft">
-                        <table className="table compact">
+                        <div className="table-scroll"><table className="table compact">
                             <thead><tr><th>{t("Row")}</th><th>{t("Product")}</th><th>{t("Size")}</th><th className="hide-phone">{t("Buy as")}</th><th className="num">{t("Price")}</th><th>{t("Result")}</th></tr></thead>
                             <tbody>
                                 {rows.map((r) => (
                                     <tr key={r.line} className={r.status === "error" ? "flagged" : ""}>
                                         <td className="muted">{r.line}</td>
-                                        <td>{r.name || "—"}<div className="muted small">{t(r.family)}{r.category ? " · " + r.category : ""}</div></td>
+                                        <td>{r.name || "—"}<div className="muted small">{t(r.family)}{r.category ? " · " + r.category : ""}</div>{r.note && r.status !== "error" && <div className="small">{r.note}</div>}</td>
                                         <td>{isNaN(r.size) ? "—" : r.size + " " + unitText(r.unit, r.size) + (r.packaging ? " " + countText(r.packaging, 1) : "")}</td>
                                         <td className="hide-phone">{rowBuyText(r)}</td>
                                         <td className="num">{r.price === null ? "—" : formatMoney(r.price)}</td>
@@ -179,7 +180,7 @@ export default function DataPage() {
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></div>
                         <div className="button-row">
                             <button disabled={good === 0} onClick={runImport}>{t("Import {n} rows", { n: good })}</button>
                             <button className="secondary" onClick={() => setRows(null)}>{t("Cancel")}</button>

@@ -155,8 +155,15 @@ export function exampleData(today: string): Database {
 const CLEAR_LINKS: Record<string, string[]> = {
     ingredients: ["housePurchaseUnitId", "houseRecipeId"],
     recipes: ["producesIngredientId"],
+    recipeLines: ["choicePurchaseUnitId", "choiceRecipeId"],
+    purchaseUnits: ["vendorId"],
+    invoices: ["orderId"],
     salesLines: ["recipeId"]
 };
+
+// Where the owner really builds on an example. Practicing the Gimlet, prepping its lime juice or
+// logging one as waste isn't: those rows go with it
+const BUILT_ON = ["recipeLines", "recipes", "ingredients", "products", "menuItems", "addOns"];
 
 type Row = { id: string } & Record<string, unknown>;
 
@@ -164,15 +171,19 @@ type Row = { id: string } & Record<string, unknown>;
 function keptExamples(data: Database): Set<string> {
     const keep = new Set<string>();
     const tables = data as unknown as Record<string, Row[]>;
-    // START: example ingredients and recipes named by any row of theirs
+    // START: example ingredients and recipes that something of theirs is built on
     const exampleIds = new Set([...data.ingredients, ...data.recipes].map((r) => r.id).filter(isExample));
-    for (const rows of Object.values(tables)) {
-        for (const row of rows) {
+    for (const table of BUILT_ON) {
+        for (const row of tables[table]) {
             if (isExample(row.id)) continue;
             for (const value of Object.values(row)) {
                 if (typeof value === "string" && exampleIds.has(value)) keep.add(value);
             }
         }
+    }
+    // A distributor on their own invoices or orders stays too, or that paperwork would go with it
+    for (const row of [...data.invoices, ...data.orders]) {
+        if (!isExample(row.id) && isExample(row.vendorId)) keep.add(row.vendorId);
     }
     // WHILE something new was kept: keep what it needs (a recipe's lines and their
     // ingredients and sub-recipes; an ingredient's house recipe)
@@ -201,21 +212,34 @@ export function removeExamples(data: Database): Database {
     for (const rows of Object.values(tables)) {
         for (const row of rows) if (isExample(row.id) && !keep.has(row.id)) gone.add(row.id);
     }
+    // WHILE a row is about something that's gone: it goes too (a size of a product, then its prices)
+    let grew = true;
+    while (grew) {
+        grew = false;
+        for (const [table, rows] of Object.entries(tables)) {
+            for (const row of rows) {
+                if (gone.has(row.id)) continue;
+                const lost = Object.entries(row).some(([key, value]) => typeof value === "string" && gone.has(value) && !CLEAR_LINKS[table]?.includes(key));
+                if (lost) {
+                    gone.add(row.id);
+                    grew = true;
+                }
+            }
+        }
+    }
     const next: Record<string, Row[]> = {};
     for (const [table, rows] of Object.entries(tables)) {
         next[table] = [];
         for (const row of rows) {
             if (gone.has(row.id)) continue;
             const copy: Row = { ...row };
-            let dropped = false;
             for (const [key, value] of Object.entries(copy)) {
-                if (typeof value !== "string" || !gone.has(value)) continue;
-                if (CLEAR_LINKS[table]?.includes(key)) copy[key] = null;
-                else dropped = true;            // a line about something that's gone
+                if (typeof value === "string" && gone.has(value)) copy[key] = null;     // (only CLEAR_LINKS are left)
             }
-            if (dropped) continue;
             // A kept example is theirs now: take "(Example)" off its name
-            if (keep.has(copy.id) && typeof copy.name === "string") copy.name = copy.name.replace(EXAMPLE, "");
+            for (const key of ["name", "companyName"]) {
+                if (keep.has(copy.id) && typeof copy[key] === "string") copy[key] = copy[key].replace(EXAMPLE, "");
+            }
             next[table].push(copy);
         }
     }

@@ -13,7 +13,7 @@ import { db } from "./storage";
 import { linesFor } from "./costing";
 import { itemsOf } from "./menus";
 import { findById } from "./utils";
-import { recipeAllergens } from "./allergens";
+import { recipeAllergens, type RecipeAllergens } from "./allergens";
 import { staffCanSee } from "./visibility";
 import type { Database, Recipe } from "./types";
 
@@ -25,7 +25,7 @@ export interface SellCard {
     sellLine: string;       // "" = none written yet
     story: string;          // the description, when there's no selling line
     inIt: string[];         // ingredient names, no amounts (guests don't care about ¾ oz)
-    allergens: string[];
+    allergens: RecipeAllergens;
     pairs: { id: string; name: string }[];
 }
 
@@ -63,7 +63,7 @@ export function cardOf(recipe: Recipe, staff: boolean, data: Database = db): Sel
         sellLine: recipe.sellLine?.trim() ?? "",
         story: recipe.description,
         inIt,
-        allergens: recipeAllergens(recipe.id, data).list,
+        allergens: recipeAllergens(recipe.id, data),
         pairs
     };
 }
@@ -73,7 +73,7 @@ export type SellPart = "describe" | "allergens" | "pairing";
 
 export function sellParts(card: SellCard): SellPart[] {
     const parts: SellPart[] = ["describe"];
-    if (card.allergens.length > 0) parts.push("allergens");
+    if (card.allergens.list.length > 0) parts.push("allergens");
     if (card.pairs.length > 0) parts.push("pairing");
     return parts;
 }

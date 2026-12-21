@@ -54,7 +54,7 @@ const ENGLISH: VoiceWords = {
     point: ["point", "dot"],
     and: ["and"],
     one: ["a", "an"],
-    parts: { half: 0.5, quarter: 0.25, quarters: 0.25, third: 0.3, thirds: 0.3 },
+    parts: { half: 0.5, quarter: 0.25, quarters: 0.25, third: 1 / 3, thirds: 1 / 3 },
     tenths: ["tenth", "tenths"],
     none: ["none", "empty"],
     more: ["plus", "add", "another"],
@@ -246,6 +246,9 @@ function sameNumbers(list: string[], words: VoiceWords[]): string[] {
 
 function stock(words: VoiceWords[]): Stocked[] {
     const found: Stocked[] = [];
+    // Picks made on this phone win over the team's
+    const here = learnedHere();
+    const taken = new Set(Object.values(here).flat());
     for (const format of db.formats) {
         const product = findById(db.products, format.productId);
         if (product === null) continue;
@@ -256,7 +259,7 @@ function stock(words: VoiceWords[]): Stocked[] {
         found.push({
             format, product, size,
             name: sameNumbers(spokenWords(product.name), words),
-            learned: (format.heardAs ?? []).map((text) => sameNumbers(spokenWords(text), words))
+            learned: [...(format.heardAs ?? []).filter((way) => !taken.has(way)), ...(here[format.id] ?? [])].map((text) => sameNumbers(spokenWords(text), words))
         });
     }
     return found;
@@ -497,14 +500,36 @@ export function undoHeard(countId: string, before: Before) {
 
 // Someone picked which bottle they meant: next time, those words go straight to it
 //     IF another bottle had learned the same words, it forgets them (the newest pick is right)
+//     onlyHere: staff can't change products, so their picks stay on this phone
 const MOST_WAYS = 12;
+const HERE_KEY = "agave.heard";     // { formatId: ["titos", ...] }
 
-export function learnName(formatId: string, said: string) {
+export function learnName(formatId: string, said: string, onlyHere = false) {
     const format = findById(db.formats, formatId);
     if (format === null || said.trim() === "") return;
+    if (onlyHere) {
+        const here = learnedHere();
+        for (const id of Object.keys(here)) here[id] = here[id].filter((way) => way !== said);
+        here[formatId] = [...(here[formatId] ?? []), said].slice(-MOST_WAYS);
+        try { localStorage.setItem(HERE_KEY, JSON.stringify(here)); } catch { /* storage blocked: it asks again next time */ }
+        return;
+    }
     for (const other of db.formats) {
         if (other.heardAs?.includes(said)) other.heardAs = other.heardAs.filter((way) => way !== said);
     }
     format.heardAs = [...(format.heardAs ?? []), said].slice(-MOST_WAYS);
     commit();
+}
+
+function learnedHere(): Record<string, string[]> {
+    try {
+        return JSON.parse(localStorage.getItem(HERE_KEY) ?? "{}") as Record<string, string[]>;
+    } catch {
+        return {};
+    }
+}
+
+// Signed out, or lost a location: what this phone learned goes too
+export function forgetLearnedHere() {
+    try { localStorage.removeItem(HERE_KEY); } catch { /* nothing was kept */ }
 }

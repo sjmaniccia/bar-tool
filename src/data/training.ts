@@ -14,14 +14,26 @@ import { linesFor } from "./costing";
 import { itemsOf } from "./menus";
 import { findById } from "./utils";
 import { shownDirections } from "./measure";
-import { measureText } from "./lineText";
+import { amountText, measureText } from "./lineText";
+import { stillExample } from "./examples";
 import { cookWords } from "./cookWords";
 import { t } from "../language";
 import type { Recipe } from "./types";
 
 export interface SpecLine {
-    amount: string;     // "1 ½ fl oz"
+    amount: string;     // "1 ½ fl oz", "8", "" (no amount: "top with soda")
     name: string;       // "White rum"
+    note?: string;      // "chopped", "to top"
+}
+
+// One line of the build as it reads: "2 fl oz White rum", "8 Mint leaves", "Club soda to top"
+export function specText(line: SpecLine): string {
+    return (line.amount + " " + specWhat(line)).trim();
+}
+
+// The same without the amount, for lists that show it in its own column
+export function specWhat(line: SpecLine): string {
+    return line.name + (line.note ? (line.amount ? ", " : " ") + line.note : "");
 }
 
 export interface Card {
@@ -32,7 +44,15 @@ export interface Card {
     directions: string;
     description: string;
     lines: SpecLine[];
-    raw: { amount: number; unit: string; name: string }[];   // for the amount questions
+    raw: RawLine[];     // for the amount questions
+}
+
+export interface RawLine {
+    amount: number;
+    unit: string;
+    name: string;
+    countWord?: string;
+    hidden?: boolean;   // a managers-only prep, not on this phone: shown as "house prep", never asked about
 }
 
 // Which recipes to study: one menu's, or every cocktail (preps and dishes left out)
@@ -41,13 +61,17 @@ export function cardsFor(menuId: string | null): Card[] {
         ? db.recipes.filter((r) => r.type === "Cocktail" && !r.archived).sort((a, b) => a.name.localeCompare(b.name))
         : itemsOf(menuId).map((item) => findById(db.recipes, item.recipeId)).filter((r): r is Recipe => r !== null && !r.archived);
     return recipes.map((recipe) => {
-        const raw = linesFor(recipe.id).map((line) => ({
-            amount: line.amount,
-            unit: line.unit,
-            name: (line.ingredientId !== null
+        const build = linesFor(recipe.id);
+        const raw: RawLine[] = build.map((line) => {
+            const name = line.ingredientId !== null
                 ? findById(db.ingredients, line.ingredientId)?.name
-                : findById(db.recipes, line.subRecipeId)?.name) ?? "?"
-        }));
+                : findById(db.recipes, line.subRecipeId)?.name;
+            return {
+                amount: line.amount, unit: line.unit, countWord: line.countWord,
+                name: name ?? (line.subRecipeId !== null ? t("house prep") : "?"),
+                ...(name === undefined ? { hidden: true } : {})
+            };
+        });
         return {
             id: recipe.id,
             name: recipe.name,
@@ -55,15 +79,24 @@ export function cardsFor(menuId: string | null): Card[] {
             garnish: cookWords(recipe, recipe.garnish),
             directions: shownDirections(cookWords(recipe, recipe.directions)),
             description: recipe.description,
-            lines: raw.map((l) => ({ amount: measureText(l.amount, l.unit), name: l.name })),
+            lines: raw.map((l, i) => ({
+                amount: rawAmount(l), name: l.name,
+                ...(build[i].note ? { note: cookWords(recipe, build[i].note) } : {})
+            })),
             raw
         };
     });
 }
 
+// "2 fl oz", "8", "3 cloves", "" (none)
+export function rawAmount(line: RawLine): string {
+    return amountText({ amount: line.amount, unit: line.unit, countWord: line.countWord ?? "", note: "" });
+}
+
 // Products that have tasting notes, for the "which product is this?" questions
-export function notedProducts() {
-    return db.products.filter((p) => p.notes.trim() !== "");
+//     staff don't study the made-up example gin
+export function notedProducts(staff = false) {
+    return db.products.filter((p) => p.notes.trim() !== "" && !(staff && stillExample(p)));
 }
 
 
@@ -88,10 +121,25 @@ export function shuffle<T>(items: T[], random = Math.random): T[] {
 }
 
 // The right answer plus up to 3 different wrong ones, shuffled
-function choicesWith(right: string, pool: string[], random: () => number): { choices: string[]; answer: number } {
-    const wrong = shuffle([...new Set(pool.filter((p) => p !== right))], random).slice(0, 3);
+//     meaning: two choices that mean the same can't both be offered ("Coupe" and "coupe glass")
+function choicesWith(right: string, pool: string[], random: () => number, meaning = (choice: string) => choice): { choices: string[]; answer: number } {
+    const different = new Map<string, string>();
+    for (const choice of pool) if (!different.has(meaning(choice))) different.set(meaning(choice), choice);
+    different.delete(meaning(right));
+    const wrong = shuffle([...different.values()], random).slice(0, 3);
     const choices = shuffle([right, ...wrong], random);
     return { choices, answer: choices.indexOf(right) };
+}
+
+// "Coupe glass" -> "coupe", "Nick and Nora" -> "nick & nora"
+function glassMeaning(glass: string): string {
+    const plain = glass.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\band\b/g, "&");
+    return plain.replace(/\bglass(es)?\b/g, "").replace(/\s+/g, " ").trim() || plain.trim();
+}
+
+// The same build reads the same, whatever order it's in
+function buildMeaning(card: Card): string {
+    return card.lines.map((l) => specText(l).toLowerCase()).sort().join("|");
 }
 
 // Wrong amounts that look believable: nearby pour sizes in the same unit
@@ -103,28 +151,30 @@ function amountChoices(amount: number, unit: string): string[] {
 }
 
 // Build a quiz
-//     FOR each card: a "which drink" question (IF there are 2+ drinks), an amount question,
-//         and a glass question (IF it has a glass and others differ)
+//     FOR each card: a "which drink" question (IF there are drinks with another build), an amount
+//         question, and a glass question (IF it has a glass and others differ)
 //     FOR each product with notes: a "which product" question (IF there are 2+)
 //     Shuffle and keep up to `limit`
-export function buildQuiz(cards: Card[], withProducts: boolean, limit = 10, random = Math.random): Question[] {
+export function buildQuiz(cards: Card[], withProducts: boolean, limit = 10, random = Math.random, staff = false): Question[] {
     const questions: Question[] = [];
-    const names = cards.map((c) => c.name);
     // The bar's own glasses plus common ones, so there are always enough wrong answers
     const glasses = [...cards.map((c) => c.glass).filter((g) => g !== ""), "Coupe", "Rocks", "Highball", "Collins", "Nick & Nora", "Flute"];
 
     for (const card of cards) {
         if (card.lines.length === 0) continue;
-        if (names.length >= 2) {
-            const { choices, answer } = choicesWith(card.name, names, random);
+        // A drink with the very same build would be a right answer too
+        const build = buildMeaning(card);
+        const others = cards.filter((c) => c.name !== card.name && buildMeaning(c) !== build).map((c) => c.name);
+        if (others.length > 0) {
+            const { choices, answer } = choicesWith(card.name, others, random);
             questions.push({
                 prompt: t("Which drink is this?"),
-                detail: card.lines.map((l) => l.amount + " " + l.name),
+                detail: card.lines.map(specText),
                 choices, answer, cardId: card.id
             });
         }
         // Amounts only make sense for measured pours (not "8 each mint")
-        const measured = card.raw.filter((l) => l.unit === "fl oz");
+        const measured = card.raw.filter((l) => l.unit === "fl oz" && l.amount > 0 && !l.hidden);
         if (measured.length > 0) {
             const line = measured[Math.floor(random() * measured.length)];
             const right = measureText(line.amount, line.unit);
@@ -135,13 +185,13 @@ export function buildQuiz(cards: Card[], withProducts: boolean, limit = 10, rand
             });
         }
         if (card.glass !== "") {
-            const { choices, answer } = choicesWith(card.glass, glasses, random);
+            const { choices, answer } = choicesWith(card.glass, glasses, random, glassMeaning);
             questions.push({ prompt: t("What glass is a {drink} served in?", { drink: card.name }), detail: [], choices, answer, cardId: card.id });
         }
     }
 
     if (withProducts) {
-        const products = notedProducts();
+        const products = notedProducts(staff);
         if (products.length >= 2) {
             for (const product of products) {
                 const { choices, answer } = choicesWith(product.name, products.map((p) => p.name), random);

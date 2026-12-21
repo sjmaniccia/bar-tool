@@ -12,7 +12,8 @@ import { useEffect, useState } from "react";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { useMemberNames } from "../cloud/names";
-import { cardsFor, type Card } from "../data/training";
+import { cardsFor, specWhat, type Card } from "../data/training";
+import { draftChanged } from "../data/draft";
 import { staffCanSeeId, visibleMenus } from "../data/visibility";
 import {
     cardOf, currentSpec, drinkFamily, partsOf, recallMissed, spotQuestion, shouldSpot, missedText, mostMissed, practiceQueue,
@@ -57,9 +58,10 @@ export function SpecStamper() {
     const db = useDb();
     const role = useSession().place?.role;
     const recipesOnly = useRecipesOnly();
+    const editing = draftChanged();     // goes back to false on Save, and that's when to stamp
     useEffect(() => {
         if (role !== "staff" && !recipesOnly) stampSpecs();
-    }, [db.recipes, db.recipeLines, db.ingredients, role, recipesOnly]);
+    }, [db.recipes, db.recipeLines, db.ingredients, editing, role, recipesOnly]);
     return null;
 }
 
@@ -198,7 +200,7 @@ function SpecLines({ card }: { card: Card }) {
     return (
         <>
             <ul className="spec-build">
-                {card.lines.map((l, i) => <li key={i}><span className="spec-amount">{l.amount}</span> {l.name}</li>)}
+                {card.lines.map((l, i) => <li key={i}><span className="spec-amount">{l.amount}</span> {specWhat(l)}</li>)}
             </ul>
             <div className="spec-meta">
                 {card.glass && <span><span className="field-label">{t("Glass")}</span> {card.glass}</span>}

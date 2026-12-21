@@ -51,7 +51,7 @@ export default function IngredientDetail() {
     function remove() {
         if (!confirm(t("Delete {name}?", { name: ingredient!.name }))) return;
         if (deleteIngredient(ingredient!.id)) navigate("/ingredients");
-        else alert(t("A recipe uses or makes {name}. Change that recipe first.", { name: ingredient!.name }));
+        else alert(t("A recipe or a register add-on uses {name}. Change that first.", { name: ingredient!.name }));
     }
 
     return (

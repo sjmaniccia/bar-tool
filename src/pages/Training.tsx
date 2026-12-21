@@ -21,7 +21,7 @@ import { practiceLabel, practiceQueue, progressOn } from "../data/practice";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { staffCanSeeId, visibleMenus } from "../data/visibility";
-import { buildQuiz, cardsFor, notedProducts, shuffle, type Card, type Question } from "../data/training";
+import { buildQuiz, cardsFor, notedProducts, shuffle, specWhat, type Card, type Question } from "../data/training";
 import { sellCards } from "../data/selling";
 import SellPractice from "../components/SellPractice";
 import PageTop from "../components/PageTop";
@@ -110,10 +110,10 @@ export default function Training() {
             ) : mode === "cards" ? (
                 <Flashcards key={round} cards={cards} onRestart={() => setRound(round + 1)} />
             ) : (
-                <Quiz key={round} cards={cards} withProducts={menuId === "all"} onRestart={() => setRound(round + 1)} />
+                <Quiz key={round} cards={cards} withProducts={menuId === "all"} staff={staff} onRestart={() => setRound(round + 1)} />
             )}
 
-            {mode === "quiz" && menuId === "all" && notedProducts().length >= 2 && (
+            {mode === "quiz" && menuId === "all" && notedProducts(staff).length >= 2 && (
                 <p className="muted small"><Phrase text="The quiz also asks about products with [tasting notes]." links={["/products"]} /></p>
             )}
         </div>
@@ -179,7 +179,7 @@ function SpecDetails({ card }: { card: Card }) {
     return (
         <>
             <ul className="spec-build">
-                {card.lines.map((l, i) => <li key={i}><span className="spec-amount">{l.amount}</span> {l.name}</li>)}
+                {card.lines.map((l, i) => <li key={i}><span className="spec-amount">{l.amount}</span> {specWhat(l)}</li>)}
             </ul>
             <div className="spec-meta">
                 {card.glass && <span><span className="field-label">{t("Glass")}</span> {card.glass}</span>}
@@ -193,9 +193,9 @@ function SpecDetails({ card }: { card: Card }) {
 
 // ===== Quiz =====
 
-function Quiz({ cards, withProducts, onRestart }: { cards: Card[]; withProducts: boolean; onRestart: () => void }) {
+function Quiz({ cards, withProducts, staff, onRestart }: { cards: Card[]; withProducts: boolean; staff: boolean; onRestart: () => void }) {
     // Built once when the quiz starts (not on every redraw, or the questions would reshuffle)
-    const [questions] = useState(() => buildQuiz(cards, withProducts));
+    const [questions] = useState(() => buildQuiz(cards, withProducts, 10, Math.random, staff));
     const [index, setIndex] = useState(0);
     const [picked, setPicked] = useState<number | null>(null);
     const [missed, setMissed] = useState<Question[]>([]);

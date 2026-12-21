@@ -31,7 +31,7 @@ import { db, commit } from "./storage";
 import { findById, makeId, now, today } from "./utils";
 import { shownBuy, createVendor, FAMILIES, guessSupplyFamily, isSupply, setSupply, soundsLikeSupply } from "./library";
 import { closeCount } from "./deliveries";
-import { importProductRows, type ProductRow } from "./backup";
+import { findFormat, importProductRows, type ProductRow } from "./backup";
 import type { PurchaseUnit } from "./types";
 import type { ScannedInvoice, ScannedLine } from "../../supabase/functions/_shared/invoice-scan";
 import { readPack, withoutSizes, type Pack } from "../../supabase/functions/_shared/pack-size";
@@ -386,8 +386,7 @@ export function createProductFromLine(line: ScannedLine, vendorId: string, suppl
         unitsPer: pack.unitsPer, price: line.unitPrice, par: null, barcode: "", status: "new", problem: ""
     };
     importProductRows([row], invoiceDate !== "" && invoiceDate < today() ? invoiceDate : now());
-    const product = known ?? db.products.find((p) => p.name.toLowerCase() === row.name.toLowerCase());
-    const format = db.formats.find((f) => f.productId === product?.id && f.unitSize === row.size && f.sizeUnit === row.unit);
+    const format = findFormat(row);
     const unit = db.purchaseUnits.find((u) => u.formatId === format?.id && u.vendorId === vendorId && u.unitAmount === row.unitsPer);
     if (unit && line.sku && !unit.sku) {
         unit.sku = line.sku;

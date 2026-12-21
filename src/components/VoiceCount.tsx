@@ -19,6 +19,7 @@ import { startListening, type Listening } from "../voice";
 import { tap } from "../native";
 import { t } from "../language";
 import { useKeepAwake } from "./useKeepAwake";
+import { useSession } from "../cloud/session";
 
 interface Props {
     countId: string;
@@ -43,6 +44,7 @@ const SHOWN = 3;            // the last few counts, with Undo
 
 export default function VoiceCount({ countId, areaId, areaName, onCounted, onClose }: Props) {
     useKeepAwake();
+    const staff = useSession().place?.role === "staff";
     const [state, setState] = useState<"starting" | "listening" | "stopped">("starting");
     const [hearing, setHearing] = useState("");
     const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
@@ -140,7 +142,7 @@ export default function VoiceCount({ countId, areaId, areaName, onCounted, onClo
     //     so it asks again next time (or they say the size: "Campari liter 2")
     function pick(ask: Extract<Ask, { kind: "which" }>, formatId: string) {
         const products = new Set(ask.heard.formats.map((id) => findById(db.formats, id)?.productId));
-        if (products.size > 1) learnName(formatId, ask.heard.said);
+        if (products.size > 1) learnName(formatId, ask.heard.said, staff);
         const rest = asks.filter((a) => a !== ask);
         if (ask.heard.cases !== null || ask.heard.units !== null) {
             put(formatId, ask.heard);

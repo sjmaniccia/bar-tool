@@ -8,7 +8,9 @@
 // so a backup file is the safety net, and CSVs are the way out to Excel / QuickBooks.
 
 import { db, commit, loadData, replaceAll } from "./storage";
-import { findById, makeId, now, today } from "./utils";
+import { findById, makeId, now, parseAmount, today } from "./utils";
+import { me } from "./me";
+import { bottleWithBarcode } from "./barcodes";
 import { keepSizes } from "./packSizes";
 import { addPrice, currentPrice } from "./prices";
 import { summarize } from "./costing";
@@ -73,8 +75,32 @@ export function readBackup(text: string): BackupPreview | string {
     };
 }
 
+// Put it all back, EXCEPT
+//     other people's training and "Heard!"s: only they can change those (the server refuses), so
+//         they stay as they are now
+//     what this location is for: a backup of My recipes can't turn a bar into a personal book
 export function restoreBackup(preview: BackupPreview) {
-    replaceAll(preview.data);
+    const data = { ...preview.data };
+    if (me() !== "") {
+        const mineFrom = <T extends { userId: string }>(backup: T[], here: T[]) =>
+            [...backup.filter((r) => r.userId === me()), ...here.filter((r) => r.userId !== me())];
+        data.trainingCards = mineFrom(data.trainingCards, db.trainingCards);
+        data.heard = mineFrom(data.heard, db.heard);
+    }
+    const here = db.placeSettings.find((s) => s.id === "place");
+    data.placeSettings = data.placeSettings.map((s) => {
+        if (s.id !== "place") return s;
+        const kept = { ...s, recipesOnly: here?.recipesOnly ?? false, personal: here?.personal };
+        if (kept.personal === undefined) delete kept.personal;
+        return kept;
+    });
+    if (here && !data.placeSettings.some((s) => s.id === "place")) data.placeSettings.push({ ...here });
+    replaceAll(data);
+}
+
+// Does it hold training that restoring can't bring back? (the page says so)
+export function othersTraining(preview: BackupPreview): boolean {
+    return me() !== "" && preview.data.trainingCards.some((c) => c.userId !== me());
 }
 
 
@@ -170,7 +196,22 @@ export interface ProductRow {
     barcode: string;
     status: "new" | "update" | "error";
     problem: string;         // why it's an error
+    packagingGiven?: boolean;    // the sheet said bottle or can (missing = we assumed one)
+    note?: string;           // worth knowing before importing it (it still goes in)
 }
+
+// The one number in a cell: "750 ml" -> 750, "1,000" -> 1000, "1/2 bbl" -> 0.5, "1 1/2" -> 1.5
+//     NaN IF there's none, or more than one ("12/750ml" is a pack and a size, not an amount)
+function amountIn(text: string): number {
+    const tidy = text.replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+    const fraction = tidy.match(/^\s*((?:\d+\s+)?(?:1\/[23468]|2\/3|3\/[48]|5\/8|7\/8)|\d*\s*[½¼¾⅓⅔])(?![\d.\/])[^\d½¼¾⅓⅔]*$/);
+    if (fraction) return parseAmount(fraction[1]);
+    const numbers = tidy.match(/\d*\.?\d+/g) ?? [];
+    return numbers.length === 1 && !/[½¼¾⅓⅔]/.test(tidy) ? Number(numbers[0]) : NaN;
+}
+
+// A long barcode that Excel turned into "8.50001E+11": the real digits are gone
+const CUT_SHORT = /^\d(?:\.\d+)?e\+?\d+$/i;
 
 // Read the rows of a products sheet
 //     FOR each row:
@@ -202,11 +243,13 @@ export function readProductRows(rows: string[][]): ProductRow[] | string {
     const number = (text: string) => (text === "" ? null : parseMoney(text));
 
     return rows.slice(1).map((row, i) => {
-        const size = number(cell(row, col.size));
+        const size = cell(row, col.size) === "" ? null : amountIn(cell(row, col.size));
         const unit = matchUnit(cell(row, col.unit) || "ml");
-        const unitsPer = number(cell(row, col.unitsPer));
+        const unitsPer = amountIn(cell(row, col.unitsPer));
         const price = number(cell(row, col.price));
-        const par = number(cell(row, col.par));
+        const par = amountIn(cell(row, col.par));
+        const unclear = (index: number, value: number) => isNaN(value) && /\d/.test(cell(row, index));
+        const barcode = cell(row, col.barcode);
         const parsed: ProductRow = {
             line: i + 2,
             name: cell(row, col.name),
@@ -217,18 +260,26 @@ export function readProductRows(rows: string[][]): ProductRow[] | string {
             packaging: cell(row, col.packaging) || "bottle",
             vendor: cell(row, col.vendor),
             buyAs: cell(row, col.buyAs) || "single",
-            unitsPer: unitsPer === null || isNaN(unitsPer) ? 1 : unitsPer,
+            unitsPer: isNaN(unitsPer) ? 1 : unitsPer,
             price: price === null || isNaN(price) ? null : price,
-            par: par === null || isNaN(par) ? null : par,
-            barcode: cell(row, col.barcode),
+            par: isNaN(par) ? null : par,
+            barcode: CUT_SHORT.test(barcode) ? "" : barcode,
             status: "new",
-            problem: ""
+            problem: "",
+            packagingGiven: cell(row, col.packaging) !== ""
         };
         if (parsed.name === "") parsed.problem = t("No name");
         else if (isNaN(parsed.size) || parsed.size <= 0) parsed.problem = t("Size must be a number");
         else if (familyOf(parsed.unit) === null) parsed.problem = t("Unknown unit \"{unit}\"", { unit: parsed.unit });
+        else if (unclear(col.unitsPer, unitsPer)) parsed.problem = t("Units per must be a number");
+        else if (unclear(col.par, par)) parsed.problem = t("Par must be a number");
+        const format = parsed.problem === "" ? findFormat(parsed) : null;
         if (parsed.problem !== "") parsed.status = "error";
-        else if (findFormat(parsed) !== null) parsed.status = "update";
+        else if (format !== null) parsed.status = "update";
+        if (CUT_SHORT.test(barcode)) parsed.note = t("Barcode skipped: the spreadsheet cut it short.");
+        else if (format !== null && parsed.vendor === "" && waysToBuy(format.id, parsed.unitsPer).length > 1) {
+            parsed.note = t("No vendor on this row, so it adds another way to buy it.");
+        }
         return parsed;
     });
 }
@@ -252,10 +303,27 @@ function findProduct(name: string): Product | null {
     return db.products.find((p) => p.name.toLowerCase() === lower) ?? null;
 }
 
-function findFormat(row: ProductRow): Format | null {
+//     IF the sheet says bottle or can: that one, or none (a 12 oz can isn't the 12 oz bottle)
+//     ELSE the size is enough. IF it comes both ways, the one that matches our guess, ELSE the first
+export function findFormat(row: ProductRow): Format | null {
     const product = findProduct(row.name);
     if (product === null) return null;
-    return db.formats.find((f) => f.productId === product.id && f.unitSize === row.size && f.sizeUnit === row.unit) ?? null;
+    const sizes = db.formats.filter((f) => f.productId === product.id && f.unitSize === row.size && f.sizeUnit === row.unit);
+    const one = (packaging: string) => packaging.trim().toLowerCase().replace(/s$/, "");      // "Cans" -> "can"
+    const packaged = sizes.find((f) => one(f.packaging) === one(row.packaging));
+    return packaged ?? (row.packagingGiven ? sizes.find((f) => f.packaging.trim() === "") : sizes[0]) ?? null;
+}
+
+function waysToBuy(formatId: string, unitsPer: number): PurchaseUnit[] {
+    return db.purchaseUnits.filter((u) => u.formatId === formatId && u.unitAmount === unitsPer);
+}
+
+// The way to buy a row is about, or null
+//     IF it names no vendor and there's only one way to buy that pack -> that one
+function findUnit(row: ProductRow, formatId: string, vendorId: string | null): PurchaseUnit | null {
+    const ways = waysToBuy(formatId, row.unitsPer);
+    if (vendorId === null && ways.length === 1) return ways[0];
+    return ways.find((u) => u.vendorId === vendorId) ?? null;
 }
 
 export interface ImportResult {
@@ -271,7 +339,8 @@ export interface ImportResult {
 //         find or make the vendor, the product (with a matching ingredient), the format,
 //         and the purchase unit (vendor + buy-as + units per)
 //         IF there's a price and it changed, record it
-//         IF there's a par or barcode, set it on the format
+//         IF there's a par, set it on the format. A barcode only fills in a blank one: the one
+//             someone scanned is right, and two bottles can't share one
 //     pricedOn = the invoice date these came from (a scan): fill in a price only where there's none,
 //         dated that day. Changing a price you already have waits for the invoice to be approved.
 export function importProductRows(rows: ProductRow[], pricedOn: string | null = null): ImportResult {
@@ -315,11 +384,10 @@ export function importProductRows(rows: ProductRow[], pricedOn: string | null = 
             result.formats++;
         }
         if (row.par !== null) format.par = row.par;
-        if (row.barcode !== "") format.barcode = row.barcode;
+        if (row.barcode !== "" && format.barcode === "" && bottleWithBarcode(db, row.barcode) === null) format.barcode = row.barcode;
 
         const formatId = format.id;
-        let unit: PurchaseUnit | null = db.purchaseUnits.find((u) =>
-            u.formatId === formatId && u.vendorId === vendorId && u.unitAmount === row.unitsPer) ?? null;
+        let unit = findUnit(row, formatId, vendorId);
         if (unit === null) {
             unit = { id: makeId(), formatId, vendorId, name: row.buyAs, unitAmount: row.unitsPer, sku: "" };
             keepSizes(formatId);   // cases already counted stay the size they were

@@ -86,6 +86,7 @@ export function drinksLiquor(recipeId: string): RecipeLine | null {
 
 // Add what `count` of an add-on used, on drinks of this recipe
 //     -> "unanswered" IF nobody said yet, "no liquor" IF it needs one and the drink has none, ELSE "done"
+//     (an amount someone typed is for ONE drink; the drink's own lines are for a whole batch)
 //     more    the liquor line again: its own pour, or the answer's amount
 //     swap    the liquor line comes back off, and the same pour of the new one goes on
 //     adds    the answer's amount of the answer's ingredient
@@ -97,14 +98,14 @@ export function addOnUsage(recipe: Recipe, name: string, count: number, into: Us
     if (answer!.action === "ignore" || batches === 0) return "done";
 
     if (answer!.action === "adds") {
-        addLineUsage(lineOf(recipe.id, answer!.ingredientId, answer!.amount!, answer!.unit), batches, into);
+        addLineUsage(lineOf(recipe.id, answer!.ingredientId, answer!.amount!, answer!.unit), count, into);
         return "done";
     }
     const liquor = drinksLiquor(recipe.id);
     if (liquor === null) return "no liquor";
     if (answer!.action === "more") {
-        const pour = answer!.amount !== null && answer!.amount > 0 ? { amount: answer!.amount, unit: answer!.unit } : liquor;
-        addLineUsage({ ...liquor, amount: pour.amount, unit: pour.unit }, batches, into);
+        if (answer!.amount !== null && answer!.amount > 0) addLineUsage({ ...liquor, amount: answer!.amount, unit: answer!.unit }, count, into);
+        else addLineUsage(liquor, batches, into);
     } else {
         addLineUsage(liquor, -batches, into);
         addLineUsage(lineOf(recipe.id, answer!.ingredientId, liquor.amount, liquor.unit), batches, into);

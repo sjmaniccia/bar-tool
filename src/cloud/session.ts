@@ -21,6 +21,7 @@ import { bringBackUnsent, copiedPlaces, forgetAllCopies, forgetCopy, hasCopy, lo
 import { SyncEngine, type DataPort, type Role, type SyncStatus } from "./sync";
 import { deviceData, emptyData, commit, savedData, setSaveHook, showData, swapData } from "../data/storage";
 import { forgetDrafts } from "../data/draft";
+import { forgetLearnedHere } from "../data/voiceCount";
 import { exampleData } from "../data/examples";
 import { peekInviteLink } from "./team";
 import { linkError, plainError } from "./plainErrors";
@@ -664,6 +665,7 @@ export async function goneFrom(placeId: string, notice: string) {
     forgetCopy(placeId);
     const places = (await loadPlaces()).filter((b) => b.id !== placeId);
     forgetDrafts(session.userId, places.map((b) => b.id));
+    forgetLearnedHere();
     if (session.place?.id !== placeId) {
         set({ places, notice });
         return;
@@ -690,6 +692,7 @@ export function forgetPlacesNotIn(places: { id: string }[]): boolean {
     const lost = copiedPlaces().filter((id) => !keep.has(id));
     if (session.userId !== "") forgetDrafts(session.userId, [...keep]);
     for (const id of lost) forgetCopy(id);
+    if (lost.length > 0) forgetLearnedHere();
     return lost.length > 0;
 }
 
@@ -821,6 +824,7 @@ async function leave(askServer: () => Promise<unknown>) {
         await askServer();
         signedOutLocally();
         if (who !== "") forgetDrafts(who);
+        forgetLearnedHere();
         // Supabase's own "signed out" message comes a moment later
         await new Promise((done) => setTimeout(done, 0));
     } finally {

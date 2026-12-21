@@ -72,11 +72,11 @@ export interface RecipeDraft {
 
 // ===== Matching ingredients =====
 
-const FILLER = new Set(["fresh", "freshly", "squeezed", "house", "housemade", "homemade", "made", "the", "of", "and", "premium", "chilled", "cold", "a", "oz", "ml"]);
+const FILLER = new Set(["fresh", "freshly", "squeezed", "house", "housemade", "homemade", "made", "the", "of", "and", "premium", "chilled", "cold", "a", "de", "oz", "ml"]);
 
-// "Fresh-squeezed Lime Juice" -> ["lime", "juice"]
+// "Fresh-squeezed Lime Juice" -> ["lime", "juice"], "Crème de cacao" -> ["creme", "cacao"]
 export function ingredientWords(text: string): string[] {
-    return text.toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9]+/).filter((w) => w !== "" && !FILLER.has(w));
+    return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9]+/).filter((w) => w !== "" && !FILLER.has(w));
 }
 
 // How alike two names are, 0 to 1

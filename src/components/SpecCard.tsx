@@ -12,7 +12,8 @@ import { cookWords } from "../data/cookWords";
 import { useDb } from "../data/storage";
 import { linesFor } from "../data/costing";
 import { findById } from "../data/utils";
-import { containsLine, recipeAllergens } from "../data/allergens";
+import { recipeAllergens } from "../data/allergens";
+import AllergenLine from "./AllergenLine";
 import type { Recipe } from "../data/types";
 import { recipeGrid } from "../data/grid";
 import { useRecipeStyle } from "../recipeStyle";
@@ -25,7 +26,7 @@ import { t } from "../language";
 //     linkPreps  a house prep's line links to its own recipe ("Lime juice ›")
 export default function SpecCard({ recipe, hideName = false, linkPreps = false, canGrid = false, recipeFirst = false }: { recipe: Recipe; hideName?: boolean; linkPreps?: boolean; canGrid?: boolean; recipeFirst?: boolean }) {
     const db = useDb();
-    const allergens = recipeAllergens(recipe.id, db).list;
+    const allergens = recipeAllergens(recipe.id, db);
     const logo = placeBrand(db, usePlan().isPro).logo;       // the location's logo, on printed specs
     const pairs = (recipe.pairsWith ?? []).map((id) => findById(db.recipes, id)).filter((r) => r !== null && !r.archived).map((r) => r!.name);
     const grid = canGrid ? recipeGrid(recipe, db) : null;
@@ -68,7 +69,7 @@ export default function SpecCard({ recipe, hideName = false, linkPreps = false, 
             <ul className={"spec-build" + (asGrid ? " print-only" : "")}>
                 {lines.map((line) => <li key={line.id}>{line.amount}{line.what}</li>)}
             </ul>
-            {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
+            <AllergenLine allergens={allergens} />
             {recipe.directions && <p className={"directions" + (asGrid ? " print-only" : "")}>{shownDirections(cookWords(recipe, recipe.directions))}</p>}
             {recipeFirst && details}
             {recipe.description && <p className="muted">{cookWords(recipe, recipe.description)}</p>}

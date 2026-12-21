@@ -28,9 +28,11 @@ export interface WasteItem {
 
 export const MAX_RESULTS = 8;
 
-// "Café Brûlot!" -> "cafe brulot"
+// "Café Brûlot!" -> "cafe brulot", "Tito's" -> "titos"
+const APOSTROPHES = /['’‘`]/g;
+
 export function plain(text: string): string {
-    return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(APOSTROPHES, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 export function wasteItems(db: Database, staff: boolean): WasteItem[] {
@@ -93,20 +95,30 @@ export function usualItems(db: Database, items: WasteItem[], today: string, coun
 // "Spicy Margarita", "marg" -> [{ text: "Spicy ", hit: false }, { text: "Marg", hit: true }, { text: "arita", hit: false }]
 //     Only a match at the start of a word is shown, so the bold part is what they typed
 export function matchParts(name: string, typed: string): { text: string; hit: boolean }[] {
-    const query = typed.trim().toLowerCase();
+    const simple = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(APOSTROPHES, "").toLowerCase();
+    const query = simple(typed.trim());
     if (query === "") return [{ text: name, hit: false }];
-    const lower = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-    let at = -1;
+    // The name the way it's typed ("titos"), and where each of its letters is in the real name ("Tito's")
+    let lower = "";
+    const from: number[] = [];
+    for (let i = 0; i < name.length; i++) {
+        for (const letter of simple(name[i])) {
+            lower += letter;
+            from.push(i);
+        }
+    }
+    let at = -1, end = -1;
     for (let i = 0; i <= lower.length - query.length; i++) {
         if ((i === 0 || !/[a-z0-9]/.test(lower[i - 1])) && lower.startsWith(query, i)) {
-            at = i;
+            at = from[i];
+            end = from[i + query.length - 1] + 1;
             break;
         }
     }
     if (at < 0) return [{ text: name, hit: false }];
     return [
         { text: name.slice(0, at), hit: false },
-        { text: name.slice(at, at + query.length), hit: true },
-        { text: name.slice(at + query.length), hit: false }
+        { text: name.slice(at, end), hit: true },
+        { text: name.slice(end), hit: false }
     ].filter((p) => p.text !== "");
 }

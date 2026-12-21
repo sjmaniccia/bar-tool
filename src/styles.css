@@ -1780,6 +1780,7 @@ button.eighty-six-chip { cursor: pointer; }
 
 /* ===== Allergens, events, holidays, your week ===== */
 .allergen-line { margin: 6px 0 0; color: var(--allergen-ink); font-weight: 500; }
+.allergen-line.unsure { color: var(--muted); font-weight: 400; }
 .allergen-note { margin: 8px 0 0; }
 .plan-kicker { font-size: var(--fs-2xs); letter-spacing: .05em; font-weight: 600; color: var(--accent); margin: 0; }
 .event-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border-soft); color: var(--text); text-decoration: none; }

@@ -78,6 +78,12 @@ function plan(source: Database, recipeIds: string[], target: Database, sourcePla
             if (prep) added.houseRecipeId = prep;
         }
         made.changes.push({ kind: "ingredients", id: added.id, data: { ...added } as unknown as Record<string, unknown> });
+        // "1 lemon = 0.25 lb" goes along, or the recipe can't be costed there
+        for (const conversion of source.ingredientConversions) {
+            if (conversion.ingredientId !== sourceId) continue;
+            const id = makeId();
+            made.changes.push({ kind: "ingredientConversions", id, data: { ...conversion, id, ingredientId: added.id } });
+        }
         return added.id;
     }
 

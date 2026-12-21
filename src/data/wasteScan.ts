@@ -13,7 +13,7 @@ import { db } from "./storage";
 import { findById, makeId } from "./utils";
 import { convert, familyOf } from "./units";
 import { addWaste } from "./variance";
-import { formatLabel } from "./inventory";
+import { caseSize, formatLabel } from "./inventory";
 import type { WasteReason } from "./types";
 
 export interface WasteDraft {
@@ -71,10 +71,20 @@ export function matchWaste(line: ScannedWaste): { kind: "recipe" | "product"; it
     return r >= p ? { kind: "recipe", itemId: recipe.id } : { kind: "product", itemId: product.id };
 }
 
-// How many of the product's units: "2 oz" of a 1 L bottle -> 0.059; "1 bottle" -> 1
+// The ways a log spells a unit -> how data/units.ts does
+const SPELLED: Record<string, string> = {
+    oz: "fl oz", ounce: "fl oz", l: "L", lt: "L", liter: "L", litre: "L", milliliter: "ml", millilitre: "ml",
+    gallon: "gal", qt: "quart", pt: "pint", pound: "lb", gram: "g", kilo: "kg", kilogram: "kg"
+};
+
+// How many of the product's units: "2 oz" of a 1 L bottle -> 0.059; "1 bottle" -> 1; "2 cases" of 12 -> 24
 export function productQuantity(line: ScannedWaste, formatId: string): number {
     const format = findById(db.formats, formatId);
-    const unit = line.unit === "oz" ? "fl oz" : line.unit === "l" ? "L" : line.unit;
+    const written = line.unit.trim().toLowerCase().replace(/(?<=[a-z]{2})s$/, "");
+    if (written === "case") return line.quantity * caseSize(formatId);
+    let unit = SPELLED[written] ?? written;
+    // An ounce of something sold by weight is a weight
+    if (unit === "fl oz" && format && familyOf(format.sizeUnit) === "weight") unit = "oz (wt)";
     if (format && familyOf(unit) && familyOf(unit) === familyOf(format.sizeUnit)) {
         const inUnits = convert(line.quantity, unit, format.sizeUnit);
         if (inUnits !== null && format.unitSize > 0) return Math.round((inUnits / format.unitSize) * 1000) / 1000;

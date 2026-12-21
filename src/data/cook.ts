@@ -4,10 +4,15 @@
 //     timers   "simmer 10 minutes" -> a 10 minute timer on that step
 //     scale    amounts for ½×, 2×, 3× a batch
 
+import { parseAmount } from "./utils";
+
 // Split directions into steps
 //     IF they're on separate lines (or numbered), each line is a step
 //     ELSE split a paragraph into sentences
 //     drop "1." / "Step 2:" numbering, since the screen numbers them
+//         BUT an amount isn't a number of a step: "1.5 oz", "2-3 dashes", "10-minute rest" stay whole
+const NUMBERING = /^(step\s*)?\d+\s*(?:[.):](?:\s+|(?=[^\d\s]))|-\s+(?![\d\s]))/i;
+
 export function stepsOf(directions: string): string[] {
     const text = directions.trim();
     if (text === "") return [];
@@ -16,18 +21,21 @@ export function stepsOf(directions: string): string[] {
         // Sentences: split after . ! ? followed by a space and a capital or a number
         parts = text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((p) => p.trim()).filter(Boolean);
     }
-    return parts.map((p) => p.replace(/^(step\s*)?\d+\s*[.):-]\s*/i, "").trim()).filter(Boolean);
+    return parts.map((p) => p.replace(NUMBERING, "").trim()).filter(Boolean);
 }
 
 // The first time in a step, in seconds (null = none)
 //     Spanish too, for directions written in it: "10 minutos", "de 5 a 7 minutos", "1 hora"
-//     "10 minutes", "10 min", "1 hour", "1½ hours", "30 sec", "5-7 minutes" (uses the longer)
+//     "10 minutes", "10 min", "1 hour", "1½ hours", "1/2 hour", "1 1/4 hours", "30 sec",
+//     "5-7 minutes" (uses the longer)
+const AMOUNT = "\\d+\\s*[½¼¾⅓⅔]|\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?|[½¼¾⅓⅔]";
+const TIME = new RegExp("(?<!\\d)(?<!\\d[/.,])(" + AMOUNT + ")(?:\\s*(?:-|–|to|a)\\s*(" + AMOUNT + "))?\\s*(hours?|hrs?|horas?|minutes?|minutos?|mins?|seconds?|segundos?|secs?|segs?)\\b", "i");
+
 export function timerOf(step: string): number | null {
-    const match = step.match(/(\d+(?:[.,]\d+)?|½)(?:\s*(½))?(?:\s*(?:-|–|to|a)\s*(\d+(?:[.,]\d+)?))?\s*(hours?|hrs?|horas?|minutes?|minutos?|mins?|seconds?|segundos?|secs?|segs?)\b/i);
+    const match = step.match(TIME);
     if (!match) return null;
-    const first = match[1] === "½" ? 0.5 : parseFloat(match[1].replace(",", ".")) + (match[2] ? 0.5 : 0);
-    const amount = match[3] ? parseFloat(match[3].replace(",", ".")) : first;
-    const unit = match[4].toLowerCase();
+    const amount = parseAmount((match[2] ?? match[1]).replace(",", "."));
+    const unit = match[3].toLowerCase();
     const seconds = unit.startsWith("h") ? 3600 : unit.startsWith("m") ? 60 : 1;
     const total = Math.round(amount * seconds);
     return total > 0 ? total : null;

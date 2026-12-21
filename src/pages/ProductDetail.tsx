@@ -58,7 +58,7 @@ export default function ProductDetail() {
     function remove() {
         if (!confirm(t("Delete {name} and all its prices?", { name: product!.name }))) return;
         if (deleteProduct(product!.id)) navigate("/products");
-        else alert(t("{name} is on an order or invoice, so it's kept for your records.", { name: product!.name }));
+        else alert(t("{name} is on an order, invoice, finished count or the waste log, so it's kept for your records.", { name: product!.name }));
     }
 
     return (
@@ -169,7 +169,7 @@ function FormatCard({ format, product }: { format: Format; product: Product }) {
 
     function remove() {
         if (!confirm(t("Remove the {size} size and its prices?", { size: sizeText(format) }))) return;
-        if (!deleteFormat(format.id)) alert(t("This size is on an order or invoice, so it's kept for your records."));
+        if (!deleteFormat(format.id)) alert(t("This size is on an order, invoice, finished count or the waste log, so it's kept for your records."));
     }
 
     // Save a typed or scanned barcode. IF another bottle has it, say which, and change nothing

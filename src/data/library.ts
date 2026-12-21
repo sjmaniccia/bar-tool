@@ -64,7 +64,8 @@ export function setSupply(productId: string, on: boolean) {
         const stillUsed = old !== null && (
             db.products.some((p) => p.ingredientId === old) ||
             db.recipeLines.some((l) => l.ingredientId === old) ||
-            db.recipes.some((r) => r.producesIngredientId === old));
+            db.recipes.some((r) => r.producesIngredientId === old) ||
+            addOnUses(old));
         if (old !== null && !stillUsed) db.ingredients = db.ingredients.filter((i) => i.id !== old);
     } else {
         product.family = "Other";
@@ -95,16 +96,13 @@ export function updateProduct(productId: string, changes: Partial<Product>) {
     commit();
 }
 
-// Can this product be deleted? Not if it's on an order or invoice (that history must stay)
+// Can this product be deleted? Not if any of its sizes has history (see formatInUse)
 export function productInUse(productId: string): boolean {
-    const formatIds = new Set(db.formats.filter((f) => f.productId === productId).map((f) => f.id));
-    const unitIds = new Set(db.purchaseUnits.filter((u) => formatIds.has(u.formatId)).map((u) => u.id));
-    return db.orderLines.some((l) => unitIds.has(l.purchaseUnitId))
-        || db.invoiceLines.some((l) => unitIds.has(l.purchaseUnitId));
+    return db.formats.some((f) => f.productId === productId && formatInUse(f.id));
 }
 
 // Delete a product and everything under it
-//     Returns false (and deletes nothing) if it's on an order or invoice
+//     Returns false (and deletes nothing) if it has history
 export function deleteProduct(productId: string): boolean {
     if (productInUse(productId)) return false;
     for (const format of db.formats.filter((f) => f.productId === productId)) {
@@ -143,9 +141,14 @@ function removeFormatRows(formatId: string) {
     db.countLines = db.countLines.filter((l) => l.formatId !== formatId);
 }
 
+// Is a size on an order, an invoice, a finished count or the waste log? That history has to add up later
 export function formatInUse(formatId: string): boolean {
     const unitIds = new Set(db.purchaseUnits.filter((u) => u.formatId === formatId).map((u) => u.id));
-    return db.orderLines.some((l) => unitIds.has(l.purchaseUnitId)) || db.invoiceLines.some((l) => unitIds.has(l.purchaseUnitId));
+    const finished = new Set(db.stockCounts.filter((c) => c.status === "closed").map((c) => c.id));
+    return db.orderLines.some((l) => unitIds.has(l.purchaseUnitId))
+        || db.invoiceLines.some((l) => unitIds.has(l.purchaseUnitId))
+        || db.countLines.some((l) => l.formatId === formatId && finished.has(l.countId) && (l.cases > 0 || l.units > 0))
+        || db.wasteEntries.some((w) => w.formatId === formatId);
 }
 
 export function deleteFormat(formatId: string): boolean {
@@ -310,11 +313,16 @@ export function recipesUsingIngredient(ingredientId: string) {
     return db.recipes.filter((r) => recipeIds.has(r.id));
 }
 
+// Does a register add-on pour it? ("Make it Tito's": data/addOns.ts)
+function addOnUses(ingredientId: string): boolean {
+    return db.addOns.some((a) => a.ingredientId === ingredientId);
+}
+
 // Delete an ingredient
-//     Returns false if a recipe uses it or makes it (change those first)
+//     Returns false if a recipe uses it or makes it, or an add-on pours it (change those first)
 export function deleteIngredient(ingredientId: string): boolean {
     if (recipesUsingIngredient(ingredientId).length > 0) return false;
-    if (db.recipes.some((r) => r.producesIngredientId === ingredientId)) return false;
+    if (db.recipes.some((r) => r.producesIngredientId === ingredientId) || addOnUses(ingredientId)) return false;
     db.ingredients = db.ingredients.filter((i) => i.id !== ingredientId);
     db.ingredientConversions = db.ingredientConversions.filter((c) => c.ingredientId !== ingredientId);
     for (const product of db.products) {

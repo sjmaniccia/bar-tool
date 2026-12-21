@@ -17,7 +17,8 @@ import { shownDirections } from "../data/measure";
 import { measures } from "../measures";
 import { cookWords } from "../data/cookWords";
 import { staffCanSee } from "../data/visibility";
-import { containsLine, recipeAllergens } from "../data/allergens";
+import { recipeAllergens } from "../data/allergens";
+import AllergenLine from "../components/AllergenLine";
 import { batchChoices, clock, scaled, stepsOf, timerOf, timesLabel } from "../data/cook";
 import { useSession } from "../cloud/session";
 import { useKeepAwake } from "../components/useKeepAwake";
@@ -74,7 +75,7 @@ export default function CookView() {
     const grid = recipeGrid(recipe, db);
     const asGrid = style === "grid" && grid !== null;
     const steps = stepsOf(shownDirections(cookWords(recipe, recipe.directions)));
-    const allergens = recipeAllergens(recipe.id, db).list;
+    const allergens = recipeAllergens(recipe.id, db);
     const servings = recipe.yieldUnit === "serving";
     const makes = recipe.yieldAmount * times;
     const makesText = recipe.yieldAmount > 0
@@ -191,7 +192,7 @@ export default function CookView() {
                                 </>
                             );
                         }} />
-                    {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
+                    <AllergenLine allergens={allergens} />
                 </section>
             )}
 
@@ -213,7 +214,7 @@ export default function CookView() {
                             );
                         })}
                     </ul>
-                    {allergens.length > 0 && <p className="allergen-line">{containsLine(allergens)}</p>}
+                    <AllergenLine allergens={allergens} />
                 </section>
 
                 <section>

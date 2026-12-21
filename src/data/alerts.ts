@@ -7,16 +7,17 @@
 import { db } from "./storage";
 import { summarize, TARGET_COST } from "./costing";
 import { priceToday, withPrices } from "./prices";
+import { dayOf, today as calendarDay } from "./utils";
 import { closedCounts, varianceReport } from "./variance";
 import type { Recipe } from "./types";
 
 // How far over target counts as "over" (the same 5 points the recipe page uses)
 const MARGIN = 0.05;
 
-// Recipes with a menu price whose ingredient cost % is over target
+// Recipes still in use with a menu price whose ingredient cost % is over target
 export function recipesOverTarget(): Recipe[] {
     return db.recipes.filter((recipe) => {
-        if (recipe.menuPrice === null) return false;
+        if (recipe.menuPrice === null || recipe.archived) return false;
         const s = summarize(recipe);
         return !s.loops && s.ingredientRatio !== null && s.ingredientRatio > s.targetCost + MARGIN;
     });
@@ -170,8 +171,9 @@ export function priceChanges(today: string, days = 30): PriceChange[] {
         // In today's case size, so a smaller case at a smaller price isn't news
         const newest = { ...sorted.at(-1)!, amount: priceToday(sorted.at(-1)!) };
         const previous = { ...sorted.at(-2)!, amount: priceToday(sorted.at(-2)!) };
-        const on = newest.recordedAt.slice(0, 10);
-        if (on < from || on > today) continue;
+        // The day it was here, not in London. After midnight, a night that isn't over yet still counts
+        const on = dayOf(newest.recordedAt);
+        if (on < from || (on > today && on > calendarDay())) continue;
         if (Math.abs(newest.amount - previous.amount) < 0.005) continue;
         now ??= soldCosts();
         const then = withPrices(new Map([[unitId, previous.amount]]), soldCosts);

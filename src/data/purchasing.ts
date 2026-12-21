@@ -322,6 +322,7 @@ export function setInvoiceStatus(invoiceId: string, status: Exclude<InvoiceStatu
 //     OR the day its current price was typed, IF that's later
 //         A price that came from an invoice counts as that invoice's date, not the day it was approved:
 //         approving last week's paperwork late doesn't make it newer than this week's delivery
+//         Only an APPROVED one: receiving an order fills in today's prices, and that isn't news
 //     An invoice dated in the future is a typo: it can't block every delivery until then
 function lastPricedOn(purchaseUnitId: string): string {
     const entry = currentEntry(purchaseUnitId);
@@ -333,10 +334,10 @@ function lastPricedOn(purchaseUnitId: string): string {
     for (const line of db.invoiceLines) {
         if (line.purchaseUnitId !== purchaseUnitId || !setsPrice(line)) continue;
         const invoice = findById(db.invoices, line.invoiceId);
-        if (invoice === null || invoice.invoiceDate > today()) continue;
+        if (invoice === null || invoice.status !== "approved" || invoice.invoiceDate > today()) continue;
         // (compared in today's case size: $210 for 12 is the same price as $105 for 6)
         if (entry !== null && Math.abs(line.unitPrice * size / packOf(line) - price) < 0.0051 && invoice.invoiceDate <= entryDay) fromInvoice = true;
-        if (invoice.status === "approved" && invoice.invoiceDate > latest) latest = invoice.invoiceDate;
+        if (invoice.invoiceDate > latest) latest = invoice.invoiceDate;
     }
     return !fromInvoice && entryDay > latest ? entryDay : latest;
 }

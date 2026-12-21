@@ -19,7 +19,7 @@ import EditableTitle from "../components/EditableTitle";
 import IgnoreHoliday from "../components/IgnoreHoliday";
 import { useSession } from "../cloud/session";
 import { businessDay } from "../data/tonight";
-import { containsLine } from "../data/allergens";
+import AllergenLine from "../components/AllergenLine";
 import { atLeast, findById, formatPercent } from "../data/utils";
 import { PrintButton } from "../components/SpecCard";
 import type { EventPlan } from "../data/types";
@@ -223,14 +223,17 @@ export function EventDetail() {
 
             <div className="event-stats">
                 <div className="stat"><span>{t("Drinks")}</span><strong>{math.totalDrinks}</strong></div>
-                <div className="stat"><span>{t("Cost")}</span><strong>{atLeast(math.cost, math.missing.length === 0)}</strong></div>
+                <div className="stat"><span>{t("Cost")}</span><strong>{atLeast(math.cost, math.missing.length === 0 && math.noServing.length === 0)}</strong></div>
                 <div className="stat"><span>{t("Charge")}</span><strong>{atLeast(math.price, !math.priceGuessLow)}</strong></div>
                 <div className="stat"><span>{t("Per guest")}</span><strong>{atLeast(math.perHead, !math.priceGuessLow)}</strong></div>
             </div>
             {math.missing.length > 0 && (
                 <p className="warn small">{t("No price yet for {what}, so the cost is at least what's shown.", { what: math.missing.join(", ") })}{math.priceGuessLow ? " " + t("Add it before you quote a price: the charge would be too low.") : ""}</p>
             )}
-            {math.costRatio !== null && math.missing.length === 0 && <p className="muted small">{t("Cost is {percent} of the charge. Prices are each drink's menu price, or its cost at your target where it has none.", { percent: formatPercent(math.costRatio) })}</p>}
+            {math.noServing.length > 0 && (
+                <p className="warn small">{t("Agave doesn't know how big one serving of these is, so they aren't in the cost or the order: {names}. Open the recipe, then Edit details.", { names: math.noServing.join(", ") })}</p>
+            )}
+            {math.costRatio !== null && math.missing.length === 0 && math.noServing.length === 0 && <p className="muted small">{t("Cost is {percent} of the charge. Prices are each drink's menu price, or its cost at your target where it has none.", { percent: formatPercent(math.costRatio) })}</p>}
 
             <section className="card">
                 <h2 className="card-title">{t("Drinks")}</h2>
@@ -238,8 +241,8 @@ export function EventDetail() {
                     <div key={d.recipe.id} className="event-drink">
                         <span className="event-drink-main">
                             <Link to={"/recipes/" + d.recipe.id}><strong>{d.recipe.name}</strong></Link>
-                            <span className="muted small">{t(d.servings === 1 ? "{n} drink" : "{n} drinks", { n: d.servings })} · {t("{amount} cost", { amount: atLeast(d.cost, d.complete) })}</span>
-                            {d.allergens.length > 0 && <span className="allergen-line small">{containsLine(d.allergens)}</span>}
+                            <span className="muted small">{t(d.servings === 1 ? "{n} drink" : "{n} drinks", { n: d.servings })} {!math.noServing.includes(d.recipe.name) && " · " + t("{amount} cost", { amount: atLeast(d.cost, d.complete) })}</span>
+                            <AllergenLine allergens={d.allergens} />
                         </span>
                         <span className="share no-print" aria-label={t("Share of the drinks")}>
                             <button className="icon-circle small-circle" aria-label={t("Fewer")} onClick={() => share(d.recipe.id, -1)}>−</button>

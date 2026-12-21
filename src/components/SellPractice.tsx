@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { shuffle } from "../data/training";
-import { containsLine } from "../data/allergens";
+import AllergenLine from "./AllergenLine";
 import { formatMoney } from "../data/utils";
 import { sellParts, type SellCard, type SellPart } from "../data/selling";
 import { t } from "../language";
@@ -89,7 +89,7 @@ export default function SellPractice({ cards, canEdit, onRestart }: { cards: Sel
                         )}
                     {!card.sellLine && card.story && <p>{card.story}</p>}
                     {card.inIt.length > 0 && <p className="small"><span className="field-label">{t("In it")}</span> {card.inIt.join(", ")}</p>}
-                    {card.allergens.length > 0 && <p className="allergen-line small">{containsLine(card.allergens)}</p>}
+                    <AllergenLine allergens={card.allergens} />
                     {card.pairs.length > 0 && <p className="small"><span className="field-label">{t("Goes with")}</span> {card.pairs.map((p) => p.name).join(", ")}</p>}
                     <p className="build-step">{t("What did you cover?")}</p>
                     <div className="part-grid">
