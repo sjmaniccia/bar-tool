@@ -5,8 +5,8 @@
 //     see _shared/waste-scan.ts for the shape
 //
 //     WHO     anyone in the place, staff too: staff keep the waste log
-//     COUNTS  against the place's invoice scan allowance (a waste sheet is about one a week,
-//             so it doesn't need its own; no SQL to run)
+//     COUNTS  against the place's own waste log allowance, 5 a day (server-limits.sql), so staff
+//             can't use up the managers' invoice scans
 // Nothing is saved here: the app shows the lines for review first.
 
 import { allowed, askClaude, claimScan, CORS, json, readImages, admin, proOnly } from "../_shared/scan-server.ts";
@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
         const images = readImages(body, 4);
         if (images instanceof Response) return images;
 
-        const usage = await claimScan(body.barId, userId, images.length, "invoice");
+        const usage = await claimScan(body.barId, userId, images.length, "waste");
         if (usage instanceof Response) return usage;
         const answer = await askClaude(images, WASTE_TOOL, WASTE_INSTRUCTIONS, 4000, usage.scan_id!, "the waste log");
         if (answer instanceof Response) return answer;

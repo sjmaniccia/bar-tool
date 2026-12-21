@@ -14,12 +14,14 @@ import { LanguageAsk, PlaceSetupScreen, JoinAskScreen, LoadingScreen, NewPasswor
 import Layout from "./Layout";
 import { useAskLanguage, useLanguage } from "../language";
 import { useMeasures } from "../measures";
+import { useSquareReturn } from "../cloud/squareReturn";
 
 export default function Gate() {
     const { mode, opening } = useSession();
     const lang = useLanguage();
     const system = useMeasures();
     const ask = useAskLanguage();
+    useSquareReturn();                          // back from Square's approval page: finish connecting
     if (mode === "loading" || (mode === "ready" && opening)) return <LoadingScreen />;
     if (ask && (mode === "signed-out" || mode === "join-ask")) return <LanguageAsk />;
     if (mode === "signed-out") return <SignInScreen />;

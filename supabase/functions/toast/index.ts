@@ -17,7 +17,7 @@
 // Every call checks the caller's sign-in and role (owner or manager).
 // No secrets of Agave's own: each bar brings its own Toast keys.
 
-import { proOnly, gmOnly } from "../_shared/scan-server.ts";
+import { proOnly, gmOnly, memberOf } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { isGuid, salesByDay, toastDate, toastHost, type ToastOrder } from "../_shared/toast-orders.ts";
 import { MAX_REFUND_DAYS, refundedNights, type ToastGet } from "../_shared/toast-refunds.ts";
@@ -51,14 +51,12 @@ function admin(): SupabaseClient {
 
 // Who is calling, and can they manage this bar's POS?
 //     IF no valid sign-in -> 401
-//     IF not an owner or manager of the bar -> 403
+//     IF not an owner or manager of the bar, or the bar was deleted -> 403
 async function requireManager(db: SupabaseClient, req: Request, barId: string): Promise<string | Response> {
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-    const { data, error } = await db.auth.getUser(token);
-    if (error || !data.user) return json({ error: "Sign in first." }, 401);
-    const { data: member } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
-    if (!member || !["owner", "manager"].includes(member.role)) return json({ error: "Only owners and managers can manage the Toast connection." }, 403);
-    return data.user.id;
+    const member = await memberOf(db, req, barId);
+    if (member instanceof Response) return member;
+    if (!["owner", "manager"].includes(member.role)) return json({ error: "Only owners and managers can manage the Toast connection." }, 403);
+    return member.user_id;
 }
 
 

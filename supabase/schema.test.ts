@@ -112,6 +112,8 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL("./avatars.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./review-fixes.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("./review-fixes.sql", import.meta.url), "utf8"));       // safe to run twice
+    await db.exec(readFileSync(new URL("./server-limits.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("./server-limits.sql", import.meta.url), "utf8"));      // safe to run twice
     await db.exec(`
         insert into auth.users values
             ('${OWNER}', 'owner@bar.com', now()),
@@ -1432,5 +1434,67 @@ describe("fixes from the code review", () => {
         await as(GM, "select public.set_member_role($1, $2, 'owner')", [place, BOSS]);
         await as(BOSS, "select public.set_member_role($1, $2, 'manager')", [place, GM]);
         expect((await as(GM, "select public.can_run($1) as ok", [place])).rows[0].ok).toBe(false);
+    });
+});
+
+describe("server-limits.sql", () => {
+    const ONE = "00000000-0000-0000-0000-000000000ab1";
+    const TWO = "00000000-0000-0000-0000-000000000ab2";
+    const places: string[] = [];
+    const server = async <T>(run: () => Promise<T>): Promise<T> => {
+        await db.exec("set role service_role;");
+        try { return await run(); } finally { await db.exec("reset role;"); }
+    };
+    const email = (place: string, who: string, howMany: number, kind = "invoice") =>
+        server(async () => (await db.query<{ ok: boolean }>("select public.claim_emails($1, $2, $3, $4) as ok", [kind, place, who, howMany])).rows[0].ok);
+    const scan = (place: string, kind: string) =>
+        server(async () => (await db.query<Record<string, unknown>>("select * from public.claim_scan($1, $2, 1, $3)", [place, ONE, kind])).rows[0]);
+
+    beforeAll(async () => {
+        await db.exec(`insert into auth.users values ('${ONE}', 'one@l.com', now()), ('${TWO}', 'two@l.com', now()); delete from public.invoice_scans;
+            update public.scan_caps set person_daily = 300, person_monthly = 1500, app_daily = 2000, app_monthly = 10000;`);
+        for (let i = 0; i < 3; i++) places.push((await as(ONE, "select public.create_bar($1) as id", ["Limits " + i])).rows[0].id as string);
+    });
+
+    test("invoice copies stop at 60 a location and 100 a person, and start again the next day", async () => {
+        expect(await email(places[0], ONE, 60)).toBe(true);
+        expect(await email(places[0], TWO, 1)).toBe(false);         // the location is done, whoever asks
+        expect(await email(places[1], ONE, 41)).toBe(false);        // 101 for this person: refused, and not counted
+        expect(await email(places[1], ONE, 40)).toBe(true);
+        expect(await email(places[2], ONE, 1)).toBe(false);
+        expect(await email(places[2], TWO, 1)).toBe(true);
+        await db.exec("update public.email_sends set sent_at = now() - interval '25 hours'");
+        expect(await email(places[0], ONE, 1)).toBe(true);
+    });
+
+    test("location deleted emails: 5 a location, counted apart from invoices", async () => {
+        for (let i = 0; i < 5; i++) expect(await email(places[0], ONE, 1, "deleted")).toBe(true);
+        expect(await email(places[0], ONE, 1, "deleted")).toBe(false);
+        expect(await email(places[0], ONE, 1)).toBe(true);
+    });
+
+    test("all of Agave stops at 1,000 a day", async () => {
+        await db.exec(`insert into public.email_sends (kind, emails) values ('invoice', 990)`);
+        expect(await email(places[2], TWO, 5)).toBe(false);
+        await db.exec("delete from public.email_sends");
+    });
+
+    test("the app can't send, read or reset any of it", async () => {
+        await expect(as(ONE, "select public.claim_emails('invoice', $1, $2, 1)", [places[0], ONE])).rejects.toThrow();
+        await expect(as(ONE, "select * from public.email_sends")).rejects.toThrow();
+        await expect(as(ONE, "delete from public.email_sends")).rejects.toThrow();
+        await expect(email(places[0], ONE, 0)).rejects.toThrow();
+        await expect(email(places[0], ONE, 1, "party")).rejects.toThrow();
+    });
+
+    test("waste logs stop at 5 a day and leave the invoice scans alone", async () => {
+        for (let i = 0; i < 5; i++) expect((await scan(places[0], "waste")).scan_id).not.toBeNull();
+        expect(await scan(places[0], "waste")).toMatchObject({ scan_id: null, daily_limit: 5, monthly_limit: 60 });
+        expect(await scan(places[0], "invoice")).toMatchObject({ today_count: 1, daily_limit: 20, monthly_limit: 300 });
+        expect(await scan(places[0], "recipe")).toMatchObject({ today_count: 1, daily_limit: 150, monthly_limit: 600 });
+        // More for one location
+        await db.exec(`insert into public.scan_limits (bar_id, waste_daily_limit) values ('${places[0]}', 6)`);
+        expect(await scan(places[0], "waste")).toMatchObject({ today_count: 6, daily_limit: 6, monthly_limit: 60 });
+        expect(await scan(places[0], "invoice")).toMatchObject({ daily_limit: 20 });
     });
 });

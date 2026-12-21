@@ -11,12 +11,13 @@
 //     FIND    what's new in the last hour and hasn't been sent, and mark it sent FIRST,
 //             so two phones calling at once can't send the same thing twice
 //     SEND    to every phone those people turned notifications on for (_shared/apns.ts)
+//             IF it reached nobody because sending failed -> unmark it, so the next nudge tries again
 // Phones that are gone (app deleted, notifications off) are forgotten.
 //
 // Secrets: see _shared/apns.ts. Until they're set this does nothing; everything still shows in the app.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { admin, CORS, json } from "../_shared/scan-server.ts";
+import { admin, CORS, json, memberOf } from "../_shared/scan-server.ts";
 import { apnsReady, sendPush } from "../_shared/apns.ts";
 import { calledBy, noteWords, priceWords, type Person } from "../_shared/push-words.ts";
 
@@ -26,16 +27,18 @@ interface Member extends Person {
     gm?: boolean;
 }
 
-// One message to every phone of these people -> how many were sent
-async function tell(db: SupabaseClient, people: Member[], title: string, words: (language: string) => string, data: Record<string, string>): Promise<number> {
-    if (people.length === 0) return 0;
+// One message to every phone of these people -> how many were sent, and whether to try again later
+//     (only when every send failed: IF one phone got it, trying again would tell them twice)
+async function tell(db: SupabaseClient, people: Member[], title: string, words: (language: string) => string, data: Record<string, string>): Promise<{ sent: number; tryAgain: boolean }> {
+    if (people.length === 0) return { sent: 0, tryAgain: false };
     const { data: phones } = await db.from("push_tokens").select("*").in("user_id", people.map((p) => p.user_id));
     const results = await Promise.all((phones ?? []).map(async (phone) => {
         const result = await sendPush(phone.token, title, words(phone.language ?? "en"), data);
         if (result === "gone") await db.from("push_tokens").delete().eq("token", phone.token);
         return result;
     }));
-    return results.filter((r) => r === "sent").length;
+    const sent = results.filter((r) => r === "sent").length;
+    return { sent, tryAgain: sent === 0 && results.includes("failed") };
 }
 
 async function sendPrices(db: SupabaseClient, barId: string, members: Member[], title: string): Promise<number> {
@@ -44,7 +47,11 @@ async function sendPrices(db: SupabaseClient, barId: string, members: Member[], 
         .eq("bar_id", barId).is("pushed_at", null).gte("created_at", since).select("*");
     const bosses = members.filter((m) => m.role === "owner" || (m.role === "manager" && m.gm === true));
     let pushed = 0;
-    for (const alert of alerts ?? []) pushed += await tell(db, bosses, title, () => priceWords(alert), { barId, recipeId: alert.recipe_id });
+    for (const alert of alerts ?? []) {
+        const { sent, tryAgain } = await tell(db, bosses, title, () => priceWords(alert), { barId, recipeId: alert.recipe_id });
+        pushed += sent;
+        if (tryAgain) await db.from("alerts").update({ pushed_at: null }).eq("id", alert.id);
+    }
     return pushed;
 }
 
@@ -55,9 +62,11 @@ async function sendNotes(db: SupabaseClient, barId: string, members: Member[], t
         return 0;
     }
     let pushed = 0;
-    for (const note of (notes ?? []) as { posted_by: string | null }[]) {
+    for (const note of (notes ?? []) as { note_id: string; posted_by: string | null }[]) {
         const poster = calledBy(members.find((m) => m.user_id === note.posted_by));
-        pushed += await tell(db, members.filter((m) => m.user_id !== note.posted_by), title, (language) => noteWords(poster, language), { barId });
+        const { sent, tryAgain } = await tell(db, members.filter((m) => m.user_id !== note.posted_by), title, (language) => noteWords(poster, language), { barId });
+        pushed += sent;
+        if (tryAgain) await db.from("note_pushes").delete().eq("bar_id", barId).eq("note_id", note.note_id);
     }
     return pushed;
 }
@@ -67,18 +76,16 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ error: "Use POST." }, 405);
     try {
         const db = admin();
-        const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-        const { data: who } = await db.auth.getUser(token);
-        if (!who.user) return json({ error: "Sign in first." }, 401);
         const body = await req.json().catch(() => ({}));
         const barId = String(body.barId ?? "");
-        const { data: members } = await db.from("members").select("*").eq("bar_id", barId);
-        if (!(members ?? []).some((m) => m.user_id === who.user.id)) return json({ error: "You're not part of this location." }, 403);
+        const caller = await memberOf(db, req, barId);
+        if (caller instanceof Response) return caller;
         if (!apnsReady()) return json({ pushed: 0, reason: "Push notifications aren't set up yet." });
 
+        const { data: members } = await db.from("members").select("*").eq("bar_id", barId);
         const { data: place } = await db.from("bars").select("name").eq("id", barId).maybeSingle();
         const title = place?.name ?? "Agave";
-        const team = members as Member[];
+        const team = (members ?? []) as Member[];
         const pushed = await sendPrices(db, barId, team, title) + await sendNotes(db, barId, team, title);
         return json({ pushed });
     } catch (e) {

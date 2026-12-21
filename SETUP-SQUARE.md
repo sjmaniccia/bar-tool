@@ -68,6 +68,8 @@ refunds $5 of the last one.
 
 1. Open Agave (localhost:5173 or the live site), signed in as an owner or manager.
 2. **Sales** → **Connect Square** → approve on Square's page → you land back on Sales.
+   Only the person who tapped Connect Square can finish it. From the iPhone app, Square opens in
+   Safari, so sign in to Agave there if it asks.
 3. It syncs right away: a report per day appears, "Square 2026-11-21", with today so far.
    A day runs 5am to 5am, so a 1am drink counts on the night before.
    A refund comes off that day's sales. The drink still counts as poured.

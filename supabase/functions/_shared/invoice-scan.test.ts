@@ -57,6 +57,16 @@ describe("invoice scan clean-up", () => {
         expect(invoice.lines[1]).toMatchObject({ quantity: 1.3333, unitPrice: 270, warning: "" });
     });
 
+    test("the pack column can be only numbers, whatever the unit says", () => {
+        for (const [pack_size, description, unit] of [["12/750", "TITOS VODKA", "CS"], ["12", "TITOS VODKA 750ML", "CS"], ["12", "TITOS VODKA 750ML", "BTL"], ["12/750ML", "TITOS VODKA", ""]]) {
+            const { invoice } = cleanScan({ vendor_name: "SG", lines: [{ description, pack_size, quantity: 0, bottles: 3, unit, unit_price: 252, line_total: 63, kind: "item" }] });
+            expect(invoice.lines[0]).toMatchObject({ quantity: 0.25, unitPrice: 252, warning: "" });
+        }
+        expect(packCount("COORS LIGHT 12 OZ", "24")).toBe(24);
+        expect(packCount("MILLER LITE CAN 12 OZ", "12")).toBe(12);
+        expect(packCount("TITOS VODKA 750ML", "750")).toBeNull();        // the size again, not 750 bottles
+    });
+
     test("loose bottles priced per bottle stay bottles", () => {
         const { invoice } = cleanScan({
             vendor_name: "SG", lines: [{ description: "APEROL", pack_size: "12/1L", quantity: 0, bottles: 2, unit: "CS", unit_price: 25, line_total: 50, kind: "item" }]

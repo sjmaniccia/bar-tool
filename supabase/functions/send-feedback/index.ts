@@ -15,6 +15,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { admin, CORS, env, json } from "../_shared/scan-server.ts";
+import { sendEmail } from "../_shared/send-email.ts";
 import { feedbackEmail } from "../_shared/feedback-email.ts";
 
 Deno.serve(async (req) => {
@@ -52,19 +53,14 @@ Deno.serve(async (req) => {
             page: row.page ?? "",
             app: row.app ?? ""
         });
-        const sent = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-            body: JSON.stringify({
-                from: "Agave Feedback <onboarding@resend.dev>",
-                to: [env("FEEDBACK_TO") || "getagaveapp@gmail.com"],
-                reply_to: mail.replyTo,
-                subject: mail.subject,
-                text: mail.text
-            })
+        const emailed = await sendEmail(key, {
+            from: "Agave Feedback <onboarding@resend.dev>",
+            to: [env("FEEDBACK_TO") || "getagaveapp@gmail.com"],
+            reply_to: mail.replyTo,
+            subject: mail.subject,
+            text: mail.text
         });
-        if (!sent.ok) console.error("Resend:", sent.status, await sent.text());
-        return json({ saved: true, emailed: sent.ok });
+        return json({ saved: true, emailed });
     } catch (e) {
         console.error(e);
         return json({ error: e instanceof Error ? e.message : "Something went wrong." }, 500);

@@ -8,7 +8,8 @@
 //     FIND    the place: it must be deleted, BY THEM (so nobody can get someone else's link)
 //     STOP    its Agave Pro payments (_shared/stop-billing.ts). The app already did this before
 //             deleting; older iPhone apps don't, so it's done here too (twice is harmless)
-//     SEND    one email to their own address, with the restore link (_shared/place-email.ts)
+//     SEND    one email to their own address, with the restore link (_shared/place-email.ts),
+//             a few a day at most (server-limits.sql)
 // The delete itself already happened in the database (place-delete.sql). If this email
 // fails, the place can still be restored from Account > Recently deleted.
 //
@@ -20,6 +21,7 @@
 
 import Stripe from "npm:stripe@17";
 import { admin, CORS, env, json } from "../_shared/scan-server.ts";
+import { sendEmail } from "../_shared/send-email.ts";
 import { stopPayments, type Subscriptions } from "../_shared/stop-billing.ts";
 import { deletedPlaceEmail } from "../_shared/place-email.ts";
 
@@ -57,6 +59,9 @@ Deno.serve(async (req) => {
         const key = env("RESEND_API_KEY");
         const from = env("EMAIL_FROM") || env("INVOICE_FROM");
         if (!key || !from) return json({ emailed: false, reason: "Email isn't set up yet." });
+        const { data: mayGo, error: limitError } = await db.rpc("claim_emails", { email_kind: "deleted", target_bar: barId, who: who.user.id, how_many: 1 });
+        if (limitError) console.error("claim_emails", limitError);      // server-limits.sql isn't in yet
+        if (mayGo !== true) return json({ emailed: false, reason: "That email was already sent today." });
         const { count } = await db.from("members").select("user_id", { count: "exact", head: true }).eq("bar_id", barId);
 
         const mail = deletedPlaceEmail({
@@ -66,16 +71,8 @@ Deno.serve(async (req) => {
             people: Math.max(0, (count ?? 1) - 1),
             paymentsStopped: hadPlan
         });
-        const sent = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-            body: JSON.stringify({ from, to: [who.user.email], subject: mail.subject, text: mail.text, html: mail.html })
-        });
-        if (!sent.ok) {
-            console.error("restore email failed", sent.status, await sent.text());
-            return json({ emailed: false, reason: "The email didn't send." });
-        }
-        return json({ emailed: true });
+        const sent = await sendEmail(key, { from, to: [who.user.email], subject: mail.subject, text: mail.text, html: mail.html });
+        return json(sent ? { emailed: true } : { emailed: false, reason: "The email didn't send." });
     } catch (e) {
         console.error(e);
         return json({ error: "Couldn't send the email." }, 500);

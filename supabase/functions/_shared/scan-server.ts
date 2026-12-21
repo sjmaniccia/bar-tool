@@ -1,5 +1,6 @@
 // ===== scan-server.ts =====
-// What the two scanning functions (scan-invoice, scan-recipes) share:
+// What the scanning functions (scan-invoice, scan-recipes, scan-waste) share. The other functions
+// use its sign-in and role check (memberOf) too, so a deleted location is refused everywhere:
 //     CHECK   the caller is signed in and an owner or manager of the bar
 //     CLAIM   one scan from the bar's allowance (scanning.sql, recipe-scanning.sql)
 //             IF the bar is at its limit, or the person or all of Agave is at a cap (security.sql)
@@ -13,7 +14,7 @@
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-export type ScanKind = "invoice" | "recipe";
+export type ScanKind = "invoice" | "recipe" | "waste";
 
 const MAX_PAGE_CHARS = 7_000_000;   // about 5 MB of photo once decoded
 const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -38,23 +39,45 @@ export function admin(): SupabaseClient {
     return createClient(env("SUPABASE_URL"), key, { auth: { persistSession: false } });
 }
 
-// Signed in, and an owner or manager of this bar (or one of `roles`)? -> the user's id, or the refusal to send back
-export async function allowed(req: Request, barId: string, what: string, roles = ["owner", "manager"]): Promise<string | Response> {
-    const db = admin();
+export interface Member {
+    user_id: string;
+    role: string;
+    gm?: boolean;       // missing before gm.sql
+}
+
+// Who's calling, and their place on this location's team -> or the refusal to send back
+//     IF no valid sign-in -> 401
+//     IF they're not on the team, or the location was deleted (place-delete.sql) -> 403
+// The server's database client skips Row Level Security, so every function has to ask this itself.
+export async function memberOf(db: SupabaseClient, req: Request, barId: string): Promise<Member | Response> {
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const { data, error } = await db.auth.getUser(token);
     if (error || !data.user) return json({ error: "Sign in first." }, 401);
-    const { data: member } = await db.from("members").select("role, bars(deleted_at)").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
-    const deleted = (member?.bars as { deleted_at?: string | null } | null)?.deleted_at;     // place-delete.sql
-    if (!member || deleted || !roles.includes(member.role)) return json({ error: roles.includes("staff") ? "You're not part of this place." : "Only owners and managers can scan " + what + "." }, 403);
-    return data.user.id;
+    const { data: member } = await db.from("members").select("*, bars(deleted_at)").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
+    const deleted = (member?.bars as { deleted_at?: string | null } | null)?.deleted_at;
+    if (!member || deleted) return json({ error: "You're not part of this place." }, 403);
+    return member as Member;
+}
+
+// Signed in, and an owner or manager of this bar (or one of `roles`)? -> the user's id, or the refusal to send back
+export async function allowed(req: Request, barId: string, what: string, roles = ["owner", "manager"]): Promise<string | Response> {
+    const member = await memberOf(admin(), req, barId);
+    if (member instanceof Response) return member;
+    if (!roles.includes(member.role)) return json({ error: "Only owners and managers can scan " + what + "." }, 403);
+    return member.user_id;
 }
 
 // Agave Pro only (billing.sql): null = go ahead, or the refusal to send back
-//     IF billing isn't set up on this project yet -> go ahead (nothing breaks mid-setup)
+//     IF billing isn't set up on this project yet (no such function) -> go ahead
+//     IF the plan can't be checked right now -> ask them to try again, never let it through
 export async function proOnly(db: SupabaseClient, barId: string): Promise<Response | null> {
     const { data, error } = await db.rpc("bar_is_pro", { target: barId });
-    if (error || data !== false) return null;
+    if (error && ["42883", "PGRST202"].includes(error.code)) return null;
+    if (error) {
+        console.error("couldn't check the plan", error);
+        return json({ error: "Couldn't check your plan. Try again in a minute." }, 503);
+    }
+    if (data !== false) return null;
     return json({ error: "This is part of Agave Pro. The owner can turn it on in Settings > Plan.", pro: true }, 402);
 }
 
@@ -93,13 +116,13 @@ export async function claimScan(barId: string, userId: string, pages: number, ki
     if (error?.code === "P0001") return json({ error: error.message }, 429);
     if (error) {
         console.error(error);
-        const file = kind === "invoice" ? "supabase/scanning.sql" : "supabase/recipe-scanning.sql";
+        const file = { invoice: "supabase/scanning.sql", recipe: "supabase/recipe-scanning.sql", waste: "supabase/server-limits.sql" }[kind];
         return json({ error: "Scan limits aren't set up yet: run " + file + " in the SQL Editor." }, 500);
     }
     const usage = (data as Usage[])[0];
     if (usage.scan_id === null) {
         const daily = usage.today_count >= usage.daily_limit;
-        const noun = kind === "invoice" ? "scans" : "recipe pages";
+        const noun = { invoice: "scans", recipe: "recipe pages", waste: "waste log scans" }[kind];
         return json({
             error: daily
                 ? "This location has used its " + usage.daily_limit + " " + noun + " for today. Try again tomorrow."
@@ -153,11 +176,12 @@ export async function askClaude(images: Image[], tool: Tool, instructions: strin
         await releaseScan(scanId);
         throw e;
     }
-    const answer = await res.json();
-    if (!res.ok) {
+    // The answer can come back garbled (an error page from somewhere in between): give the scan back
+    const answer = await res.json().catch(() => null);
+    if (!res.ok || answer === null) {
         console.error(answer);
         await releaseScan(scanId);
-        return json({ error: "Claude couldn't read the " + what + ": " + (answer.error?.message ?? res.status) }, 502);
+        return json({ error: "Claude couldn't read the " + what + ": " + (answer?.error?.message ?? res.status) }, 502);
     }
     const call = (answer.content ?? []).find((c: { type: string }) => c.type === "tool_use");
     if (!call) return json({ error: "Claude didn't return the " + what + ". Try again." }, 502);
@@ -166,13 +190,11 @@ export async function askClaude(images: Image[], tool: Tool, instructions: strin
 
 // Connecting or disconnecting Toast, Square or 7shifts is for an owner or the GM (gm.sql), not every
 // manager. -> null to go ahead, or the refusal to send back. Before gm.sql (no gm column), any
-// manager still can, as before. Sign-in itself is checked by each function.
+// manager still can, as before.
 export async function gmOnly(db: SupabaseClient, req: Request, barId: string, what: string): Promise<Response | null> {
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-    const { data } = await db.auth.getUser(token);
-    if (!data.user) return null;
-    const { data: member } = await db.from("members").select("*").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
-    if (!member || member.role === "owner") return null;
+    const member = await memberOf(db, req, barId);
+    if (member instanceof Response) return member;
+    if (member.role === "owner") return null;
     if (member.role === "manager" && (member.gm === true || member.gm === undefined)) return null;
     return json({ error: "Only an owner or the GM can connect or disconnect " + what + "." }, 403);
 }

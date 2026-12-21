@@ -138,6 +138,7 @@ function countBeside(text: string, packColumn: string, size: { size: number; uni
     if (!/^\d+(\.\d+)?(\s*[/X*]\s*\d+(\.\d+)?)*$/.test(bare)) return null;
     const numbers = bare.split(/[/X*]/).map(Number);
     const last = numbers[numbers.length - 1];
+    if (numbers.length === 1 && last === size.size && last >= 100) return null;      // "750" is the size again, not how many ("12" beside 12 oz is)
     if (numbers.length > 1 && (last === size.size || last * 1000 === size.size)) numbers.pop();
     const total = numbers.reduce((all, n) => all * n, 1);
     return Number.isInteger(total) && total > 0 ? { count: total, sure: true } : null;

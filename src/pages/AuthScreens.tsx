@@ -7,6 +7,7 @@ import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 // iPhones and iPads (iPadOS says "Macintosh" but has a touch screen)
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { squareWaiting } from "../cloud/squareReturn";
 import { clearNotice, createPlace, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickPlace, profileSaved, joinWithCode, openMyRecipes } from "../cloud/session";
 import { appJoinUrl, peekInviteLink } from "../cloud/team";
 import { supabase } from "../cloud/client";
@@ -158,6 +159,7 @@ export function SignInScreen() {
                     )}
                 </div>
             )}
+            {!joinCode && squareWaiting() && <div className="auth-joining" role="status">{t("Sign in to finish connecting Square.")}</div>}
             {joining === "bad" && <p className="error" role="alert">{t("That invite link doesn't work anymore. Ask for a new one.")}</p>}
             {tab !== "forgot" && (
                 <div className="tab-row auth-tabs" role="tablist">

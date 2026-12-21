@@ -14,7 +14,8 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
-import { MAX_PAGES, scanWaste, shrinkPhoto } from "../cloud/scan";
+import { limitReached, MAX_PAGES, scanWaste, shrinkPhoto } from "../cloud/scan";
+import { plainError } from "../cloud/plainErrors";
 import { buildWasteDrafts, itemLabel, productQuantity, saveWasteDrafts, type WasteDraft } from "../data/wasteScan";
 import Phrase from "../components/Phrase";
 import PencilIcon from "../components/PencilIcon";
@@ -85,7 +86,7 @@ export default function ScanWaste() {
             const pages = [];
             for (const file of files) pages.push(await shrinkPhoto(file));
             const reply = await scanWaste(placeId!, pages);
-            if (!reply.ok) setError(reply.error);
+            if (!reply.ok) setError(limitReached(reply.usage, "waste") ?? plainError(reply.error));
             else {
                 setDrafts(buildWasteDrafts(reply.lines, businessDay()));
                 setWarnings(reply.warnings);

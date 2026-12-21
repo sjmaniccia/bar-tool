@@ -21,7 +21,7 @@ Cost: Claude Haiku 5.5, about a tenth of a cent per page. 1,000 invoices is roug
 Three things keep the bill from running away:
 
 - **Scan limits per bar**: 20 invoice scans a day and 300 a month; 150 recipe pages a day
-  and 600 a month (recipe books get scanned in big batches). The server checks the limit
+  and 600 a month (recipe books get scanned in big batches); 5 waste logs a day and 60 a month. The server checks the limit
   *before* sending anything to Claude, so a blocked scan costs nothing. If Claude is down
   or refuses a request (not billed), the scan is given back.
 - **Scan caps per person and for all of Agave** (`supabase/security.sql`): one person can scan
@@ -69,7 +69,8 @@ npx supabase functions deploy scan-recipes --remote=YOUR-REF --use-api
 npx supabase functions deploy scan-waste --remote=YOUR-REF --use-api
 ```
 
-(scan-waste reads paper waste logs; a sheet counts as one invoice scan, so it needs no SQL.)
+(scan-waste reads paper waste logs. Run `supabase/server-limits.sql` first: it gives them their own
+allowance, so staff scanning waste logs can't use up the invoice scans.)
 
 Each should end with "Deployed Functions on project YOUR-REF: ...".
 These keep Supabase's sign-in check on (no `--no-verify-jwt`): only signed-in users

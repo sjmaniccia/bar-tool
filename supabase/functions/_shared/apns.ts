@@ -3,6 +3,7 @@
 //
 //     apnsReady()               are the four Apple secrets set?
 //     sendPush(token, title, body, data) -> "sent" | "gone" (the phone uninstalled or turned it off) | "failed"
+//         never throws, so one phone's trouble can't stop the others. A dropped connection is tried twice
 //
 //     HOW   Apple wants a short signed note (a JWT) with each batch: it's signed with the .p8 key
 //           from the Apple Developer site, using the phone's own crypto (ES256). It's good for
@@ -22,8 +23,9 @@ export function apnsReady(): boolean {
 }
 
 // "-----BEGIN PRIVATE KEY-----\nMIGT...\n-----END..." -> the key bytes
+//     (a secret pasted with its line breaks written out as \n works too)
 function pemBytes(pem: string): Uint8Array<ArrayBuffer> {
-    const base64 = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+    const base64 = pem.replace(/-----[^-]+-----/g, "").replace(/\\n|\s+/g, "");
     return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
@@ -48,6 +50,15 @@ export async function apnsJwt(now = Date.now()): Promise<string> {
 }
 
 export async function sendPush(token: string, title: string, body: string, data: Record<string, string> = {}): Promise<"sent" | "gone" | "failed"> {
+    try {
+        return await askApple(token, title, body, data).catch(() => askApple(token, title, body, data));
+    } catch (e) {
+        console.error("push couldn't go out", e);
+        return "failed";
+    }
+}
+
+async function askApple(token: string, title: string, body: string, data: Record<string, string>): Promise<"sent" | "gone" | "failed"> {
     const host = env("APNS_SANDBOX") === "true" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
     const res = await fetch(host + "/3/device/" + token, {
         method: "POST",

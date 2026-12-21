@@ -12,6 +12,8 @@ export default defineConfig({
     // FIXME: split big pages into separate files with lazy() if it keeps growing
     build: { chunkSizeWarningLimit: 800 },
     test: {
-        environment: "node"
+        environment: "node",
+        // The server functions name their packages the Deno way; the tests use the copies here
+        alias: { "npm:@supabase/supabase-js@2": "@supabase/supabase-js" }
     }
 });

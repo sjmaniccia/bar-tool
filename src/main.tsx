@@ -93,6 +93,7 @@ import { applyTextSize } from "./textSize";
 import { applyLanguage } from "./language";
 import { keepTaps, smoothPages } from "./smooth";
 import { onPushTapped } from "./cloud/push";
+import { catchSquareReturn } from "./cloud/squareReturn";
 
 // Show a saved light/dark choice, language and text size before the first draw (no flash)
 applySavedTheme();
@@ -100,6 +101,7 @@ applyLanguage();
 applyTextSize();
 
 // Check who's signed in (does nothing if no Supabase project is set up)
+catchSquareReturn();
 startSession();
 startNative(currentTheme() === "dark");
 onPushTapped((placeId, path) => void openAt(placeId, path));

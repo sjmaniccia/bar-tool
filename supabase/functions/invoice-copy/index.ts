@@ -9,6 +9,7 @@
 //     TO      every owner of the place, looked up here (never taken from the request)
 //     SENDS   one email per owner through Resend, with a "Shouldn't be getting this?" note
 //             pointing at the Account page, where a place can be handed to its real owner
+//     LIMIT   so many a day per place, per person and for all of Agave (server-limits.sql)
 //
 // Secrets (Supabase > Edge Functions > Secrets):
 //     RESEND_API_KEY   from resend.com > API Keys (already set for feedback)
@@ -18,6 +19,7 @@
 //        Resend's test sender only delivers to the Resend account's own email.
 
 import { admin, allowed, CORS, env, json } from "../_shared/scan-server.ts";
+import { sendEmail } from "../_shared/send-email.ts";
 import { invoiceEmail, type InvoiceCopy } from "../_shared/invoice-email.ts";
 
 const WEB_ADDRESS = "https://www.getagaveapp.com/";
@@ -55,6 +57,9 @@ Deno.serve(async (req) => {
         const owners = (members ?? []).filter((m) => m.role === "owner" && m.email);
         const me = (members ?? []).find((m) => m.user_id === userId);
         if (owners.length === 0) return json({ emailed: 0 });
+        const { data: mayGo, error: limitError } = await db.rpc("claim_emails", { email_kind: "invoice", target_bar: barId, who: userId, how_many: owners.length });
+        if (limitError) console.error("claim_emails", limitError);      // server-limits.sql isn't in yet
+        if (mayGo !== true) return json({ emailed: 0, reason: "That's all the invoice copies for today." });
 
         const copy: InvoiceCopy = {
             barName: bar?.name ?? "your place",
@@ -77,13 +82,7 @@ Deno.serve(async (req) => {
         // One email per owner, so nobody sees the others' addresses
         let emailed = 0;
         for (const owner of owners) {
-            const sent = await fetch("https://api.resend.com/emails", {
-                method: "POST",
-                headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-                body: JSON.stringify({ from, to: [owner.email], subject: mail.subject, text: mail.text, html: mail.html, attachments })
-            });
-            if (sent.ok) emailed++;
-            else console.error("invoice copy to an owner failed", sent.status, await sent.text());
+            if (await sendEmail(key, { from, to: [owner.email], subject: mail.subject, text: mail.text, html: mail.html, attachments })) emailed++;
         }
         return json({ emailed });
     } catch (e) {

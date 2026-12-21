@@ -4,13 +4,15 @@
 //     Not connected    -> Connect Square (owner or GM; managers are told who does it)
 //     Connected        -> who it's connected to, when it last synced, Sync now, Disconnect
 //
-//     WHEN Square sends the owner back (#/sales?square=connected) -> say so and sync
+//     WHEN Square sends the owner back approved -> squareReturn.ts finishes it, and this syncs
+//     WHEN they come back without approving (#/sales?square=declined) -> say so
 //     WHEN the page opens and today hasn't synced in the last hour -> sync once by itself
 
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSession } from "../cloud/session";
 import { canRun } from "../cloud/roles";
+import { onSquareFinished } from "../cloud/squareReturn";
 import { connectSquare, disconnectSquare, squareStatus, syncDue, syncSquare, type PosStatus } from "../cloud/pos";
 import { formatDate } from "../data/utils";
 import { t } from "../language";
@@ -67,6 +69,9 @@ export default function SquareCard() {
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [place?.id]);
+
+    // Connected while this is on screen: show it (the check below then syncs)
+    useEffect(() => onSquareFinished((placeId) => { if (placeId === place?.id) void load(); }), [place?.id, load]);
 
     useEffect(() => {
         if (place && status && !busy && syncDue(place.id)) void sync();

@@ -101,8 +101,10 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const close = (a: number, b: number) => Math.abs(a - b) <= 0.02;
 
 // "12/1L" -> 12, "4/6/12 OZ" -> 24 (how many bottles in a case), or null when the line doesn't clearly say
-export function packCount(text: string): number | null {
-    const pack = readPack(text);
+//     The pack column goes in on its own, because a plain "12" or "12/750" only means a pack there.
+//     The unit is left out on purpose: "BTL" would make it 1, and this asks what the CASE holds.
+export function packCount(description: string, packColumn = ""): number | null {
+    const pack = readPack(description, packColumn);
     return pack.sure && pack.unitsPer > 1 ? pack.unitsPer : null;
 }
 
@@ -150,7 +152,7 @@ export function cleanScan(raw: unknown): { invoice: ScannedInvoice; warnings: st
         let unitPrice = toNumber(l.unit_price);
         let lineTotal = toNumber(l.line_total);
         if (description === "" && unitPrice === null && lineTotal === null) continue;
-        const charged = chargedQuantity(cases, bottles, packCount(text(l.pack_size) + " " + description), text(l.unit), unitPrice, lineTotal);
+        const charged = chargedQuantity(cases, bottles, packCount(description, text(l.pack_size)), text(l.unit), unitPrice, lineTotal);
         let quantity = charged.quantity;
         unitPrice = charged.unitPrice;
         // Fill in whichever money number is missing from the other

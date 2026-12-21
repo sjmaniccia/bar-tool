@@ -3,12 +3,17 @@
 // so Square's keys never reach the browser.
 //
 //     POST {action: "connect", barId, returnUrl}    -> {url}: the Square page where the owner approves Agave
-//     GET  ?code=...&state=...                      <- Square sends the owner back here after approving
+//     GET  ?code=...&state=...                      <- Square sends the owner back here after approving,
+//                                                      and they're sent on to Agave with the code
+//     POST {action: "finish", code, state}          -> {barId}: Agave, signed in, trades the code for keys
+//          Only the person who tapped Connect can finish. Otherwise someone could send their own
+//          approval link to another bar's owner and get that bar's sales.
 //     POST {action: "sync", barId, start, end, offsetMinutes} -> {days}: sales per day from Square
 //     POST {action: "disconnect", barId}            -> removes Agave's access in Square and here
 //
 // Deployed with --no-verify-jwt because Square's redirect (the GET) can't sign in.
 // Every POST checks the caller's sign-in and role itself (owner or manager).
+// The website has to be live before this is deployed: it's what sends "finish" (src/cloud/squareReturn.ts).
 //
 // Secrets it needs (set with `npx supabase secrets set`, see SETUP-SQUARE.md):
 //     SQUARE_ENV         "sandbox" (test) or "production"
@@ -16,9 +21,10 @@
 //     SQUARE_APP_SECRET  the Square application secret for that environment
 //     APP_URLS           where Agave runs, comma-separated (only these can be returned to)
 
-import { proOnly, gmOnly } from "../_shared/scan-server.ts";
+import { proOnly, gmOnly, memberOf } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { salesByDay, type SquareOrder } from "../_shared/square-orders.ts";
+import { isAgaveAddress } from "../_shared/return-address.ts";
 
 const SQUARE_VERSION = "2025-01-23";
 const SCOPES = ["MERCHANT_PROFILE_READ", "ORDERS_READ", "ITEMS_READ"];
@@ -49,14 +55,12 @@ function admin(): SupabaseClient {
 
 // Who is calling, and can they manage this bar's POS?
 //     IF no valid sign-in -> 401
-//     IF not an owner or manager of the bar -> 403
+//     IF not an owner or manager of the bar, or the bar was deleted -> 403
 async function requireManager(db: SupabaseClient, req: Request, barId: string): Promise<string | Response> {
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-    const { data, error } = await db.auth.getUser(token);
-    if (error || !data.user) return json({ error: "Sign in first." }, 401);
-    const { data: member } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
-    if (!member || !["owner", "manager"].includes(member.role)) return json({ error: "Only owners and managers can manage the Square connection." }, 403);
-    return data.user.id;
+    const member = await memberOf(db, req, barId);
+    if (member instanceof Response) return member;
+    if (!["owner", "manager"].includes(member.role)) return json({ error: "Only owners and managers can manage the Square connection." }, 403);
+    return member.user_id;
 }
 
 // A call to Square's API with a bar's access token
@@ -93,9 +97,7 @@ async function obtainToken(grant: { code: string } | { refresh_token: string }) 
 async function connect(db: SupabaseClient, req: Request, body: { barId: string; returnUrl: string }) {
     const user = await requireManager(db, req, body.barId);
     if (user instanceof Response) return user;
-    // Only send people back to Agave itself, never to a link someone slipped in
-    const allowed = env("APP_URLS").split(",").map((u) => u.trim()).filter(Boolean);
-    if (!allowed.some((u) => body.returnUrl.startsWith(u))) return json({ error: "That page isn't on the list of Agave addresses (APP_URLS)." }, 400);
+    if (!isAgaveAddress(body.returnUrl, env("APP_URLS"))) return json({ error: "That page isn't on the list of Agave addresses (APP_URLS)." }, 400);
 
     const state = crypto.randomUUID() + crypto.randomUUID();
     const { error } = await db.from("oauth_states").insert({ state, bar_id: body.barId, user_id: user, provider: "square", return_url: body.returnUrl });
@@ -110,35 +112,57 @@ async function connect(db: SupabaseClient, req: Request, body: { barId: string; 
 }
 
 // ===== Callback: Square sends the owner back here =====
-//     Check the one-time state, trade the code for keys, save them, go back to Agave
+//     Check the state is one of ours, and pass the code on to Agave. Nothing is saved yet:
+//     nobody is signed in on this request, so there's no telling who approved it.
 async function callback(db: SupabaseClient, url: URL) {
     const state = url.searchParams.get("state") ?? "";
     const { data: saved } = await db.from("oauth_states").select("*").eq("state", state).maybeSingle();
     if (!saved) return new Response("This link has expired. Go back to Agave and click Connect Square again.", { status: 400 });
-    await db.from("oauth_states").delete().eq("state", state);
 
     const back = (result: string) => Response.redirect(saved.return_url.split("#")[0] + "#/sales?square=" + result, 302);
-    if (Date.now() - Date.parse(saved.created_at) > STATE_MINUTES * 60000) return back("expired");
     const code = url.searchParams.get("code");
-    if (!code) return back("declined");
+    if (tooOld(saved) || !code) {
+        await db.from("oauth_states").delete().eq("state", state);
+        return back(code ? "expired" : "declined");
+    }
+    return back("finish&code=" + encodeURIComponent(code) + "&state=" + encodeURIComponent(state));
+}
+
+const tooOld = (saved: { created_at: string }) => Date.now() - Date.parse(saved.created_at) > STATE_MINUTES * 60000;
+
+// ===== Finish: Agave brings the code back, signed in =====
+//     The state works once, whatever happens next
+//     IF it isn't the person who tapped Connect Square -> refuse, and the code is never used
+//     IF they can't run the location anymore, or it isn't on Pro -> refuse
+//     ELSE trade the code for keys and save them
+async function finish(db: SupabaseClient, req: Request, body: { code?: unknown; state?: unknown }) {
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+    const { data: who } = await db.auth.getUser(token);
+    if (!who?.user) return json({ error: "Sign in first." }, 401);
+
+    const { data: saved } = await db.from("oauth_states").delete().eq("state", String(body.state ?? "")).eq("provider", "square").select("*").maybeSingle();
+    if (!saved || tooOld(saved)) return json({ error: "That Connect link expired. Tap Connect Square again." }, 400);
+    if (saved.user_id !== who.user.id) return json({ error: "Square wasn't connected: only the person who tapped Connect Square can finish it." }, 403);
+    const refused = (await gmOnly(db, req, saved.bar_id, "Square")) ?? (await proOnly(db, saved.bar_id));
+    if (refused) return refused;
 
     try {
-        const token = await obtainToken({ code });
+        const keys = await obtainToken({ code: String(body.code ?? "") });
         let merchantName = "";
         try {
-            const me = await square("/v2/merchants", token.access_token) as { merchant?: { business_name?: string }[] };
+            const me = await square("/v2/merchants", keys.access_token) as { merchant?: { business_name?: string }[] };
             merchantName = me.merchant?.[0]?.business_name ?? "";
         } catch { /* the name is nice to have, not required */ }
         const { error } = await db.from("pos_connections").upsert({
-            bar_id: saved.bar_id, provider: "square", merchant_id: token.merchant_id ?? null, merchant_name: merchantName,
-            access_token: token.access_token, refresh_token: token.refresh_token ?? null, expires_at: token.expires_at ?? null,
+            bar_id: saved.bar_id, provider: "square", merchant_id: keys.merchant_id ?? null, merchant_name: merchantName,
+            access_token: keys.access_token, refresh_token: keys.refresh_token ?? null, expires_at: keys.expires_at ?? null,
             connected_by: saved.user_id, connected_at: new Date().toISOString(), last_error: null
         });
         if (error) throw error;
-        return back("connected");
+        return json({ barId: saved.bar_id });
     } catch (e) {
         console.error(e);
-        return back("error");
+        return json({ error: "Square couldn't finish connecting. Try again in a minute." }, 502);
     }
 }
 
@@ -221,6 +245,7 @@ Deno.serve(async (req) => {
     try {
         if (req.method === "GET") return await callback(db, url);
         const body = await req.json();
+        if (body.action === "finish") return await finish(db, req, body);     // which bar comes from the state
         if (typeof body.barId !== "string") return json({ error: "Missing barId." }, 400);
         if (body.action === "connect") return (await gmOnly(db, req, String(body.barId ?? ""), "Square")) ?? (await proOnly(db, String(body.barId ?? ""))) ?? await connect(db, req, body);     // Agave Pro
         if (body.action === "sync") return (await proOnly(db, String(body.barId ?? ""))) ?? await sync(db, req, body);     // Agave Pro

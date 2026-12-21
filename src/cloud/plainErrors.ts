@@ -29,7 +29,8 @@ function known(message: string): string | null {
         t("That's too long to read at once. Try one recipe at a time."), t("This is part of Agave Pro. The owner can turn it on in Settings > Plan."),
         t("Type the recipe first."), t("No lines could be read. Try a sharper, flatter photo in good light."), t("No waste lines were found on this page."),
         t("There's a lot here and it may be cut off. Check the last recipe."), t("This invoice is very long and may be cut off. Check the last lines."),
-        t("This sheet has a lot on it and may be cut off. Check the last lines.")
+        t("This sheet has a lot on it and may be cut off. Check the last lines."), t("Couldn't check your plan. Try again in a minute."),
+        t("You're not part of this place."), t("Square wasn't connected: only the person who tapped Connect Square can finish it.")
     ];
     void scanner;   // listed so each has its Spanish; t(message) below finds it
     return null;

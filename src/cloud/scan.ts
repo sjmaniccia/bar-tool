@@ -19,7 +19,7 @@ import type { ScannedInvoice } from "../data/invoiceScan";
 import type { ScannedRecipe } from "../data/recipeScan";
 import type { SortedStep } from "../data/foodGrid";
 
-export type ScanKind = "invoice" | "recipe";
+export type ScanKind = "invoice" | "recipe" | "waste";
 export const MAX_RECIPE_PAGES = 30;     // photos chosen at once (each is read on its own)
 
 export const MAX_PAGES = 4;
@@ -55,6 +55,11 @@ function toUsage(row: UsageRow | undefined): ScanUsage | null {
 // Is the place at a limit? -> the message to show, or null
 export function limitReached(usage: ScanUsage | null, kind: ScanKind = "invoice"): string | null {
     if (!usage) return null;
+    if (kind === "waste") {
+        if (usage.month >= usage.monthlyLimit) return t("This location has used its {n} waste log scans for this month. They reset on the 1st.", { n: usage.monthlyLimit });
+        if (usage.today >= usage.dailyLimit) return t("This location has used its {n} waste log scans for today. Try again tomorrow.", { n: usage.dailyLimit });
+        return null;
+    }
     const invoice = kind === "invoice";
     if (usage.month >= usage.monthlyLimit) return t(invoice ? "This location has used its {n} scans for this month. They reset on the 1st." : "This location has used its {n} recipe pages for this month. They reset on the 1st.", { n: usage.monthlyLimit });
     if (usage.today >= usage.dailyLimit) return t(invoice ? "This location has used its {n} scans for today. Try again tomorrow." : "This location has used its {n} recipe pages for today. Try again tomorrow.", { n: usage.dailyLimit });
@@ -105,7 +110,7 @@ export type WasteReply =
     | { ok: true; lines: ScannedWaste[]; warnings: string[]; usage: ScanUsage | null }
     | { ok: false; error: string; usage: ScanUsage | null };
 
-// The photos of a waste log -> its lines (counts against the invoice scans)
+// The photos of a waste log -> its lines (they have their own allowance, 5 a day)
 export async function scanWaste(placeId: string, pages: ScanPage[]): Promise<WasteReply> {
     const reply = await callScanner<{ lines: ScannedWaste[] }>("scan-waste", placeId, pages);
     return reply.ok ? { ok: true, lines: reply.data.lines, warnings: reply.warnings, usage: reply.usage } : reply;

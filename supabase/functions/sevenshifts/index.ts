@@ -15,7 +15,7 @@
 //
 // Every call checks the caller's sign-in. Connecting and disconnecting: owners and managers only.
 
-import { proOnly, gmOnly } from "../_shared/scan-server.ts";
+import { proOnly, gmOnly, memberOf } from "../_shared/scan-server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { businessWindow, crewOf, type Person, type Role, type Shift } from "../_shared/sevenshifts.ts";
 
@@ -45,13 +45,10 @@ function admin(): SupabaseClient {
 
 // Who is calling, and what's their role at this bar? (401 / 403 as a Response)
 async function caller(db: SupabaseClient, req: Request, barId: string, managersOnly: boolean): Promise<string | Response> {
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-    const { data, error } = await db.auth.getUser(token);
-    if (error || !data.user) return json({ error: "Sign in first." }, 401);
-    const { data: member } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", data.user.id).maybeSingle();
-    if (!member) return json({ error: "You're not part of this place." }, 403);
+    const member = await memberOf(db, req, barId);
+    if (member instanceof Response) return member;
     if (managersOnly && !["owner", "manager"].includes(member.role)) return json({ error: "Only owners and managers can manage the 7shifts connection." }, 403);
-    return data.user.id;
+    return member.user_id;
 }
 
 

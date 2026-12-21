@@ -53,14 +53,21 @@ export async function posStatus(placeId: string, provider: Provider): Promise<Po
 }
 
 // Ask the server for the Square approval link, then go there
-//     In the iPhone app, Square opens in Safari and comes back to the website (it can't
-//     come back to the app yet); the connection is saved either way, so the app sees it
+//     Square sends them back to the website, which finishes it (squareReturn.ts)
+//     In the iPhone app, Square opens in Safari and comes back to the website there (it can't
+//     come back to the app yet), so they may have to sign in to Agave in Safari once
 export async function connectSquare(placeId: string): Promise<string | null> {
     const returnUrl = isNative ? WEB_ADDRESS : location.origin + location.pathname;
     const result = await callFunction("square", { action: "connect", barId: placeId, returnUrl });
     if (!result.ok) return result.error;
     location.href = (result.data as { url: string }).url;
     return null;
+}
+
+// Back from Square: the server trades the code for keys -> the location it's for, or what went wrong
+export async function finishSquare(code: string, state: string): Promise<{ barId: string } | { error: string }> {
+    const result = await callFunction("square", { action: "finish", code, state });
+    return result.ok ? { barId: String((result.data as { barId?: string }).barId) } : { error: result.error };
 }
 
 export async function disconnectSquare(placeId: string): Promise<string | null> {
