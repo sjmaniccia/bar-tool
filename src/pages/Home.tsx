@@ -126,8 +126,6 @@ function HomePage({ line = null, children }: { line?: Line | null; children: Rea
                     </p>
                 )}
             </div>
-            {/* Google has to be credited wherever its map is: its own logo, faint like the map */}
-            {lat !== null && lng !== null && <span className="home-credit" role="img" aria-label={MAP_CREDIT} translate="no" />}
             <nav className="home-tiles" aria-label={t("Shortcuts")}>{children}</nav>
             {line && (
                 <Link to={line.to} onClick={line.onClick} className={"home-line" + (line.warn ? " warn" : "")}>
@@ -138,6 +136,8 @@ function HomePage({ line = null, children }: { line?: Line | null; children: Rea
                     <span className="chevron" aria-hidden="true">›</span>
                 </Link>
             )}
+            {/* Google has to be credited wherever its map is: its own logo, at the very bottom, out of the way */}
+            {lat !== null && lng !== null && <span className="home-credit" role="img" aria-label={MAP_CREDIT} translate="no" />}
         </div>
     );
 }

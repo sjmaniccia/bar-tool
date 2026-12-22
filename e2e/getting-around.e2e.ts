@@ -79,6 +79,23 @@ test("the logo opens every page", async ({ page }) => {
     await expect(all).toBeHidden();
 });
 
+test("the profile menu drops down in front of Home", async ({ page }) => {
+    await openAgave(page, "/");
+    await page.getByRole("button", { name: "Profile and settings" }).click();
+    const menu = page.locator(".account-menu");
+    await expect(menu).toBeVisible();
+    // FOR EACH spot down the middle of the menu -> the thing on top there is the menu, not a tile
+    const covered = await menu.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const spots: number[] = [];
+        for (let y = box.top + 4; y < Math.min(box.bottom, window.innerHeight); y += 10) {
+            if (!el.contains(document.elementFromPoint(box.left + box.width / 2, y))) spots.push(Math.round(y));
+        }
+        return spots;
+    });
+    expect(covered).toEqual([]);
+});
+
 test("Call it finds a recipe", async ({ page }) => {
     await openAgave(page, "/");
     test.skip(!hasTabs(page), "Call it is only on screens with tabs");

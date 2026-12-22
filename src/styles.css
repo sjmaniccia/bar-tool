@@ -2583,7 +2583,7 @@ a.pro-inline:hover { background: var(--hover); }
 .home-map { position: absolute; z-index: -1; left: 50%; top: 100%; width: 640px; height: 440px; transform: translate(-50%, -50%); pointer-events: none; opacity: var(--home-map);
     -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent); mask-image: radial-gradient(closest-side, #000 35%, transparent); }
 /* Google's own logo files (SETUP-BRAND-ASSETS.md), 16px tall: the smallest Google allows */
-.home-credit { position: absolute; right: 2px; top: -9px; width: 87px; height: 16px; opacity: 0.55; pointer-events: none; background: var(--map-logo) center / contain no-repeat; }
+.home-credit { justify-self: center; width: 87px; height: 16px; opacity: 0.55; pointer-events: none; background: var(--map-logo) center / contain no-repeat; }
 .home:not(:has(.home-pin.loaded)) .home-credit { display: none; }
 .home-map img { display: block; width: 100%; height: 100%; max-width: none; }
 :root { --home-map: 0.6; --map-logo: url("/brand/google-maps-gray.svg"); }
@@ -3054,9 +3054,11 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-md
 /* ----- Pages -----
    smooth.ts has the phone take a picture of the old page, then the new one glides in over it.
    The bars at the top, side and bottom are lifted out of the picture, so they hold still.
-   IF a sheet or menu is open they stay in it: lifted out, they'd pop in front of the dimmed part. */
+   IF a sheet or menu is open they stay in it: lifted out, they'd pop in front of the dimmed part.
+   Naming the top bar also traps the profile menu's z-index inside it, so the bar itself sits above
+   the page (and the tabs), or the menu would drop down behind Home's tiles. */
 .app:not(:has(.sheet-backdrop, .nav-backdrop, .callit-backdrop)) {
-    .topbar { view-transition-name: topbar; }
+    .topbar { view-transition-name: topbar; position: relative; z-index: 42; }
     .sidebar { view-transition-name: sidebar; }
     .tabbar { view-transition-name: tabbar; }
 }
