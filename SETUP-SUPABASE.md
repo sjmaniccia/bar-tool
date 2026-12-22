@@ -58,14 +58,16 @@ ones above them):
 | `supabase/invites.sql` | Invites work when two locations share a name, or when one was deleted (last, after security.sql). Safe to run again |
 | `supabase/sent-order-notes.sql` | Managers can change the note on an order that was already sent (after gm.sql). Safe to run again |
 | `supabase/review-fixes.sql` | Fixes from the code review: managers save location settings, removing a note works, removed pictures really go, locations only delete with 30 days to restore, and no labor wage on recipes (after try-pro.sql). Safe to run again |
-| `supabase/server-limits.sql` | Daily limits on invoice copy and "location deleted" emails, and waste log scans get their own allowance (last of all, after review-fixes.sql). Safe to run again |
+| `supabase/server-limits.sql` | Daily limits on invoice copy and "location deleted" emails, and waste log scans get their own allowance (after review-fixes.sql). Safe to run again |
+| `supabase/migrations/20261222120000_lock_down_invites.sql` | Staff codes ask to join and a manager approves, codes last 7 days, manager invites are for one person, wrong codes are limited, and signed-out people can't look codes up (last of all). Deploy `push-alerts` before it. Safe to run again |
 
 If you ever run `recipes-only.sql` again, run `social-login.sql` and then `invites.sql` again
 after it: they each replace something in it, and the last one run wins.
 
-If you run **any** file in the table again, run `review-fixes.sql` and then
-`server-limits.sql` again after it. They replace parts of `recipes-only.sql`, `owner-handoff.sql`,
-`tonight.sql` and `security.sql`, and those would undo the fixes.
+If you run **any** file in the table again, run `review-fixes.sql`, then `server-limits.sql`,
+then `migrations/20261222120000_lock_down_invites.sql` again after it. They replace parts of `recipes-only.sql`, `owner-handoff.sql`,
+`tonight.sql`, `security.sql` and the invite files, and those would undo the fixes (and let a
+staff code in without approval again).
 
 ## 3. Sign-in settings
 

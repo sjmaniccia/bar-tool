@@ -81,8 +81,8 @@ export async function refreshPush() {
 export function onPushTapped(open: (placeId: string, path: string) => void) {
     if (!isNative) return;
     void PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
-        const about = (notification.data ?? {}) as { barId?: string; recipeId?: string };
-        if (about.barId) open(about.barId, about.recipeId ? "/recipes/" + encodeURIComponent(about.recipeId) : "/tonight");
+        const about = (notification.data ?? {}) as { barId?: string; recipeId?: string; page?: string };
+        if (about.barId) open(about.barId, about.page === "team" ? "/team" : about.recipeId ? "/recipes/" + encodeURIComponent(about.recipeId) : "/tonight");
     });
 }
 
@@ -108,7 +108,12 @@ export function nudgeAlerts(placeId: string) {
 
 // Syncing finished with nothing left to send (session.ts)
 export function allSent(placeId: string) {
-    if (!waiting.delete(placeId) || supabase === null) return;
+    if (waiting.delete(placeId)) sendAlerts(placeId);
+}
+
+// Ask push-alerts to send what's new right now (asking to join is already on the server)
+export function sendAlerts(placeId: string) {
+    if (supabase === null) return;
     void supabase.functions.invoke("push-alerts", { body: { barId: placeId } }).catch(() => {});
 }
 
@@ -122,10 +127,11 @@ export interface PriceAlert {
     at: string;
 }
 
-// The last week's alerts, newest first ([] for anyone who isn't an owner or the GM, or before price-alerts.sql)
+// The last week's price alerts, newest first ([] for anyone who isn't an owner or the GM, or before price-alerts.sql)
 export async function loadAlerts(placeId: string): Promise<PriceAlert[]> {
     const since = new Date(Date.now() - 7 * 864e5).toISOString();
-    const { data, error } = await supabase!.from("alerts").select("*").eq("bar_id", placeId).gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+    // Only prices: someone asking to join is an alert too, and has its own list (team.ts)
+    const { data, error } = await supabase!.from("alerts").select("*").eq("bar_id", placeId).eq("kind", "price").gte("created_at", since).order("created_at", { ascending: false }).limit(20);
     if (error || !data) return [];
     return data.map((a) => ({
         id: a.id, recipeId: a.recipe_id, recipeName: a.recipe_name, byName: a.by_name, at: a.created_at,

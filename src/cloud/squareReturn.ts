@@ -80,7 +80,7 @@ export async function finishWaiting() {
 // In Gate: finish as soon as someone is signed in, whichever screen they land on
 export function useSquareReturn() {
     const { mode, userId } = useSession();
-    const signedIn = userId !== "" && ["ready", "pick", "no-place"].includes(mode);
+    const signedIn = userId !== "" && ["ready", "pick", "waiting", "no-place"].includes(mode);
     useEffect(() => {
         if (signedIn) void finishWaiting();
     }, [signedIn]);

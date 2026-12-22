@@ -24,15 +24,18 @@ function known(message: string): string | null {
     if (/^Only owners and managers can scan/.test(message)) return t("Only owners and managers can scan.");
     if (/^Claude (couldn't read|didn't return) the/.test(message)) return t("Couldn't read it this time. Try again, or try a sharper photo.");
     if (/^Scan limits aren't set up|^Scanning isn't set up/.test(message)) return t("Scanning isn't set up on this server yet.");
-    const scanner = [
+    const listed = [
         t("Photos must be JPEG, PNG or WebP and under 5 MB each."), t("Sign in first."), t("That recipe is too long for a grid."),
         t("That's too long to read at once. Try one recipe at a time."), t("This is part of Agave Pro. The owner can turn it on in Settings > Plan."),
         t("Type the recipe first."), t("No lines could be read. Try a sharper, flatter photo in good light."), t("No waste lines were found on this page."),
         t("There's a lot here and it may be cut off. Check the last recipe."), t("This invoice is very long and may be cut off. Check the last lines."),
         t("This sheet has a lot on it and may be cut off. Check the last lines."), t("Couldn't check your plan. Try again in a minute."),
-        t("You're not part of this place."), t("Square wasn't connected: only the person who tapped Connect Square can finish it.")
+        t("You're not part of this place."), t("Square wasn't connected: only the person who tapped Connect Square can finish it."),
+        // The invites (supabase/migrations/..._lock_down_invites.sql)
+        t("Too many tries. Wait 15 minutes and try again."), t("You can't answer this request"), t("Someone already answered this request"),
+        t("Add the email of the person this invite is for"), t("That doesn't look like an email address.")
     ];
-    void scanner;   // listed so each has its Spanish; t(message) below finds it
+    void listed;   // listed so each has its Spanish; t(message) below finds it
     return null;
 }
 

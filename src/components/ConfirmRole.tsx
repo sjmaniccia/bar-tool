@@ -1,8 +1,8 @@
 // ===== ConfirmRole.tsx =====
 // "Make Marco a manager?" — a second tap before anyone gets more than staff access.
-// Used for: the Manager tab on the invite card (links and codes), an email invite as a manager,
+// Used for: a manager invite (the invite card, or by email), approving someone as a manager,
 // and moving someone up to manager, GM or owner on the Team page.
-//     WHO     "Marco", or null for an invite ("anyone who opens this link")
+//     WHO     "Marco", or their email IF they aren't in yet
 //     LEVEL   manager (or the location's word for it, like "Shift lead"), GM or owner
 // Says plainly what they'll be able to see and do, so a wrong tap is caught here, not later.
 
@@ -34,22 +34,21 @@ function can(level: "owner" | "gm" | "manager", title: ManagerTitle): string[] {
 }
 
 export default function ConfirmRole({ who, level, title = "Manager", place, onConfirm, onCancel }: {
-    who: string | null; level: Level; title?: ManagerTitle; place: string; onConfirm: () => void; onCancel: () => void;
+    who: string; level: Level; title?: ManagerTitle; place: string; onConfirm: () => void; onCancel: () => void;
 }) {
     if (level === "staff") return null;
     const a = aLevel(level, title);
     return (
-        <Sheet title={who ? t("Make {name} {role}?", { name: who, role: a }) : t("Invite {role}?", { role: a })} onClose={onCancel}>
+        <Sheet title={t("Make {name} {role}?", { name: who, role: a })} onClose={onCancel}>
             <p className="confirm-role-lead">
-                {who ? t("{name} will be able to:", { name: who }) : t("Anyone who opens this link or types this code joins {place} as {role}, and can:", { place, role: a })}
+                {t("At {place}, {name} will be able to:", { place, name: who })}
             </p>
             <ul className="confirm-role-list">
                 {can(level, title).map((line) => <li key={line}>{line}</li>)}
             </ul>
-            {!who && <p className="muted small">{t("Only send it to someone you'd hand the keys to. You can turn the link off any time.")}</p>}
             <div className="button-row">
-                <button onClick={onConfirm}>{who ? t("Yes, make them {role}", { role: a }) : t("Yes, invite {role}", { role: a })}</button>
-                <button className="secondary" onClick={onCancel}>{who ? t("Cancel") : t("Keep it staff")}</button>
+                <button onClick={onConfirm}>{t("Yes, make them {role}", { role: a })}</button>
+                <button className="secondary" onClick={onCancel}>{t("Cancel")}</button>
             </div>
         </Sheet>
     );

@@ -3,6 +3,7 @@
 //
 //     a note    "Dana posted a note for tonight", in each phone's own language.
 //               Never the note itself: a lock screen is for anyone to read
+//     joining   "Jess wants to join. Open Team in Agave to approve them."
 //     a price   "Jess changed Gimlet: $12.00 → $13.00"
 
 export interface Person {
@@ -20,6 +21,11 @@ export function calledBy(person: Person | undefined): string {
 export function noteWords(poster: string, language: string): string {
     if (language === "es") return (poster || "Tu manager") + " dejó una nota para esta noche";
     return (poster || "Your manager") + " posted a note for tonight";
+}
+
+export function joinWords(who: string, language: string): string {
+    if (language === "es") return (who || "Alguien") + " quiere entrar. Abre Equipo en Agave para aprobar.";
+    return (who || "Someone") + " wants to join. Open Team in Agave to approve them.";
 }
 
 function money(n: number | null): string {

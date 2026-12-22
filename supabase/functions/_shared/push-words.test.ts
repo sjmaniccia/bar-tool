@@ -2,7 +2,7 @@
 // What each notification says, and who it says it's from.
 
 import { describe, expect, test } from "vitest";
-import { calledBy, noteWords, priceWords } from "./push-words";
+import { calledBy, joinWords, noteWords, priceWords } from "./push-words";
 
 describe("notification words", () => {
     test("a person goes by nickname, then name, then the start of their email", () => {
@@ -16,6 +16,11 @@ describe("notification words", () => {
         expect(noteWords("Dana", "en")).toBe("Dana posted a note for tonight");
         expect(noteWords("Dana", "es")).toBe("Dana dejó una nota para esta noche");
         expect(noteWords("", "en")).toBe("Your manager posted a note for tonight");
+    });
+
+    test("someone wants to join", () => {
+        expect(joinWords("Jess", "en")).toBe("Jess wants to join. Open Team in Agave to approve them.");
+        expect(joinWords("", "es")).toBe("Alguien quiere entrar. Abre Equipo en Agave para aprobar.");
     });
 
     test("a price change says both prices", () => {

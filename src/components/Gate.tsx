@@ -6,11 +6,12 @@
 //     join-ask     opened an invite link: "Join Shady's Corner?" first
 //     profile      a new account: a little about you, then on to Home
 //     pick         several places: which one to open
+//     waiting      asked to join: waiting for a manager to approve it
 //     no-place     set up a place, or wait for an invite
 //     local/ready  the app
 
 import { useSession } from "../cloud/session";
-import { LanguageAsk, PlaceSetupScreen, JoinAskScreen, LoadingScreen, NewPasswordScreen, PickPlaceScreen, ProfileScreen, SignInScreen } from "../pages/AuthScreens";
+import { LanguageAsk, PlaceSetupScreen, JoinAskScreen, LoadingScreen, NewPasswordScreen, PickPlaceScreen, ProfileScreen, SignInScreen, WaitingScreen } from "../pages/AuthScreens";
 import Layout from "./Layout";
 import { useAskLanguage, useLanguage } from "../language";
 import { useMeasures } from "../measures";
@@ -29,6 +30,7 @@ export default function Gate() {
     if (mode === "join-ask") return <JoinAskScreen />;
     if (mode === "profile") return <ProfileScreen />;
     if (mode === "pick") return <PickPlaceScreen />;
+    if (mode === "waiting") return <WaitingScreen />;
     if (mode === "no-place") return <PlaceSetupScreen />;
     return <Layout key={lang + system} />;      // a new language or measurements redraws every screen
 }

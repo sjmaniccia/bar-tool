@@ -553,7 +553,6 @@ const PHRASES: Record<string, string> = {
         "Ese link no funcionó. A lo mejor ya se usó o ya pasó más de una hora. Pide uno nuevo.",
 
     // ===== Joining a team =====
-    "You're taking over {place} as its owner.": "{place} va a quedar a tu nombre.",
     "You're joining the {place} recipe book.": "Vas a entrar al recetario de {place}.",
     "You're joining {place} as {role}.": "Vas a entrar a {place} como {role}.",
     "the owner": "dueño/a",
@@ -562,8 +561,6 @@ const PHRASES: Record<string, string> = {
     "a shift lead": "líder de turno",
     "a GM": "GM",
     "staff": "parte del equipo",
-    "Make an account to get in.": "Crea una cuenta para entrar.",
-    "Sign in to get in.": "Inicia sesión para entrar.",
     "Have the app? Open it there": "¿Tienes la app? Ábrelo ahí",
     "That invite link doesn't work anymore. Ask for a new one.": "Ese link de invitación ya no funciona. Pide uno nuevo.",
     "This invite link doesn't work anymore. Ask for a new one.": "Este link de invitación ya no funciona. Pide uno nuevo.",
@@ -578,7 +575,7 @@ const PHRASES: Record<string, string> = {
     "Type the code from your manager, or paste their link.": "Escribe el código de tu manager o pega su link.",
     "Codes are 8 letters and numbers, like KM7Q-2PXR.": "Los códigos son de 8 letras y números, como KM7Q-2PXR.",
     "Codes aren't set up yet. Ask for the link instead.": "Los códigos todavía no están listos. Mejor pide el link.",
-    "That code doesn't work. Check it with whoever sent it: codes stop working after 14 days.": "Ese código no funciona. Chécalo con quien te lo mandó: los códigos duran 14 días.",
+    "That code doesn't work. Check it with whoever sent it: codes stop working after 7 days.": "Ese código no funciona. Chécalo con quien te lo mandó: los códigos duran 7 días.",
     "Join {place}?": "¿Entrar a {place}?",
     "Join {place}": "Entrar a {place}",
     "Joining…": "Entrando…",
@@ -742,6 +739,29 @@ const PHRASES: Record<string, string> = {
     "Invite": "Invitar",
     "Plan it": "Planear",
 
+    // ===== Waiting to be approved =====
+    "Sign in to join": "Inicia sesión para entrar",
+    "Make an account or sign in, and your invite comes up next.": "Crea una cuenta o inicia sesión, y ahí mismo sale tu invitación.",
+    "A manager approves you before you're in.": "Un manager te aprueba antes de que entres.",
+    "You asked to join {place}. A manager has to approve you first.": "Pediste entrar a {place}. Primero te tiene que aprobar un manager.",
+    "{place} didn't approve your request. Check with your manager.": "{place} no aprobó tu solicitud. Pregúntale a tu manager.",
+    "Waiting for a manager to approve you": "Esperando a que un manager te apruebe",
+    "{place} has your request. This opens by itself once they say yes.": "{place} ya tiene tu solicitud. Esto se abre solo cuando digan que sí.",
+    "They have your request. This opens by itself once they say yes.": "Ya tienen tu solicitud. Esto se abre solo cuando digan que sí.",
+    "Check now": "Checar ahora",
+    "Not yet. In a hurry? Ask them to open Team in Agave.": "Todavía no. ¿Tienes prisa? Pídeles que abran Equipo en Agave.",
+    "Do something else meanwhile": "Hacer otra cosa mientras",
+    "Too many tries. Wait 15 minutes and try again.": "Demasiados intentos. Espera 15 minutos y vuelve a intentar.",
+    "You can't answer this request": "No puedes contestar esta solicitud",
+    "Someone already answered this request": "Alguien ya contestó esta solicitud",
+    "Add the email of the person this invite is for": "Agrega el correo de la persona a la que invitas",
+    "Waiting for approval": "Esperando aprobación",
+    "Deny": "Rechazar",
+    "Opened a manager invite with a different email": "Abrió una invitación de manager con otro correo",
+    "Your owner or GM has to answer this one.": "Esta la tiene que contestar el dueño o el GM.",
+    "{name} wants to join": "{name} quiere entrar",
+    "Tap to approve or deny": "Toca para aprobar o rechazar",
+
     // ===== Inviting people =====
     "Sign in to invite your team. The demo stays on this device.": "Inicia sesión para invitar a tu equipo. La prueba se queda en este dispositivo.",
     "our team": "nuestro equipo",
@@ -750,14 +770,7 @@ const PHRASES: Record<string, string> = {
     "Join {place} on Agave: {link}": "Únete a {place} en Agave: {link}",
     "Or open Agave and type the code {code}.": "O abre Agave y escribe el código {code}.",
     "Copy this link:": "Copia este link:",
-    "Turn off this link and make a new one? Anyone with the old one can't join with it anymore.": "¿Apagar este link y hacer uno nuevo? Quien tenga el viejo ya no va a poder entrar con él.",
     "They join as": "Entran como",
-    "They make an account and they're in. They can add recipes and change their own; for anyone else's, they make their own version.":
-        "Crean una cuenta y ya están adentro. Pueden agregar recetas y cambiar las suyas; de las demás, hacen su propia versión.",
-    "They make an account and they're in as staff: recipes and specs, training, the prep list and logging waste. Never costs.":
-        "Crean una cuenta y entran como parte del equipo: recetas y specs, entrenamiento, la lista de prep y anotar la merma. Nunca los costos.",
-    "{title} link: whoever opens it joins as {role}, with costs, invoices, orders and sales.":
-        "Link de {title}: quien lo abra entra como {role}, con costos, facturas, pedidos y ventas.",
     "Show QR code": "Mostrar código QR",
     "They scan it with their camera": "Lo escanean con su cámara",
     "Text a link": "Mandar un link",
@@ -771,8 +784,20 @@ const PHRASES: Record<string, string> = {
     "Or they open Agave and type": "O abren Agave y escriben",
     "Copy the code": "Copiar el código",
     "Copied": "Copiado",
-    "Works for 14 days": "Funciona por 14 días",
-    "{n} joined with it": "{n} ya entraron con él",
+    "Works for {n} more day": "Funciona {n} día más",
+    "Works for {n} more days": "Funciona {n} días más",
+    "{n} used it": "{n} ya lo usaron",
+    "Make a new link? This turns off the old code right away.": "¿Hacer un link nuevo? El código viejo se apaga en ese momento.",
+    "For one person, by email. They can add recipes and change their own; for anyone else's, they make their own version.":
+        "Para una persona, por correo. Puede agregar recetas y cambiar las suyas; de las demás, hace su propia versión.",
+    "They make an account and ask to join, and you approve them. Staff see recipes and specs, training, the prep list and logging waste. Never costs.":
+        "Crean una cuenta y piden entrar, y tú los apruebas. El equipo ve recetas y specs, entrenamiento, la lista de prep y anotar la merma. Nunca los costos.",
+    "For one person, by email. They see costs, invoices, orders and sales.": "Para una persona, por correo. Ve costos, facturas, pedidos y ventas.",
+    "Their email": "Su correo",
+    "Make invite": "Hacer invitación",
+    "Only for {email}. Works once, for 24 hours.": "Solo para {email}. Funciona una vez, por 24 horas.",
+    "Invite someone else": "Invitar a alguien más",
+    "Turn it off": "Apagarlo",
     "New link": "Link nuevo",
     "QR code to join": "Código QR para entrar",
     "Point your phone's camera here": "Apunta aquí la cámara de tu celular",
@@ -781,9 +806,7 @@ const PHRASES: Record<string, string> = {
 
     // ===== Giving someone more access =====
     "Make {name} {role}?": "¿Poner a {name} como {role}?",
-    "Invite {role}?": "¿Invitar a alguien como {role}?",
-    "{name} will be able to:": "{name} va a poder:",
-    "Anyone who opens this link or types this code joins {place} as {role}, and can:": "Quien abra este link o escriba este código entra a {place} como {role}, y puede:",
+    "At {place}, {name} will be able to:": "En {place}, {name} va a poder:",
     "See costs, invoices, orders and sales": "Ver costos, facturas, pedidos y ventas",
     "Do counts, change recipes, and fix or remove waste entries": "Hacer conteos, cambiar recetas y corregir o borrar la merma",
     "Draft orders for the GM to send": "Preparar pedidos para que los mande el GM",
@@ -795,10 +818,7 @@ const PHRASES: Record<string, string> = {
     "Everything the GM can do": "Hacer todo lo que hace el GM",
     "Make or remove GMs and owners": "Poner o quitar GMs y dueños",
     "Rename, hand over or delete the location, and manage billing": "Cambiarle el nombre al local, traspasarlo o borrarlo, y manejar los pagos",
-    "Only send it to someone you'd hand the keys to. You can turn the link off any time.": "Mándaselo solo a quien le darías las llaves. Puedes apagar el link cuando quieras.",
     "Yes, make them {role}": "Sí, poner como {role}",
-    "Yes, invite {role}": "Sí, invitar como {role}",
-    "Keep it staff": "Dejarlo como equipo",
 
     // ===== The + menu and Call it =====
     "What's happening?": "¿Qué pasó?",

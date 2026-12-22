@@ -7,11 +7,12 @@
 //     loading        checking the sign-in
 //     signed-out     the sign-in page
 //     recovery       came from a "reset password" email: set a new password
+//     waiting        asked to join a place, and a manager hasn't answered yet
 //     no-place       signed in but not in a place yet: create one or wait for an invite
 //     ready          signed in with a place open and syncing
 
 import { forgetTyped } from "../data/typed";
-import { allSent, forgetPush, refreshPush } from "./push";
+import { allSent, forgetPush, refreshPush, sendAlerts } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
 import { useSyncExternalStore } from "react";
@@ -23,13 +24,13 @@ import { deviceData, emptyData, commit, savedData, setSaveHook, showData, swapDa
 import { forgetDrafts } from "../data/draft";
 import { forgetLearnedHere } from "../data/voiceCount";
 import { exampleData } from "../data/examples";
-import { peekInviteLink } from "./team";
+import { myLastRequest, peekInviteLink } from "./team";
 import { linkError, plainError } from "./plainErrors";
 import { t } from "../language";
 import { needsProfile, profileOf, type Profile } from "./profile";
 import type { Database } from "../data/types";
 
-export type Mode = "local" | "loading" | "signed-out" | "recovery" | "join-ask" | "profile" | "pick" | "no-place" | "ready";
+export type Mode = "local" | "loading" | "signed-out" | "recovery" | "join-ask" | "profile" | "pick" | "waiting" | "no-place" | "ready";
 
 export interface PlaceInfo {
     id: string;
@@ -52,6 +53,7 @@ export interface Session {
     opening: boolean;           // the app just started and this device's copy isn't on screen yet (a moment)
     notice: string;             // a one-time message, like "You joined Shady's Corner"
     invite: PendingInvite | null;   // an invite link waiting for "Join?" (mode "join-ask")
+    waitingFor: string;             // the location I asked to join (mode "waiting"); "" = its name isn't known
     profile: Profile;               // about me: name (also above), phone, what I do
 }
 
@@ -67,6 +69,8 @@ const DEMO_KEY = "agave.demo";
 const PLACE_KEY = "agave.bar";      // the old name stays: phones already have it saved
 const ACCOUNT_KEY = "agave.account";  // who's signed in and their locations, to open with no signal
 const JOIN_KEY = "agave.join";        // an invite link's code, kept until the person is signed in
+const TYPED_KEY = "agave.typedCode";  // the same for a short code (KM7Q-2PXR) typed before signing in
+const ASKED_KEY = "agave.asked";      // the location I asked to join: {placeId, placeName}
 
 let session: Session = {
     mode: cloudEnabled ? "loading" : "local",
@@ -80,6 +84,7 @@ let session: Session = {
     opening: false,
     notice: "",
     invite: null,
+    waitingFor: "",
     profile: { name: "", nickname: "", phone: "", job: "", avatar: "" }
 };
 let engine: SyncEngine | null = null;
@@ -233,11 +238,13 @@ let recovering = false;
 //     IF a reset link arrives meanwhile -> stop (checked after each wait)
 // Signed in (or the app opened already signed in):
 //     1. email invites: join them (someone added this email on their Team page)
-//     2. an invite LINK they opened: ASK "Join Shady's Corner?" first (mode "join-ask")
+//     2. an invite LINK or code they had: check it now (nothing about it is shown before sign-in)
 //        IF they're already in that exact location -> just open it
-//     3. a new account: "About you" first (mode "profile"), then on to Home
+//        ELSE ASK "Join Shady's Corner?" (mode "join-ask")
+//     3. a new account: "About you" (mode "profile") before that question, so the manager who
+//        approves them sees a name; or before Home IF there was no invite
 //     4. which location to open:
-//         none         -> set one up (mode "no-place")
+//         none         -> waiting to be approved (mode "waiting"), or set one up (mode "no-place")
 //         one          -> open it
 //         several      -> a fresh sign-in ASKS which (mode "pick");
 //                         reopening the app goes back to the last one used on this device
@@ -276,10 +283,12 @@ async function openAccount(user: User, fresh: boolean) {
         return;
     }
     void refreshPush().catch(() => {});     // iOS can change this phone's notification address
-    const joinCode = read(JOIN_KEY);
+    const joinCode = read(JOIN_KEY) ?? await typedBefore();
     if (joinCode) {
         const link = await peekInviteLink(joinCode);
-        if (link === null) {
+        if (link !== null && "error" in link) {
+            set({ notice: link.error });       // the link may be fine: keep it for next time
+        } else if (link === null) {
             remove(JOIN_KEY);
             set({ notice: t("That invite link doesn't work anymore. Ask for a new one.") });
         } else {
@@ -293,11 +302,27 @@ async function openAccount(user: User, fresh: boolean) {
                 return;
             }
             const sameName = link.alreadyIn === null && places.some((b) => !b.personal && sameWords(b.name, link.placeName));
-            set({ mode: "join-ask", places, invite: { code: joinCode, placeName: link.placeName, role: link.role, recipeBook: link.recipeBook, sameName } });
+            await afterInvite(async () => {
+                set({ mode: "join-ask", places, invite: { code: joinCode, placeName: link.placeName, role: link.role, recipeBook: link.recipeBook, sameName } });
+            });
             return;
         }
     }
     await afterInvite(() => choosePlace(fresh));
+}
+
+// A short code typed before signing in -> its link's code, or null (and a notice saying why)
+async function typedBefore(): Promise<string | null> {
+    const typed = read(TYPED_KEY);
+    if (typed === null) return null;
+    remove(TYPED_KEY);
+    const found = await findCode(typed);
+    if ("error" in found) {
+        set({ notice: found.error });
+        return null;
+    }
+    write(JOIN_KEY, found.code);
+    return found.code;
 }
 
 // "The Rooftop" and "the rooftop " read the same to a person
@@ -334,12 +359,26 @@ export async function profileSaved(profile: Profile) {
 }
 
 // "Join" on the invite question
+//     the server answers with the location IF they're in,
+//     or nothing IF they have to be approved first (a staff code, or a manager invite for another email)
 export async function acceptInvite(): Promise<string | null> {
     const invite = session.invite;
     if (!invite) return null;
     const { data, error } = await supabase!.rpc("join_with_link", { link_code: invite.code });
     if (error) return plainError(error.message);
     remove(JOIN_KEY);
+    if (data === null) {
+        const asked = await myLastRequest(session.userId);
+        if (asked) {
+            write(ASKED_KEY, JSON.stringify({ placeId: asked.placeId, placeName: invite.placeName }));
+            sendAlerts(asked.placeId);      // tell whoever can approve it
+        }
+        // Already in other locations: say so, and carry on there. Otherwise the waiting screen says it
+        if (session.places.length > 0) set({ notice: t("You asked to join {place}. A manager has to approve you first.", { place: invite.placeName }) });
+        set({ invite: null });
+        await afterInvite(() => choosePlace(true));
+        return null;
+    }
     const places = await loadPlaces();
     const place = places.find((b) => b.id === (data as string));
     set({ places, invite: null });
@@ -355,25 +394,98 @@ export async function acceptInvite(): Promise<string | null> {
 }
 
 // Typed on "Join your team": an invite code (KM7Q-2PXR) or a whole invite link
-//     -> the "Join Shady's Corner?" question, same as opening the link; or a message saying what's wrong
+//     IF not signed in (the demo) -> keep it, and go sign in. It's checked after that
+//     ELSE -> the "Join Shady's Corner?" question, same as opening the link; or a message saying what's wrong
 export async function joinWithCode(typed: string): Promise<string | null> {
     const text = typed.trim();
     if (text === "") return t("Type the code from your manager, or paste their link.");
     let code = text.match(/join=([0-9a-f]{64})/)?.[1] ?? (/^[0-9a-f]{64}$/.test(text) ? text : null);
+    const letters = text.replace(/[^A-Za-z0-9]/g, "");
+    if (code === null && letters.length !== 8) return t("Codes are 8 letters and numbers, like KM7Q-2PXR.");
+    if (session.userId === "") {
+        write(code === null ? TYPED_KEY : JOIN_KEY, code ?? letters);
+        leaveDemo();
+        return null;
+    }
     if (code === null) {
-        const letters = text.replace(/[^A-Za-z0-9]/g, "");
-        if (letters.length !== 8) return t("Codes are 8 letters and numbers, like KM7Q-2PXR.");
-        const { data, error } = await supabase!.rpc("find_invite_code", { typed: letters });
-        if (error) return /function/.test(error.message) ? t("Codes aren't set up yet. Ask for the link instead.") : plainError(error.message);
-        if (!data) return t("That code doesn't work. Check it with whoever sent it: codes stop working after 14 days.");
-        code = data as string;
+        const found = await findCode(letters);
+        if ("error" in found) return found.error;
+        code = found.code;
     }
     const link = await peekInviteLink(code);
     if (link === null) return t("That link doesn't work anymore. Ask for a new one.");
+    if ("error" in link) return link.error;
     write(JOIN_KEY, code);
     const { data } = await supabase!.auth.getUser();
     if (data.user) await signedIn(data.user);
     return null;
+}
+
+// A short code -> its link's code, or what's wrong (signed in only: the server limits wrong ones)
+async function findCode(letters: string): Promise<{ code: string } | { error: string }> {
+    const { data, error } = await supabase!.rpc("find_invite_code", { typed: letters });
+    if (error) return { error: /function/.test(error.message) ? t("Codes aren't set up yet. Ask for the link instead.") : plainError(error.message) };
+    if (!data) return { error: t("That code doesn't work. Check it with whoever sent it: codes stop working after 7 days.") };
+    return { code: data as string };
+}
+
+
+// ===== Waiting to be approved =====
+// The screen asks again every so often and when the app comes back (WaitingScreen in AuthScreens.tsx)
+
+function askedFor(): { placeId: string; placeName: string } | null {
+    try {
+        return JSON.parse(read(ASKED_KEY) ?? "null") as { placeId: string; placeName: string } | null;
+    } catch {
+        return null;
+    }
+}
+
+// In no location -> "waiting" IF a request isn't answered yet, ELSE "no-place"
+//     and IF it was turned down since they asked on this device, say so (once)
+async function waitOrStart() {
+    const last = await myLastRequest(session.userId);
+    const asked = askedFor();
+    const name = asked !== null && asked.placeId === last?.placeId ? asked.placeName : "";
+    if (last?.status === "pending") {
+        set({ mode: "waiting", waitingFor: name });
+        return;
+    }
+    if (last === undefined && session.mode === "waiting") return;      // no connection: keep waiting
+    if (last?.status === "denied" && asked?.placeId === last.placeId) {
+        remove(ASKED_KEY);
+        set({ notice: t("{place} didn't approve your request. Check with your manager.", { place: name }) });
+    }
+    set({ mode: "no-place" });
+}
+
+// Has anyone answered? Approved -> open the location. TRUE if there's news
+let checking = false;
+export async function checkWaiting(): Promise<boolean> {
+    if (session.mode !== "waiting" || checking) return false;
+    checking = true;
+    try {
+        const places = await loadPlaces();
+        if (session.mode !== "waiting") return true;       // they moved on meanwhile
+        const place = places.find((b) => b.id === askedFor()?.placeId) ?? places[0];
+        if (!place) {
+            await waitOrStart();
+            return (session as Session).mode !== "waiting";
+        }
+        remove(ASKED_KEY);
+        set({ places, notice: place.personal ? "" : t("You joined {place}. Welcome to the team.", { place: place.name }) });
+        await openPlace(place);
+        return true;
+    } catch {
+        return false;       // no connection: the next check tries again
+    } finally {
+        checking = false;
+    }
+}
+
+// "Do something else meanwhile": the first question again. The request stays
+export function stopWaiting() {
+    set({ mode: "no-place" });
 }
 
 // "Not now" on the invite question: forget the link, carry on as usual
@@ -392,7 +504,8 @@ async function choosePlace(fresh: boolean) {
     const lost = forgetPlacesNotIn(places);
     if (lost) set({ notice: t("You no longer have access to a location you were in, so its recipes and info were removed from this device.") });
     if (places.length === 0) {
-        set({ mode: "no-place", places });
+        set({ places });
+        await waitOrStart();
         return;
     }
     const last = places.find((b) => b.id === read(PLACE_KEY));
@@ -564,6 +677,11 @@ export function clearNotice() {
 // The invite link this person opened, if they haven't signed in yet
 export function pendingJoinCode(): string | null {
     return read(JOIN_KEY);
+}
+
+// Did they come with an invite: a link they opened, or a code they typed?
+export function hasInvite(): boolean {
+    return read(JOIN_KEY) !== null || read(TYPED_KEY) !== null;
 }
 
 // Does this browser have data from before signing up (worth bringing along)?
@@ -850,6 +968,7 @@ function wipeCopies() {
     forgetTyped();          // a recipe half typed in (data/typed.ts)
     remove(PLACE_KEY);
     remove(ACCOUNT_KEY);
+    remove(ASKED_KEY);
 }
 
 // Use the app without an account (data stays in this browser)

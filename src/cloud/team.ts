@@ -138,33 +138,61 @@ export function appJoinUrl(code: string): string {
     return "agave://join?join=" + code;
 }
 
-// The newest working link for a role, or a new one -> the link, or an error message
-export async function inviteLinkFor(placeId: string, role: Role): Promise<InviteLink | string> {
+// A row of invite_links, the way the invite card shows it
+function linkFrom(row: { code: string; short_code?: string | null; role: Role; expires_at: string; uses: number }): InviteLink {
+    return { code: row.code, shortCode: row.short_code ?? "", role: row.role, url: linkUrl(row.code), expiresAt: row.expires_at, uses: row.uses };
+}
+
+// Make a link -> the link, or an error message
+//     staff     turns off the location's other staff code (migrations/..._lock_down_invites.sql)
+//     manager   needs the person's email: one person, one use, 24 hours
+async function makeLink(placeId: string, role: Role, email = ""): Promise<InviteLink | string> {
+    const args = { target_bar: placeId, link_role: role, ...(role === "manager" ? { person_email: email } : {}) };
+    const made = await supabase!.rpc("make_invite_link", args);
+    if (made.error) return made.error.message;
+    // Its typeable code and its last day are set by the database
+    const fresh = await supabase!.from("invite_links").select("*").eq("code", made.data as string).maybeSingle();
+    return fresh.data ? linkFrom(fresh.data) : "Can't reach Agave right now. Check your connection, then try again.";
+}
+
+// The staff link that's working now, or a new one -> the link, or an error message
+//     Kept until its very last minute: making a new one turns it off, and it may be up on a wall
+export async function staffLink(placeId: string): Promise<InviteLink | string> {
     const { data, error } = await supabase!.from("invite_links")
         .select("*")
-        .eq("bar_id", placeId).eq("role", role).eq("revoked", false)
-        .gt("expires_at", new Date(Date.now() + 24 * 3600 * 1000).toISOString())   // at least a day left
+        .eq("bar_id", placeId).eq("role", "staff").eq("revoked", false)
+        .gt("expires_at", new Date().toISOString())
         .order("created_at", { ascending: false }).limit(1);
     if (error) return /invite_links/.test(error.message) ? "Invite links aren't set up yet: run supabase/team-links.sql." : error.message;
     const row = (data ?? []).find((l) => l.uses < l.max_uses);
-    if (row) return { code: row.code, shortCode: row.short_code ?? "", role: row.role, url: linkUrl(row.code), expiresAt: row.expires_at, uses: row.uses };
-    const made = await supabase!.rpc("make_invite_link", { target_bar: placeId, link_role: role });
-    if (made.error) return made.error.message;
-    const code = made.data as string;
-    // Its typeable code is made by the database (team-codes.sql)
-    const fresh = await supabase!.from("invite_links").select("*").eq("code", code).maybeSingle();
-    const shortCode = (fresh.data as { short_code?: string } | null)?.short_code ?? "";
-    return { code, shortCode, role, url: linkUrl(code), expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(), uses: 0 };
+    return row ? linkFrom(row) : makeLink(placeId, "staff");
 }
 
-// Turn a link off and make a fresh one (if the QR code got out somewhere it shouldn't)
-export async function replaceInviteLink(placeId: string, link: InviteLink): Promise<InviteLink | string> {
+// "New link": a fresh staff code, and the old one stops right away
+export async function newStaffLink(placeId: string): Promise<InviteLink | string> {
+    return makeLink(placeId, "staff");
+}
+
+// An invite for one manager (or, in a recipe book, one person who can add recipes)
+export async function managerLink(placeId: string, email: string): Promise<InviteLink | string> {
+    const clean = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return "That doesn't look like an email address.";
+    return makeLink(placeId, "manager", clean);
+}
+
+export async function turnOffLink(link: InviteLink): Promise<string | null> {
     const { error } = await supabase!.rpc("revoke_invite_link", { link_code: link.code });
-    if (error) return error.message;
-    return inviteLinkFor(placeId, link.role);
+    return error ? error.message : null;
 }
 
-// What a link is for, before signing in -> {placeName, role}, or null if it doesn't work
+// Days a link has left, counting today (never less than 1)
+export function daysLeft(expiresAt: string, now = Date.now()): number {
+    return Math.max(1, Math.ceil((Date.parse(expiresAt) - now) / 86400000));
+}
+
+// What a link is for (signed in only)
+//     -> {placeName, role}, null IF it doesn't work, or {error} IF the server wouldn't say
+//        (too many wrong codes, no connection), so a good link isn't called a dead one
 //     alreadyIn = the location's id IF I'm in it, null IF I'm not,
 //                 undefined IF the server can't say yet (invites.sql hasn't been run)
 export interface LinkInfo {
@@ -174,10 +202,45 @@ export interface LinkInfo {
     alreadyIn?: string | null;
 }
 
-export async function peekInviteLink(code: string): Promise<LinkInfo | null> {
+export async function peekInviteLink(code: string): Promise<LinkInfo | { error: string } | null> {
     const { data, error } = await supabase!.rpc("peek_invite_link", { link_code: code });
+    if (error) return { error: plainError(error.message) };
     const row = (data as { bar_name: string; role: Role; recipe_book?: boolean; already_in?: string | null }[] | null)?.[0];
-    return error || !row ? null : { placeName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true, alreadyIn: row.already_in };
+    return row ? { placeName: row.bar_name, role: row.role, recipeBook: row.recipe_book === true, alreadyIn: row.already_in } : null;
+}
+
+
+// ===== Waiting for approval (migrations/..._lock_down_invites.sql) =====
+// A staff code only asks to join. Someone in charge approves it on the Team page.
+
+export interface JoinRequest {
+    id: string;
+    placeId: string;
+    userId: string;
+    email: string;
+    name: string;
+    role: Role;             // "manager" = a manager invite opened with another email: owner or GM only
+}
+
+// Who's waiting to get in (owners, the GM and managers; [] before the migration is run)
+export async function listJoinRequests(placeId: string): Promise<JoinRequest[]> {
+    const { data, error } = await supabase!.from("join_requests").select("*").eq("bar_id", placeId).eq("status", "pending").order("created_at");
+    if (error || !data) return [];
+    return data.map((r) => ({ id: r.id, placeId: r.bar_id, userId: r.user_id, email: r.email, name: r.display_name, role: r.role }));
+}
+
+// Approve or deny -> an error message, or null if it worked
+export async function answerRequest(requestId: string, approve: boolean): Promise<string | null> {
+    const { error } = await supabase!.rpc(approve ? "approve_join_request" : "deny_join_request", { request_id: requestId });
+    return error ? error.message : null;
+}
+
+// My own newest request -> null IF I never asked, undefined IF the server can't say
+export async function myLastRequest(userId: string): Promise<{ placeId: string; status: "pending" | "approved" | "denied" } | null | undefined> {
+    const { data, error } = await supabase!.from("join_requests").select("bar_id, status").eq("user_id", userId)
+        .order("created_at", { ascending: false }).limit(1);
+    if (error || !data) return undefined;
+    return data[0] ? { placeId: data[0].bar_id, status: data[0].status } : null;
 }
 
 

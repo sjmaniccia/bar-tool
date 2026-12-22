@@ -1,11 +1,12 @@
-# Push notifications (notes for tonight, and price changes)
+# Push notifications (notes for tonight, price changes, and people asking to join)
 
-Two things send a notification to an iPhone:
+Three things send a notification to an iPhone:
 
 - Someone posts a note for tonight → everyone else at that location: "Dana posted a note for tonight"
 - A manager changes a menu price → the owners and GM: "Jess changed Gimlet: $12.00 → $13.00"
+- Someone uses a staff code → the owners, GM and managers: "Jess wants to join. Open Team in Agave to approve them."
 
-Both also show in Agave either way, so this setup only adds the buzz in their pocket.
+They all show in Agave either way, so this setup only adds the buzz in their pocket.
 
 It goes straight through Apple (no other service, nothing to pay for).
 

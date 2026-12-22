@@ -8,8 +8,8 @@ import { isNative, PRIVACY_URL, TERMS_URL } from "../native";
 const onIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { squareWaiting } from "../cloud/squareReturn";
-import { clearNotice, createPlace, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickPlace, profileSaved, joinWithCode, openMyRecipes } from "../cloud/session";
-import { appJoinUrl, peekInviteLink } from "../cloud/team";
+import { clearNotice, createPlace, enabledProviders, signInWith, type Provider, hasDeviceData, pendingJoinCode, sendPasswordReset, setNewPassword, signIn, signOut, signUp, startDemo, useSession, type StartWith, acceptInvite, declineInvite, pickPlace, profileSaved, joinWithCode, openMyRecipes, hasInvite, checkWaiting, stopWaiting } from "../cloud/session";
+import { appJoinUrl } from "../cloud/team";
 import { supabase } from "../cloud/client";
 import { BrandMark } from "../components/BrandMark";
 import { Icon } from "../components/LineIcon";
@@ -18,7 +18,6 @@ import AboutYou from "../components/AboutYou";
 import AddressInput, { NOWHERE, onTheMap, type Where } from "../components/AddressInput";
 import HeaderBox, { HeaderMap } from "../components/HeaderBox";
 import { setPlaceDetails } from "../data/place";
-import { BoldName } from "../components/Phrase";
 import { askLanguage, language, LANGUAGE_TITLE, LANGUAGES, setLanguage, t } from "../language";
 
 // The card every screen sits in
@@ -85,14 +84,11 @@ export function LanguageAsk() {
 type Tab = "in" | "up" | "forgot";
 
 export function SignInScreen() {
-    // Came from an invite link? Say which place, and start on "Create account"
+    // Came with an invite? "Sign in to join", starting on "Create account". Which location it's for
+    // is only said once they're in: the server doesn't tell signed-out people (JoinAskScreen)
     const joinCode = pendingJoinCode();
-    const [joining, setJoining] = useState<{ placeName: string; role: string; recipeBook: boolean } | null | "bad">(null);
-    useEffect(() => {
-        if (!joinCode) return;
-        void peekInviteLink(joinCode).then((info) => setJoining(info ?? "bad"));
-    }, [joinCode]);
-    const [tab, setTab] = useState<Tab>(joinCode ? "up" : "in");
+    const invited = hasInvite();
+    const [tab, setTab] = useState<Tab>(invited ? "up" : "in");
     const [name, setName] = useState("");          // Create account: what others see ("Added by Mom")
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -143,24 +139,18 @@ export function SignInScreen() {
         );
     }
 
-    const titles: Record<Tab, string> = { in: t("Sign in"), up: t("Create your account"), forgot: t("Reset your password") };
+    const titles: Record<Tab, string> = { in: t(invited ? "Sign in to join" : "Sign in"), up: t(invited ? "Sign in to join" : "Create your account"), forgot: t("Reset your password") };
     return (
         <AuthCard pickLanguage title={titles[tab]} subtitle={tab === "forgot" ? t("We'll email you a link to set a new one.") : undefined}>
-            {joining && joining !== "bad" && (
+            {invited && tab !== "forgot" && (
                 <div className="auth-joining" role="status">
-                    {joining.role === "owner"
-                        ? <BoldName text={t("You're taking over {place} as its owner.")} name={joining.placeName} />
-                        : joining.recipeBook
-                        ? <BoldName text={t("You're joining the {place} recipe book.")} name={joining.placeName} />
-                        : <BoldName text={t("You're joining {place} as {role}.", { role: t(ROLE_WORDS[joining.role]) })} name={joining.placeName} />}
-                    {" "}{tab === "up" ? t("Make an account to get in.") : t("Sign in to get in.")}
+                    {t("Make an account or sign in, and your invite comes up next.")}
                     {onIPhone && !isNative && joinCode && (
                         <a className="button secondary app-open" href={appJoinUrl(joinCode)}>{t("Have the app? Open it there")}</a>
                     )}
                 </div>
             )}
-            {!joinCode && squareWaiting() && <div className="auth-joining" role="status">{t("Sign in to finish connecting Square.")}</div>}
-            {joining === "bad" && <p className="error" role="alert">{t("That invite link doesn't work anymore. Ask for a new one.")}</p>}
+            {!invited && squareWaiting() && <div className="auth-joining" role="status">{t("Sign in to finish connecting Square.")}</div>}
             {tab !== "forgot" && (
                 <div className="tab-row auth-tabs" role="tablist">
                     <button type="button" role="tab" aria-selected={tab === "in"} className={"tab" + (tab === "in" ? " active" : "")} onClick={() => switchTab("in")}>{t("Sign in")}</button>
@@ -197,7 +187,7 @@ export function SignInScreen() {
                 {tab === "in" && <button className="link-button" onClick={() => switchTab("forgot")}>{t("Forgot your password?")}</button>}
                 {tab === "forgot" && <button className="link-button" onClick={() => switchTab("in")}>{t("Back to sign in")}</button>}
             </div>
-            {!joinCode && (
+            {!invited && (
                 <div className="auth-demo">
                     <span className="muted small">{t("Just looking?")}</span>
                     <button className="secondary" onClick={startDemo}>{t("Try it without an account")}</button>
@@ -519,10 +509,45 @@ export function JoinAskScreen() {
     return (
         <AuthCard title={t("Join {place}?", { place: invite.placeName })} subtitle={what}>
             <div className="join-ask">
+                {invite.role === "staff" && <p>{t("A manager approves you before you're in.")}</p>}
                 {invite.sameName && <p>{t("You're already in a location with this name. This is a different one.")}</p>}
                 <button disabled={busy} onClick={() => void join()}>{busy ? t("Joining…") : t("Join {place}", { place: invite.placeName })}</button>
                 <button className="link-button" disabled={busy} onClick={() => void declineInvite()}>{t("Not now")}</button>
                 {error && <p className="error small">{error}</p>}
+                <p className="muted small">{t("Signed in as {email}. Not you?", { email })} <button className="link-button small" onClick={() => void signOut()}>{t("Sign out")}</button></p>
+            </div>
+        </AuthCard>
+    );
+}
+
+// Asked to join, and nobody has answered yet
+//     asks the server again every 20 seconds, and when the app comes back to the screen
+//     IF approved -> the location opens by itself. IF denied -> the first question, with a notice
+const ASK_AGAIN_MS = 20 * 1000;
+
+export function WaitingScreen() {
+    const { waitingFor, email } = useSession();
+    const [checked, setChecked] = useState<"no" | "asking" | "not yet">("no");
+
+    useEffect(() => {
+        const look = () => { if (document.visibilityState === "visible") void checkWaiting(); };
+        const timer = setInterval(look, ASK_AGAIN_MS);
+        document.addEventListener("visibilitychange", look);
+        return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+    }, []);
+
+    async function look() {
+        setChecked("asking");
+        if (!(await checkWaiting())) setChecked("not yet");
+    }
+
+    return (
+        <AuthCard title={t("Waiting for a manager to approve you")}
+            subtitle={waitingFor ? t("{place} has your request. This opens by itself once they say yes.", { place: waitingFor }) : t("They have your request. This opens by itself once they say yes.")}>
+            <div className="join-ask">
+                <button disabled={checked === "asking"} onClick={() => void look()}>{checked === "asking" ? t("Checking…") : t("Check now")}</button>
+                {checked === "not yet" && <p className="muted small" role="status">{t("Not yet. In a hurry? Ask them to open Team in Agave.")}</p>}
+                <button className="link-button" onClick={stopWaiting}>{t("Do something else meanwhile")}</button>
                 <p className="muted small">{t("Signed in as {email}. Not you?", { email })} <button className="link-button small" onClick={() => void signOut()}>{t("Sign out")}</button></p>
             </div>
         </AuthCard>

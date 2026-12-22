@@ -1,7 +1,7 @@
 // ===== Team.tsx =====
 // Who's on the team, their roles, and invites.
 //     Owners: rename the place, invite anyone, change roles, remove people
-//     Managers: invite staff
+//     Managers: invite staff, and approve the ones who used a staff code
 //     Everyone: see the team, leave the place
 // An invite is just an email: when that person makes an account (or signs in)
 // with that email, they join automatically. Agave doesn't send the email yet,
@@ -18,7 +18,7 @@ import SevenShiftsCard from "../components/SevenShiftsCard";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { refreshPlaces, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
-import { cancelInvite, invite, listInvites, listMembers, nameOf, removeMember, setGm, setRole, teamPhones, textLink, wayBackText, type Invite, type Member } from "../cloud/team";
+import { answerRequest, cancelInvite, invite, listInvites, listJoinRequests, listMembers, nameOf, removeMember, setGm, setRole, teamPhones, textLink, wayBackText, type Invite, type JoinRequest, type Member } from "../cloud/team";
 import { canRun, levelLabel, levelNote, levelOf, useManagerTitle, type Level } from "../cloud/roles";
 import { isNative, WEB_ADDRESS } from "../native";
 import { toast } from "../feedback";
@@ -38,6 +38,7 @@ export default function Team() {
     const [promote, setPromote] = useState<{ member: Member | null; level: Level; go: () => void; who?: string } | null>(null);
     const title = useManagerTitle();
     const [invites, setInvites] = useState<Invite[]>([]);
+    const [requests, setRequests] = useState<JoinRequest[]>([]);     // used a code, waiting for a yes
     const [error, setError] = useState("");
     const [email, setEmail] = useState("");
     const [role, setNewRole] = useState<Role>("staff");
@@ -50,16 +51,24 @@ export default function Team() {
     const load = useCallback(async () => {
         if (!place) return;
         try {
-            const [m, i, p] = await Promise.all([listMembers(place.id), listInvites(place.id), place.role === "staff" ? new Map<string, string>() : teamPhones(place.id)]);
+            const [m, i, p, r] = await Promise.all([listMembers(place.id), listInvites(place.id), place.role === "staff" ? new Map<string, string>() : teamPhones(place.id),
+                place.role === "staff" ? [] : listJoinRequests(place.id)]);
             setMembers(m);
             setInvites(i);
             setPhones(p);
+            setRequests(r.filter((x) => !m.some((member) => member.userId === x.userId)));      // got in another way meanwhile
         } catch (e) {
             setError(t("Couldn't load the team. Check your connection.") + " (" + String(e) + ")");
         }
     }, [place]);
 
-    useEffect(() => { void load(); }, [load]);
+    // Again when the app comes back: someone may have asked to join meanwhile
+    useEffect(() => {
+        void load();
+        const again = () => { if (document.visibilityState === "visible") void load(); };
+        document.addEventListener("visibilitychange", again);
+        return () => document.removeEventListener("visibilitychange", again);
+    }, [load]);
 
     if (!place) return null;
     const isOwner = place.role === "owner";
@@ -84,6 +93,19 @@ export default function Team() {
             : () => void run(setRole(place!.id, m.userId, next), shownLevels.indexOf(next) > shownLevels.indexOf(now));
         if (next === "staff" || (now === "gm" && next === "manager")) go();
         else setPromote({ member: m, level: next, go });
+    }
+
+    // Who answers a request (the server checks too): managers for staff, the owner or GM for a manager
+    //     a recipe book has no staff, so there it's always the owner
+    function mayAnswer(r: JoinRequest): boolean {
+        return runs || (place!.role === "manager" && r.role === "staff" && !recipesOnly);
+    }
+
+    // "Approve": becoming a manager waits for "Yes" first, like everywhere else
+    function approve(r: JoinRequest) {
+        const go = () => void run(answerRequest(r.id, true));
+        if (r.role === "manager" && !recipesOnly) setPromote({ member: null, level: "manager", go, who: nameOf(r) });
+        else go();
     }
 
     // Owners remove anyone; the GM removes managers and staff; managers remove staff (gm.sql)
@@ -147,12 +169,37 @@ export default function Team() {
         <div className="page">
             <Presence>
                 {promote && (
-                    <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? null} level={promote.level} title={title} place={place.name}
+                    <ConfirmRole who={promote.member ? nameOf(promote.member) : promote.who ?? ""} level={promote.level} title={title} place={place.name}
                         onConfirm={() => { promote.go(); setPromote(null); }} onCancel={() => setPromote(null)} />
                 )}
             </Presence>
             <PageTop title={t(recipesOnly ? "People" : "Team")} sub={place.name} />
             {error && <p className="error" role="alert">{error}</p>}
+
+            {requests.length > 0 && (
+                <section className="card table-card">
+                    <h2>{t("Waiting for approval")}</h2>
+                    <ul className="people-list">
+                        {requests.map((r) => (
+                            <li key={r.id} className="person">
+                                <span className="person-avatar" aria-hidden="true">{initials(nameOf(r))}</span>
+                                <span className="person-text">
+                                    <strong>{nameOf(r)}</strong>
+                                    <span className="muted small">{r.email}</span>
+                                    {r.role === "manager" && <span className="muted small">{t("Opened a manager invite with a different email")}</span>}
+                                    {mayAnswer(r) ? (
+                                        <span className="request-answers">
+                                            <button onClick={() => approve(r)}>{t("Approve")}</button>
+                                            <button className="secondary" onClick={() => void run(answerRequest(r.id, false))}>{t("Deny")}</button>
+                                        </span>
+                                    ) : <span className="muted small">{t("Your owner or GM has to answer this one.")}</span>}
+                                </span>
+                                <span className="tag">{roleName[r.role]}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             {canInvite && (
                 <section className="card">

@@ -15,8 +15,9 @@
 //
 // What can show, most urgent first: only what someone at work said or changed.
 //     everyone          pre-shift notes · what's 86'd · a spec that changed
+//     managers and up   someone waiting to be approved (gone once anyone answers)
 //     owners and GMs    price changes managers made
-// Chores don't come up here (practice, invoices, an open count, invites, setup): Home's tiles and its
+// Chores don't come up here (practice, invoices, an open count, setup): Home's tiles and its
 // one line already say those.
 //
 // Notes, 86s and spec changes use Heard! (data/tonight.ts, data/practice.ts), so managers still
@@ -30,6 +31,7 @@ import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
 import { canRun } from "../cloud/roles";
 import { loadAlerts, markSeen, seenUntil, type PriceAlert } from "../cloud/push";
+import { listJoinRequests, nameOf, type JoinRequest } from "../cloud/team";
 import { eightySixed, iHeard, markHeard, todaysNotes } from "../data/tonight";
 import { cardOf, hearSpec, needsRelearn } from "../data/practice";
 import { studyCards } from "./TrainingParts";
@@ -51,6 +53,7 @@ const ICON = {
     note: "M9 3h6l-1 6 3 3H7l3-3z M12 12v9",
     out: "M5 12h14",
     spec: "M5 4h14l-7 8z M12 12v7 M8 20h8",
+    join: "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M19 8v6 M16 11h6",
     price: "M12 3v18 M16 7H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8"
 };
 
@@ -66,6 +69,7 @@ export function useNotices(): Notice[] {
     const db = useDb();
     const session = useSession();
     const navigate = useNavigate();
+    const page = useLocation().pathname;
     const names = useMemberNames();
     const placeId = session.place?.id ?? "";
     const runs = session.mode === "ready" && canRun(session.place);
@@ -81,6 +85,20 @@ export function useNotices(): Notice[] {
         document.addEventListener("visibilitychange", again);
         return () => { gone = true; document.removeEventListener("visibilitychange", again); };
     }, [runs, placeId]);
+
+    // People waiting to be approved (managers and up). Asked again on each page, so one that was
+    // just answered on the Team page is gone from Home
+    const [requests, setRequests] = useState<JoinRequest[]>([]);
+    const approves = session.mode === "ready" && !!session.place && session.place.role !== "staff" && !session.place.personal;
+    useEffect(() => {
+        if (!approves || !placeId) { setRequests([]); return; }
+        let gone = false;
+        const load = () => void listJoinRequests(placeId).then((list) => !gone && setRequests(list.filter((r) => runs || r.role === "staff"))).catch(() => {});
+        load();
+        const again = () => document.visibilityState === "visible" && load();
+        document.addEventListener("visibilitychange", again);
+        return () => { gone = true; document.removeEventListener("visibilitychange", again); };
+    }, [approves, runs, placeId, page]);
 
     const list: Notice[] = [];
 
@@ -111,6 +129,14 @@ export function useNotices(): Notice[] {
         list.push({
             id: "spec-" + card.id, icon: ICON.spec, tone: "alert", title: t("{drink} spec changed", { drink: card.name }),
             sub: t("Take a look before service"), action: { label: t("Heard!"), run: () => hearSpec(card.id) }, open: () => navigate("/recipes/" + card.id)
+        });
+    }
+
+    // Someone used an invite code and is standing there waiting
+    for (const r of requests.slice(0, 3)) {
+        list.push({
+            id: "join-" + r.id, icon: ICON.join, tone: "note", title: t("{name} wants to join", { name: nameOf(r) }),
+            sub: t("Tap to approve or deny"), open: () => navigate("/team")
         });
     }
 

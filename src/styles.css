@@ -2407,6 +2407,8 @@ a.pro-inline:hover { background: var(--hover); }
 .person-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .person-text .muted { overflow-wrap: anywhere; }
 .person-way-back { justify-self: start; margin-top: 4px; }
+.request-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.request-answers button { min-height: 44px; }
 .person-role { display: grid; justify-items: end; gap: 6px; }
 .person-role select { max-width: 130px; }
 

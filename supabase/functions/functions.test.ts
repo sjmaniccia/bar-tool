@@ -236,7 +236,7 @@ describe("notifications", () => {
         const pem = Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).toString("base64");
         // Pasted with its line breaks written out as \n
         Object.assign(db.env, { APNS_KEY: "-----BEGIN PRIVATE KEY-----\\n" + pem + "\\n-----END PRIVATE KEY-----\\n", APNS_KEY_ID: "id", APNS_TEAM_ID: "team", APNS_TOPIC: "app" });
-        db.tables.alerts = [{ id: "a1", bar_id: "bar", recipe_id: "r1", recipe_name: "Gimlet", old_price: 12, new_price: 13, pushed_at: null }];
+        db.tables.alerts = [{ id: "a1", bar_id: "bar", kind: "price", recipe_id: "r1", recipe_name: "Gimlet", old_price: 12, new_price: 13, pushed_at: null }];
         db.tables.push_tokens = [{ user_id: "owner", token: "bad" }, { user_id: "owner2", token: "good" }];
         db.rpc.claim_tonight_notes = () => ({ data: [] });
     });
@@ -261,5 +261,41 @@ describe("notifications", () => {
         world = () => ok({});
         db.rpc.claim_tonight_notes = () => ({ data: [] });
         expect((await nudge()).body).toEqual({ pushed: 2 });
+    });
+
+    describe("someone asked to join", () => {
+        const ask = (role: string, status = "pending") => {
+            db.tables.join_requests = [{ id: "q1", bar_id: "bar", user_id: "jess", role, status }];
+            db.tables.alerts.push({ id: "a2", bar_id: "bar", kind: "join_request", recipe_id: "", by_name: "Jess", join_request: "q1", pushed_at: null });
+            db.tables.push_tokens = ["owner", "manager", "staff"].map((who) => ({ user_id: who, token: who }));
+        };
+        const heard = () => sent.filter((s) => s.url.includes("/3/device/")).map((s) => [s.url.split("/").pop(), s.body.aps.alert.body]);
+        const words = "Jess wants to join. Open Team in Agave to approve them.";
+
+        test("their own phone can send it, to the owner and managers, and nothing else goes out", async () => {
+            ask("staff");
+            expect(await call("push-alerts", "jess", { barId: "bar" })).toEqual({ status: 200, body: { pushed: 2 } });
+            expect(heard()).toEqual([["owner", words], ["manager", words]]);
+            expect(db.tables.alerts[0].pushed_at).toBeNull();        // the price change wasn't theirs to send
+        });
+
+        test("a manager request only goes to the owner and GM", async () => {
+            ask("manager");
+            await call("push-alerts", "jess", { barId: "bar" });
+            expect(heard()).toEqual([["owner", words]]);
+        });
+
+        test("already answered: nothing to say, and they can't nudge anymore", async () => {
+            ask("staff", "denied");
+            expect((await call("push-alerts", "jess", { barId: "bar" })).status).toBe(403);
+            db.tables.alerts.shift();
+            expect((await nudge()).body).toEqual({ pushed: 0 });
+        });
+
+        test("nobody waiting in a deleted location gets through", async () => {
+            ask("staff");
+            db.tables.join_requests[0].bar_id = "gone";
+            expect((await call("push-alerts", "jess", { barId: "gone" })).status).toBe(403);
+        });
     });
 });
