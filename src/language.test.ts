@@ -187,6 +187,7 @@ describe("finished screens", () => {
         "./pages/CountsList.tsx",
         "./pages/CountDetail.tsx",
         "./pages/Team.tsx",
+        "./pages/TeamMember.tsx",
         "./pages/Week.tsx",
         "./components/PriceChanges.tsx",
         "./components/Pro.tsx",

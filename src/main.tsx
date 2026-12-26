@@ -13,7 +13,8 @@
 //     #/menus/classics   Classics: a menu of drinks to start from
 //     #/catalog          Bottle catalog: tick what you carry, add it all
 //     #/recipes/print    Picked recipes as spec cards, to print
-//     #/team             Team members, roles and invites (signed in)
+//     #/team             Team members and invites (signed in)
+//     #/team/<id>        One person: contact info, role, remove
 // The # keeps everything on one real page, which GitHub Pages needs.
 
 import { isNative, startNative } from "./native";
@@ -68,6 +69,7 @@ import Classics from "./pages/Classics";
 import Setup from "./pages/Setup";
 import PrintRecipes from "./pages/PrintRecipes";
 import Team from "./pages/Team";
+import TeamMember from "./pages/TeamMember";
 import Account, { AccountSection } from "./pages/Account";
 import Upgrade from "./pages/Upgrade";
 import { ProPage } from "./components/Pro";
@@ -190,6 +192,7 @@ const router = createHashRouter([
             { path: "classics", element: <Navigate to="/menus/classics" replace /> },     // old address: it's a menu now
             { path: "specs", element: <Navigate to="/menus" replace /> },     // old address: spec sheets are now on each menu and recipe
             { path: "team", element: <NeedsPlace><Team /></NeedsPlace> },
+            { path: "team/:userId", element: <NeedsPlace><TeamMember /></NeedsPlace> },
             { path: "upgrade", element: <Upgrade /> },                  // Agave Pro: the tab, trial, billing
             { path: "account", element: <Account /> },
             { path: "account/place/:placeId", element: <PlaceSettings /> },    // one location: details, team, leave, delete

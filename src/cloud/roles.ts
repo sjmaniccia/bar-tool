@@ -27,6 +27,26 @@ export function canRun(who: { role: Role; gm?: boolean } | null | undefined): bo
     return who?.role === "owner" || (who?.role === "manager" && who.gm === true);
 }
 
+// What I may change someone's level to, highest first ([] = I can only look). The database checks too (gm.sql)
+//     IF it's a recipe book -> the owner picks owner or manager ("Can add recipes")
+//     IF I'm an owner       -> anything
+//     IF I'm the GM         -> manager or staff, for managers and staff, never myself
+export function levelChoices(mine: Level, theirs: Level, { me, book }: { me: boolean; book: boolean }): Level[] {
+    if (book) return mine === "owner" ? ["owner", "manager"] : [];
+    if (mine === "owner") return ["owner", "gm", "manager", "staff"];
+    if (mine === "gm" && !me && (theirs === "manager" || theirs === "staff")) return ["manager", "staff"];
+    return [];
+}
+
+// May I remove someone at this level? Owners remove anyone, the GM managers and staff, managers staff.
+//     In a recipe book, only the owner. (Taking myself out is "Leave", and anyone may.)
+export function mayRemove(mine: Level, theirs: Level, book: boolean): boolean {
+    if (mine === "owner") return true;
+    if (book) return false;
+    if (mine === "gm") return theirs === "manager" || theirs === "staff";
+    return mine === "manager" && theirs === "staff";
+}
+
 // "Owner", "GM", "Shift lead", "Staff"
 export function levelLabel(level: Level, title: ManagerTitle = "Manager"): string {
     return t(level === "owner" ? "Owner" : level === "gm" ? "GM" : level === "manager" ? title : "Staff");

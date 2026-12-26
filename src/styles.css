@@ -2403,14 +2403,20 @@ a.pro-inline:hover { background: var(--hover); }
 .people-list { list-style: none; margin: 0; padding: 0 16px; }
 .person { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--border); }
 .person:first-child { border-top: 0; }
-.person-avatar { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; font-size: var(--fs-md); display: inline-flex; align-items: center; justify-content: center; }
 .person-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .person-text .muted { overflow-wrap: anywhere; }
-.person-way-back { justify-self: start; margin-top: 4px; }
 .request-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .request-answers button { min-height: 44px; }
-.person-role { display: grid; justify-items: end; gap: 6px; }
-.person-role select { max-width: 130px; }
+/* On the Team page the whole row opens the person's page (pages/TeamMember.tsx) */
+.person-link { align-items: center; min-height: 56px; padding: 8px 0; color: var(--text); text-decoration: none; }
+li:first-child > .person-link { border-top: 0; }
+li:not(:first-child) > .person-link { border-top: 1px solid var(--border); }
+.person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.person-go { flex-shrink: 0; min-width: 24px; display: inline-flex; justify-content: center; color: var(--muted); font-size: var(--fs-2xl); line-height: 1; }
+.person-link:hover .person-go { color: var(--link); }
+.member-hero { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.member-hero h1, .member-hero p { margin: 0; overflow-wrap: anywhere; }
+.member-role-notes { padding: 12px 14px; font-size: var(--fs-md); }
 
 /* ===== The one question: How will you be using Agave? ===== */
 .start-choices { display: grid; gap: 10px; margin-top: 20px; }
