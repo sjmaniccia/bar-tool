@@ -27,6 +27,11 @@ export function canRun(who: { role: Role; gm?: boolean } | null | undefined): bo
     return who?.role === "owner" || (who?.role === "manager" && who.gm === true);
 }
 
+// May I open someone's page (contact info, role, remove)? Owners and the GM open anyone's, everyone else just their own
+export function mayOpenPerson(mine: Level, me: boolean): boolean {
+    return me || mine === "owner" || mine === "gm";
+}
+
 // What I may change someone's level to, highest first ([] = I can only look). The database checks too (gm.sql)
 //     IF it's a recipe book -> the owner picks owner or manager ("Can add recipes")
 //     IF I'm an owner       -> anything

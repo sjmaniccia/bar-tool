@@ -379,10 +379,12 @@ export default function Layout() {
     // Scan: managers and owners; a recipe book only scans recipes, so it goes straight there
     const scanTo = staff ? null : personal || recipesOnly ? "/recipes/scan" : "/scan";
     const onHome = location.pathname === "/";
+    // Everyone at a location gets Team, staff too (they only see names and roles there). Recipe books don't
+    const showTeam = !personal && !recipesOnly;
     // The logo's menu also has Tonight, and Team (no longer a tab for owners)
     const menuExtras = personal || recipesOnly ? [] : [
         { to: "/tonight", label: "Tonight", icon: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" },
-        ...(staff ? [] : [{ to: "/team", label: "Team", icon: MENU_ICONS.people }])
+        ...(showTeam ? [{ to: "/team", label: "Team", icon: MENU_ICONS.people }] : [])
     ];
 
 
@@ -434,6 +436,12 @@ export default function Layout() {
                         {section.pages.length > 1 && section.pages.map((p) => (
                             <NavLink key={p.to} to={p.to} className="nav-link nav-sub">{t(p.label)}</NavLink>
                         ))}
+                        {/* Team goes right under Home, the same as in the logo's menu, so it shows without scrolling */}
+                        {section.id === "home" && showTeam && (
+                            <NavLink to="/team" className={({ isActive }) => "nav-link nav-head" + (isActive ? " in-section" : "")}>
+                                <Icon d={MENU_ICONS.people} size={20} />{t("Team")}
+                            </NavLink>
+                        )}
                     </div>
                 ))}
             </nav>
@@ -612,9 +620,7 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
                                     <span className="muted small">{session.place?.name}</span>
                                 </Link>
                                 <div className="menu-rule" />
-                                {session.place?.role !== "staff" && (
-                                    <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? t("People") : t("Team")}</Link>
-                                )}
+                                <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? t("People") : t("Team")}</Link>
                             </>
                         )}
                         <Link to="/feedback" state={{ from: location.pathname }} role="menuitem" className="menu-item" onClick={() => setOpen(false)}>

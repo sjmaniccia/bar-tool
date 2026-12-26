@@ -1,20 +1,20 @@
 // ===== TeamMember.tsx =====
 // One person on the team (/team/:userId), opened from their row on the Team page.
+// Owners and the GM open anyone's; managers and staff only their own (mayOpenPerson in cloud/roles.ts).
 //     Always                     name, email, phone, role, and when they joined
 //     IF it isn't me             -> "Text a way back in", for anyone locked out
 //     IF I may change their role -> a drop-down (moving up asks first, components/ConfirmRole.tsx)
 //     IF I may remove them       -> Remove, at the very bottom
 //     IF it's me                 -> Leave, at the very bottom
-// Managers and up only: staff can't open it (components/Layout.tsx).
 // Who may do what is in cloud/roles.ts, and the database checks it again (supabase/gm.sql).
 
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useSession } from "../cloud/session";
 import { useRecipesOnly } from "../data/place";
 import { leavePlace } from "../cloud/placeLife";
 import { listMembers, nameOf, removeMember, setGm, setRole, teamPhones, textLink, wayBackText, type Member } from "../cloud/team";
-import { levelChoices, levelLabel, levelNote, levelOf, mayRemove, useManagerTitle, type Level } from "../cloud/roles";
+import { levelChoices, levelLabel, levelNote, levelOf, mayOpenPerson, mayRemove, useManagerTitle, type Level } from "../cloud/roles";
 import { plainError } from "../cloud/plainErrors";
 import { isNative, WEB_ADDRESS } from "../native";
 import { toast } from "../feedback";
@@ -56,6 +56,8 @@ export default function TeamMember() {
     useEffect(() => { void load(); }, [load]);
 
     if (!place) return null;
+    // Someone else's page, typed in as an address by a manager or staff: back to the list
+    if (!mayOpenPerson(levelOf(place.role, place.gm), userId === session.userId)) return <Navigate to="/team" replace />;
     const top = <ScreenTop back="/team" backLabel={t(recipesOnly ? "People" : "Team")} />;
     if (!member) {
         return (
@@ -71,7 +73,6 @@ export default function TeamMember() {
     const level = recipesOnly ? member.role : levelOf(member.role, member.gm);
     const mine = levelOf(place.role, place.gm);
     const choices = levelChoices(mine, level, { me, book: recipesOnly });
-    const canHelp = !me && (recipesOnly ? place.role === "owner" : place.role !== "staff");
 
     // A recipe book has two levels, with its own words for them
     const label = (l: Level) => recipesOnly && l === "manager" ? t("Can add recipes") : levelLabel(l, title);
@@ -153,7 +154,7 @@ export default function TeamMember() {
                 <Row icon={ICONS.mail} title={member.email} sub={t("Email")} />
                 {phone && <Row icon={ICONS.phone} title={phone} sub={t("Phone")} />}
                 <Row icon={ICONS.people} title={t("Joined")} value={new Date(member.joinedAt).toLocaleDateString(dateStyle(), { month: "short", day: "numeric", year: "numeric" })} />
-                {canHelp && <Row icon={ICONS.restore} title={t(phone ? "Text a way back in" : "Send a way back in")} onClick={() => void wayBack()} />}
+                {!me && <Row icon={ICONS.restore} title={t(phone ? "Text a way back in" : "Send a way back in")} onClick={() => void wayBack()} />}
             </Group>
 
             <Group>

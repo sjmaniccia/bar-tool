@@ -2,10 +2,19 @@
 // Who can change or remove whom on the Team page (the same rules as supabase/gm.sql).
 
 import { describe, expect, test } from "vitest";
-import { levelChoices, mayRemove, type Level } from "./roles";
+import { levelChoices, mayOpenPerson, mayRemove, type Level } from "./roles";
 
 const ALL: Level[] = ["owner", "gm", "manager", "staff"];
 const other = { me: false, book: false };
+
+describe("opening someone's page", () => {
+    test("owners and the GM open anyone's", () => {
+        expect(ALL.filter((mine) => mayOpenPerson(mine, false))).toEqual(["owner", "gm"]);
+    });
+    test("everyone opens their own", () => {
+        expect(ALL.filter((mine) => mayOpenPerson(mine, true))).toEqual(ALL);
+    });
+});
 
 describe("changing someone's role", () => {
     test("an owner can move anyone to anything, themselves included", () => {

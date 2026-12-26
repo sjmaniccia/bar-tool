@@ -3,7 +3,7 @@
 // contact info, role, remove, leave. The list is just names, so it stays short with a full staff.
 //     Owners: invite anyone
 //     Managers: invite staff, and approve the ones who used a staff code
-//     Staff: can't open this page (components/Layout.tsx)
+//     Staff: just the list of people, no invites or requests
 // An invite is just an email: when that person makes an account (or signs in)
 // with that email, they join automatically. Agave doesn't send the email yet,
 // so tell them yourself.
@@ -21,7 +21,7 @@ import { Link } from "react-router";
 import { refreshPlaces, useSession } from "../cloud/session";
 import { setRecipesOnly, useRecipesOnly } from "../data/place";
 import { answerRequest, cancelInvite, invite, listInvites, listJoinRequests, listMembers, nameOf, type Invite, type JoinRequest, type Member } from "../cloud/team";
-import { canRun, levelChoices, levelOf, mayRemove, useManagerTitle } from "../cloud/roles";
+import { canRun, levelChoices, levelLabel, levelOf, mayOpenPerson, mayRemove, useManagerTitle } from "../cloud/roles";
 import type { Role } from "../cloud/sync";
 import InviteCard from "../components/InviteCard";
 import ConfirmRole from "../components/ConfirmRole";
@@ -173,7 +173,8 @@ export default function Team() {
             )}
 
             {/* Just faces and names: everything else is on the person's own page (pages/TeamMember.tsx).
-                A pencil when there's something I can change there, › when I can only look */}
+                IF I may open their page (owners, the GM, or it's me) -> a pencil, or › when I can only look
+                ELSE                                                  -> just their name and role */}
             <section className="card table-card">
                 <h2>{t("People")}</h2>
                 <ul className="people-list">
@@ -181,6 +182,15 @@ export default function Team() {
                         const me = m.userId === session.userId;
                         const level = recipesOnly ? m.role : levelOf(m.role, m.gm);
                         const canEdit = me || mayRemove(myLevel, level, recipesOnly) || levelChoices(myLevel, level, { me, book: recipesOnly }).length > 0;
+                        if (!mayOpenPerson(myLevel, me)) {
+                            return (
+                                <li key={m.userId} className="person person-row">
+                                    <Avatar url="" name={nameOf(m)} email={m.email} size={38} />
+                                    <strong className="person-name">{nameOf(m)}</strong>
+                                    <span className="muted small">{recipesOnly ? roleName[m.role] : levelLabel(level, title)}</span>
+                                </li>
+                            );
+                        }
                         return (
                             <li key={m.userId}>
                                 <Link to={"/team/" + encodeURIComponent(m.userId)} state={{ member: m }} className="person person-link"

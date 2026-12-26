@@ -22,8 +22,9 @@ test("the right menu for the screen", async ({ page }) => {
     const side = page.getByRole("navigation", { name: "Sections" });
     await expect(tabs).toBeVisible({ visible: hasTabs(page) });
     await expect(side).toBeVisible({ visible: !hasTabs(page) });
-    // Without an account the tabs are a manager's, so the fourth is Team (phoneTabs in Layout.tsx)
-    for (const section of ["Home", "Recipes", "Stock", hasTabs(page) ? "Team" : "Numbers"]) {
+    // Without an account the tabs are a manager's, so the fourth is Team (phoneTabs in Layout.tsx).
+    // The side menu has room for both Team and Numbers
+    for (const section of ["Home", "Team", "Recipes", "Stock", ...(hasTabs(page) ? [] : ["Numbers"])]) {
         await expect((hasTabs(page) ? tabs : side).getByRole("link", { name: section, exact: true })).toBeInViewport({ ratio: 1 });
     }
 });
