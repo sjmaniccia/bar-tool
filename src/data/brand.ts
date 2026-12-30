@@ -83,10 +83,9 @@ export function brandCss(colorId: string): string {
     const brand = BRAND_COLORS.find((c) => c.id === colorId);
     if (!brand || brand.id === "agave") return "";
     const { light, dark } = brand;
-    const lightVars = `--accent: ${light.accent}; --accent-hover: ${light.hover}; --on-accent: #ffffff; --accent-soft: ${light.soft}; --accent-soft-text: ${light.softText}; `
-        + `--nav-active-text: ${light.accent}; --link: ${light.accent}; --gilt: ${light.accent}; --gilt-text: ${light.accent}; --green: ${light.accent}; --topbar-accent: ${light.accent};`;
-    const darkVars = `--accent: ${dark.accent}; --accent-hover: ${dark.hover}; --on-accent: ${dark.onAccent}; --accent-soft: ${dark.soft}; --accent-soft-text: ${dark.softText}; `
-        + `--nav-active-text: ${dark.softText}; --link: ${dark.softText}; --gilt: ${dark.accent}; --gilt-text: ${dark.softText}; --green: ${dark.softText}; --topbar-accent: ${dark.accent};`;
+    // Only the accent roles change; the rest of the palette stays Agave's (styles.css)
+    const lightVars = `--accent: ${light.accent}; --accent-hover: ${light.hover}; --on-accent: #ffffff; --accent-soft: ${light.soft}; --link: ${light.softText};`;
+    const darkVars = `--accent: ${dark.accent}; --accent-hover: ${dark.hover}; --on-accent: ${dark.onAccent}; --accent-soft: ${dark.soft}; --link: ${dark.softText};`;
     return `:root { ${lightVars} }\n:root[data-theme="dark"] { ${darkVars} }\n`
         + `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${darkVars} } }`;
 }
