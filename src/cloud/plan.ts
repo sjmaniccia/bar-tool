@@ -7,9 +7,10 @@
 //     DEMO      no account (or no server) -> everything unlocked, so the demo shows it all
 //     NOT SET   billing.sql not run yet -> unlocked too (nothing breaks mid-setup)
 //     startTrial()     owners: the 30 days of Pro start now, once per location, no card
+//     useSelling()     can Pro be bought yet? A switch on the server (PAYMENTS_OPEN), so it needs no app update
 //     startCheckout(interval)  owners: Stripe's checkout page;  openBilling()  Stripe's billing page
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Browser } from "@capacitor/browser";
 import { supabase } from "./client";
 import { currentSession, useSession } from "./session";
@@ -115,6 +116,21 @@ async function openStripe(body: Record<string, unknown>): Promise<string | null>
     if (isNative) await openInSafari(url);
     else location.href = url;
     return null;
+}
+
+// Can Pro be bought yet?   null = still asking
+//     IF it can't be asked right now -> true: the button shows, and the server still refuses if it's off
+export function useSelling(): boolean | null {
+    const placeId = useSession().place?.id ?? null;
+    const [open, setOpen] = useState<boolean | null>(null);
+    useEffect(() => {
+        if (!supabase || placeId === null) return;
+        let current = true;
+        void supabase.functions.invoke("billing", { body: { action: "selling" } })
+            .then(({ data, error }) => { if (current) setOpen(error ? true : (data as { open?: boolean } | null)?.open === true); });
+        return () => { current = false; };
+    }, [placeId]);
+    return open;
 }
 
 export const startCheckout = (interval: "month" | "year") => openStripe({ action: "checkout", interval });

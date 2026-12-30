@@ -61,12 +61,13 @@ ones above them):
 | `supabase/server-limits.sql` | Daily limits on invoice copy and "location deleted" emails, and waste log scans get their own allowance (after review-fixes.sql). Safe to run again |
 | `supabase/migrations/20261222120000_lock_down_invites.sql` | Staff codes ask to join and a manager approves, codes last 7 days, manager invites are for one person, wrong codes are limited, and signed-out people can't look codes up (last of all). Deploy `push-alerts` before it. Safe to run again |
 | `supabase/ai-consent.sql` | Asks each person before their photos and typed recipes go to Anthropic (after schema.sql). Run it before putting the app or the scanning functions online: without it, nobody can scan. Safe to run again |
+| `supabase/free-scans.sql` | Free locations scan 30 recipe pages a month, Pro keeps 600, and typed recipes get their own allowance (after server-limits.sql and try-pro.sql). Run it before deploying scan-recipes. Safe to run again |
 
 If you ever run `recipes-only.sql` again, run `social-login.sql` and then `invites.sql` again
 after it: they each replace something in it, and the last one run wins.
 
 If you run **any** file in the table again, run `review-fixes.sql`, then `server-limits.sql`,
-then `migrations/20261222120000_lock_down_invites.sql` again after it. They replace parts of `recipes-only.sql`, `owner-handoff.sql`,
+then `free-scans.sql`, then `migrations/20261222120000_lock_down_invites.sql` again after it. They replace parts of `recipes-only.sql`, `owner-handoff.sql`,
 `tonight.sql`, `security.sql` and the invite files, and those would undo the fixes (and let a
 staff code in without approval again).
 

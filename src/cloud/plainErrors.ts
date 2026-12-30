@@ -21,6 +21,8 @@ function known(message: string): string | null {
     // What the scanners send back (supabase/functions/_shared)
     const adds = /^The lines add up to (\S+) but the invoice says (\S+)\./.exec(message);
     if (adds) return t("The lines add up to {sum} but the invoice says {total}. A line may be missing or misread.", { sum: adds[1], total: adds[2] });
+    const free = /^This location has used its (\d+) free recipe pages/.exec(message);
+    if (free) return t("This location has used its {n} free recipe pages for this month. Get more with Agave Pro, or type recipes in by hand.", { n: free[1] });
     if (/^Only owners and managers can scan/.test(message)) return t("Only owners and managers can scan.");
     if (/^Claude (couldn't read|didn't return) the/.test(message)) return t("Couldn't read it this time. Try again, or try a sharper photo.");
     if (/^Scan limits aren't set up|^Scan(ning| permission) isn't set up/.test(message)) return t("Scanning isn't set up on this server yet.");
@@ -31,6 +33,7 @@ function known(message: string): string | null {
         t("There's a lot here and it may be cut off. Check the last recipe."), t("This invoice is very long and may be cut off. Check the last lines."),
         t("This sheet has a lot on it and may be cut off. Check the last lines."), t("Couldn't check your plan. Try again in a minute."),
         t("Couldn't check your scanning permission. Try again in a minute."), t("Allow AI scanning first, in Settings > AI scanning."),
+        t("Paid plans aren't open yet. Nothing was charged."),
         t("You're not part of this place."), t("Square wasn't connected: only the person who tapped Connect Square can finish it."),
         // The invites (supabase/migrations/..._lock_down_invites.sql)
         t("Too many tries. Wait 15 minutes and try again."), t("You can't answer this request"), t("Someone already answered this request"),

@@ -54,9 +54,21 @@ vi.mock("@supabase/supabase-js", () => {
     };
 });
 
+// Stripe: no plans yet, and it writes down the checkout pages it's asked for
+const stripe = vi.hoisted(() => ({ made: [] as unknown[] }));
+vi.mock("npm:stripe@17", () => ({
+    default: class {
+        static createFetchHttpClient() { return null; }
+        customers = { create: async () => { stripe.made.push("customer"); return { id: "cus_1" }; } };
+        subscriptions = { list: async () => ({ data: [] }) };
+        checkout = { sessions: { list: async () => ({ data: [] }), create: async (page: unknown) => { stripe.made.push(page); return { url: "https://checkout.stripe.com/x" }; } } };
+    }
+}));
+
 vi.stubGlobal("Deno", { env: { get: (name: string) => db.env[name] }, serve: (run: typeof db.handler) => { db.handler = run; } });
 
 const load: Record<string, () => Promise<unknown>> = {
+    billing: () => import("./billing/index.ts"),
     square: () => import("./square/index.ts"),
     toast: () => import("./toast/index.ts"),
     sevenshifts: () => import("./sevenshifts/index.ts"),
@@ -85,6 +97,7 @@ const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 }
 beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     sent.length = 0;
+    stripe.made.length = 0;
     world = () => ok({});
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
         sent.push({ url: String(url), body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
@@ -169,6 +182,27 @@ describe("connecting Square", () => {
     });
 });
 
+describe("the switch for selling Pro", () => {
+    const buy = () => call("billing", "owner", { action: "checkout", barId: "bar", interval: "month" });
+    test("off unless it says yes: checkout is refused and no Stripe customer is made", async () => {
+        db.env.STRIPE_SECRET_KEY = "rk_test_x";
+        for (const off of [undefined, "", "no", "false"]) {
+            if (off === undefined) delete db.env.PAYMENTS_OPEN; else db.env.PAYMENTS_OPEN = off;
+            expect((await call("billing", "owner", { action: "selling" })).body).toEqual({ open: false });
+            expect((await buy()).status).toBe(503);
+        }
+        expect(stripe.made).toEqual([]);
+    });
+
+    test("on: checkout opens with the price they picked, for owners only", async () => {
+        Object.assign(db.env, { STRIPE_SECRET_KEY: "rk_test_x", PAYMENTS_OPEN: " Yes ", STRIPE_PRICE_MONTHLY: "price_m", STRIPE_PRICE_YEARLY: "price_y" });
+        expect((await call("billing", "owner", { action: "selling" })).body).toEqual({ open: true });
+        expect((await call("billing", "manager", { action: "checkout", barId: "bar", interval: "month" })).status).toBe(403);
+        expect(await buy()).toEqual({ status: 200, body: { url: "https://checkout.stripe.com/x" } });
+        expect(stripe.made).toMatchObject(["customer", { line_items: [{ price: "price_m", quantity: 1 }] }]);
+    });
+});
+
 describe("Agave Pro check", () => {
     const sync = () => call("square", "owner", { action: "sync", barId: "bar" });
     test("Free is refused; a check that fails is refused too; no billing set up goes ahead", async () => {
@@ -202,6 +236,27 @@ describe("scanning", () => {
         }
         expect(sent).toEqual([]);
         expect(db.calls.filter((c) => c.name === "claim_scan")).toEqual([]);
+    });
+
+    test("photos use recipe pages; typed recipes and grids have their own allowance", async () => {
+        world = () => ok({ content: [{ type: "tool_use", input: { recipes: [], steps: [] } }] });
+        await call("scan-recipes", "manager", { barId: "bar", images });
+        await call("scan-recipes", "manager", { barId: "bar", typed: "Salsa verde", language: "es" });
+        await call("scan-recipes", "manager", { barId: "bar", grid: { ingredients: ["2 cups flour", "1 egg"], directions: "Mix it all." } });
+        expect(db.calls.filter((c) => c.name === "claim_scan").map((c) => c.args.scan_kind)).toEqual(["recipe", "typed", "typed"]);
+    });
+
+    test("out of recipe pages: Free hears about Pro, and Pro hears when they reset", async () => {
+        db.rpc.claim_scan = () => ({ data: [{ scan_id: null, today_count: 30, month_count: 30, daily_limit: 30, monthly_limit: 30 }] });
+        db.rpc.bar_is_pro = () => ({ data: false });
+        const free = await call("scan-recipes", "manager", { barId: "bar", images });
+        expect(free.status).toBe(429);
+        expect(free.body.error).toBe("This location has used its 30 free recipe pages for this month. Get more with Agave Pro, or type recipes in by hand.");
+        db.rpc.bar_is_pro = () => ({ data: true });
+        expect((await call("scan-recipes", "manager", { barId: "bar", images })).body.error).toContain("They reset on the 1st.");
+        db.rpc.claim_scan = () => ({ data: [{ scan_id: null, today_count: 150, month_count: 200, daily_limit: 150, monthly_limit: 600 }] });
+        expect((await call("scan-recipes", "manager", { barId: "bar", images })).body.error).toContain("Try again tomorrow.");
+        expect(sent).toEqual([]);
     });
 
     test("a garbled answer, a refusal or no answer gives the scan back", async () => {

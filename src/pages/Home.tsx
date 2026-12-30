@@ -230,7 +230,7 @@ function useNextLine(setup: Setup): Line | null {
         return { to: "/setup", title: t(LATER_NAMES[setup.step.id]), sub: t("Next step · {n} of {total} done", { n: setup.doneCount, total: setup.steps.length }) };
     }
     if (owner && plan.status === "trialing" && plan.isPro && left <= 7) {
-        return { to: "/upgrade", title: t(left === 1 ? "Your Pro trial ends in {n} day" : "Your Pro trial ends in {n} days", { n: left }), sub: t("Keep Pro") };
+        return { to: "/upgrade", title: t(left === 1 ? "Your Pro trial ends in {n} day" : "Your Pro trial ends in {n} days", { n: left }), sub: t("See Agave Pro") };
     }
     // Said once: it's gone after they've looked
     if (owner && plan.status === "trialing" && !plan.isPro && !wasSeen(endedKey)) {

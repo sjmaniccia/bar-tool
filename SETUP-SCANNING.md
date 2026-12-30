@@ -21,7 +21,8 @@ Cost: Claude Haiku 5.5, about a tenth of a cent per page. 1,000 invoices is roug
 Three things keep the bill from running away:
 
 - **Scan limits per bar**: 20 invoice scans a day and 300 a month; 150 recipe pages a day
-  and 600 a month (recipe books get scanned in big batches); 5 waste logs a day and 60 a month. The server checks the limit
+  and 600 a month on Agave Pro (recipe books get scanned in big batches), 30 a month on Free; 150 typed
+  recipes a day and 600 a month on every plan (`supabase/free-scans.sql`); 5 waste logs a day and 60 a month. The server checks the limit
   *before* sending anything to Claude, so a blocked scan costs nothing. If Claude is down
   or refuses a request (not billed), the scan is given back.
 - **Scan caps per person and for all of Agave** (`supabase/security.sql`): one person can scan
@@ -44,7 +45,8 @@ chat, `.env.local`, GitHub, or a note.
 Supabase dashboard > **SQL Editor** > New query. Open `supabase/scanning.sql` in VS Code,
 copy all of it, paste it in, and click **Run**. It should say "Success. No rows returned".
 Then do the same, in a fresh query, with `supabase/recipe-scanning.sql`, and with
-`supabase/ai-consent.sql` (each person is asked before anything goes to Anthropic).
+`supabase/ai-consent.sql` (each person is asked before anything goes to Anthropic),
+and last `supabase/free-scans.sql` (after `server-limits.sql` and `try-pro.sql`: 30 recipe pages a month on Free).
 
 To give one bar more scans later (say, when it's on a paid plan), the instructions are at
 the top of that file. Only you can do that, from the SQL Editor: bar owners can't raise

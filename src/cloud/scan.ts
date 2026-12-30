@@ -138,7 +138,7 @@ export async function scanRecipePage(placeId: string, page: ScanPage): Promise<R
 }
 
 // A recipe someone typed, in English or Spanish -> the recipe in English, with their words beside it
-//     uses one recipe page from the same allowance as a photo
+//     typed recipes have their own allowance, on Free too (supabase/free-scans.sql)
 //     quiet = a small edit being saved (readWords.ts): after a Not now, it isn't asked about again
 export async function readTypedRecipe(placeId: string, typed: string, quiet = false): Promise<RecipeReply> {
     const reply = await callScanner<{ recipes: ScannedRecipe[] }>("scan-recipes", placeId, { typed, language: language() }, quiet);
@@ -150,7 +150,7 @@ export type SortReply =
     | Refused;
 
 // A recipe's ingredients and directions -> its steps, sorted for a grid (data/foodGrid.ts checks them)
-//     uses one recipe page from the same allowance as a photo
+//     uses one from the typed recipes allowance
 export async function sortSteps(placeId: string, ingredients: string[], directions: string): Promise<SortReply> {
     const reply = await callScanner<{ steps: SortedStep[]; split: boolean }>("scan-recipes", placeId, { grid: { ingredients, directions } });
     return reply.ok ? { ok: true, steps: reply.data.steps ?? [], split: reply.data.split === true, usage: reply.usage } : reply;

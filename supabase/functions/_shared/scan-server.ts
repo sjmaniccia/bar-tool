@@ -3,7 +3,7 @@
 // use its sign-in and role check (memberOf) too, so a deleted location is refused everywhere:
 //     CHECK   the caller is signed in and an owner or manager of the bar
 //     CONSENT they've allowed sending it to Anthropic (ai-consent.sql)
-//     CLAIM   one scan from the bar's allowance (scanning.sql, recipe-scanning.sql)
+//     CLAIM   one scan from the bar's allowance (scanning.sql, recipe-scanning.sql, free-scans.sql)
 //             IF the bar is at its limit, or the person or all of Agave is at a cap (security.sql)
 //             -> stop before anything is sent to Claude
 //     ASK     Claude to fill in a "tool" (a form with a fixed shape) from the photos
@@ -15,7 +15,7 @@
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-export type ScanKind = "invoice" | "recipe" | "waste";
+export type ScanKind = "invoice" | "recipe" | "waste" | "typed";      // typed = words, not a photo (free-scans.sql)
 
 const MAX_PAGE_CHARS = 7_000_000;   // about 5 MB of photo once decoded
 const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -134,13 +134,18 @@ export async function claimScan(barId: string, userId: string, pages: number, ki
     if (error?.code === "P0001") return json({ error: error.message }, 429);
     if (error) {
         console.error(error);
-        const file = { invoice: "supabase/scanning.sql", recipe: "supabase/recipe-scanning.sql", waste: "supabase/server-limits.sql" }[kind];
+        const file = { invoice: "supabase/scanning.sql", recipe: "supabase/recipe-scanning.sql", waste: "supabase/server-limits.sql", typed: "supabase/free-scans.sql" }[kind];
         return json({ error: "Scan limits aren't set up yet: run " + file + " in the SQL Editor." }, 500);
     }
     const usage = (data as Usage[])[0];
     if (usage.scan_id === null) {
-        const daily = usage.today_count >= usage.daily_limit;
-        const noun = { invoice: "scans", recipe: "recipe pages", waste: "waste log scans" }[kind];
+        // Out for the month? Say that first: "try again tomorrow" would be wrong
+        const daily = usage.month_count < usage.monthly_limit;
+        const noun = { invoice: "scans", recipe: "recipe pages", waste: "waste log scans", typed: "typed recipes" }[kind];
+        // Out of recipe pages on Free -> say how to get more
+        if (kind === "recipe" && !daily && (await proOnly(admin(), barId))?.status === 402) {
+            return json({ error: "This location has used its " + usage.monthly_limit + " free recipe pages for this month. Get more with Agave Pro, or type recipes in by hand.", usage }, 429);
+        }
         return json({
             error: daily
                 ? "This location has used its " + usage.daily_limit + " " + noun + " for today. Try again tomorrow."

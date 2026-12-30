@@ -1519,3 +1519,52 @@ describe("server-limits.sql", () => {
         expect(await scan(places[0], "invoice")).toMatchObject({ daily_limit: 20 });
     });
 });
+
+// Last: it replaces functions the tests above check as server-limits.sql leaves them
+describe("free-scans.sql", () => {
+    const COOK = "00000000-0000-0000-0000-000000000ac1";
+    let place = "";
+    const server = async (sql: string, params: unknown[]) => {
+        await db.exec("set role service_role;");
+        try { return (await db.query<Record<string, unknown>>(sql, params)).rows[0]; } finally { await db.exec("reset role;"); }
+    };
+    const scan = (kind: string) => server("select * from public.claim_scan($1, $2, 1, $3)", [place, COOK, kind]);
+    const already = (kind: string, count: number) =>
+        db.query("insert into public.invoice_scans (bar_id, user_id, pages, kind) select $1, $2, 1, $3 from generate_series(1, $4::int)", [place, COOK, kind, count]);
+
+    beforeAll(async () => {
+        const file = readFileSync(new URL("./free-scans.sql", import.meta.url), "utf8");
+        await db.exec(file);
+        await db.exec(`insert into auth.users values ('${COOK}', 'cook@l.com', now()); delete from public.invoice_scans;`);
+        place = (await as(COOK, "select public.create_bar('Free scans') as id")).rows[0].id as string;
+        expect((await scan("typed")).scan_id).not.toBeNull();
+        // Safe to run again once there are typed recipes, and so is the file before it
+        await db.exec(readFileSync(new URL("./server-limits.sql", import.meta.url), "utf8"));
+        await db.exec(file);
+    });
+
+    test("Free stops at 30 recipe pages a month, and typing still works", async () => {
+        await already("recipe", 29);
+        expect(await scan("recipe")).toMatchObject({ month_count: 30, daily_limit: 30, monthly_limit: 30 });
+        expect(await scan("recipe")).toMatchObject({ scan_id: null, month_count: 30 });
+        expect(await scan("typed")).toMatchObject({ today_count: 2, daily_limit: 150, monthly_limit: 600 });
+        expect((await as(COOK, "select * from public.scan_usage($1, 'recipe')", [place])).rows[0]).toMatchObject({ month_count: 30, monthly_limit: 30 });
+    });
+
+    test("Try Pro opens it up right away, and it closes when the trial ends", async () => {
+        await as(COOK, "select public.start_pro_trial($1)", [place]);
+        expect(await scan("recipe")).toMatchObject({ month_count: 31, daily_limit: 150, monthly_limit: 600 });
+        await db.query("update public.bar_plans set trial_ends_at = now() - interval '1 minute' where bar_id = $1", [place]);
+        expect(await scan("recipe")).toMatchObject({ scan_id: null, monthly_limit: 30 });
+    });
+
+    test("invoices and waste logs are as before, and a location's own limits win", async () => {
+        expect(await scan("invoice")).toMatchObject({ daily_limit: 20, monthly_limit: 300 });
+        expect(await scan("waste")).toMatchObject({ daily_limit: 5, monthly_limit: 60 });
+        await db.query("insert into public.scan_limits (bar_id, recipe_daily_limit, recipe_monthly_limit) values ($1, 40, 400)", [place]);
+        expect(await scan("recipe")).toMatchObject({ daily_limit: 40, monthly_limit: 400 });
+        await expect(scan("pizza")).rejects.toThrow();
+        await expect(as(COOK, "select * from public.claim_scan($1, $2, 1, 'recipe')", [place, COOK])).rejects.toThrow();
+        await expect(as(COOK, "select * from public.scan_counts($1, 'recipe')", [place])).rejects.toThrow();
+    });
+});

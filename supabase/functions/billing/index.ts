@@ -3,6 +3,7 @@
 //
 //     POST {barId, action: "checkout", interval: "month" | "year"} -> {url}   Stripe's checkout page
 //     POST {barId, action: "portal"}                                -> {url}   Stripe's billing page
+//     POST {action: "selling"}         -> {open}      can Pro be bought yet? (PAYMENTS_OPEN, below)
 //     POST {barId, action: "stop"}     -> {stopped}   about to delete the location: no more charges
 //     POST {barId, action: "resume"}   -> {resumed}   it was restored (_shared/stop-billing.ts)
 //
@@ -19,8 +20,10 @@
 //
 // Secrets (Supabase > Edge Functions > Secrets, see SETUP-BILLING.md):
 //     STRIPE_SECRET_KEY        a restricted key from Stripe (never the app; never GitHub)
-//     STRIPE_PRICE_MONTHLY     the $49/month price's id (price_...)
-//     STRIPE_PRICE_YEARLY      the $468/year price's id (price_...)
+//     STRIPE_PRICE_MONTHLY     the $29.99/month price's id (price_...)
+//     STRIPE_PRICE_YEARLY      the $299.88/year price's id (price_...)
+//     PAYMENTS_OPEN            the switch for selling Pro: "yes" = on. Anything else, or missing = off:
+//                              checkout is refused, and the app says plans aren't open yet
 
 import Stripe from "npm:stripe@17";
 import { admin, CORS, env, json } from "../_shared/scan-server.ts";
@@ -28,12 +31,17 @@ import { priceFor, trialEndForCheckout } from "../_shared/billing.ts";
 import { type Checkouts, clearForCheckout } from "../_shared/one-plan.ts";
 import { resumePayments, stopPayments, type Subscriptions } from "../_shared/stop-billing.ts";
 
+const selling = () => env("PAYMENTS_OPEN").trim().toLowerCase() === "yes" && env("STRIPE_SECRET_KEY") !== "";
+
 const WEB_ADDRESS = "https://www.getagaveapp.com/";
 
 Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
     if (req.method !== "POST") return json({ error: "Use POST." }, 405);
     try {
+        const body = await req.json().catch(() => ({}));
+        if (body.action === "selling") return json({ open: selling() });
+        if (body.action === "checkout" && !selling()) return json({ error: "Paid plans aren't open yet. Nothing was charged." }, 503);
         if (!env("STRIPE_SECRET_KEY")) return json({ error: "Payments aren't set up yet." }, 503);
         const stripe = new Stripe(env("STRIPE_SECRET_KEY"), { httpClient: Stripe.createFetchHttpClient() });
         const db = admin();
@@ -42,7 +50,6 @@ Deno.serve(async (req) => {
         const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
         const { data: who } = await db.auth.getUser(token);
         if (!who?.user) return json({ error: "Sign in first." }, 401);
-        const body = await req.json().catch(() => ({}));
         const barId = String(body.barId ?? "");
         const { data: member } = await db.from("members").select("role").eq("bar_id", barId).eq("user_id", who.user.id).maybeSingle();
         if (member?.role !== "owner") return json({ error: "Only the owner can change the plan." }, 403);

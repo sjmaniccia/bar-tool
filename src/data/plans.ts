@@ -2,14 +2,13 @@
 // What's Free and what's Agave Pro. One list, used by the Upgrade page, the locked screens,
 // and the server (supabase/functions/*: proOnly) for the parts that cost money to run.
 //
-//     FREE    does the work by hand: recipes and costing, scanning your recipe book (setup is
-//             how bars get started, so it's never locked), specs and training, counts, ordering,
-//             the team, prep and pre-shift
+//     FREE    does the work by hand: recipes and costing, specs and training, counts, ordering,
+//             the team, prep and pre-shift. Scanning 30 recipe pages a month, enough to see it work
 //     PRO     does it for you and shows where the money goes
-//     PRICE   $49 a month, or $39 a month paid yearly ($468)
+//     PRICE   $29.99 a month, or $24.99 a month paid yearly ($299.88)
 //     TRIAL   a location starts on Free. 30 days of Pro, no card, once the owner taps Try Pro
 
-export type ProFeature = "invoices" | "sales" | "missing" | "weekly" | "alerts" | "menu" | "accounting" | "schedule" | "places" | "brand" | "waste";
+export type ProFeature = "invoices" | "sales" | "missing" | "weekly" | "alerts" | "menu" | "accounting" | "schedule" | "places" | "brand" | "waste" | "recipes";
 
 export interface FeatureInfo {
     id: ProFeature;
@@ -18,11 +17,13 @@ export interface FeatureInfo {
     icon: string;           // 24x24 stroke path
 }
 
-export const PRICES = { month: 49, year: 39, yearTotal: 468 } as const;
+export const PRICES = { month: 29.99, year: 24.99, yearTotal: 299.88 } as const;
+export const YEARLY_SAVES = Math.round(PRICES.month * 12 - PRICES.yearTotal);     // whole dollars
 export const TRIAL_DAYS = 30;
 
 export const PRO_FEATURES: FeatureInfo[] = [
     { id: "invoices", title: "Invoice scanning", sub: "Photograph an invoice. Every recipe's cost updates.", icon: "M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z M10 8h4 M10 12h4" },
+    { id: "recipes", title: "Your whole recipe book", sub: "Scan up to 600 recipe pages a month. Free has 30.", icon: "M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M9 8h6 M9 12h6" },
     { id: "sales", title: "Toast and Square sales", sub: "Last night's sales come in on their own.", icon: "M4 19V9 M10 19V5 M16 19v-7 M22 19H2" },
     { id: "missing", title: "What's missing", sub: "Bottles that left without a sale, in dollars.", icon: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v6 M12 16.5h.01" },
     { id: "weekly", title: "Your week on one page", sub: "Sales, pour cost and losses, whenever you look.", icon: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" },
@@ -37,7 +38,7 @@ export const PRO_FEATURES: FeatureInfo[] = [
 
 export const FREE_FEATURES: string[] = [
     "Unlimited recipes, costed",
-    "Scan your recipe book",
+    "Scan 30 recipe pages a month",
     "Spec cards and staff training",
     "Stock counts and ordering",
     "Your whole team, no seat fees",

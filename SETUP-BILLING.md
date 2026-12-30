@@ -1,6 +1,6 @@
 # Agave Pro billing (Stripe)
 
-Pro is $49 a month, or $39 a month billed yearly ($468). Every new place
+Pro is $29.99 a month, or $24.99 a month billed yearly ($299.88). Every new place
 starts on Free, and its owner can try Pro for 30 days with no card ("Try Pro"). Payment happens on Stripe's own checkout page,
 opened from the app in Safari. Card details never touch Agave.
 
@@ -23,10 +23,16 @@ How it fits together:
 Product catalog -> Add product:
 
 - Name: `Agave Pro`
-- Price 1: Recurring, $49.00 USD, Monthly
-- Price 2: Recurring, $468.00 USD, Yearly
+- Price 1: Recurring, $29.99 USD, Monthly
+- Price 2: Recurring, $299.88 USD, Yearly
 
 Copy both price IDs (they start with `price_`).
+
+**Changing the price later:** Stripe can't change the amount on a price that exists. On the same
+product, add two new prices, put their IDs in the Supabase secrets `STRIPE_PRICE_MONTHLY` and
+`STRIPE_PRICE_YEARLY`, then archive the old ones. If the Customer portal lets people switch prices
+(step 5), pick the new two there. Also change `PRICES` in `src/data/plans.ts`. Do this in live mode
+and, if you still use it, test mode.
 
 ## 3. Restricted key
 
@@ -68,10 +74,14 @@ Edge Functions -> Secrets -> add:
 - `STRIPE_PRICE_MONTHLY`
 - `STRIPE_PRICE_YEARLY`
 - `STRIPE_WEBHOOK_SECRET`
+- `PAYMENTS_OPEN`: the switch for selling Pro. `yes` = people can buy it. Anything else, or
+  missing = they can still try Pro, but nobody can pay. It works right away, with no app update.
 
 Deploy: billing, stripe-webhook, place-deleted, delete-account, scan-invoice, scan-waste, toast, square, sevenshifts.
 
 ## 8. Test
+
+`PAYMENTS_OPEN` has to be `yes` for checkout to open.
 
 Card `4242 4242 4242 4242`, any future date, any CVC. After paying, Settings ->
 the place -> Plan should say "Pro, yearly". Stripe's webhook page should show
@@ -86,4 +96,5 @@ each do a part of this, so deploy all four.)
 
 Switch Stripe to Live mode, repeat steps 2 to 5 there (live has its own prices,
 key and webhook), replace the four secrets, and redeploy billing, stripe-webhook,
-place-deleted and delete-account.
+place-deleted and delete-account. Sort out sales tax first (Tennessee taxes online software), update
+the Price section of `public/terms.html`, then set `PAYMENTS_OPEN` to `yes`.

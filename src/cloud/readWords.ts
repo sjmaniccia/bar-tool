@@ -4,7 +4,7 @@
 // a whole typed recipe (pages/TypeRecipe.tsx).
 //     IN ENGLISH, or the demo -> saved as typed
 //     AN INGREDIENT seen before ("ajo" in another recipe) -> that English word, no need to ask
-//     ELSE -> ask the server (one recipe page from the allowance)
+//     ELSE -> ask the server (one from the typed recipes allowance)
 //         IF it can't be read right now (no signal, at the limit) -> saved as typed, and say so
 
 import { getOrCreateIngredient, updateRecipe } from "../data/actions";

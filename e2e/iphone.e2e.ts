@@ -28,7 +28,7 @@ const KNOWN_BIG: Record<string, string[]> = {
     "/week": ["Pour cost"],
     "/menu-engineering": ["Plowhorses"],
     "/account/appearance": ["Appearance"],
-    "/upgrade": ["$39/mo"]
+    "/upgrade": ["$24.99/mo"]
 };
 
 const TOP = 59;         // the iPhone 15's status bar and Dynamic Island

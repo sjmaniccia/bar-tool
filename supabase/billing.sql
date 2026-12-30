@@ -1,5 +1,5 @@
 -- ===== billing.sql =====
--- Free and Pro (Agave Pro: $49 a month, or $39 a month paid yearly). Run once in the Supabase
+-- Free and Pro (Agave Pro: $29.99 a month, or $24.99 a month paid yearly). Run once in the Supabase
 -- SQL Editor, after schema.sql. Safe to run again.
 --
 -- The idea:

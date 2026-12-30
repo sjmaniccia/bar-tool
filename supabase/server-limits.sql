@@ -70,7 +70,7 @@ grant execute on function public.claim_emails to service_role;
 --         waste_monthly_limit = excluded.waste_monthly_limit;
 
 alter table public.invoice_scans drop constraint if exists invoice_scans_kind_check;
-alter table public.invoice_scans add constraint invoice_scans_kind_check check (kind in ('invoice', 'recipe', 'waste'));
+alter table public.invoice_scans add constraint invoice_scans_kind_check check (kind in ('invoice', 'recipe', 'waste', 'typed'));     -- typed: free-scans.sql
 
 alter table public.scan_limits add column if not exists waste_daily_limit int check (waste_daily_limit >= 0);
 alter table public.scan_limits add column if not exists waste_monthly_limit int check (waste_monthly_limit >= 0);

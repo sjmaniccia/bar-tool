@@ -16,6 +16,7 @@
 //                 a "Just recipes" place sees no ingredient matching, prices or glassware
 //     4. SAVE     the ticked recipes (prep recipes first, so cocktails can use them),
 //                 then their pictures are kept (Supabase Storage) and added one by one
+//     ON FREE    30 pages a month (supabase/free-scans.sql). Out of them -> Try Pro, or type it in
 //     5. NEXT     IF nobody else is in the location yet -> invite them right there
 //                 ELSE on to the recipes
 
@@ -24,6 +25,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useDb } from "../data/storage";
 import { useSession } from "../cloud/session";
+import { usePlan } from "../cloud/plan";
 import { limitReached, MAX_RECIPE_PAGES, scanRecipePage, scanUsage, shrinkPhoto, type ScanUsage } from "../cloud/scan";
 import { changeRecipePhoto, cropPhoto } from "../cloud/photos";
 import { celebrate, playSound, toast } from "../feedback";
@@ -36,6 +38,7 @@ import { findById } from "../data/utils";
 import { ownRecipes } from "../data/examples";
 import InviteCard from "../components/InviteCard";
 import { useTeamSize } from "../components/useTeam";
+import { ProInline } from "../components/Pro";
 import PhotoPicker from "../components/PhotoPicker";
 import { blankLine, DraftCard } from "../components/recipe/DraftCard";
 import { t } from "../language";
@@ -55,6 +58,7 @@ interface PageState {
 export default function ScanRecipes() {
     const db = useDb();
     const session = useSession();
+    const free = !usePlan().isPro;
     const [files, setFiles] = useState<File[]>([]);
     const [pages, setPages] = useState<PageState[]>([]);
     const [drafts, setDrafts] = useState<RecipeDraft[]>([]);
@@ -90,6 +94,9 @@ export default function ScanRecipes() {
         );
     }
     const atLimit = limitReached(usage, "recipe");
+    // Out of Free's pages for the month: the message, and the way to more
+    const outOfFree = free && usage !== null && usage.month >= usage.monthlyLimit;
+    const limitText = outOfFree ? t("This location has used its {n} free recipe pages for this month. Get more with Agave Pro, or type recipes in by hand.", { n: usage.monthlyLimit }) : atLimit;
     const reading = pages.some((p) => p.status === "waiting" || p.status === "reading");
 
     // Read the given pages, AT_ONCE at a time; each page's recipes appear as soon as it's done
@@ -239,18 +246,19 @@ export default function ScanRecipes() {
                 <PageTop back={{ to: "/recipes", label: "All recipes" }} title={t("Scan recipes")} sub={t("Photograph each page of your recipe book or spec sheets. Several recipes on one page is fine.")} />
                 <section className="card scan-card">
                     <PhotoPicker files={files} onChange={setFiles} onReject={setError} max={MAX_RECIPE_PAGES} />
-                    {(error || atLimit) && <p className="error" role="alert">{error || atLimit}</p>}
+                    {(error || limitText) && <p className="error" role="alert">{error || limitText}</p>}
                     <div className="button-row">
                         <button disabled={files.length === 0 || atLimit !== null} onClick={start}>
                             {files.length === 0 ? t("Read pages") : t(files.length === 1 ? "Read 1 page" : "Read {n} pages", { n: files.length })}
                         </button>
                         {usage && (
                             <span className="muted small scan-usage">
-                                {t("{month} of {monthly} recipe pages used this month · {today} of {daily} today", { month: usage.month, monthly: usage.monthlyLimit, today: usage.today, daily: usage.dailyLimit })}
+                                {free ? t("{month} of {monthly} free recipe pages used this month", { month: usage.month, monthly: usage.monthlyLimit }) : t("{month} of {monthly} recipe pages used this month · {today} of {daily} today", { month: usage.month, monthly: usage.monthlyLimit, today: usage.today, daily: usage.dailyLimit })}
                             </span>
                         )}
                     </div>
                 </section>
+                {outOfFree && <ProInline feature="recipes" />}
                 <p className="muted small">
                     {t("The photos go to Agave's server and to Anthropic, the company that makes Claude, to be read, then they're thrown away. Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.")}
                 </p>
@@ -288,6 +296,7 @@ export default function ScanRecipes() {
                 ))}
                 {!reading && failed > 0 && <button className="secondary" onClick={retryFailed}>{t(failed === 1 ? "Try the failed page again" : "Try the {n} failed pages again", { n: failed })}</button>}
             </section>
+            {!reading && failed > 0 && outOfFree && <ProInline feature="recipes" />}
 
             {!recipesOnly && newNames.length > 0 && (
                 <section className="card card-pad-all scan-fill">

@@ -54,7 +54,7 @@ they aren't repeated here; other companies' names aren't allowed):
     YOUR RECIPES STAY YOURS
     Bartenders keep a private "My recipes" book that goes with them, wherever they work. House recipes stay with the house: staff can't copy them, and when someone leaves, their access goes with them.
 
-    Recipes, costing, training, counts and your whole team are free. Agave Pro adds invoice scanning, sales, what's missing, menu engineering and more, with a 30-day trial.
+    Recipes, costing, training, counts and your whole team are free. Agave Pro adds invoice scanning, more recipe scanning, sales, what's missing, menu engineering and more, with a 30-day trial.
 
 **Category**: Primary **Business**, secondary **Food & Drink**.
 
@@ -124,7 +124,7 @@ Apple's reviewers need to sign in. Make an account just for them:
     • Stock > Inventory: open a count and tap "Scan with camera" to scan a bottle's barcode. Barcode scans don't use AI.
 
     AGAVE PRO
-    Pro is an optional plan for a business location, and covers its whole team. The owner can start a 30-day trial in the app with no card. Payment is handled by Stripe on a web page.
+    Pro is an optional plan for a business location, and covers its whole team. The owner can start a 30-day trial in the app with no card. Pro can't be bought yet: there is no payment in this version, and when a trial ends the location goes back to the free plan.
 
     Toast, Square and 7shifts need a restaurant's own accounts and aren't needed to use the app.
 

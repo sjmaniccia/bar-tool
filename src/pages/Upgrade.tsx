@@ -10,16 +10,18 @@
 //         Free              "You're on Free. Everything you made is still here."  -> Start Pro (after a trial)
 //         Pro               "You're on Agave Pro. Renews Dec 30, 2027."  -> Manage billing
 //         card failed       "Your last payment didn't go through."  -> Update card
+//     NOT SELLING YET       the server's switch is off (cloud/plan.ts useSelling): Try Pro works as usual, and
+//                           Keep Pro / Start Pro is a line saying plans aren't open yet
 //     WHO                   owners pay; managers see the same page with "Only the owner can…"
 //     ?from=sales           that tool's line on the tab is highlighted (they came from it), and starting the trial
 //                           takes them back to it, unlocked
-//     Monthly or yearly     yearly first: $39 a month, billed $468 ($120 less than monthly)
+//     Monthly or yearly     yearly first: $24.99 a month, billed $299.88 ($60 less than monthly)
 
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { openBilling, startCheckout, startTrial, usePlan } from "../cloud/plan";
+import { openBilling, startCheckout, startTrial, usePlan, useSelling } from "../cloud/plan";
 import { useSession } from "../cloud/session";
-import { daysUntil, FREE_FEATURES, PRICES, PRO_FEATURES, TRIAL_DAYS } from "../data/plans";
+import { daysUntil, FREE_FEATURES, PRICES, PRO_FEATURES, TRIAL_DAYS, YEARLY_SAVES } from "../data/plans";
 import { useBack } from "../components/BackButton";
 import { ScreenTop, SvgIcon } from "../components/SettingsList";
 import { toast } from "../feedback";
@@ -40,6 +42,7 @@ const FAQ = [
 
 export default function Upgrade() {
     const plan = usePlan();
+    const selling = useSelling();
     const session = useSession();
     const [params] = useSearchParams();
     const from = params.get("from");
@@ -94,9 +97,11 @@ export default function Upgrade() {
                 <button className="upgrade-cta" disabled={busy} onClick={() => void go(openBilling)}>
                     {t(busy ? "Opening…" : plan.status === "past_due" ? "Update card" : "Manage billing")}
                 </button>
+            ) : selling === false ? (
+                <p className="muted">{t("Paid plans aren't open yet, so you won't be charged. When a trial ends, the location goes back to Free and keeps everything.")}</p>
             ) : (
                 <>
-                    <button className="upgrade-cta" disabled={busy} onClick={() => void go(() => startCheckout(interval))}>
+                    <button className="upgrade-cta" disabled={busy || selling === null} onClick={() => void go(() => startCheckout(interval))}>
                         {t(busy ? "Opening checkout…" : trialing ? "Keep Pro" : "Start Pro")}
                     </button>
                     <p className="muted small">{t("Cancel anytime in Settings. Have a promotion code? Add it at checkout.")}</p>
@@ -130,7 +135,7 @@ export default function Upgrade() {
                 <div className="interval-switch" role="radiogroup" aria-label={t("Billing")}>
                     <label className={yearly ? "on" : ""}>
                         <input type="radio" name="interval" checked={yearly} onChange={() => setBilling("year")} />
-                        {t("Yearly")} <span className="interval-save">{t("save ${amount}", { amount: PRICES.month * 12 - PRICES.yearTotal })}</span>
+                        {t("Yearly")} <span className="interval-save">{t("save ${amount}", { amount: YEARLY_SAVES })}</span>
                     </label>
                     <label className={!yearly ? "on" : ""}>
                         <input type="radio" name="interval" checked={!yearly} onChange={() => setBilling("month")} />
@@ -150,7 +155,7 @@ export default function Upgrade() {
                 ) : (
                     <>
                         <div className="tab-line tab-plan"><span>{t(yearly ? "Agave Pro, yearly" : "Agave Pro, monthly")}</span><span className="tab-fill" /><strong>${perMonth}<small>{t("/mo")}</small></strong></div>
-                        <p className="tab-note">{yearly ? t("Billed ${amount} once a year", { amount: PRICES.yearTotal }) : t("Billed every month")}</p>
+                        <p className="tab-note">{yearly ? t("Billed ${amount} once a year, plus tax where it applies", { amount: PRICES.yearTotal }) : t("Billed every month, plus tax where it applies")}</p>
                     </>
                 )}
                 <ul className="tab-items">
@@ -167,14 +172,14 @@ export default function Upgrade() {
                     <div className="tab-line"><span>{t("Setup fee")}</span><span className="tab-fill" /><span>$0</span></div>
                     <div className="tab-line"><span>{t("Contract")}</span><span className="tab-fill" /><span>{t("None")}</span></div>
                     <div className="tab-line"><span>{t("Staff accounts")}</span><span className="tab-fill" /><span>{t("Unlimited")}</span></div>
-                    {!paying && (
+                    {!paying && (canTry || selling !== false) && (
                         <div className="tab-line tab-total">
                             <span>{t("Due today")}</span><span className="tab-fill" />
                             <strong>{canTry || (trialing && left > 2) ? "$0" : "$" + charged}</strong>
                         </div>
                     )}
                     {canTry && <p className="tab-note">{t("Then ${amount}, only if you decide to keep Pro.", { amount: charged })}</p>}
-                    {!paying && trialing && left > 2 && <p className="tab-note">{t("Then ${amount} on {day}, when your trial ends.", { amount: charged, day: day(plan.trialEndsAt) })}</p>}
+                    {selling !== false && trialing && !paying && left > 2 && <p className="tab-note">{t("Then ${amount} on {day}, when your trial ends.", { amount: charged, day: day(plan.trialEndsAt) })}</p>}
                 </div>
                 <div className="tab-edge" aria-hidden="true" />
             </article>
