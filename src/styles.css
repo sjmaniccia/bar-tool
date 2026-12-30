@@ -13,7 +13,7 @@
     /* ===== Agave palette: the only raw colors in the app. Change a shade here and every
        role that points at it follows, in light and dark. The role colors below pick from it. ===== */
     --green-50: #e8f1ec;  --green-300: #8fd3ae;  --green-400: #6fbf95;  --green-600: #2f6b4f;  --green-700: #255a41;  --green-900: #1f3329;
-    --sand-50: #fcfbf7;  --sand-100: #f8f5ee;  --sand-200: #ece6da;  --sand-300: #d9cfb2;  --sand-600: #8a7350;  --sand-900: #33302a;
+    --sand-50: #fcfbf7;  --sand-100: #f8f5ee;  --sand-150: #f3ead8;  --sand-200: #ece6da;  --sand-300: #d9cfb2;  --sand-600: #8a7350;  --sand-800: #4a4538;  --sand-850: #4a3527;  --sand-900: #33302a;  --sand-925: #36361a;  --sand-950: #26231a;
     --gray-0: #ffffff;  --gray-25: #fafaf8;  --gray-50: #f5f5f2;  --gray-100: #f0f0ec;  --gray-200: #e7e5e0;  --gray-300: #d6d4ce;  --gray-400: #9a9e9b;  --gray-500: #6b6b66;  --gray-700: #3a3f3c;  --gray-800: #2a2e2c;  --gray-850: #222624;  --gray-900: #1c1c1a;  --gray-950: #121413;
     --amber-50: #fbf0dc;  --amber-200: #ecd2a2;  --amber-300: #f0c47a;  --amber-400: #e0a050;  --amber-500: #d9822b;  --amber-800: #8a5a12;  --amber-900: #5a4626;  --amber-950: #3a2d18;
     --red-50: #fbe9e7;  --red-300: #ff8a80;  --red-700: #b3261e;  --red-950: #3a1715;
@@ -73,7 +73,7 @@
     --toast-on-accent: var(--gray-950);
 
     /* Recipe tints */
-    --tint-1: var(--sand-100);              /* behind a recipe with no photo (data/tints.ts) */
+    --tint-1: var(--sand-150);              /* behind a recipe with no photo (data/tints.ts) */
     --tint-2: var(--sand-200);
     --tint-3: var(--amber-50);
     --tint-4: var(--green-50);
@@ -160,9 +160,9 @@
 
     /* Cream */
     --cream: var(--gray-900);
-    --paper: var(--gray-900);
+    --paper: var(--sand-950);
     --cream-line: var(--sand-900);
-    --paper-line: var(--sand-900);
+    --paper-line: var(--sand-800);
     --cream-ink: var(--sand-300);
 
     /* Status */
@@ -187,9 +187,9 @@
     --toast-on-accent: var(--gray-950);
 
     /* Recipe tints */
-    --tint-1: var(--sand-900);
+    --tint-1: var(--sand-850);
     --tint-2: var(--sand-900);
-    --tint-3: var(--amber-950);
+    --tint-3: var(--sand-925);
     --tint-4: var(--green-900);
     --tint-5: var(--purple-900);
     --tint-6: var(--red-950);
@@ -229,9 +229,9 @@
 
         /* Cream */
         --cream: var(--gray-900);
-        --paper: var(--gray-900);
+        --paper: var(--sand-950);
         --cream-line: var(--sand-900);
-        --paper-line: var(--sand-900);
+        --paper-line: var(--sand-800);
         --cream-ink: var(--sand-300);
 
         /* Status */
@@ -256,9 +256,9 @@
         --toast-on-accent: var(--gray-950);
 
         /* Recipe tints */
-        --tint-1: var(--sand-900);
+        --tint-1: var(--sand-850);
         --tint-2: var(--sand-900);
-        --tint-3: var(--amber-950);
+        --tint-3: var(--sand-925);
         --tint-4: var(--green-900);
         --tint-5: var(--purple-900);
         --tint-6: var(--red-950);
@@ -1402,6 +1402,9 @@ label.recipe-photo.empty:hover { color: var(--accent); border-color: var(--accen
 
 /* Profile menu: who you are (to Account), then icon rows */
 .menu-who { display: grid; gap: 2px; text-decoration: none; color: var(--text); padding: 4px 6px; margin: -4px -6px; border-radius: var(--radius-sm); }
+.menu-where { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.menu-where svg { flex: 0 0 auto; }
+.menu-where span { min-width: 0; overflow-wrap: anywhere; }
 .menu-who:hover { background: var(--surface-2, rgba(0, 0, 0, 0.04)); }
 .account-menu .menu-item { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font: inherit; }
 .account-menu .menu-item svg { color: var(--muted); flex: 0 0 auto; }

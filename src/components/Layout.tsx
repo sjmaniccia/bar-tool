@@ -55,6 +55,9 @@ import { canRun } from "../cloud/roles";
 import Presence, { Fold } from "./Presence";
 import { SCAN_ICON } from "./LineIcon";
 
+// Settings, in the side menu and the profile menu
+const GEAR = "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z";
+
 type SectionId = "home" | "recipes" | "stock" | "numbers" | "staff-recipes" | "staff-training" | "staff-counts" | "staff-waste";
 
 interface Section {
@@ -249,7 +252,7 @@ function NavMenu({ sections, home, extras = [], onClose }: { sections: Section[]
                     )}
                 </div>
                 <div className="nav-foot">
-                    {item("/account", "Settings", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z")}
+                    {item("/account", "Settings", GEAR)}
                 </div>
             </nav>
         </>
@@ -589,7 +592,8 @@ function SyncBadge({ session }: { session: Session }) {
 const MENU_ICONS = {
     people: "M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7 M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5 M16 5a3 3 0 0 1 0 6 M18 14c2 .7 3.5 3 3.5 6",
     feedback: "M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5",
-    settings: "M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6 M12 2.5v2.5 M12 19v2.5 M4.6 4.6l1.8 1.8 M17.6 17.6l1.8 1.8 M2.5 12h2.5 M19 12h2.5 M4.6 19.4l1.8-1.8 M17.6 6.4l1.8-1.8",
+    settings: GEAR,
+    place: "M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",
     signOut: "M15 4h4v16h-4 M10 8l-4 4 4 4 M6 12h10"
 };
 
@@ -621,7 +625,8 @@ function ProfileMenu({ session, recipesOnly }: { session: Session; recipesOnly: 
                                 {/* Who and where: tap it for the Account page */}
                                 <Link to="/account" role="menuitem" className="menu-who" onClick={() => setOpen(false)}>
                                     <span className="account-email">{session.email}</span>
-                                    <span className="muted small">{session.place?.name}</span>
+                                    {/* The pin says: this is the location you're in right now */}
+                                    {session.place && <span className="muted small menu-where"><Icon d={MENU_ICONS.place} size={14} /><span>{session.place.name}</span></span>}
                                 </Link>
                                 <div className="menu-rule" />
                                 <Link to="/team" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon d={MENU_ICONS.people} size={18} />{recipesOnly ? t("People") : t("Team")}</Link>
