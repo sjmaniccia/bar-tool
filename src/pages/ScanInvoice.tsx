@@ -150,7 +150,7 @@ export default function ScanInvoice() {
                     </div>
                 </section>
                 <p className="muted small">
-                    {t("The photos go to Agave's server and to a trusted third-party AI service to be read, then they're thrown away. Nothing is saved until you press Create invoice.")}
+                    {t("The photos go to Agave's server and to Anthropic, the company that makes Claude, to be read. Agave doesn't keep them. Nothing is saved until you press Create invoice. Then a copy, with the photos, may be emailed to the location's owners.")}
                 </p>
             </div>
         );

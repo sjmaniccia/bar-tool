@@ -17,7 +17,7 @@
 <body>
 <main>
     <h1>Privacy policy</h1>
-    <p class="muted">Agave · last updated November 30, 2026</p>
+    <p class="muted">Agave · last updated December 29, 2026</p>
 
     <p>Agave is a recipe costing and inventory tool for bars, restaurants and breweries.
     This page says what it keeps, why, and who else touches it. Short version: your data is
@@ -38,12 +38,13 @@
         <li><strong>Invites:</strong> when you send someone an invite to Agave, the link carries a short code for your account, so we know who brought them.</li>
         <li><strong>Feedback you send:</strong> your message, your email, your location, the page you were on, and whether you used the app or the website, so we can follow up and fix things. Only the Agave team can read it.</li>
         <li><strong>Scan counts:</strong> how many invoice and recipe pages your location has scanned, to keep within limits.</li>
+        <li><strong>AI scanning:</strong> whether you allowed it, and when.</li>
     </ul>
 
     <h2>Who else handles it</h2>
     <ul>
         <li><strong>Supabase</strong> stores Agave's data and handles sign-in.</li>
-        <li><strong>Anthropic (Claude)</strong> reads the invoice and recipe photos you scan and sends back the text. The photos aren't kept by Agave after they're read.</li>
+        <li><strong>Anthropic (Claude)</strong> reads the invoice, recipe and waste log photos you scan, and the recipes you type, and sends back the text. Agave asks you first, and you can turn it off in Settings. Agave doesn't keep the photos after they're read, except pictures cut out of recipe pages, which stay with your recipes. When a scanned invoice is saved, a copy with its photos may be emailed to the location's owners.</li>
         <li><strong>Apple and Google</strong>, only if you sign in with them. Apple also delivers notifications, if you turn them on.</li>
         <li><strong>Square or Toast</strong>, only if you connect one, to send your sales to Agave.</li>
         <li><strong>7shifts</strong>, only if you connect it, to send your schedule to Agave.</li>
@@ -53,6 +54,8 @@
         <li><strong>GitHub Pages</strong> hosts the website.</li>
     </ul>
     <p>Each of these only gets what it needs to do its part.</p>
+    <p>We share data with these services only to run Agave, and we expect each of them to protect it at least
+    as well as this policy describes. Each one also has its own terms and privacy policy, which we don't control.</p>
 
     <h2>On your device</h2>
     <p>Agave keeps a copy of your location's data on your phone or computer so it works without a

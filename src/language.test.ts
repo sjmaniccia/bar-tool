@@ -176,7 +176,7 @@ describe("finished screens", () => {
         "./components/SpecCard.tsx", "./pages/SpecBook.tsx", "./pages/CookView.tsx", "./pages/Classics.tsx",
         "./pages/TypeRecipe.tsx", "./components/recipe/DraftCard.tsx", "./components/recipe/RecipeLines.tsx",
         "./pages/AuthScreens.tsx", "./pages/NewPlace.tsx", "./pages/Home.tsx", "./components/Notices.tsx", "./pages/Setup.tsx",
-        "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/CallIt.tsx",
+        "./components/AboutYou.tsx", "./components/AddressInput.tsx", "./components/InviteCard.tsx", "./components/ConfirmRole.tsx", "./components/AiConsentSheet.tsx", "./components/CallIt.tsx",
         "./pages/Tonight.tsx", "./components/Tonight.tsx", "./components/TonightCrew.tsx", "./pages/PrepList.tsx", "./pages/WasteLog.tsx", "./pages/ScanWaste.tsx",
         "./components/PhotoPicker.tsx", "./pages/MenusList.tsx", "./pages/MenuDetail.tsx", "./pages/FamilyMenus.tsx", "./pages/Hub.tsx", "./pages/Events.tsx",
         "./components/IgnoreHoliday.tsx", "./pages/RecipesList.tsx", "./pages/Account.tsx", "./pages/Feedback.tsx", "./components/SettingsList.tsx",

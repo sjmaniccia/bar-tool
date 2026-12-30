@@ -59,6 +59,7 @@ export default function GridMaker({ recipe }: { recipe: Recipe }) {
         const reply = await sortSteps(placeId!, ingredients, directions).catch(() => null);
         setBusy(false);
         if (currentSession().place?.id !== placeId) return;          // opened another location meanwhile
+        if (reply && !reply.ok && reply.declined) return setMessage(reply.error);
         if (reply === null || !reply.ok) return setMessage((reply && limitReached(reply.usage, "recipe")) || t("Couldn't make the grid right now. Try again in a minute."));
         // Someone may have changed the recipe while we waited
         const now = data.recipes.find((r) => r.id === recipe.id);

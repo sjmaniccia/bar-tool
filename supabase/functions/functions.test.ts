@@ -64,7 +64,8 @@ const load: Record<string, () => Promise<unknown>> = {
     "invoice-copy": () => import("./invoice-copy/index.ts"),
     "send-feedback": () => import("./send-feedback/index.ts"),
     "scan-waste": () => import("./scan-waste/index.ts"),
-    "scan-invoice": () => import("./scan-invoice/index.ts")
+    "scan-invoice": () => import("./scan-invoice/index.ts"),
+    "scan-recipes": () => import("./scan-recipes/index.ts")
 };
 const handlers: Record<string, NonNullable<typeof db.handler>> = {};
 
@@ -97,6 +98,7 @@ beforeEach(() => {
         claim_scan: () => ({ data: [{ scan_id: 7, today_count: 1, month_count: 1, daily_limit: 5, monthly_limit: 60 }] })
     };
     db.tables = {
+        ai_consent: ["owner", "manager", "staff"].map((user_id) => ({ user_id, ai_scan_ok_at: "2026-12-29" })),
         bars: [{ id: "bar", name: "Anchor", deleted_at: null }, { id: "gone", name: "Gone", deleted_at: "2026-12-01" }],
         members: ["bar", "gone"].flatMap((bar_id) => [
             { bar_id, user_id: "owner", role: "owner", email: "owner@bar.com" }, { bar_id, user_id: "owner2", role: "owner", email: "owner2@bar.com" },
@@ -188,6 +190,18 @@ describe("scanning", () => {
         expect((await call("scan-waste", "staff", { barId: "bar", images })).status).toBe(200);
         expect(db.calls.find((c) => c.name === "claim_scan")!.args).toMatchObject({ scan_kind: "waste" });
         expect(released()).toBe(0);
+    });
+
+    test.each([
+        ["scan-invoice", { images }], ["scan-waste", { images }], ["scan-recipes", { images }],
+        ["scan-recipes", { typed: "Salsa verde", language: "en" }], ["scan-recipes", { grid: { ingredients: ["2 cups flour", "1 egg"], directions: "Mix it all." } }]
+    ])("%s without permission: refused before anything is sent or counted", async (name, body) => {
+        for (const rows of [[], [{ user_id: "manager", ai_scan_ok_at: null }, { user_id: "owner", ai_scan_ok_at: "2026-12-29" }]]) {
+            db.tables.ai_consent = rows;
+            expect(await call(name, "manager", { barId: "bar", ...body })).toMatchObject({ status: 403, body: { consent: true } });
+        }
+        expect(sent).toEqual([]);
+        expect(db.calls.filter((c) => c.name === "claim_scan")).toEqual([]);
     });
 
     test("a garbled answer, a refusal or no answer gives the scan back", async () => {

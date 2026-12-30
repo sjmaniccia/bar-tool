@@ -2,6 +2,7 @@
 // What the scanning functions (scan-invoice, scan-recipes, scan-waste) share. The other functions
 // use its sign-in and role check (memberOf) too, so a deleted location is refused everywhere:
 //     CHECK   the caller is signed in and an owner or manager of the bar
+//     CONSENT they've allowed sending it to Anthropic (ai-consent.sql)
 //     CLAIM   one scan from the bar's allowance (scanning.sql, recipe-scanning.sql)
 //             IF the bar is at its limit, or the person or all of Agave is at a cap (security.sql)
 //             -> stop before anything is sent to Claude
@@ -107,8 +108,25 @@ export interface Usage {
     monthly_limit: number;
 }
 
+// Has this person allowed sending their photos and words to Anthropic (ai-consent.sql)?
+//     -> null to go ahead, or the refusal to send back
+//     IF it can't be checked right now -> refuse, never let it through
+async function consentNeeded(userId: string): Promise<Response | null> {
+    const { data, error } = await admin().from("ai_consent").select("ai_scan_ok_at").eq("user_id", userId).maybeSingle();
+    if (error) {
+        console.error("couldn't check the AI permission", error);
+        if (["42P01", "PGRST205"].includes(error.code)) return json({ error: "Scan permission isn't set up yet: run supabase/ai-consent.sql in the SQL Editor." }, 500);
+        return json({ error: "Couldn't check your scanning permission. Try again in a minute." }, 503);
+    }
+    if (data?.ai_scan_ok_at) return null;
+    return json({ error: "Allow AI scanning first, in Settings > AI scanning.", consent: true }, 403);
+}
+
 // Take one scan from the bar's allowance -> the usage, or the refusal to send back
+//     Every scan passes through here before Claude, so the permission is checked here too
 export async function claimScan(barId: string, userId: string, pages: number, kind: ScanKind): Promise<Usage | Response> {
+    const refused = await consentNeeded(userId);
+    if (refused) return refused;
     const args: Record<string, unknown> = { target_bar: barId, who: userId, page_count: pages };
     if (kind !== "invoice") args.scan_kind = kind;   // invoices work before recipe-scanning.sql is run
     const { data, error } = await admin().rpc("claim_scan", args);

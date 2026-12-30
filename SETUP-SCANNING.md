@@ -43,7 +43,8 @@ chat, `.env.local`, GitHub, or a note.
 
 Supabase dashboard > **SQL Editor** > New query. Open `supabase/scanning.sql` in VS Code,
 copy all of it, paste it in, and click **Run**. It should say "Success. No rows returned".
-Then do the same, in a fresh query, with `supabase/recipe-scanning.sql`.
+Then do the same, in a fresh query, with `supabase/recipe-scanning.sql`, and with
+`supabase/ai-consent.sql` (each person is asked before anything goes to Anthropic).
 
 To give one bar more scans later (say, when it's on a paid plan), the instructions are at
 the top of that file. Only you can do that, from the SQL Editor: bar owners can't raise
@@ -116,6 +117,8 @@ Tips for good photos:
 
 - **"Scanning isn't set up yet"**: the `ANTHROPIC_API_KEY` secret is missing (step 3).
 - **"Couldn't reach the scanner"**: that function isn't deployed (step 4).
+- **"Scan permission isn't set up yet"**: run `supabase/ai-consent.sql` (step 2).
+- **"Allow AI scanning first"**: that person hasn't tapped Allow, or turned it off. It's in Settings > AI scanning. An old iPhone version can't ask: update it, or tap Allow on the website.
 - **"Scan limits aren't set up yet"**: run the SQL file it names (step 2).
 - **"This bar has used its ... scans"**: the limit did its job. Type the invoice in, or raise that bar's limit (step 2).
 - **"Scanning is taking a break..."**: all of Agave hit its cap. If it's real customers, raise it (`supabase/security.sql`, part 5).

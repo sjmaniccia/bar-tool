@@ -55,6 +55,7 @@ export default function TypeRecipe() {
         setBusy(false);
         // The server's own messages are in English, so say it here: out of pages, or try again
         if (!reply.ok) {
+            if (reply.declined) return setError(reply.error);
             return setError(limitReached(reply.usage, "recipe")
                 ? t("This location is out of recipe pages for now. Use the form, or try again later.")
                 : t("Couldn't read it just now. What you typed is safe here."));
@@ -130,7 +131,7 @@ export default function TypeRecipe() {
                 <button onClick={() => void read()} disabled={busy || !online || text.trim() === ""}>{busy ? t("Reading it…") : t("Next")}</button>
                 <button className="link-button" onClick={useForm} disabled={busy}>{t("Use the form instead")}</button>
             </div>
-            <p className="muted small">{t("What you type goes to Agave's server and to a trusted third-party AI service to be read.")}</p>
+            <p className="muted small">{t("What you type goes to Agave's server and to Anthropic, the company that makes Claude, to be read.")}</p>
         </div>
     );
 }

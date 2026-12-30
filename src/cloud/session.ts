@@ -12,6 +12,7 @@
 //     ready          signed in with a place open and syncing
 
 import { forgetTyped } from "../data/typed";
+import { forgetAiConsent } from "./aiConsent";
 import { allSent, forgetPush, refreshPush, sendAlerts } from "./push";
 import { setMe } from "../data/me";
 import { APP_LINK, closeSafari, isNative, onAppLink, openInSafari } from "../native";
@@ -966,6 +967,7 @@ function signedOutLocally() {
 function wipeCopies() {
     forgetAllCopies();
     forgetTyped();          // a recipe half typed in (data/typed.ts)
+    forgetAiConsent();      // the next person here gets asked before scanning (aiConsent.ts)
     remove(PLACE_KEY);
     remove(ACCOUNT_KEY);
     remove(ASKED_KEY);

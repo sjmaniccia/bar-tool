@@ -35,6 +35,7 @@ import NotFound from "./NotFound";
 import { LANGUAGE_TITLE, languagePack, LANGUAGES, setLanguage, t, useLanguage } from "../language";
 import { plainError } from "../cloud/plainErrors";
 import { usePlan } from "../cloud/plan";
+import { allowScan, loadAiConsent, stopAiScanning, useAiAllowed } from "../cloud/aiConsent";
 import Phrase, { BoldName } from "../components/Phrase";
 import { setMeasures, useMeasures, type Measures } from "../measures";
 import { canRun } from "../cloud/roles";
@@ -160,6 +161,7 @@ function AccountHome() {
                 <Row icon={ICONS.moon} title={t("Appearance")} value={appearance} to="/account/appearance" />
                 <LanguageRow />
                 <MeasuresRow />
+                <AiScanningRow userId={session.userId} />
             </Group>
 
             <Group>
@@ -343,6 +345,34 @@ function LanguageScreen() {
             {languagePack()?.finished === false && <p className="muted small">{t("Some screens are still in English.")}</p>}
             {languagePack() && <p className="muted small">{t("Names, ingredients and directions show the way your bar wrote them.")}</p>}
         </div>
+    );
+}
+
+// ===== AI scanning =====
+// May Agave send this person's photos and typed recipes to Anthropic? (cloud/aiConsent.ts)
+//     ON  -> the same sheet as before a first scan
+//     OFF -> saved on the server, so it's off on all their devices
+
+function AiScanningRow({ userId }: { userId: string }) {
+    const on = useAiAllowed(userId);
+    const [busy, setBusy] = useState(false);
+    useEffect(() => {
+        void loadAiConsent(userId);         // it may have been changed on another device
+    }, [userId]);
+    async function change(next: boolean) {
+        setBusy(true);
+        let failed: string | null = null;
+        if (next) {
+            const reply = await allowScan(userId);
+            if (!reply.ok && !reply.declined) failed = reply.error;
+        } else failed = await stopAiScanning(userId);
+        setBusy(false);
+        if (failed) toast(t("AI scanning"), { sub: failed, tone: "warn" });
+    }
+    return (
+        <Row icon={ICONS.camera} title={t("AI scanning")} sub={t("Lets Anthropic read your photos and typed recipes.")}>
+            <input type="checkbox" className="switch" checked={on} disabled={busy} onChange={(e) => void change(e.target.checked)} aria-label={t("AI scanning")} />
+        </Row>
     );
 }
 

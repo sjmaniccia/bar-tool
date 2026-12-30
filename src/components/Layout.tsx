@@ -43,6 +43,8 @@ import { applyBrand, placeBrand } from "../data/brand";
 import Toasts from "./Toasts";
 import { SpecStamper } from "./TrainingParts";
 import Sheet from "./Sheet";
+import AiConsentSheet from "./AiConsentSheet";
+import { useAsking } from "../cloud/aiConsent";
 import InviteCard from "./InviteCard";
 import CallIt from "./CallIt";
 import { useScrollMemory } from "./useScrollMemory";
@@ -313,6 +315,7 @@ export default function Layout() {
     const [sheet, setSheet] = useState<"actions" | "invite" | null>(null);
     useScrollMemory();
     const [navOpen, setNavOpen] = useState(false);      // the logo's menu of every page
+    const askingAi = useAsking();                       // a first scan is waiting for an OK (cloud/aiConsent.ts)
     const [calling, setCalling] = useState(false);      // the round button opened Call it
 
     // WHEN the page changes, close any open sheet
@@ -483,6 +486,7 @@ export default function Layout() {
             </nav>
 
             <Toasts />
+            <Presence>{askingAi !== null && <AiConsentSheet userId={askingAi} />}</Presence>
             <SpecStamper />
             <Presence>{sheet === "actions" && <ActionSheet staff={staff} recipesOnly={recipesOnly} canInvite={canInvite} onInvite={() => setSheet("invite")} onClose={() => setSheet(null)} />}</Presence>
             <Presence>

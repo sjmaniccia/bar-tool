@@ -40,7 +40,7 @@ export async function saveRecipeWords(recipe: Recipe, part: "directions" | "desc
     const placeId = readingAt();
     if (placeId === null || typed === "") return updateRecipe(recipe.id, { [part]: typed });
     const turn = discards();
-    const reply = await readTypedRecipe(placeId, recipe.name + "\n" + heading(part) + typed).catch(() => null);
+    const reply = await readTypedRecipe(placeId, recipe.name + "\n" + heading(part) + typed, true).catch(() => null);
     if (currentSession().place?.id !== placeId || discards() !== turn) return;         // opened another location, or tapped Discard, meanwhile
     const english = reply?.ok ? reply.recipes[0]?.[part] ?? "" : "";
     if (english === "") {
@@ -70,7 +70,7 @@ async function ingredientInEnglish(placeId: string, recipeName: string, name: st
     const exists = db.ingredients.some((i) => i.name.toLowerCase() === name.toLowerCase());
     const knownName = exists ? name : knownWords(name), knownNote = note === "" ? "" : knownWords(note);
     if (knownName !== null && knownNote !== null) return { name: knownName, note: knownNote };
-    const reply = await readTypedRecipe(placeId, recipeName + "\n" + heading("ingredients") + name + (note ? ", " + note : "")).catch(() => null);
+    const reply = await readTypedRecipe(placeId, recipeName + "\n" + heading("ingredients") + name + (note ? ", " + note : ""), true).catch(() => null);
     const found = reply?.ok ? reply.recipes[0]?.ingredients ?? [] : [];
     return found.length === 1 ? { name: tidyName(knownName ?? found[0].name), note: knownNote ?? found[0].note } : null;
 }
@@ -129,7 +129,7 @@ export async function readFixes(draft: RecipeDraft): Promise<RecipeDraft> {
     const typed = draft.directions.trim();
     const before = draft.english?.directions ?? draft.directions;
     if (typed !== "" && typed !== before.trim()) {
-        const reply = await readTypedRecipe(placeId, draft.name + "\n" + heading("directions") + typed).catch(() => null);
+        const reply = await readTypedRecipe(placeId, draft.name + "\n" + heading("directions") + typed, true).catch(() => null);
         const english = inUS(reply?.ok ? reply.recipes[0]?.directions ?? "" : "", draft.type);
         if (english === "") missed = true;
         else {

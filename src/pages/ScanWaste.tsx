@@ -127,7 +127,7 @@ export default function ScanWaste() {
                         {busy && <span className="muted small">{t("Usually 10 to 20 seconds.")}</span>}
                     </div>
                 </section>
-                <p className="muted small">{t("The photos go to Agave's server and to a trusted third-party AI service to be read, then they're thrown away. Nothing is logged until you check it.")}</p>
+                <p className="muted small">{t("The photos go to Agave's server and to Anthropic, the company that makes Claude, to be read, then they're thrown away. Nothing is logged until you check it.")}</p>
             </div>
         );
     }

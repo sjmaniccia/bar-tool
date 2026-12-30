@@ -95,16 +95,27 @@ export default function ScanRecipes() {
     // Read the given pages, AT_ONCE at a time; each page's recipes appear as soon as it's done
     async function readPages(indexes: number[], list: PageState[]) {
         let next = 0;
+        let declined = "";       // they said Not now: stop here instead of asking again for every page
         const setPage = (i: number, change: Partial<PageState>) =>
             setPages((current) => current.map((p, j) => (j === i ? { ...p, ...change } : p)));
         async function worker() {
             while (next < indexes.length) {
                 const i = indexes[next++];
+                if (declined) {
+                    setPage(i, { status: "failed", message: declined });
+                    continue;
+                }
                 setPage(i, { status: "reading", message: "" });
                 try {
-                    const reply = await scanRecipePage(placeId!, await shrinkPhoto(list[i].file));
+                    const photo = await shrinkPhoto(list[i].file);
+                    if (declined) {
+                        setPage(i, { status: "failed", message: declined });
+                        continue;
+                    }
+                    const reply = await scanRecipePage(placeId!, photo);
                     if (reply.usage) setUsage(reply.usage);
                     if (!reply.ok) {
+                        if (reply.declined) declined = reply.error;
                         setPage(i, { status: "failed", message: reply.error });
                         continue;
                     }
@@ -241,7 +252,7 @@ export default function ScanRecipes() {
                     </div>
                 </section>
                 <p className="muted small">
-                    {t("The photos go to Agave's server and to a trusted third-party AI service to be read, then they're thrown away. Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.")}
+                    {t("The photos go to Agave's server and to Anthropic, the company that makes Claude, to be read, then they're thrown away. Nothing is saved until you press Save. Pictures on the pages are cut out and kept with the recipes.")}
                 </p>
             </div>
         );

@@ -681,6 +681,27 @@ describe("email list", () => {
     });
 });
 
+describe("ai-consent.sql", () => {
+    test("each person sees and sets only their own answer", async () => {
+        const file = readFileSync(new URL("./ai-consent.sql", import.meta.url), "utf8");
+        await db.exec(file);
+        await as(OWNER, "insert into public.ai_consent values ($1, now())", [OWNER]);
+        await db.exec(file);        // safe to run twice, and nobody's answer is lost
+        const seen = "select user_id from public.ai_consent where ai_scan_ok_at is not null";
+        expect((await as(OWNER, seen)).rows).toEqual([{ user_id: OWNER }]);
+        expect((await as(STAFF, seen)).rows).toEqual([]);
+        // Nobody answers for someone else, or hands their row over
+        await expect(as(STAFF, "insert into public.ai_consent values ($1, now())", [STRANGER])).rejects.toThrow();
+        await as(STAFF, "update public.ai_consent set ai_scan_ok_at = null");
+        expect((await as(OWNER, seen)).rows).toHaveLength(1);
+        await expect(as(OWNER, "update public.ai_consent set user_id = $1", [STRANGER])).rejects.toThrow();
+        await expect(as(null, "select * from public.ai_consent")).rejects.toThrow();
+        // Turned off, the way the app does it
+        await as(OWNER, "insert into public.ai_consent values ($1, null) on conflict (user_id) do update set user_id = excluded.user_id, ai_scan_ok_at = excluded.ai_scan_ok_at", [OWNER]);
+        expect((await as(OWNER, seen)).rows).toEqual([]);
+    });
+});
+
 describe("feedback", () => {
     test("anyone signed in can send it; nobody can read it from the app", async () => {
         const sent = await as(STAFF, "select public.send_feedback('idea', '  Add a par level per bottle  ', '/recipes', 'iPhone app', $1) as id", [barId]);
