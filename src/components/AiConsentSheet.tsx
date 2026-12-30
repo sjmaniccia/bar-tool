@@ -25,7 +25,7 @@ export default function AiConsentSheet({ userId }: { userId: string }) {
         <Sheet title={t("Scanning uses Anthropic")} onClose={notNow}>
             <p>{t("Agave sends your photos and typed recipes to Anthropic (the company that makes Claude) to read. Agave only keeps pictures cut out of recipe pages. Invoice photos may be emailed to the location's owners.")}</p>
             <p className="muted small">
-                {t("You can turn this off any time in Settings.")} <a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a>
+                {t("Don't want to use AI? Tap Not now and fill it in by hand.")} {t("You can turn this off any time in Settings.")} <a href={PRIVACY_URL} target="_blank" rel="noreferrer">{t("Privacy policy")}</a>
             </p>
             {error && <p className="error small" role="alert">{error}</p>}
             <div className="button-row">

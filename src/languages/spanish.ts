@@ -584,6 +584,7 @@ const PHRASES: Record<string, string> = {
     "Scanning uses Anthropic": "El escaneo usa Anthropic",
     "Agave sends your photos and typed recipes to Anthropic (the company that makes Claude) to read. Agave only keeps pictures cut out of recipe pages. Invoice photos may be emailed to the location's owners.":
         "Agave manda tus fotos y las recetas que escribes a Anthropic (la empresa que hace Claude) para leerlas. Agave solo guarda las imágenes recortadas de las recetas. Las fotos de facturas se pueden mandar por correo a los dueños.",
+    "Don't want to use AI? Tap Not now and fill it in by hand.": "¿No quieres usar IA? Toca Ahora no y llénalo a mano.",
     "You can turn this off any time in Settings.": "Puedes desactivarlo cuando quieras en Ajustes.",
     "Allow": "Permitir",
     "Nothing was sent. To scan, allow it when Agave asks.": "No se mandó nada. Para escanear, dale permiso cuando Agave te pregunte.",

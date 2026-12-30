@@ -96,25 +96,43 @@ Apple's reviewers need to sign in. Make an account just for them:
 2. Sign up in Agave with it and a password you don't use anywhere else.
 3. Set up a place with **Sample recipes and data**. Name it "Review Bar".
 4. In App Store Connect → **App Review Information** → **Sign-in required**: that email and password.
+5. Leave **Settings > AI scanning** off on that account, so the reviewer sees the permission sheet.
 
-**Notes** (paste):
+**Notes** (paste, 4,000 max):
 
-    Agave is a costing, inventory and training tool for bars and restaurants.
+    Agave is a recipe costing, inventory and staff training tool for bars and restaurants.
 
-    Sign in with the account above (it has sample recipes and data). Sign in with Apple is also available.
+    SIGNING IN
+    Use the account above. It opens a sample location with recipes already in it. Sign in with Apple is also available.
 
-    Things to try:
-    • Recipes: open any drink; the corner-arrows button shows it full screen for making it.
-    • Training: Practice or Selling, to practice the house specs.
-    • The + button: scan an invoice or a recipe page with the camera.
-    • Numbers: pour cost, menu engineering and price changes.
-    • Stock > Inventory: open a count and tap "Scan with camera" to scan a bottle's barcode.
+    THIRD-PARTY AI (GUIDELINE 5.1.2(i))
+    Agave uses Anthropic, the company that makes Claude, to read photos of invoices, recipe pages and waste logs, and recipes people type. Before the first time anything is sent, a sheet titled "Scanning uses Anthropic" says what is sent and to whom, links the privacy policy, and asks for permission.
+    • Nothing is sent to Anthropic unless the person taps Allow. Our server checks this too.
+    • "Not now" cancels that scan. The rest of the app keeps working.
+    • AI is optional. Anyone who doesn't want to use it can fill in recipes, invoices and waste by hand.
+    • It can be turned off any time in Settings > AI scanning.
 
-    Toast, Square and 7shifts connections need the restaurant's own accounts and aren't needed to use the app.
+    To see it:
+    1. Tap the scan button at the top of the screen, then "Recipe or spec".
+    2. Add a photo of any printed or handwritten recipe, then tap "Read 1 page".
+    3. The permission sheet appears before the photo is sent.
+    If it doesn't appear, this account already allowed it: turn off Settings > AI scanning and scan again.
 
-    Account deletion: profile button (top right) → Account → "Delete my account" link at the bottom.
+    OTHER THINGS TO TRY
+    • Recipes: open a drink to see its ingredients and steps. The full screen button at the top is for making it.
+    • Training: Practice or Selling, to learn the house recipes.
+    • Stock > Inventory: open a count and tap "Scan with camera" to scan a bottle's barcode. Barcode scans don't use AI.
 
-    Contact: getagaveapp@gmail.com
+    AGAVE PRO
+    Pro is an optional plan for a business location, and covers its whole team. The owner can start a 30-day trial in the app with no card. Payment is handled by Stripe on a web page.
+
+    Toast, Square and 7shifts need a restaurant's own accounts and aren't needed to use the app.
+
+    DELETING AN ACCOUNT
+    Tap the profile picture at the top right > Settings > "Delete account…" at the bottom.
+
+    CONTACT
+    support@getagaveapp.com
 
 
 ## Screenshots
